@@ -1,0 +1,238 @@
+using System.Text;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+
+namespace CCChaos.Engine.Rendering;
+
+/// <summary>
+/// Desenha mundo e UI na resolução interna e compõe no backbuffer.
+/// Possui seus batches, target e pixel branco; empresta o device e todos os assets recebidos.
+/// Deve ser usado e descartado no thread gráfico, antes do device.
+/// </summary>
+public sealed class SpriteRenderer : IDisposable
+{
+    private readonly GraphicsDevice _graphicsDevice;
+    private readonly Point _internalSize;
+    private SpriteBatch _spriteBatch = null!;
+    private RenderTarget2D _renderTarget = null!;
+    private Texture2D _whitePixel = null!;
+    private ScalingMode _scalingMode;
+    private Color _letterboxColor;
+    private int _lastLayer;
+    private bool _uiStarted;
+    private bool _resourcesInvalid;
+    private bool _disposed;
+    private PassState _state;
+
+    public PresentationLayout Layout { get; private set; }
+
+    public ScalingMode ScalingMode
+    {
+        get => _scalingMode;
+        set
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            if (!Enum.IsDefined(value))
+            {
+                throw new ArgumentOutOfRangeException(nameof(value), "Modo de escala desconhecido.");
+            }
+
+            if (_state != PassState.Idle)
+            {
+                throw new InvalidOperationException("Altere a escala entre frames.");
+            }
+
+            _scalingMode = value;
+        }
+    }
+
+    public SpriteRenderer(GraphicsDevice graphicsDevice, RenderingSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(graphicsDevice);
+        ArgumentNullException.ThrowIfNull(settings);
+        settings.Validate();
+        _graphicsDevice = graphicsDevice;
+        _internalSize = new Point(settings.InternalWidth, settings.InternalHeight);
+        _scalingMode = settings.ScalingMode;
+        RecreateResources();
+        _graphicsDevice.DeviceReset += OnDeviceReset;
+    }
+
+    /// <summary>
+    /// Retorna false se não houver área desenhável. Nesse caso, nenhum passe deve ser iniciado.
+    /// Redimensionar o backbuffer não altera a resolução interna.
+    /// </summary>
+    public bool BeginFrame(DisplayMetrics display, Color clearColor, Color letterboxColor)
+    {
+        RequireState(PassState.Idle);
+        Layout = PresentationLayout.Calculate(_internalSize, display, _scalingMode);
+        if (!Layout.IsDrawable)
+        {
+            return false;
+        }
+
+        if (_resourcesInvalid)
+        {
+            RecreateResources();
+        }
+
+        _letterboxColor = letterboxColor;
+        _lastLayer = -1;
+        _uiStarted = false;
+        _graphicsDevice.SetRenderTarget(_renderTarget);
+        _graphicsDevice.Clear(clearColor);
+        _state = PassState.Frame;
+        return true;
+    }
+
+    public void BeginWorld(Camera2D camera, RenderLayer layer)
+    {
+        RequireState(PassState.Frame);
+        ArgumentNullException.ThrowIfNull(camera);
+        if (!Enum.IsDefined(layer) || (int)layer <= _lastLayer || _uiStarted)
+        {
+            throw new InvalidOperationException("Execute camadas de mundo em ordem crescente, antes da UI.");
+        }
+
+        // Deferred preserva empates dentro da camada sem fila ou ordenação própria.
+        _spriteBatch.Begin(samplerState: SamplerState.PointClamp, transformMatrix: camera.GetViewMatrix());
+        _lastLayer = (int)layer;
+        _state = PassState.World;
+    }
+
+    public void BeginUi()
+    {
+        RequireState(PassState.Frame);
+        if (_uiStarted)
+        {
+            throw new InvalidOperationException("O passe UI já foi executado neste frame.");
+        }
+
+        _spriteBatch.Begin(samplerState: SamplerState.PointClamp);
+        _uiStarted = true;
+        _state = PassState.Ui;
+    }
+
+    /// <summary>
+    /// position usa coordenadas de mundo no passe World e internas no passe UI.
+    /// Textura e fonte permanecem sob propriedade do chamador.
+    /// </summary>
+    public void DrawSprite(Texture2D texture, Vector2 position, Color color, Rectangle? sourceRectangle = null)
+    {
+        RequireDrawing();
+        _spriteBatch.Draw(texture, position, sourceRectangle, color);
+    }
+
+    public void DrawRectangle(Rectangle bounds, Color color)
+    {
+        RequireDrawing();
+        _spriteBatch.Draw(_whitePixel, bounds, color);
+    }
+
+    public void DrawText(SpriteFont font, string text, Vector2 position, Color color)
+    {
+        RequireDrawing();
+        _spriteBatch.DrawString(font, text, position, color);
+    }
+
+    public void DrawText(SpriteFont font, StringBuilder text, Vector2 position, Color color)
+    {
+        RequireDrawing();
+        _spriteBatch.DrawString(font, text, position, color);
+    }
+
+    public void EndPass()
+    {
+        RequireDrawing();
+        _spriteBatch.End();
+        _state = PassState.Frame;
+    }
+
+    public void EndFrame()
+    {
+        RequireState(PassState.Frame);
+        _graphicsDevice.SetRenderTarget(null);
+        _graphicsDevice.Clear(_letterboxColor);
+        _spriteBatch.Begin(blendState: BlendState.Opaque, samplerState: SamplerState.PointClamp);
+        _spriteBatch.Draw(_renderTarget, Layout.Destination, Color.White);
+        _spriteBatch.End();
+        _state = PassState.Idle;
+    }
+
+    private void OnDeviceReset(object? sender, EventArgs e) => _resourcesInvalid = true;
+
+    private void RecreateResources()
+    {
+        RenderTarget2D? target = null;
+        Texture2D? pixel = null;
+        SpriteBatch? batch = null;
+        try
+        {
+            target = new RenderTarget2D(_graphicsDevice, _internalSize.X, _internalSize.Y,
+                false, SurfaceFormat.Color, DepthFormat.None);
+            pixel = new Texture2D(_graphicsDevice, 1, 1);
+            pixel.SetData(new[] { Color.White });
+            batch = new SpriteBatch(_graphicsDevice);
+        }
+        catch
+        {
+            batch?.Dispose();
+            pixel?.Dispose();
+            target?.Dispose();
+            throw;
+        }
+
+        _spriteBatch?.Dispose();
+        _whitePixel?.Dispose();
+        _renderTarget?.Dispose();
+        _spriteBatch = batch;
+        _whitePixel = pixel;
+        _renderTarget = target;
+        _resourcesInvalid = false;
+    }
+
+    private void RequireState(PassState state)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (_state != state)
+        {
+            throw new InvalidOperationException("A sequência de passes de renderização é inválida.");
+        }
+    }
+
+    private void RequireDrawing()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (_state is not (PassState.World or PassState.Ui))
+        {
+            throw new InvalidOperationException("Inicie um passe antes de desenhar.");
+        }
+    }
+
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _graphicsDevice.DeviceReset -= OnDeviceReset;
+        if (_state != PassState.Idle && !_graphicsDevice.IsDisposed)
+        {
+            _graphicsDevice.SetRenderTarget(null);
+        }
+
+        _spriteBatch.Dispose();
+        _whitePixel.Dispose();
+        _renderTarget.Dispose();
+        _disposed = true;
+    }
+
+    private enum PassState
+    {
+        Idle,
+        Frame,
+        World,
+        Ui,
+    }
+}

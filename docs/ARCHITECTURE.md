@@ -2,7 +2,7 @@
 
 ## Estado e máquina de referência
 
-Levantamento de 01/11/2026. Plano aprovado pelo proprietário na mesma data, incluindo dependências, referência de compilação MonoGame na engine e VS Code Microsoft nativo ao lado do Flatpak. Valores observados por comandos locais; o acesso desta sessão a dispositivos e tela é restrito. A aprovação não constitui validação operacional.
+Levantamento de 01/11/2026. Plano aprovado pelo proprietário na mesma data, incluindo dependências, referência de compilação MonoGame na engine e VS Code Microsoft nativo ao lado do Flatpak. Valores observados por comandos locais. As restrições iniciais de acesso foram removidas; o runtime gráfico e o pipeline foram exercitados nas fases seguintes.
 
 | Item | Evidência |
 |---|---|
@@ -20,7 +20,7 @@ Levantamento de 01/11/2026. Plano aprovado pelo proprietário na mesma data, inc
 | Editor | Microsoft VS Code nativo 1.144.0 em `~/.local/opt/ccchaos-vscode`; C# Dev Kit 3.40.215, C# 2.160.4; Flatpak 1.139.1 preservado |
 | Git | 2.55.0; repositório inicializado após liberação de acesso, commit inicial `5665135`; nenhum remote configurado |
 
-Na primeira inspeção, restrições de acesso permitiam apenas llvmpipe; após a liberação, o renderer Intel acelerado foi confirmado. `glxinfo` consulta o caminho GLX/XWayland da sessão Wayland; o transporte selecionado pelo SDL não foi identificado separadamente. O pacote Manjaro SDK 10.0.111/runtime 10.0.11 instalado pelo proprietário falha por exigir GLIBC_2.44 no host com glibc 2.43. A distribuição oficial isolada preserva o sistema e funciona. A meta de desempenho representativa ainda será validada na Fase 9.
+Na primeira inspeção, restrições de acesso permitiam apenas llvmpipe; após a liberação, o renderer Intel acelerado foi confirmado. `glxinfo` consulta o caminho GLX/XWayland da sessão Wayland; na Fase 2, a janela da demo também foi encontrada por `xprop` e capturada por `import`, confirmando acesso X11/XWayland nessa execução. O pacote Manjaro SDK 10.0.111/runtime 10.0.11 instalado pelo proprietário falha por exigir GLIBC_2.44 no host com glibc 2.43. A distribuição oficial isolada preserva o sistema e funciona. A meta de desempenho representativa ainda será validada na Fase 9.
 
 ## Estrutura aprovada
 
@@ -86,12 +86,18 @@ Extensibilidade será demonstrada por uma cena e comportamento definidos no proj
 - Testes xUnit nunca instanciam `Game`, `GraphicsDevice` ou `SpriteBatch`. Integração gráfica roda separadamente; validação visual fica com o proprietário.
 - Host remoto/CI não identificado. Na Fase 1, propor CI Linux/Windows se existir hospedagem adequada; não criar workflow presumindo GitHub. Publicação Windows não prova execução Windows.
 
-## Implementação atual — Fase 1
+## Implementação atual — Fase 2
 
-A engine contém somente `WindowSettings` e os tipos numéricos de diagnósticos em `Diagnostics/`. `FrameDiagnostics` recebe durações, bytes e intervalo real do chamador; não cria relógio, recursos gráficos ou estado global. O jogo aplica as opções, mede os callbacks e desenha os textos. O JSON é carregado e validado antes de criar `Game`, a partir de `AppContext.BaseDirectory`; o startup não depende do diretório de trabalho.
+A engine contém `WindowSettings`, os tipos numéricos de `Diagnostics/` e os tipos de renderização em `Rendering/`. `FrameDiagnostics` recebe durações, bytes e intervalo real do chamador, sem relógio próprio ou gráficos. O jogo aplica opções, mede callbacks e fornece comandos de desenho pela API pública. O startup localiza JSON e assets a partir de `AppContext.BaseDirectory`.
 
-`Game.Content` carrega e descarta a SpriteFont; `DemoGame` cria e descarta somente seu `SpriteBatch`. O `GraphicsDeviceManager` registra-se no `Game`, que o descarta; esse comportamento foi conferido no fonte MonoGame v3.8.6. Nenhuma textura carregada por `Content` é descartada separadamente. O README com os avisos da fonte acompanha a saída do build/publicação.
+`SpriteRenderer` possui um `RenderTarget2D` fixo, um `SpriteBatch` e um pixel branco. O device, fontes e texturas recebidas são emprestados. `BeginFrame` prepara o target; passes de mundo devem seguir `Background → World → Foreground`, podendo omitir camadas, e cada passe usa `Deferred` para preservar a ordem de chamadas. `BeginUi` desenha depois do mundo, sem a câmera. `EndFrame` restaura o backbuffer, limpa as barras e compõe o target com `PointClamp` e blend opaco. O renderer rejeita sequências inválidas e troca de escala dentro de um frame.
 
-Os textos desta fase usam coordenadas da janela; a resolução virtual e o passe UI interno continuam previstos para a Fase 2. F3/Esc usam teclado diretamente no jogo; o input por ações e sua seam entram na Fase 3. Não há câmera, cenas, animação ou service locator.
+A seam de display é o valor `DisplayMetrics`, com dimensões físicas do backbuffer fornecidas pelo host a cada frame. `PresentationLayout` calcula a área centralizada e converte backbuffer↔interno sem gráficos. `Camera2D.Position` é o canto superior esquerdo contínuo da visão; `DrawPosition` arredonda com metades afastadas de zero. Matriz e conversões mundo↔interno usam essa mesma posição. Uma futura fonte de ponteiro deve informar coordenadas físicas compatíveis antes de usar a conversão de apresentação.
 
-Os tempos médios e bytes medem somente o corpo de update/draw até o registro da amostra. Formatação/log, espera do loop, apresentação e outros threads ficam fora desse recorte; o intervalo real entre frames inclui esses custos. Contagens de GC são do processo. A última amostra de `--frames` pode durar menos de um segundo. Verificações finais: Debug/Release sem warnings, 11 testes aprovados, smoke de 120 draws e execução Release fora da pasta do projeto com saída 0. Validação visual/interativa ainda pendente.
+O host desktop lê métricas do `GraphicsDevice`, impõe o mínimo da janela em `ClientSizeChanged` com proteção contra reentrada e não tenta criar targets zero. A mudança do tamanho da janela não muda o tamanho interno. Em `DeviceReset`, o renderer marca recursos para recriação no próximo frame válido; novos recursos são construídos com limpeza em caso de falha antes de substituir os antigos. `Dispose` remove a inscrição do evento e é idempotente. Para uma nova resolução interna, criar um renderer novo entre frames.
+
+`Game.Content` carrega e descarta a SpriteFont. `DemoGame` possui o renderer e a textura procedural de teste; ela é recriada após reset. O `GraphicsDeviceManager` é descartado pelo `Game`, conforme fonte MonoGame v3.8.6. Nenhum asset de `Content` é descartado separadamente, e o README com os avisos da fonte acompanha a saída. A fonte usa tamanho 8 para a UI interna; o arquivo TTF e sua cobertura permanecem iguais.
+
+O padrão procedural e seus controles diretos pertencem ao jogo. A grade usa somente a faixa visível e bordas parciais; não é um sistema de tile maps. Nenhuma câmera, cena, input ou asset tem serviço global. Input por ações e cenas continuam para a Fase 3, animação para a Fase 4 e mapas para a Fase 5.
+
+Os limites das medições da Fase 1 permanecem: bytes/CPU dos trechos de update/draw não incluem formatação, log, espera, apresentação ou outros threads; o intervalo real inclui esses custos. GC é do processo. Resultados da Fase 2: 34 testes determinísticos, builds Debug/Release sem warnings, smoke de 180 draws e preview Release de 360 draws com saída 0. A prova gráfica separada completou 90 draws, dois resets e seis leituras de pixels, incluindo UI independente, camadas, câmera e letterboxing, além de descarte/recriação do renderer e display sem área. Avaliação de nitidez e movimento pelo proprietário ainda pendente.

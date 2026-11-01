@@ -1,40 +1,44 @@
 # Progresso
 
-## Fase 1 concluída — bootstrap e loop
+## Fase ativa: 2 — renderização e câmera
 
-Sessão de 01/11/2026, modo de edição do repositório e execução real de comandos. O proprietário aprovou a stack, a referência MonoGame na engine e o VS Code nativo ao lado do Flatpak; autorizou explicitamente iniciar a Fase 1. Implementação e verificações automáticas prontas. O proprietário informou execução com sucesso e autorizou continuar para a Fase 2 em 01/11/2026. Aceite manual recebido; este checkpoint conclui a Fase 1.
+Sessão de 01/11/2026. Modo: edição do repositório e execução real de comandos. O proprietário confirmou a execução da Fase 1 com sucesso e autorizou continuar; encerramento registrado no commit `9fa0db9`, tag `phase-1`. Fase 2 implementada, aguardando confirmação visual antes da conclusão/tag. Não iniciar a Fase 3 sem nova autorização.
 
-## Fase 0 concluída
+## Histórico e ambiente
 
-Plano aprovado no commit `5665135`; validação registrada em `ec69179`, tag `phase-0`. As restrições iniciais de rede, escrita e GPU foram removidas. Git e NuGet estão acessíveis. Experimento `/tmp/ccchaos-probe-20261101`: template `mgdesktopgl` retargetado para `net10.0`, PNG original e SpriteFont DejaVu Sans processados e carregados, caractere `ã` confirmado, saída 0 após três draws; build sem warnings/erros.
+- Fase 0: plano aprovado em `5665135`, validação em `ec69179`, tag `phase-0`. Fase 1: implementação em `16400a1`, 11 testes, Debug/Release limpos e smoke de 120 draws, posteriormente aceitos pelo proprietário.
+- SDK oficial 10.0.403/runtime 10.0.14 em `~/.local/share/ccchaos/dotnet`, fixado em `global.json`. Usar exports do README; o SDK Manjaro 10.0.111 original foi preservado, mas exige GLIBC_2.44 no host com glibc 2.43.
+- Manjaro, i5-3330, aproximadamente 3,71 GiB utilizáveis, Intel HD Graphics 2500/i915, OpenGL 4.2 acelerado e Mesa 26.1.1. Sessão Wayland; a demo foi encontrada por `xprop` e capturada por `import`, confirmando janela X11/XWayland nesta execução.
+- VS Code Microsoft nativo 1.144.0 com extensões C# instalado ao lado do Flatpak. O agente não executou debug interativo no editor. Windows e Android ainda não executados. Nenhum remote ou provedor de CI configurado.
 
-## Implementado na Fase 1
+## Implementado na Fase 2
 
-- Solução `CCChaos.sln` com engine, jogo DesktopGL e testes; sem referência da engine ao jogo.
-- SDK oficial 10.0.403 fixado em `global.json`; configurações compartilhadas, nullable, formatação, gitignore e `TreatWarningsAsErrors` após o primeiro build limpo.
-- `WindowSettings` pública com validação; configuração JSON UTF-8 da janela e textos no jogo.
-- Loop fixo de 60 UPS, VSync configurável, resize/fullscreen iniciais, encerramento normal e `--frames N` contando draws.
-- Engine acumula diagnósticos determinísticos, sem gráficos ou relógio interno; jogo mede tempo monotônico, bytes do thread e GC, e mostra overlay alternável por F3 e log opcional.
-- Fonte DejaVu Sans versionada com avisos no README, compilada via MGCB e carregada por `Game.Content`; propriedade e descarte de recursos explícitos.
-- Tarefas e configurações VS Code para build, execução, testes e debug; nenhuma implementação de Fase 2 antecipada.
+- `RenderingSettings`, `DisplayMetrics`, `PresentationLayout` e `Camera2D`, separando configuração, display físico, layout e mundo. A seam de display é um valor fornecido pelo host a cada frame.
+- `SpriteRenderer` com target fixo 480×270 por padrão, `PointClamp`, escala inteira e letterboxing, `fit` opcional e conversões que excluem barras. Dimensões ímpares e limites da área visível tratados explicitamente.
+- Camadas `Background`, `World`, `Foreground` com ordem previsível, passe UI interno sem câmera e composição final no backbuffer. Recursos próprios têm limpeza em falha parcial, tratamento de reset, evento removido no descarte e `Dispose` idempotente.
+- Host desktop corrige janela abaixo da resolução interna com proteção contra reentrada; display sem área não cria target zero. Alteração de tamanho não altera resolução interna.
+- Câmera contínua com arredondamento somente no desenho e nas conversões correspondentes. Testes verificam posição negativa/fracionária e identidade com a matriz.
+- Demo com grade de um pixel, checkerboard, sprites procedurais e marcador frontal. Setas/WASD movem a câmera, F2 alterna escala, F3 alterna diagnósticos. UI e fonte ajustadas à resolução interna; dados e textos permanecem em JSON UTF-8.
+- Nenhum sistema de input por ações, cena, entidade, mapa ou animação foi antecipado. Nenhuma nova biblioteca: MonoGame 3.8.6 aprovado foi explicitado nos testes para seus tipos matemáticos.
 
-## Ambiente e verificações reais
+## Verificações observadas
 
-- SDK Manjaro 10.0.111/runtime 10.0.11 falhou por exigir GLIBC_2.44 no host com glibc 2.43. SDK oficial 10.0.403/runtime 10.0.14 instalado em `~/.local/share/ccchaos/dotnet`, preservando os pacotes do sistema. Usar `DOTNET_ROOT` e `PATH` conforme README; o `/usr/bin/dotnet` original continua incompatível.
-- GPU Intel HD Graphics 2500/i915, OpenGL 4.2 acelerado, Mesa 26.1.1; sessão Wayland, GLX/XWayland disponível.
-- VS Code nativo 1.144.0 em `~/.local/opt/ccchaos-vscode`; C# Dev Kit 3.40.215, C# 2.160.4 e .NET Install Tool 3.2.0 instalados e confirmados pela CLI. Flatpak preservado.
-- `dotnet tool restore` e restore dos três projetos concluídos. MGCB 3.8.6 executa no runtime 10 com roll-forward; runtime 8 não instalado.
-- Builds finais Debug e Release: zero warnings, zero erros. Primeira tentativa de build encontrou conflito com restore de ferramentas ainda em andamento; após concluí-lo, os builds passaram.
-- `dotnet test --solution CCChaos.sln -c Debug --no-build`: 11 testes passaram, sem falhas ou skips. Testes cobrem configuração inválida, taxas distintas de update/draw, custos, reset de amostras e argumentos inválidos do acumulador, sem objetos gráficos.
-- Smoke Debug `--frames 120`: saída 0, exatamente 120 draws e 206 updates, encerramento e descarte normais. Após aquecimento, últimas amostras: 60,3 e 59,8 FPS/UPS, zero bytes nos trechos medidos e zero coletas no intervalo. Não extrapolar esse smoke para a meta representativa da Fase 9.
-- Smoke Release a partir de `/tmp`, `--frames 1`: saída 0, um draw, dois updates, dados e assets encontrados independentemente do diretório de trabalho.
-- `--frames 0`: rejeitado com código 2 antes da inicialização gráfica.
-- `dotnet format whitespace` aplicado e `--verify-no-changes` aprovado. UTF-8, JSON, links locais, direção das referências e diff conferidos; somente os quatro Markdown autorizados estão no repositório. O README copiado para a saída Release é idêntico ao original e inclui os avisos da fonte.
+- Restore concluído. Builds Debug e Release: zero warnings, zero erros, com `TreatWarningsAsErrors` habilitado.
+- xUnit: 34 testes passaram, sem falhas/skips, incluindo execução final em Release. Incluem escala inteira/fit, dimensões ímpares/zero/insuficientes, barras/bordas, round-trip mundo↔interno↔backbuffer, câmera fracionária/negativa e rejeição de valores inválidos. Nenhum teste xUnit cria objetos gráficos.
+- Smoke Debug: saída 0 após 180 draws e 184 updates. Amostras após aquecimento próximas de 60 FPS/UPS e zero bytes nos trechos medidos. Criação inicial de batches/recursos alocou; não interpretar o smoke como validação representativa da Fase 9.
+- Prova gráfica separada em `/tmp/ccchaos-rendering-probe-20261101`: 90 draws, dois resets e seis leituras de pixels aprovadas. Exercitou resize para 803×487 e 1280×720, alternância inteira/fit, descarte duplo seguro e criação de novo renderer 320×180, display sem área, cor da UI independente, câmera arredondada, camada frontal e barras pretas. Código experimental ficou fora da produção e dos testes determinísticos.
+- Preview Release: saída 0 após 360 draws e 363 updates. Captura `/tmp/ccchaos-phase2-preview.png` inspecionada: grade, sprites, acentos e UI visíveis no tamanho padrão; não substitui avaliação do movimento pelo proprietário.
+- Fonte e APIs verificadas nos XML docs/pacotes MonoGame instalados e pelo compilador. Formatação aplicada; UTF-8, JSON, links locais, direção das referências e diff conferidos. Somente os quatro Markdown autorizados são versionados; artefatos de build permanecem ignorados.
 
-## Aceite e limites
+## Conferência pendente do proprietário
 
-O proprietário confirmou execução com sucesso após a entrega e autorizou continuar. A conferência visual da Fase 1 foi aceita; o agente não executou debug interativo no editor. Windows e Android ainda não foram executados. Nenhum remote configurado: propor CI Linux/Windows com restore, build Release e testes quando a hospedagem for definida.
+Com o SDK configurado conforme README, executar `dotnet run --project src/CCChaos.Game` e confirmar:
 
-## Próximo passo autorizado
+1. Modo inteiro em 480×270, 960×540, 1280×720 e 803×487: grade/sprites nítidos, barras centralizadas até um pixel, sem borrão ou frestas inesperadas. Para tamanho exato, alterar `window.width`/`window.height` no JSON e executar com build.
+2. Câmera movida por setas/WASD: movimento adequado e UI fixa. F3 permite observar toda a grade.
+3. F2 em janela não múltipla: `fit` ocupa mais espaço e pode ter pixels de espessuras desiguais; retornar a `integer` para uniformidade estrita. A dimensão dependente em `fit` é quantizada ao pixel físico, conforme D010.
+4. Resize repetido, minimizar/restaurar e tentativa de reduzir abaixo do mínimo não causam erro; acentos, diagnósticos, marcador amarelo frontal, F3 e encerramento continuam funcionando.
 
-Fase 2: resolução virtual, apresentação com escala inteira/fit e letterboxing, resize, sprites, camadas, câmera, passe UI interno e padrão de teste. Não iniciar a Fase 3 sem nova autorização.
+## Próximo passo
+
+Este checkpoint reúne a implementação e as verificações automáticas da Fase 2. Receber a conferência visual, corrigir problemas se houver e então concluir com tag `phase-2`. Fase 3 somente após nova autorização.

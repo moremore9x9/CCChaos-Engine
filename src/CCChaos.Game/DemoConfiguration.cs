@@ -2,12 +2,16 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using CCChaos.Engine;
+using CCChaos.Engine.Rendering;
 
 namespace CCChaos.Game;
 
 internal sealed class DemoConfiguration
 {
     public required WindowSettings Window { get; init; }
+    public required RenderingSettings Rendering { get; init; }
+    public required int TileSize { get; init; }
+    public required float CameraSpeed { get; init; }
     public required DemoText Text { get; init; }
     public bool DiagnosticsVisible { get; init; } = true;
     public bool LogDiagnostics { get; init; } = true;
@@ -21,11 +25,30 @@ internal sealed class DemoConfiguration
             PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
             UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
         };
+        options.Converters.Add(new JsonStringEnumConverter<ScalingMode>(JsonNamingPolicy.CamelCase, allowIntegerValues: false));
         DemoConfiguration configuration = JsonSerializer.Deserialize<DemoConfiguration>(stream, options)
             ?? throw new JsonException("O arquivo de configuração está vazio.");
         ArgumentNullException.ThrowIfNull(configuration.Window);
+        ArgumentNullException.ThrowIfNull(configuration.Rendering);
         ArgumentNullException.ThrowIfNull(configuration.Text);
         configuration.Window.Validate();
+        configuration.Rendering.Validate();
+        if (configuration.Window.Width < configuration.Rendering.InternalWidth
+            || configuration.Window.Height < configuration.Rendering.InternalHeight)
+        {
+            throw new JsonException("A janela inicial deve comportar a resolução interna.");
+        }
+
+        if (configuration.TileSize <= 0
+            || configuration.TileSize > Math.Min(configuration.Rendering.InternalWidth, configuration.Rendering.InternalHeight))
+        {
+            throw new JsonException("O tile do padrão de teste deve ser positivo e caber na resolução interna.");
+        }
+
+        if (!float.IsFinite(configuration.CameraSpeed) || configuration.CameraSpeed <= 0)
+        {
+            throw new JsonException("A velocidade da câmera deve ser finita e positiva.");
+        }
         configuration.Text.Validate();
         return configuration;
     }
@@ -37,10 +60,12 @@ internal sealed class DemoText
     public required string Instructions { get; init; }
     public required string WarmingUp { get; init; }
     public required string DiagnosticsFormat { get; init; }
+    public required string IntegerScaleLabel { get; init; }
+    public required string FitScaleLabel { get; init; }
 
     public void Validate()
     {
-        foreach (string value in new[] { Heading, Instructions, WarmingUp, DiagnosticsFormat })
+        foreach (string value in new[] { Heading, Instructions, WarmingUp, DiagnosticsFormat, IntegerScaleLabel, FitScaleLabel })
         {
             if (string.IsNullOrWhiteSpace(value))
             {
@@ -49,6 +74,6 @@ internal sealed class DemoText
         }
 
         // Rejeita placeholders inválidos antes de abrir uma janela.
-        _ = string.Format(CultureInfo.InvariantCulture, DiagnosticsFormat, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+        _ = string.Format(CultureInfo.InvariantCulture, DiagnosticsFormat, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "");
     }
 }

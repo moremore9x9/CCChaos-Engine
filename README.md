@@ -2,7 +2,7 @@
 
 Toolkit 2D pequeno sobre MonoGame, acompanhado de uma demonstração separada. Mecânicas de gênero e conteúdo pertencem ao jogo; a engine oferece infraestrutura reutilizável.
 
-**Estado:** Fases 0 e 1 concluídas (`phase-0`, `phase-1`); execução confirmada pelo proprietário e Fase 2 autorizada. Consulte [o progresso](docs/PROGRESS.md), [a arquitetura](docs/ARCHITECTURE.md) e [as decisões](docs/DECISIONS.md).
+**Estado:** Fases 0 e 1 concluídas (`phase-0`, `phase-1`); Fase 2 implementada e verificada automaticamente, aguardando confirmação visual. Consulte [o progresso](docs/PROGRESS.md), [a arquitetura](docs/ARCHITECTURE.md) e [as decisões](docs/DECISIONS.md).
 
 ## SDK e editor nesta máquina
 
@@ -45,7 +45,7 @@ dotnet run --project src/CCChaos.Game --no-build
 dotnet run --project src/CCChaos.Game --no-build -- --frames 120
 ```
 
-Builds Debug e Release verificados com zero warnings e erros; 11 testes xUnit passaram. `TreatWarningsAsErrors` está habilitado. A execução de 120 draws encerrou com código 0; outra execução Release, a partir de `/tmp`, confirmou carregamento de dados/assets e saída após um draw. `--frames 0` foi rejeitado com código 2.
+Builds Debug e Release verificados com zero warnings e erros; 34 testes xUnit passaram. `TreatWarningsAsErrors` está habilitado. Na Fase 2, smoke Debug de 180 draws e execução Release de 360 draws encerraram com código 0. Uma prova gráfica separada verificou resize/reset, recriação do renderer, camadas, UI e pixels do backbuffer. Os testes xUnit continuam sem criar objetos gráficos.
 
 O manifesto local fixa ferramentas MGCB em 3.8.6 e permite roll-forward delas para o runtime 10. Nenhum runtime 8 ou Wine foi necessário. O SDK e as referências dos projetos não usam versões flutuantes. Os templates foram instalados com `dotnet new install MonoGame.Templates.CSharp@3.8.6`; não são necessários para compilar um checkout existente.
 
@@ -53,11 +53,27 @@ O manifesto local fixa ferramentas MGCB em 3.8.6 e permite roll-forward delas pa
 
 Edite [settings.json](src/CCChaos.Game/Data/settings.json) e execute novamente com build para copiar a alteração à saída. Largura, altura, título, fullscreen, VSync e resize ficam em `window`. Campos desconhecidos, dimensões não positivas e textos vazios são rejeitados antes de abrir a janela. Textos visíveis também ficam nesse JSON UTF-8.
 
+- Setas ou `WASD`: mover a câmera de teste, em pixels do mundo.
+- `F2`: alternar entre escala inteira e `fit`.
 - `F3`: mostrar/ocultar o overlay.
 - `Esc` ou fechar a janela: encerrar.
 - `diagnosticsVisible`: estado inicial do overlay.
 - `logDiagnostics`: emitir amostras no terminal, independentemente do overlay.
 - `--frames N`: encerrar depois de N chamadas de `Draw`, com N inteiro positivo.
+
+## Resolução virtual, câmera e escala
+
+`rendering.internalWidth` e `rendering.internalHeight` definem a resolução interna (480×270 por padrão); `tileSize` define a grade (16), e `cameraSpeed` a velocidade de teste (60 pixels/s). Esses valores estão somente no JSON. `rendering.scalingMode` aceita `integer` ou `fit`; F2 altera o modo durante a execução. As opções são validadas antes de inicializar gráficos. Na demo, o tile deve caber na área interna e a janela inicial deve comportá-la.
+
+A escala inteira usa o maior múltiplo que cabe no backbuffer, com `PointClamp` e barras pretas centralizadas. Em 960×540, a área interna ocupa toda a janela em escala 2; em 803×487, ocupa 480×270, com barras de 161/162 pixels nas laterais e 108/109 em cima/baixo. Bordas opostas podem diferir em um pixel quando sobra dimensão ímpar.
+
+`fit` usa a maior área compatível com o aspecto, arredondando a dimensão dependente para baixo até o pixel físico. Em 803×487, resulta em 803×451, com 18 pixels acima/abaixo; a quantização pode alterar a razão por menos de um pixel nessa dimensão. A amostragem continua nearest-neighbor: não há filtro bilinear, mas os pixels podem ter larguras/alturas desiguais. Use `integer` para uniformidade estrita.
+
+A janela desktop é limitada à resolução interna mínima; uma tentativa de resize menor é corrigida pelo host. Durante um display sem área, o renderer suspende a apresentação sem criar target zero. A resolução do target permanece fixa; um reset do device recria seus recursos antes do próximo frame. Alterar a resolução interna exige reiniciar a demo; não há API especulativa de configuração dinâmica.
+
+A câmera mantém posição contínua e arredonda para pixels inteiros somente no draw. A mesma posição arredondada é usada pelas conversões. Mundo, área interna e backbuffer têm conversões distintas; as barras são excluídas de `TryScreenToInternal`. A UI usa coordenadas internas e permanece fixa enquanto o mundo se move. As camadas `Background`, `World` e `Foreground` têm passes explícitos, com ordem de chamadas preservada dentro de cada passe.
+
+A grade possui linhas de um pixel e três sprites quadriculados de um pixel; a linha amarela sobre o primeiro sprite demonstra a camada frontal. O mundo de teste é procedural, sem parser de mapa ou entidades. F3 libera espaço para avaliar o padrão. Setas/WASD são controles de diagnóstico; o input por ações continua previsto para a Fase 3.
 
 ## Diagnósticos e limites
 
@@ -65,22 +81,23 @@ O overlay informa FPS, UPS, intervalo médio entre frames, médias de CPU em upd
 
 Formatação e log ocorrem fora dos trechos medidos e podem alocar; o intervalo real entre frames inclui esse custo. A apresentação do backbuffer e outros threads ficam fora da medição de CPU/alocação dos callbacks. GC é contado para todo o processo. Tempos de CPU não medem GPU. Amostras iniciais incluem aquecimento; não representam desempenho estável.
 
-Neste smoke curto, as últimas amostras registraram cerca de 60 FPS/UPS e zero bytes em update/draw; isso não garante o comportamento de cenas futuras. A Fase 9 fará a validação representativa. Ainda não há resolução virtual, câmera, input por ações, cenas ou animação. O texto desta fase usa coordenadas da janela; a UI interna será introduzida na Fase 2.
+No smoke da Fase 2, amostras após aquecimento registraram aproximadamente 60 FPS/UPS e zero bytes em update/draw. Criação de batches e mudanças de recursos durante resize/reset podem alocar. Esses resultados curtos não garantem o comportamento de cenas futuras; a Fase 9 fará a validação representativa. Input por ações, cenas e animação ainda não foram implementados.
 
-## Conferência visual da Fase 1
+## Conferência visual para encerrar a Fase 2
 
-O proprietário informou execução com sucesso e autorizou continuar. O checklist entregue foi:
+A execução da Fase 1 foi confirmada pelo proprietário. Para esta fase:
 
-- A janela abre com título `CCChaos Demo`, heading e texto pt-BR legíveis, incluindo `ação, café, avô, maçã`.
-- Os números dos diagnósticos aparecem e mudam; F3 alterna o overlay uma vez por pressionamento.
-- Redimensionar, minimizar e restaurar a janela não causa exceção; Esc e fechar pelo sistema encerram normalmente.
-- F5 no VS Code nativo inicia o jogo e um breakpoint em `DemoGame.Update` pode ser atingido.
+- Teste 480×270, 960×540, 1280×720 e 803×487 no modo inteiro. Para tamanhos exatos, altere `window.width`/`window.height` no JSON e execute novamente **com build**. As barras devem ser simétricas até um pixel; a grade e os sprites devem ficar nítidos.
+- Mantenha uma seta/WASD pressionada: a câmera deve percorrer o mundo sem borrão ou frestas inesperadas; a UI deve permanecer fixa. Use F3 para esconder os diagnósticos e avaliar toda a grade.
+- Em 803×487, use F2: `fit` amplia a área útil e pode deixar pixels de espessuras desiguais. Volte ao modo inteiro para comparar uniformidade.
+- Redimensione repetidamente, minimize/restaure e tente reduzir abaixo da área interna. O jogo deve continuar desenhando e respeitar o mínimo, sem exceções.
+- Confira acentos, atualização dos diagnósticos, linha amarela sobre o sprite, F3 e encerramento por Esc/fechar a janela.
 
 Sem remote configurado, nenhum provedor de CI foi assumido. A proposta é um workflow Linux/Windows com restore, build Release e testes, quando a hospedagem for definida; não foi criado nem ativado.
 
 ## Assets e licenças
 
-A única arte incorporada é a fonte **DejaVu Sans**, do [projeto DejaVu Fonts](https://dejavu-fonts.github.io/), com [licenças e avisos originais](https://dejavu-fonts.github.io/License.html) preservados abaixo. O PNG original usado na prova do pipeline ficou apenas no experimento descartável em `/tmp`; não faz parte da demonstração.
+A grade, os sprites e o pixel branco são gerados pelo código e originais do projeto. A única arte externa incorporada é a fonte **DejaVu Sans**, do [projeto DejaVu Fonts](https://dejavu-fonts.github.io/), com [licenças e avisos originais](https://dejavu-fonts.github.io/License.html) preservados abaixo. O PNG original usado na prova do pipeline ficou apenas no experimento descartável em `/tmp`; não faz parte da demonstração.
 
 ### Avisos da fonte incorporada
 

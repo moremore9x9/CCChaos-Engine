@@ -95,3 +95,29 @@ O [pacote DesktopGL](https://packages.nuget.org/packages/MonoGame.Framework.Desk
 | `Microsoft.Bcl.AsyncInterfaces`, `Microsoft.Win32.Registry`, `System.Security.AccessControl` | 6.0.0; 5.0.0; 6.0.1 | suporte transitivo da infraestrutura de testes |
 
 **Consequências:** o runtime do jogo continua dependendo diretamente apenas do MonoGame e BCL. xUnit/MTP não entram no jogo. As ferramentas MGCB/editor são locais ao repositório, com versões explícitas no manifesto; o SDK oficial inclui seu runtime. Fontes e licenças de assets ficam no README. Inventariar novamente se o restore ou referências mudarem; a compatibilidade Android e a execução Windows permanecem sem validação nesta fase.
+
+Na Fase 2, o projeto de testes passou a referenciar diretamente o pacote MonoGame DesktopGL 3.8.6 já aprovado, para usar `Point`, `Rectangle`, `Vector2` e `Matrix`. A referência privada da engine não fornece esses tipos transitivamente. Os testes continuam sem instanciar `Game`, device ou batch; as versões transitivas do MonoGame permanecem as de D009.
+
+## D010 — Resolução virtual, display e coordenadas
+
+**Contexto:** a Fase 1 foi aceita pelo proprietário, que autorizou continuar. A Fase 2 precisa de uma área interna fixa, pixels uniformes no modo padrão, câmera e conversões verificáveis, sem introduzir uma API gráfica própria.
+
+**Decisão:** um `RenderTarget2D` interno, composto por `SpriteBatch` com `PointClamp`. `DisplayMetrics` é um valor fornecido pelo host com dimensões físicas, constituindo a seam de display sem provider genérico. `PresentationLayout` calcula o retângulo destino com aritmética inteira e produtos em `long`, preserva escala inteira por padrão e exclui barras nas conversões. No modo `fit`, a dimensão dependente é truncada ao pixel físico: a razão pode diferir por menos de um pixel nessa dimensão e os pixels podem ter espessuras desiguais. Dimensão zero suspende apresentação; a janela desktop corrige resize abaixo da área interna. Uma resolução interna nova exige reinício da demo ou nova instância de renderer, sem API dinâmica antecipada.
+
+**Consequências:** barras opostas podem diferir em um pixel. Integer abaixo de escala 1 não recorta o mundo nem faz downscale implícito. O cálculo genérico de `fit` também funciona abaixo de escala 1, mas o host desktop continua impondo o mínimo aprovado. `Camera2D.Position` representa o canto superior esquerdo, em pixels; não adicionar zoom/rotação sem necessidade. Posição contínua é preservada, com arredondamento para o draw usando metades afastadas de zero; matriz e conversões usam a mesma posição. Testes de round-trip incluem câmera e barras, e não criam gráficos. Não foi introduzida interpolação ou alteração do timestep.
+
+## D011 — Passes e propriedade dos recursos
+
+**Contexto:** ordenar sprites de mesma profundidade pode mudar empates; uma fila própria ou render graph acrescentaria complexidade sem necessidade no protótipo.
+
+**Decisão:** passes explícitos `Background`, `World`, `Foreground` e UI final. Usar `Deferred`, preservando ordem das chamadas dentro de cada passe e rejeitando camadas fora de ordem. O renderer possui target, batch e pixel branco; empresta device e assets. Reset marca recursos para recriação antes do próximo frame válido, sem descartá-los durante um passe. Novos recursos são preparados antes de substituir os anteriores; falhas parciais descartam o que já foi criado. `Dispose` remove o evento e pode ser chamado mais de uma vez.
+
+**Consequências:** não há sorting, fila de comandos, pooling ou shader próprio. O jogo continua responsável por organização e conteúdo do mundo. A UI usa a resolução interna aprovada; fonte tamanho 8 cabe no padrão 480×270 sem trocar TTF/cobertura. A prova gráfica externa exercitou resize/reset, descarte e criação de um renderer com outra resolução, e validou pixels de camadas, câmera, UI e barras. Inspeção visual de vários tamanhos continua necessária.
+
+## D012 — Demonstração de renderização
+
+**Contexto:** a aceitação exige um mundo de teste e movimento da câmera, antes de input por ações, mapas e entidades.
+
+**Decisão:** grade procedural de 96×64 tiles com linhas de um pixel, sprites quadriculados originais de 8×8 e um marcador de camada frontal. Tiles e resolução são configurados em um único JSON; para este padrão, o tile deve ser positivo e caber na área interna. Setas/WASD movem somente a câmera de teste; F2 alterna escala e F3 controla o overlay. Velocidade inicial de 60 pixels/s também vem do JSON. A câmera é limitada às dimensões desse mundo de demonstração.
+
+**Consequências:** esses controles e limites pertencem ao jogo, sem antecipar os sistemas das fases 3–5. A textura procedural do jogo tem dono e tratamento de reset próprios; `ContentManager` permanece único para os assets compilados. Nenhuma nova biblioteca foi adicionada; o pacote MonoGame aprovado foi explicitado nos testes para os tipos matemáticos. O código original dos padrões não exige licença externa adicional.
