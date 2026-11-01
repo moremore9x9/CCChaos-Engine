@@ -1,8 +1,8 @@
 # Progresso
 
-## Fase ativa: 1 — bootstrap e loop
+## Fase 1 concluída — bootstrap e loop
 
-Sessão de 01/11/2026, modo de edição do repositório e execução real de comandos. O proprietário aprovou a stack, a referência MonoGame na engine e o VS Code nativo ao lado do Flatpak; autorizou explicitamente iniciar a Fase 1. Implementação e verificações automáticas prontas; falta confirmação visual/interativa para concluir e criar `phase-1`. Não iniciar a Fase 2 sem nova autorização.
+Sessão de 01/11/2026, modo de edição do repositório e execução real de comandos. O proprietário aprovou a stack, a referência MonoGame na engine e o VS Code nativo ao lado do Flatpak; autorizou explicitamente iniciar a Fase 1. Implementação e verificações automáticas prontas. O proprietário informou execução com sucesso e autorizou continuar para a Fase 2 em 01/11/2026. Aceite manual recebido; este checkpoint conclui a Fase 1.
 
 ## Fase 0 concluída
 
@@ -31,17 +31,10 @@ Plano aprovado no commit `5665135`; validação registrada em `ec69179`, tag `ph
 - `--frames 0`: rejeitado com código 2 antes da inicialização gráfica.
 - `dotnet format whitespace` aplicado e `--verify-no-changes` aprovado. UTF-8, JSON, links locais, direção das referências e diff conferidos; somente os quatro Markdown autorizados estão no repositório. O README copiado para a saída Release é idêntico ao original e inclui os avisos da fonte.
 
-## Conferência pendente do proprietário
+## Aceite e limites
 
-Executar `dotnet run --project src/CCChaos.Game --no-build` usando o SDK oficial, conforme os exports do README, e confirmar:
+O proprietário confirmou execução com sucesso após a entrega e autorizou continuar. A conferência visual da Fase 1 foi aceita; o agente não executou debug interativo no editor. Windows e Android ainda não foram executados. Nenhum remote configurado: propor CI Linux/Windows com restore, build Release e testes quando a hospedagem for definida.
 
-1. Janela com título correto, heading, acentos pt-BR e diagnósticos legíveis e atualizados.
-2. F3 alterna o overlay uma vez por pressionamento; Esc e fechamento pelo sistema encerram normalmente.
-3. Resize, minimizar e restaurar funcionam sem erro.
-4. F5 e breakpoint em `DemoGame.Update` funcionam no VS Code nativo iniciado com o mesmo ambiente.
+## Próximo passo autorizado
 
-As verificações gráficas automáticas exercitaram a inicialização e os callbacks reais, mas não substituem essa confirmação visual/interativa. Windows e Android ainda não foram executados. Nenhum remote configurado: propor CI Linux/Windows com restore, build Release e testes quando a hospedagem for definida, sem criar workflow presumindo provedor.
-
-## Próximo passo
-
-Este checkpoint reúne a implementação e as verificações automáticas da Fase 1. Receber a conferência acima, corrigir problemas se houver e então concluir a fase com tag `phase-1`. A Fase 2 permanece fora do escopo autorizado.
+Fase 2: resolução virtual, apresentação com escala inteira/fit e letterboxing, resize, sprites, camadas, câmera, passe UI interno e padrão de teste. Não iniciar a Fase 3 sem nova autorização.

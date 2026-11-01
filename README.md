@@ -2,7 +2,7 @@
 
 Toolkit 2D pequeno sobre MonoGame, acompanhado de uma demonstração separada. Mecânicas de gênero e conteúdo pertencem ao jogo; a engine oferece infraestrutura reutilizável.
 
-**Estado:** Fase 0 concluída (`phase-0`); Fase 1 implementada e verificada automaticamente, aguardando confirmação visual. Consulte [o progresso](docs/PROGRESS.md), [a arquitetura](docs/ARCHITECTURE.md) e [as decisões](docs/DECISIONS.md).
+**Estado:** Fases 0 e 1 concluídas (`phase-0`, `phase-1`); execução confirmada pelo proprietário e Fase 2 autorizada. Consulte [o progresso](docs/PROGRESS.md), [a arquitetura](docs/ARCHITECTURE.md) e [as decisões](docs/DECISIONS.md).
 
 ## SDK e editor nesta máquina
 
@@ -67,7 +67,9 @@ Formatação e log ocorrem fora dos trechos medidos e podem alocar; o intervalo 
 
 Neste smoke curto, as últimas amostras registraram cerca de 60 FPS/UPS e zero bytes em update/draw; isso não garante o comportamento de cenas futuras. A Fase 9 fará a validação representativa. Ainda não há resolução virtual, câmera, input por ações, cenas ou animação. O texto desta fase usa coordenadas da janela; a UI interna será introduzida na Fase 2.
 
-## Conferência visual para encerrar a Fase 1
+## Conferência visual da Fase 1
+
+O proprietário informou execução com sucesso e autorizou continuar. O checklist entregue foi:
 
 - A janela abre com título `CCChaos Demo`, heading e texto pt-BR legíveis, incluindo `ação, café, avô, maçã`.
 - Os números dos diagnósticos aparecem e mudam; F3 alterna o overlay uma vez por pressionamento.
