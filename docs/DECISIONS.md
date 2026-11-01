@@ -14,6 +14,7 @@ O plano e as dependências abaixo foram **aprovados pelo proprietário em 01/11/
 | `MonoGame.Content.Builder.Task` | 3.8.6 | integração do MGCB clássico no build do jogo |
 | `MonoGame.Templates.CSharp` | 3.8.6 | ferramenta de bootstrap, fora do runtime |
 | `dotnet-mgcb`, `dotnet-mgcb-editor` | 3.8.6 | ferramentas locais; editor não faz parte do runtime |
+| `dotnet-mgcb-editor-linux`, `dotnet-mgcb-editor-windows` | 3.8.6 | executáveis específicos do editor oficial para os dois hosts previstos |
 | `xunit.v3` | 4.0.2 | somente testes; descoberta/asserts sem criar infraestrutura própria |
 | Microsoft Testing Platform | transitiva pelo xUnit | runner selecionado explicitamente; conferir versão resolvida no restore |
 | `System.Text.Json` | fornecida pelo .NET 10 | JSON sem biblioteca externa |
@@ -69,3 +70,28 @@ O [pacote DesktopGL](https://packages.nuget.org/packages/MonoGame.Framework.Desk
 **Decisão:** usar a distribuição oficial em `~/.local/share/ccchaos/dotnet`, com `DOTNET_ROOT` e `PATH` explícitos no terminal/editor. Fixar SDK 10.0.403 em `global.json` no bootstrap. Preservar os pacotes do sistema e não atualizar glibc para resolver o problema do projeto.
 
 **Consequências:** os comandos precisam encontrar esse SDK antes de `/usr/bin/dotnet`. Não alterar o ambiente global do usuário silenciosamente. As ferramentas MGCB 3.8.6 executaram no runtime 10 com roll-forward habilitado no manifesto; runtime 8 não foi instalado.
+
+## D008 — Bootstrap e limites dos diagnósticos
+
+**Contexto:** o proprietário autorizou iniciar a Fase 1. Não há funcionalidade que exija base class própria de `Game`, container de serviços, input por ações ou renderizador genérico nesta etapa.
+
+**Decisão:** o executável integra diretamente o loop MonoGame e os tipos públicos de configuração/diagnósticos da engine. JSON define opções da janela e textos; `AppContext.BaseDirectory` localiza dados e conteúdo. `--frames` aceita somente inteiro positivo e conta draws, preservando a contagem separada de updates. JSON inválido ou argumento inválido encerra com código 2; falha de runtime é registrada com stack e código 1. Encerramento normal e descarte retornam 0.
+
+**Consequências:** os diagnósticos numéricos são determinísticos e testáveis sem gráficos. `Stopwatch` mede tempo real no host; bytes são do thread do jogo nos trechos medidos. A atualização do texto/log uma vez por intervalo pode alocar e fica fora desses trechos; apresentação/espera e outros threads também ficam fora. GC é do processo. Intervalo entre frames inclui esses custos; CPU de draw não é tempo de GPU. Amostras de aquecimento ou parciais não servem para garantir desempenho estável. O build inicial limpo permitiu habilitar `TreatWarningsAsErrors`; MSBuild `-m:1` foi usado na máquina de referência, e a restauração inicial das ferramentas deve terminar antes do build para evitar disputa de arquivos no cache.
+
+## D009 — Dependências transitivas verificadas no restore
+
+**Contexto:** as referências diretas foram aprovadas em D001. O restore real sob .NET 10 resolveu os pacotes abaixo; nenhum foi acrescentado como dependência direta da engine ou do jogo para obter funcionalidade adicional.
+
+**Decisão:** manter as versões resolvidas pelos pacotes oficiais, sem overrides especulativos:
+
+| Pacotes transitivos | Versões observadas | Responsabilidade |
+|---|---|---|
+| `MonoGame.Library.SDL`, `MonoGame.Library.OpenAL`, `NVorbis` | 2.32.10.2; 1.24.3.4; 0.10.4 | implementação de plataforma/áudio do DesktopGL |
+| `xunit.v3.mtp-v2`, `xunit.v3.core.mtp-v2`, `xunit.v3.assert`, `xunit.v3.common`, `xunit.v3.extensibility.core`, `xunit.v3.runner.common`, `xunit.v3.runner.inproc.console` | 4.0.2 | framework e runner de testes |
+| `xunit.analyzers` | 2.2.0 | análise dos testes |
+| `Microsoft.Testing.Platform`, `Microsoft.Testing.Platform.MSBuild`, `Microsoft.Testing.Extensions.Telemetry`, `Microsoft.Testing.Extensions.TrxReport.Abstractions` | 2.5.1 | integração MTP, somente testes |
+| `Microsoft.ApplicationInsights` | 2.23.0 | dependência transitiva da infraestrutura de testes |
+| `Microsoft.Bcl.AsyncInterfaces`, `Microsoft.Win32.Registry`, `System.Security.AccessControl` | 6.0.0; 5.0.0; 6.0.1 | suporte transitivo da infraestrutura de testes |
+
+**Consequências:** o runtime do jogo continua dependendo diretamente apenas do MonoGame e BCL. xUnit/MTP não entram no jogo. As ferramentas MGCB/editor são locais ao repositório, com versões explícitas no manifesto; o SDK oficial inclui seu runtime. Fontes e licenças de assets ficam no README. Inventariar novamente se o restore ou referências mudarem; a compatibilidade Android e a execução Windows permanecem sem validação nesta fase.

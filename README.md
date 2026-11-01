@@ -1,90 +1,84 @@
 # CCChaos Engine
 
-Toolkit 2D pequeno sobre MonoGame, acompanhado de uma demonstração separada. Mecânicas de gênero e conteúdo pertencem ao jogo; a engine oferece apenas infraestrutura reutilizável.
+Toolkit 2D pequeno sobre MonoGame, acompanhado de uma demonstração separada. Mecânicas de gênero e conteúdo pertencem ao jogo; a engine oferece infraestrutura reutilizável.
 
-**Estado:** Fase 0, plano aprovado em 01/11/2026; validação operacional e registro Git pendentes. Ainda não existem solução, engine ou jogo executável. Consulte [o progresso](docs/PROGRESS.md), [a arquitetura](docs/ARCHITECTURE.md) e [as decisões aprovadas](docs/DECISIONS.md).
+**Estado:** Fase 0 concluída (`phase-0`); Fase 1 implementada e verificada automaticamente, aguardando confirmação visual. Consulte [o progresso](docs/PROGRESS.md), [a arquitetura](docs/ARCHITECTURE.md) e [as decisões](docs/DECISIONS.md).
 
-## Preparação do Manjaro
+## SDK e editor nesta máquina
 
-Inspeção em 01/11/2026: SDK .NET ausente no ambiente de execução; VS Code Microsoft 1.139.1 instalado via Flatpak; Mesa e ferramentas gráficas já instalados. Nenhum pacote foi instalado nesta sessão. A instalação das dependências propostas está aprovada; os comandos abaixo precisam ser executados no terminal do host, pois este ambiente tem restrições de escrita e acesso à rede.
+O projeto usa **SDK .NET 10.0.403**, fixado em `global.json`, e **MonoGame 3.8.6 DesktopGL**. O SDK Manjaro 10.0.111 instalado pelo proprietário apresentou incompatibilidade com a glibc 2.43 do host: seu runtime exige GLIBC_2.44. Foi preservado e uma distribuição oficial funcional foi instalada em `~/.local/share/ccchaos/dotnet`.
 
-```sh
-sudo pacman -Syu --needed dotnet-sdk-10.0
-dotnet --info
-dotnet --list-sdks
-dotnet --list-runtimes
-dotnet new install MonoGame.Templates.CSharp@3.8.6
-dotnet new list mg
-```
-
-O banco local do pacman contém `dotnet-sdk-10.0` na versão de pacote `10.0.11.sdk111-1`. Isso não substitui a leitura de `dotnet --version`: a versão exata do SDK será fixada em `global.json`, com `rollForward: disable` e `allowPrerelease: false`, após a instalação e validação. Atualizações serão explícitas; o SDK fixado precisa continuar instalado.
-
-Para verificar gráficos na sessão local:
+Em cada terminal de desenvolvimento nesta máquina:
 
 ```sh
-sudo pacman -Syu --needed mesa mesa-utils libglvnd
-printenv XDG_SESSION_TYPE WAYLAND_DISPLAY DISPLAY
-lspci -nnk -d ::03xx
-glxinfo -B
-eglinfo -B
+export DOTNET_ROOT="$HOME/.local/share/ccchaos/dotnet"
+export PATH="$DOTNET_ROOT:$PATH"
+dotnet --version
 ```
 
-Não é necessário instalar Wine para o escopo inicial, que não inclui shaders `.fx` próprios. Não instalar workloads Android nesta fase.
-
-## Editor
-
-O Flatpak existente contém a distribuição Microsoft, reempacotada pelo Flathub; não é Code OSS. Entretanto, o SDK do host não fica automaticamente disponível ao processo das extensões dentro do Flatpak. Um terminal com `host-spawn` resolve comandos do terminal, mas não comprova funcionamento do debugger ou C# Dev Kit. Essa limitação é descrita pelo [mantenedor do pacote](https://github.com/flathub/com.visualstudio.code).
-
-Uso aprovado em 01/11/2026: instalar também o arquivo oficial Linux x64 do VS Code fora do Flatpak, para usar o SDK do host. Para instalar sem substituir o editor existente, em um caminho novo:
+Para reproduzir a instalação do SDK sem alterar pacotes do sistema:
 
 ```sh
-mkdir -p "$HOME/.local/opt"
-curl --fail --location --output /tmp/ccchaos-vscode.tar.gz 'https://update.code.visualstudio.com/latest/linux-x64/stable'
-mkdir "$HOME/.local/opt/ccchaos-vscode"
-tar -xzf /tmp/ccchaos-vscode.tar.gz --strip-components=1 -C "$HOME/.local/opt/ccchaos-vscode"
-"$HOME/.local/opt/ccchaos-vscode/bin/code" --version
-"$HOME/.local/opt/ccchaos-vscode/bin/code" --install-extension ms-dotnettools.csdevkit
+curl --fail --location --output /tmp/ccchaos-dotnet-install.sh https://dot.net/v1/dotnet-install.sh
+bash /tmp/ccchaos-dotnet-install.sh --version 10.0.403 --install-dir "$HOME/.local/share/ccchaos/dotnet" --no-path
 ```
 
-`mkdir` deve falhar se o destino já existir; não extraia sobre uma instalação existente sem inspecioná-la. O endpoint baixa a versão estável disponível no momento. Registre a versão efetivamente instalada. O [guia oficial Linux](https://code.visualstudio.com/docs/setup/linux) apresenta as distribuições disponíveis. O pacote Manjaro `code` é Code OSS; não é a alternativa proposta para C# Dev Kit.
-
-## Validação pendente do toolchain
-
-Antes da Fase 1, fazer um experimento descartável fora de `src/`, com um template `mgdesktopgl` 3.8.6 retargetado para `net10.0`. Fixar os pacotes oficiais em 3.8.6, sem curingas. Criar/restaurar um manifesto local com o MGCB clássico; se os templates já o fornecerem, reutilizá-lo.
-
-Comandos para um manifesto novo, na pasta do experimento:
+VS Code Microsoft nativo 1.144.0 instalado em `~/.local/opt/ccchaos-vscode`, com C# Dev Kit 3.40.215 e C# 2.160.4. A instalação Flatpak existente foi preservada. Após os exports acima, abra o editor nativo com o mesmo ambiente:
 
 ```sh
-dotnet new tool-manifest
-dotnet tool install --local dotnet-mgcb --version 3.8.6 --allow-roll-forward
-dotnet tool install --local dotnet-mgcb-editor --version 3.8.6 --allow-roll-forward
-dotnet tool restore
-dotnet tool list --local
+"$HOME/.local/opt/ccchaos-vscode/bin/code" .
 ```
 
-O pacote [dotnet-mgcb 3.8.6](https://www.nuget.org/packages/dotnet-mgcb/3.8.6) mira .NET 8; isso não prova execução automática com apenas o runtime 10. `--allow-roll-forward`, [opção oficial do SDK](https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-tool-install), permite testar essa combinação sem instalar outro runtime. Se ela falhar, registrar o erro e pedir uma decisão antes de adicionar runtime ou trocar o pipeline.
-
-O experimento deve compilar um PNG original e uma SpriteFont DejaVu Sans com caracteres U+0020–U+00FF, carregar ambos e encerrar sem exceção. Um `.mgcb` vazio não valida processamento de assets. Registrar versões, saída do build e resultado da execução. A fonte deve vir de um arquivo conhecido, não de resolução implícita pelo nome instalado no sistema.
+`.vscode/tasks.json` oferece build, testes e execução; `launch.json` oferece debug normal e encerramento após 120 frames. O debug interativo ainda precisa de conferência local.
 
 ## Compilar, testar e executar
 
-Comandos previstos **somente após o bootstrap da Fase 1**; ainda não funcionam nesta pasta:
+Na raiz do repositório, com o SDK fixado disponível:
 
 ```sh
 dotnet tool restore
 dotnet restore CCChaos.sln
-dotnet build CCChaos.sln -c Debug --no-restore
-dotnet test --solution CCChaos.sln -c Debug
-dotnet run --project src/CCChaos.Game
-dotnet run --project src/CCChaos.Game -- --frames 120
+dotnet build CCChaos.sln -c Debug --no-restore -m:1
+dotnet build CCChaos.sln -c Release --no-restore -m:1
+dotnet test --solution CCChaos.sln -c Debug --no-build
+dotnet run --project src/CCChaos.Game --no-build
+dotnet run --project src/CCChaos.Game --no-build -- --frames 120
 ```
 
-`--frames` será implementado na Fase 1 e contará chamadas de `Draw`, sem confundir frames com updates. Os testes usarão xUnit v3 com Microsoft Testing Platform; o runner será explicitamente selecionado no `global.json`.
+Builds Debug e Release verificados com zero warnings e erros; 11 testes xUnit passaram. `TreatWarningsAsErrors` está habilitado. A execução de 120 draws encerrou com código 0; outra execução Release, a partir de `/tmp`, confirmou carregamento de dados/assets e saída após um draw. `--frames 0` foi rejeitado com código 2.
+
+O manifesto local fixa ferramentas MGCB em 3.8.6 e permite roll-forward delas para o runtime 10. Nenhum runtime 8 ou Wine foi necessário. O SDK e as referências dos projetos não usam versões flutuantes. Os templates foram instalados com `dotnet new install MonoGame.Templates.CSharp@3.8.6`; não são necessários para compilar um checkout existente.
+
+## Configuração e controles
+
+Edite [settings.json](src/CCChaos.Game/Data/settings.json) e execute novamente com build para copiar a alteração à saída. Largura, altura, título, fullscreen, VSync e resize ficam em `window`. Campos desconhecidos, dimensões não positivas e textos vazios são rejeitados antes de abrir a janela. Textos visíveis também ficam nesse JSON UTF-8.
+
+- `F3`: mostrar/ocultar o overlay.
+- `Esc` ou fechar a janela: encerrar.
+- `diagnosticsVisible`: estado inicial do overlay.
+- `logDiagnostics`: emitir amostras no terminal, independentemente do overlay.
+- `--frames N`: encerrar depois de N chamadas de `Draw`, com N inteiro positivo.
+
+## Diagnósticos e limites
+
+O overlay informa FPS, UPS, intervalo médio entre frames, médias de CPU em update/draw, bytes alocados nesses trechos no thread do jogo e contagens de coletas de GC por geração no intervalo. A amostra usa tempo real monotônico, normalmente de um segundo; a última pode ser parcial quando `--frames` encerra o jogo.
+
+Formatação e log ocorrem fora dos trechos medidos e podem alocar; o intervalo real entre frames inclui esse custo. A apresentação do backbuffer e outros threads ficam fora da medição de CPU/alocação dos callbacks. GC é contado para todo o processo. Tempos de CPU não medem GPU. Amostras iniciais incluem aquecimento; não representam desempenho estável.
+
+Neste smoke curto, as últimas amostras registraram cerca de 60 FPS/UPS e zero bytes em update/draw; isso não garante o comportamento de cenas futuras. A Fase 9 fará a validação representativa. Ainda não há resolução virtual, câmera, input por ações, cenas ou animação. O texto desta fase usa coordenadas da janela; a UI interna será introduzida na Fase 2.
+
+## Conferência visual para encerrar a Fase 1
+
+- A janela abre com título `CCChaos Demo`, heading e texto pt-BR legíveis, incluindo `ação, café, avô, maçã`.
+- Os números dos diagnósticos aparecem e mudam; F3 alterna o overlay uma vez por pressionamento.
+- Redimensionar, minimizar e restaurar a janela não causa exceção; Esc e fechar pelo sistema encerram normalmente.
+- F5 no VS Code nativo inicia o jogo e um breakpoint em `DemoGame.Update` pode ser atingido.
+
+Sem remote configurado, nenhum provedor de CI foi assumido. A proposta é um workflow Linux/Windows com restore, build Release e testes, quando a hospedagem for definida; não foi criado nem ativado.
 
 ## Assets e licenças
 
-Nenhum asset foi incorporado. Sprites e padrões de teste iniciais serão originais. Fonte proposta: **DejaVu Sans**, do [projeto DejaVu Fonts](https://dejavu-fonts.github.io/), com [licença Bitstream Vera, alterações DejaVu em domínio público e avisos Arev quando aplicáveis](https://dejavu-fonts.github.io/License.html). Ao incorporar a fonte, preservar os avisos completos da distribuição neste README e registrar o arquivo e a versão exatos. A máquina tem `ttf-dejavu 2.37+18+g9b5d1b2f-8`; essa instalação ainda não é um asset versionado do jogo.
-
+A única arte incorporada é a fonte **DejaVu Sans**, do [projeto DejaVu Fonts](https://dejavu-fonts.github.io/), com [licenças e avisos originais](https://dejavu-fonts.github.io/License.html) preservados abaixo. O PNG original usado na prova do pipeline ficou apenas no experimento descartável em `/tmp`; não faz parte da demonstração.
 
 ### Avisos da fonte incorporada
 

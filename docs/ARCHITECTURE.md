@@ -39,7 +39,7 @@ docs/                     apenas ARCHITECTURE.md, DECISIONS.md e PROGRESS.md
 README.md
 ```
 
-Esses projetos serão criados apenas na Fase 1. `Game → Engine` e `Tests → Engine`; a engine nunca referencia o jogo. O executável cria `Game`, configura o backend e conecta os sistemas da engine. O jogo consome apenas API pública. Não criar pastas de subsistemas antes de sua fase.
+Os três projetos foram criados na Fase 1. `Game → Engine` e `Tests → Engine`; a engine nunca referencia o jogo. O executável cria `Game`, configura o backend e conecta os sistemas da engine. O jogo consome apenas API pública. Não criar pastas de subsistemas antes de sua fase.
 
 Os [guias oficiais de plataformas](https://docs.monogame.net/articles/getting_started/platforms.html) recomendam class libraries para compartilhar código (`mglib`); Android tem pacote e executável próprios (`mgandroid`). **Escolha aprovada:** class library, compartilhando fontes e APIs, sem prometer uma única DLL para todos os backends. Quando Android entrar no escopo, compilar os mesmos fontes contra seu pacote MonoGame e validar em seu próprio projeto de plataforma. Não adicionar Android nem um Shared Project agora.
 
@@ -85,3 +85,13 @@ Extensibilidade será demonstrada por uma cena e comportamento definidos no proj
 - Primeiro protótipo controlável na Fase 3: personagem provisório geométrico, movimento normalizado, duas cenas; repetir transições e observar memória/recursos depois do aquecimento. Animação chega na Fase 4, mapa e colisão na Fase 5.
 - Testes xUnit nunca instanciam `Game`, `GraphicsDevice` ou `SpriteBatch`. Integração gráfica roda separadamente; validação visual fica com o proprietário.
 - Host remoto/CI não identificado. Na Fase 1, propor CI Linux/Windows se existir hospedagem adequada; não criar workflow presumindo GitHub. Publicação Windows não prova execução Windows.
+
+## Implementação atual — Fase 1
+
+A engine contém somente `WindowSettings` e os tipos numéricos de diagnósticos em `Diagnostics/`. `FrameDiagnostics` recebe durações, bytes e intervalo real do chamador; não cria relógio, recursos gráficos ou estado global. O jogo aplica as opções, mede os callbacks e desenha os textos. O JSON é carregado e validado antes de criar `Game`, a partir de `AppContext.BaseDirectory`; o startup não depende do diretório de trabalho.
+
+`Game.Content` carrega e descarta a SpriteFont; `DemoGame` cria e descarta somente seu `SpriteBatch`. O `GraphicsDeviceManager` registra-se no `Game`, que o descarta; esse comportamento foi conferido no fonte MonoGame v3.8.6. Nenhuma textura carregada por `Content` é descartada separadamente. O README com os avisos da fonte acompanha a saída do build/publicação.
+
+Os textos desta fase usam coordenadas da janela; a resolução virtual e o passe UI interno continuam previstos para a Fase 2. F3/Esc usam teclado diretamente no jogo; o input por ações e sua seam entram na Fase 3. Não há câmera, cenas, animação ou service locator.
+
+Os tempos médios e bytes medem somente o corpo de update/draw até o registro da amostra. Formatação/log, espera do loop, apresentação e outros threads ficam fora desse recorte; o intervalo real entre frames inclui esses custos. Contagens de GC são do processo. A última amostra de `--frames` pode durar menos de um segundo. Verificações finais: Debug/Release sem warnings, 11 testes aprovados, smoke de 120 draws e execução Release fora da pasta do projeto com saída 0. Validação visual/interativa ainda pendente.
