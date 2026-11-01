@@ -1,0 +1,63 @@
+# Decisões técnicas
+
+O plano e as dependências abaixo foram **aprovados pelo proprietário em 01/11/2026**, incluindo explicitamente a referência de compilação MonoGame na engine (D002) e o uso do VS Code Microsoft nativo ao lado do Flatpak (D006). Nenhuma dependência foi instalada ou adicionada a projetos. A consulta documental não equivale a compatibilidade validada no compilador local.
+
+## D001 — Toolchain e dependências
+
+**Contexto:** ambiente Manjaro rolling sem SDK disponível. O [MonoGame 3.8.6](https://monogame.net/blog/2026-10-26-3.8.6-release-2026/) é estável e mantém o DesktopGL original; também introduz DesktopGL4. Não há necessidade demonstrada de migrar backend.
+
+**Decisão:** .NET 10, `net10.0`, SDK exato fixado depois da instalação e teste, sem roll-forward do SDK nem previews. C# moderno, nullable e configuração compartilhada; ativar `TreatWarningsAsErrors` quando o bootstrap compilar limpo na Fase 1. Dependências aprovadas para adoção:
+
+| Dependência | Versão aprovada | Benefício e limite |
+|---|---|---|
+| `MonoGame.Framework.DesktopGL` | 3.8.6 | framework e backend desktop oficiais; nenhuma chamada direta às bibliotecas nativas |
+| `MonoGame.Content.Builder.Task` | 3.8.6 | integração do MGCB clássico no build do jogo |
+| `MonoGame.Templates.CSharp` | 3.8.6 | ferramenta de bootstrap, fora do runtime |
+| `dotnet-mgcb`, `dotnet-mgcb-editor` | 3.8.6 | ferramentas locais; editor não faz parte do runtime |
+| `xunit.v3` | 4.0.2 | somente testes; descoberta/asserts sem criar infraestrutura própria |
+| Microsoft Testing Platform | transitiva pelo xUnit | runner selecionado explicitamente; conferir versão resolvida no restore |
+| `System.Text.Json` | fornecida pelo .NET 10 | JSON sem biblioteca externa |
+
+O [pacote DesktopGL](https://packages.nuget.org/packages/MonoGame.Framework.DesktopGL/3.8.6) mira .NET 8; sua compatibilidade computada com .NET 10 não comprova build, dependências nativas nem pipeline. O [xUnit v3 4.0.2](https://xunit.net/releases/v3/4.0.2) existe e usa MTP v2; sua [documentação de integração](https://xunit.net/docs/getting-started/v3/microsoft-testing-platform) explica a seleção do runner no SDK 10. Nenhuma outra biblioteca direta é proposta; dependências transitivas oficiais devem ser inventariadas no restore antes do commit da Fase 1.
+
+**Consequências:** aprovação inclui xUnit como dependência externa apenas de desenvolvimento. Não adicionar NUnit, wrappers de assets, MonoGame.Extended ou bibliotecas de física. Não instalar automaticamente runtime 8; primeiro testar as ferramentas com roll-forward explícito para o runtime 10. Se falhar, voltar ao proprietário com o erro real.
+
+## D002 — Limites e compartilhamento Android
+
+**Contexto:** engine separada do jogo; o [MonoGame documenta `mglib` para compartilhar código](https://docs.monogame.net/articles/getting_started/platforms.html). Tipos como `Vector2` e `SpriteBatch` exigem referência MonoGame na compilação da biblioteca. Não foi possível inspecionar um template instalado nesta sessão.
+
+**Decisão:** manter os três projetos iniciais e usar class library SDK-style para a engine. Futuro Android recompila os mesmos fontes com seu pacote/plataforma; não adotar Shared Project, empacotamento de engine ou projeto Android antecipadamente. Exceção aprovada à regra de backend somente no `.csproj` do jogo: permitir a referência MonoGame de compilação na biblioteca desktop. Confirmar a configuração do template e o grafo de restore antes de implementá-la.
+
+**Consequências:** fronteira estrutural `Game → Engine`; API pública contém apenas conceitos comuns. A portabilidade dos fontes é uma meta a validar, não garantia de compatibilidade binária. Código e inicialização específicos do backend continuam no jogo. A exceção permite a referência necessária à biblioteca sem inventar pacote de referência neutro ou criar wrappers para cada tipo do MonoGame.
+
+## D003 — Pipeline e conteúdo
+
+**Contexto:** no 3.8.6 o [Content Builder em C# passou a ser recomendado](https://docs.monogame.net/articles/getting_started/content_pipeline/index.html). O requisito do projeto permite adotá-lo somente com estabilidade e vantagem clara demonstradas na Fase 0; faltam SDK e acesso NuGet no terminal.
+
+**Decisão:** manter o pipeline clássico com ferramentas locais e versões 3.8.6; não adotar o Builder em C# só pela recomendação nova. Um experimento de textura/fonte fora da produção precisa fechar a validação antes do bootstrap. Dados e textos ficam em JSON fora do pipeline; `Game.Content` mantém ownership dos assets compilados.
+
+**Consequências:** evitar um projeto adicional de build por enquanto; aceitar o risco de migração futura caso o pipeline clássico perca suporte. Usar fonte DejaVu Sans conhecida, arquivo explícito e caracteres U+0020–U+00FF; preservar licença ao incorporá-la. Essa fonte é funcional para diagnósticos e pt-BR, sem promessa de estética pixel art definitiva. Sem `.fx` próprios ou instalação de Wine.
+
+## D004 — Pixels, UI e timing
+
+**Contexto:** defaults atendem à demonstração top-down; ainda não há medição para justificar loop ou renderização mais elaborados.
+
+**Decisão:** unidades em pixels, 480×270 interno, tiles 16×16 configuráveis em um lugar; janela inicial 960×540, redimensionável, VSync ligado, fullscreen desligado, título `CCChaos Demo`. UI na resolução interna. Escala inteira padrão, barras e `PointClamp`; `fit` opcional documenta pixels de tamanhos desiguais. Área cliente mínima igual à resolução interna. Fixed timestep MonoGame, 60 UPS; câmera arredondada somente no draw.
+
+**Consequências:** bordas podem exibir tiles parciais; culling considera essa faixa. Sem interpolação até demonstrar problema em refresh rates maiores. UI usa as mesmas coordenadas internas sem transformar pela câmera. Diagnósticos distinguem update, draw, tempo real e GC, sem afirmar custo de GPU a partir de cronômetro de CPU.
+
+## D005 — Subset de mapas e extensão
+
+**Contexto:** o Tiled suporta muitos recursos que não são necessários ao protótipo. Implementar todos aumentaria o custo de manutenção sem validar a engine.
+
+**Decisão:** usar `.tmj` finito e ortogonal, atlas embutido, tile layers em arrays de GIDs, object layers com pontos/retângulos e propriedades tipadas. O subset detalhado está em ARCHITECTURE.md. Arquivos malformados e recursos fora do subset geram erro com caminho/contexto; IDs com flags não são aceitos silenciosamente. JSON usa nomes em English e UTF-8. Cenas e comportamentos do jogo entram pela API pública, com ordem de atualização explícita.
+
+**Consequências:** Tiled é editor externo; nenhum editor próprio, ECS, scripting ou sistema de plugins. O primeiro protótipo jogável é movimento e troca de cenas na Fase 3; o personagem animado e o mapa entram nas fases seguintes.
+
+## D006 — Premissas operacionais e editor
+
+**Contexto:** apenas a pasta de trabalho pode ser editada; `.git` é somente para leitura. O terminal não resolve `api.nuget.org`; o ambiente não acessa display nem GPU. VS Code existe via Flatpak, com isolamento documentado pelo mantenedor.
+
+**Decisão:** considerar os dados de CPU/RAM/PCI como referência provisória e exigir medição acelerada local. Não contornar as restrições de Git com metadados externos. Usar VS Code Microsoft nativo lado a lado com o Flatpak, conforme aprovação do proprietário, para simplificar SDK/debug. Build/test e processamento de conteúdo continuam não executados. Não assumir provedor de CI, refresh rate, versão real do SDK futuro ou suporte Android já testado.
+
+**Consequências:** plano aprovado; conclusão operacional e tag `phase-0` dependem das verificações pendentes e do commit real. Resolver Git, toolchain e acesso de restore; para validação visual, usar sessão local. Nenhuma alteração de sistema ou editor foi feita. A Fase 1 continua dependendo de autorização explícita.
