@@ -1,0 +1,106 @@
+using System.Text.Json;
+using CCChaos.Engine.Collision;
+using CCChaos.Engine.Maps;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Content;
+using Microsoft.Xna.Framework.Graphics;
+
+namespace CCChaos.Game;
+
+// Os mapas são dados imutáveis; texturas pertencem ao Game.Content e são emprestadas a todas as cenas.
+internal sealed class MapAssets
+{
+    private readonly Dictionary<string, Vector2> _spawns;
+    public string Id { get; }
+    public string SourcePath { get; }
+    public TileMap Map { get; }
+    public TileMapRenderer Renderer { get; }
+    public IReadOnlyList<Transition> Transitions { get; }
+
+    private MapAssets(string id, string sourcePath, TileMap map, TileMapRenderer renderer,
+        Dictionary<string, Vector2> spawns, Transition[] transitions)
+    {
+        Id = id;
+        SourcePath = sourcePath;
+        Map = map;
+        Renderer = renderer;
+        _spawns = spawns;
+        Transitions = Array.AsReadOnly(transitions);
+    }
+
+    public Vector2 GetSpawn(string name) => _spawns.TryGetValue(name, out Vector2 position) ? position
+        : throw new InvalidDataException($"Mapa '{SourcePath}': spawn '{name}' não definido.");
+
+    public static MapAssets Load(ContentManager content, string relativePath, int expectedTileSize, Vector2 playerSize)
+    {
+        string path = Path.Combine(AppContext.BaseDirectory, "Data", relativePath);
+        try
+        {
+            TileMap map = TiledMapReader.Load(path);
+            if (map.TileSize != new Point(expectedTileSize))
+                throw new InvalidDataException("O tile do mapa não corresponde ao tileSize configurado.");
+            var textures = new Texture2D[map.TileSets.Count];
+            for (int i = 0; i < textures.Length; i++)
+                textures[i] = content.Load<Texture2D>(RequiredText(map.TileSets[i].Properties, "contentAsset"));
+            var spawns = new Dictionary<string, Vector2>(StringComparer.Ordinal);
+            var transitions = new List<Transition>();
+            for (int i = 0; i < map.Objects.Count; i++)
+            {
+                MapObject item = map.Objects[i];
+                if (!item.Visible) continue;
+                if (item.Type == "spawn")
+                {
+                    if (!item.IsPoint || string.IsNullOrWhiteSpace(item.Name) || !spawns.TryAdd(item.Name, item.Position))
+                        throw new InvalidDataException($"Spawn inválido ou repetido: '{item.Name}'.");
+                    if (TileCollision.IsBlocked(map, item.Position, playerSize))
+                        throw new InvalidDataException($"Spawn '{item.Name}' obstruído ou fora do mapa.");
+                }
+                else if (item.Type == "transition")
+                {
+                    if (item.IsPoint || item.Position.X < 0 || item.Position.Y < 0
+                        || (double)item.Position.X + item.Size.X > map.PixelSize.X
+                        || (double)item.Position.Y + item.Size.Y > map.PixelSize.Y)
+                        throw new InvalidDataException($"Gatilho '{item.Name}' deve ser retângulo dentro do mapa.");
+                    transitions.Add(new Transition(item, RequiredText(item.Properties, "targetMap"), RequiredText(item.Properties, "targetSpawn")));
+                }
+            }
+            foreach ((string name, Vector2 position) in spawns)
+                foreach (Transition transition in transitions)
+                    if (transition.Region.Intersects(position, playerSize))
+                        throw new InvalidDataException($"Spawn '{name}' sobrepõe o gatilho '{transition.Region.Name}'.");
+            return new MapAssets(RequiredText(map.Properties, "mapId"), path, map,
+                new TileMapRenderer(map, textures), spawns, transitions.ToArray());
+        }
+        catch (Exception exception) when (exception is InvalidDataException or ArgumentException or ContentLoadException)
+        {
+            throw new InvalidDataException($"Falha ao carregar a área '{path}': {exception.Message}", exception);
+        }
+    }
+
+    public static void ValidateLinks(MapAssets[] maps, string initialSpawn)
+    {
+        var byId = new Dictionary<string, MapAssets>(StringComparer.Ordinal);
+        foreach (MapAssets map in maps)
+        {
+            if (!byId.TryAdd(map.Id, map)) throw new InvalidDataException($"mapId repetido: '{map.Id}'.");
+            _ = map.GetSpawn(initialSpawn);
+        }
+        foreach (MapAssets map in maps)
+            foreach (Transition transition in map.Transitions)
+            {
+                if (!byId.TryGetValue(transition.TargetMap, out MapAssets? target))
+                    throw new InvalidDataException($"Mapa '{map.SourcePath}': destino '{transition.TargetMap}' não registrado.");
+                _ = target.GetSpawn(transition.TargetSpawn);
+            }
+    }
+
+    private static string RequiredText(IReadOnlyDictionary<string, JsonElement> properties, string name)
+    {
+        if (!properties.TryGetValue(name, out JsonElement value) || value.ValueKind != JsonValueKind.String
+            || string.IsNullOrWhiteSpace(value.GetString()))
+            throw new InvalidDataException($"Propriedade string obrigatória ausente/inválida: '{name}'.");
+        return value.GetString()!;
+    }
+
+    internal readonly record struct Transition(MapObject Region, string TargetMap, string TargetSpawn);
+}

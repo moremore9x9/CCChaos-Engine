@@ -27,6 +27,8 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
     private bool _resizing;
     private SpriteFont? _font;
     private PlayerAssets? _playerAssets;
+    private MapAssets[] _maps = [];
+    private MapAssets.Transition? _pendingAreaTransition;
     private bool _diagnosticsVisible;
     private long _intervalStarted;
     private int _lastGen0;
@@ -37,12 +39,13 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
     public long UpdateCount { get; private set; }
     public bool SceneCheckCompleted => _sceneCheck?.Completed ?? false;
 
-    public DemoGame(DemoConfiguration configuration, int? frameLimit, int? sceneCycles)
+    public DemoGame(DemoConfiguration configuration, int? frameLimit, int? sceneCycles, IInputSource<DemoAction>? inputSource = null)
     {
         _configuration = configuration;
         _frameLimit = frameLimit;
         _keyboardSource = new KeyboardInputSource<DemoAction>(configuration.Bindings);
-        _input = new ActionInput<DemoAction>(_keyboardSource);
+        // A fonte alternativa é emprestada e permite exercitar o host com input determinístico, sem simular teclas do desktop.
+        _input = new ActionInput<DemoAction>(inputSource ?? _keyboardSource);
         if (sceneCycles.HasValue) _sceneCheck = new SceneStressCheck(sceneCycles.Value);
         _diagnosticsVisible = configuration.DiagnosticsVisible;
         // Game possui o manager registrado em seus serviços e o descarta ao encerrar.
@@ -71,9 +74,13 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
 
     protected override void LoadContent()
     {
-        // Content possui fonte e spritesheet; as cenas apenas os emprestam e possuem sua textura procedural.
+        // Content possui fonte e atlas compartilhados; as cenas apenas os emprestam e possuem sua textura procedural.
         _font = Content.Load<SpriteFont>("Fonts/Diagnostics");
         _playerAssets = PlayerAssets.Load(Content);
+        _maps = new MapAssets[_configuration.MapFiles.Length];
+        for (int i = 0; i < _maps.Length; i++)
+            _maps[i] = MapAssets.Load(Content, _configuration.MapFiles[i], _configuration.TileSize, _playerAssets.Sheet.FrameSize.ToVector2());
+        MapAssets.ValidateLinks(_maps, _configuration.InitialSpawn);
         _renderer = new SpriteRenderer(GraphicsDevice, _configuration.Rendering);
         _scenes.RequestChange(CreateScene());
         _diagnosticsText.Append(_configuration.Text.WarmingUp);
@@ -99,8 +106,17 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
         if (_scenes.Current is not null && (_sceneCheck is not null
             ? !_sceneCheck.Completed : _input.IsPressed(DemoAction.SwitchScene)))
         {
+            _pendingAreaTransition = null;
             _sceneIndex = (_sceneIndex + 1) % _configuration.Text.SceneNames.Length;
             _scenes.RequestChange(CreateScene());
+        }
+        else if (_pendingAreaTransition is MapAssets.Transition transition)
+        {
+            _pendingAreaTransition = null;
+            _sceneIndex = 0;
+            while (_sceneIndex < _maps.Length && _maps[_sceneIndex].Id != transition.TargetMap) _sceneIndex++;
+            if (_sceneIndex == _maps.Length) throw new InvalidOperationException("O destino validado não está mais registrado.");
+            _scenes.RequestChange(CreateScene(transition.TargetSpawn));
         }
         _scenes.Update(gameTime.ElapsedGameTime);
         _sceneCheck?.Observe(_scenes.TransitionCount - 1, _sceneResources);
@@ -191,7 +207,14 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
         _intervalStarted = now;
     }
 
-    private DemoScene CreateScene() => new(GraphicsDevice, _renderer!, _configuration, _input, _sceneResources, _sceneIndex, _playerAssets!);
+    private DemoScene CreateScene(string? spawn = null) => new(GraphicsDevice, _renderer!, _configuration, _input, _sceneResources,
+        _playerAssets!, _maps[_sceneIndex], spawn ?? _configuration.InitialSpawn, RequestAreaTransition);
+
+    private void RequestAreaTransition(MapAssets.Transition transition)
+    {
+        if (_pendingAreaTransition.HasValue) throw new InvalidOperationException("Já existe uma transição de área pendente.");
+        _pendingAreaTransition = transition;
+    }
 
     private void OnClientSizeChanged(object? sender, EventArgs e) => EnforceMinimumWindowSize();
 

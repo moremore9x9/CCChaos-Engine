@@ -2,7 +2,7 @@
 
 Toolkit 2D pequeno sobre MonoGame, acompanhado de uma demonstração separada. Mecânicas de gênero e conteúdo pertencem ao jogo; a engine oferece infraestrutura reutilizável.
 
-**Estado:** Fases 0–4 concluídas (`phase-0` a `phase-4`); animação confirmada pelo proprietário, Fase 5 autorizada. Consulte [o progresso](docs/PROGRESS.md), [a arquitetura](docs/ARCHITECTURE.md) e [as decisões](docs/DECISIONS.md).
+**Estado:** Fases 0–4 concluídas (`phase-0` a `phase-4`); Fase 5 implementada, aguardando aceite visual de colisão e portais. Consulte [o progresso](docs/PROGRESS.md), [a arquitetura](docs/ARCHITECTURE.md) e [as decisões](docs/DECISIONS.md).
 
 ## SDK e editor nesta máquina
 
@@ -48,7 +48,7 @@ dotnet run --project src/CCChaos.Game --no-build -- --frames 120
 dotnet run --project src/CCChaos.Game --no-build -- --scene-cycles 1000
 ```
 
-Builds Debug e Release verificados com zero warnings e erros; **64 testes xUnit passaram**, incluindo input, cenas, geometria de spritesheet e reprodução de animações. `TreatWarningsAsErrors` permanece habilitado. Smoke normal de 180 draws e validação de 1000 transições após aquecimento encerraram com código 0 e nenhum recurso de cena vivo ao final. Os testes xUnit não criam objetos gráficos; as transições gráficas são exercitadas pela própria demo.
+Builds Debug e Release verificados com zero warnings e erros; **113 testes xUnit passaram**, incluindo input, cenas, animação, subset Tiled, culling e colisão AABB. `TreatWarningsAsErrors` permanece habilitado. Smoke normal de 180 draws e validação de 1000 transições após aquecimento encerraram com código 0 e nenhum recurso de cena vivo ao final. Os testes xUnit não criam objetos gráficos; as transições gráficas são exercitadas pela própria demo.
 
 O manifesto local fixa ferramentas MGCB em 3.8.6 e permite roll-forward delas para o runtime 10. Nenhum runtime 8 ou Wine foi necessário. O SDK e as referências dos projetos não usam versões flutuantes. Os templates foram instalados com `dotnet new install MonoGame.Templates.CSharp@3.8.6`; não são necessários para compilar um checkout existente.
 
@@ -57,7 +57,8 @@ O manifesto local fixa ferramentas MGCB em 3.8.6 e permite roll-forward delas pa
 Edite [settings.json](src/CCChaos.Game/Data/settings.json) e execute novamente com build para copiar a alteração à saída. Largura, altura, título, fullscreen, VSync e resize ficam em `window`. Campos desconhecidos, dimensões não positivas e textos vazios são rejeitados antes de abrir a janela. Textos visíveis também ficam nesse JSON UTF-8.
 
 - Setas ou `WASD`: mover o personagem; a direção diagonal é normalizada.
-- `Tab`: trocar entre as cenas Pátio e Sala de teste, uma vez por pressionamento.
+- Portais azuis: caminhar sobre eles troca entre Pátio e Sala de teste; o destino/spawn vem do mapa.
+- `Tab`: preservar a troca direta entre essas cenas, uma vez por pressionamento.
 - `F4`: alternar entre câmera seguindo o personagem e câmera livre; neste modo, as mesmas teclas movem somente a câmera.
 - `F2`: alternar entre escala inteira e `fit`.
 - `F3`: mostrar/ocultar o overlay.
@@ -69,11 +70,11 @@ Edite [settings.json](src/CCChaos.Game/Data/settings.json) e execute novamente c
 
 `bindings` mapeia ações do jogo para arrays de nomes de `Keys`, por exemplo `"moveLeft": ["a", "left"]`. Uma ação permanece mantida enquanto qualquer tecla associada estiver pressionada; pressed/released representam as bordas da ação agregada. Bindings são copiados ao iniciar e não há hot reload. Todos os comandos da demo têm binding obrigatório; valores desconhecidos/vazios são rejeitados. Ao mudar as teclas, ajuste também o texto de instruções no mesmo JSON.
 
-`playerSpeed` define a velocidade em pixels/s (90 por padrão); `cameraSpeed` continua definindo a velocidade da câmera livre (60). O personagem usa spritesheet original 16×16, com poses idle/walk nas quatro direções; a escolha das poses pertence ao jogo. A câmera o mantém abaixo do painel de diagnóstico. Cada ativação começa na posição inicial e no modo de acompanhamento; não há persistência entre essas cenas de teste.
+`playerSpeed` define a velocidade em pixels/s (90 por padrão); `cameraSpeed` continua definindo a velocidade da câmera livre (60). O personagem usa spritesheet original 16×16, com poses idle/walk nas quatro direções; a escolha das poses pertence ao jogo. A colisão usa a AABB do frame completo (16×16 por padrão), e a câmera o mantém abaixo do painel de diagnóstico. Cada ativação começa na posição inicial e no modo de acompanhamento; não há persistência entre essas cenas de teste.
 
 ## Resolução virtual, câmera e escala
 
-`rendering.internalWidth` e `rendering.internalHeight` definem a resolução interna (480×270 por padrão); `tileSize` define a grade (16), e `cameraSpeed` a velocidade de teste (60 pixels/s). Esses valores estão somente no JSON. `rendering.scalingMode` aceita `integer` ou `fit`; F2 altera o modo durante a execução. As opções são validadas antes de inicializar gráficos. Na demo, o tile deve caber na área interna e a janela inicial deve comportá-la.
+`rendering.internalWidth` e `rendering.internalHeight` definem a resolução interna (480×270 por padrão); `tileSize` define o tamanho esperado dos tiles (16), e `cameraSpeed` a velocidade de teste (60 pixels/s). Esses valores estão somente no JSON. `rendering.scalingMode` aceita `integer` ou `fit`; F2 altera o modo durante a execução. As opções são validadas antes de inicializar gráficos. Na demo, o tile deve caber na área interna e a janela inicial deve comportá-la.
 
 Na janela padrão 960×540, **os dois modos produzem a mesma imagem**, em escala 2. F2 alterna o modo; não alterna fatores de zoom nem a resolução interna. O indicador `Escala` confirma a mudança na próxima amostra dos diagnósticos, normalmente em até um segundo. Para ver diferença de tamanho, use uma janela como 803×487 e pressione F2 novamente.
 
@@ -85,7 +86,7 @@ A janela desktop é limitada à resolução interna mínima; uma tentativa de re
 
 A câmera mantém posição contínua e arredonda para pixels inteiros somente no draw. A mesma posição arredondada é usada pelas conversões. Mundo, área interna e backbuffer têm conversões distintas; as barras são excluídas de `TryScreenToInternal`. A UI usa coordenadas internas e permanece fixa enquanto o mundo se move. As camadas `Background`, `World` e `Foreground` têm passes explícitos, com ordem de chamadas preservada dentro de cada passe.
 
-A grade possui linhas de um pixel e três sprites quadriculados de um pixel; a linha amarela sobre o primeiro sprite demonstra a camada frontal. O mundo de teste é procedural, sem parser de mapa ou sistema de entidades. F3 libera espaço para avaliar o padrão; F4 preserva a inspeção com câmera livre da Fase 2. A classe `DemoScene` do jogo implementa a API pública `IScene`; a engine não conhece seu personagem, tema ou regras.
+O atlas dos mapas preserva linhas de um pixel no chão e três marcadores quadriculados de um pixel; a linha amarela sobre o primeiro sprite demonstra a camada frontal. O mundo agora vem de dois mapas Tiled JSON; ainda não há sistema de entidades. F3 libera espaço para avaliar o padrão; F4 preserva a inspeção com câmera livre da Fase 2. A classe `DemoScene` do jogo implementa a API pública `IScene`; a engine não conhece seu personagem, tema ou regras.
 
 ## Diagnósticos e limites
 
@@ -93,15 +94,15 @@ O overlay informa FPS, UPS, intervalo médio entre frames, médias de CPU em upd
 
 Formatação e log ocorrem fora dos trechos medidos e podem alocar; o intervalo real entre frames inclui esse custo. A apresentação do backbuffer e outros threads ficam fora da medição de CPU/alocação dos callbacks. GC é contado para todo o processo. Tempos de CPU não medem GPU. Amostras iniciais incluem aquecimento; não representam desempenho estável.
 
-No smoke normal da Fase 4, amostras após aquecimento registraram aproximadamente 60 FPS/UPS e zero bytes em update/draw. Ativação de cenas, criação de batches e resize/reset podem alocar. Esses resultados curtos não garantem o comportamento de cenas futuras; a Fase 9 fará a validação representativa. Mapas, colisão e um sistema de entidades continuam nas próximas fases.
+No smoke normal da Fase 5, amostras após aquecimento registraram aproximadamente 60 FPS/UPS e zero bytes em update/draw. Ativação de cenas, criação de batches e resize/reset podem alocar. Esses resultados curtos não garantem o comportamento de cenas futuras; a Fase 9 fará a validação representativa. Entidades e interações vêm na Fase 6.
 
 ## Validação de cenas
 
-`--scene-cycles N` usa o mesmo caminho de criação, entrada, saída e descarte das trocas por Tab. Uma cena e uma textura própria devem permanecer vivas depois de cada update. No encerramento, os dois contadores devem ser zero. Fonte, spritesheet do personagem, batch, target e pixel branco compartilhados não entram nesses contadores de cena.
+`--scene-cycles N` usa o mesmo caminho de criação, entrada, saída e descarte das trocas por Tab. Uma cena e uma textura própria devem permanecer vivas depois de cada update. No encerramento, os dois contadores devem ser zero. Fonte, spritesheet do personagem, atlas de terreno, batch, target e pixel branco compartilhados não entram nesses contadores de cena.
 
 Depois de 64 transições de aquecimento, o modo coleta heap gerenciado com GC completo no início e aproximadamente a cada quarto do total solicitado; também informa RSS. As coletas são exclusivas desse modo de diagnóstico e alteram o timing; não são executadas no jogo normal. As medidas são impressas, sem um limite arbitrário de memória que esconda crescimento. Interromper antes de completar retorna código 1.
 
-Na execução observada de 1000 transições medidas, o heap variou entre **1988360 e 1997848 bytes**, estabilizando em 1997848 desde a amostra 250 na Fase 4. Os contadores foram 1/1 durante a execução e 0/0 no descarte. RSS variou de 187502592 a 191418368 bytes. Isso é evidência para esta demo; não representa medição direta de memória de GPU ou garantia para conteúdos futuros.
+Na execução observada de 1000 transições medidas, o heap variou entre **2332720 e 2341672 bytes** na Fase 5, com as amostras 750 e 1000 iguais em 2341672. Os contadores foram 1/1 durante a execução e 0/0 no descarte. RSS variou de 194416640 a 196321280 bytes. Isso é evidência para esta demo; não representa medição direta de memória de GPU ou garantia para conteúdos futuros.
 
 ## Spritesheet e animação
 
@@ -111,22 +112,46 @@ Na execução observada de 1000 transições medidas, o heap variou entre **1988
 
 A engine fornece `SpriteSheet`, `AnimationClip` imutável e `AnimationPlayer` por instância. O player preserva o tempo ao receber novamente o mesmo clip; `Play(clip, restart: true)` reinicia. Clips sem loop mantêm o último frame e sinalizam término após sua duração completa. Avanço de tempo não percorre frames e aceita vários ciclos de uma vez. O JSON e a seleção de direção pertencem ao jogo; na diagonal, a pose vertical tem prioridade. Câmera livre deixa o personagem em idle na última direção.
 
-`Game.Content` carrega uma textura e uma fonte para toda a sessão; `PlayerAssets` apenas agrupa referências emprestadas e definições compartilhadas, sem cache ou segundo ContentManager. As cenas possuem estados de animação independentes e sua textura procedural de teste; nunca descartam o spritesheet. O encerramento descarta cenas/renderer antes de Game descartar Content.
+`Game.Content` possui a fonte, o spritesheet do personagem e o atlas de terreno para toda a sessão; `PlayerAssets` apenas agrupa referências emprestadas e definições compartilhadas, sem cache ou segundo ContentManager. As cenas possuem estados de animação independentes e sua textura procedural de teste; nunca descartam o spritesheet. O encerramento descarta cenas/renderer antes de Game descartar Content.
 
-## Conferência manual da Fase 4
+## Mapas Tiled, colisão e portais
 
-A Fase 3 foi aceita pelo proprietário e recebeu `phase-3`. Os itens da Fase 4 abaixo foram confirmados pelo proprietário:
+[Courtyard.tmj](src/CCChaos.Game/Data/Maps/Courtyard.tmj) e [Room.tmj](src/CCChaos.Game/Data/Maps/Room.tmj) são dados originais em `Data/Maps/`, fora do pipeline. `mapFiles` lista os arquivos relativos a Data, na mesma ordem de `text.sceneNames`; `initialSpawn` nomeia a entrada inicial e a usada por Tab. `tileSize` continua sendo a configuração esperada: os metadados obrigatórios `tilewidth`/`tileheight` de cada mapa devem corresponder a ela. O jogo valida essa consistência ao carregar.
 
-- Mova com setas/WASD nas quatro direções: as pernas/braços devem alternar durante a caminhada. Ao soltar, o personagem deve parar em idle, preservando a direção. Na diagonal, a velocidade permanece normalizada.
-- Troque repetidamente com Tab: personagem reaparece no início, sem perder textura/animação; contadores de cenas/texturas permanecem 1/1. Fonte e spritesheet são compartilhados e ficam fora desses contadores.
-- Confira os recortes em 960×540 e em uma janela como 803×487: sem pixels de frames vizinhos. F2/F3/F4, resize, minimizar/restaurar e fechamento continuam funcionando. Em fit, pixels de tamanhos desiguais são esperados.
-- Opcional: mude somente `walkDown.frameDurationMilliseconds` de 100 para 200 no JSON, execute com build e confirme caminhada para baixo mais lenta; depois restaure 100. A velocidade de deslocamento permanece 90 pixels/s.
+Subset baseado no [formato JSON oficial](https://doc.mapeditor.org/en/stable/reference/json-map-format/) e nos [GIDs do Tiled](https://doc.mapeditor.org/en/stable/reference/global-tile-ids/):
+
+| Item | Suporte atual |
+|---|---|
+| Mapa | Finito, orthogonal, right-down; dimensões positivas |
+| Tilesets | Embutidos, atlas regular com margem/espaçamento; mesmo tamanho de tile do mapa; múltiplos firstgid sem sobreposição |
+| Tile layers | Array numérico de GIDs com todas as células; zero vazio; visible e opacity entre 0 e 1 |
+| Camadas lógicas | Propriedade string renderLayer: background (default), world ou foreground; ordem do arquivo preservada dentro de cada grupo |
+| Colisão | Propriedade bool solid nos tiles; união de todas as camadas, inclusive ocultas; exterior sólido |
+| Object layers | Pontos e retângulos sem rotação; id positivo único, name, type, posição e propriedades |
+| Propriedades | string, bool, int e float em mapa, tileset, tile e objeto; valores preservados para o jogo |
+
+Campos desconhecidos ou duplicados e recursos fora do subset falham com caminho/contexto. Não há suporte a mapas infinitos, base64/compressão, grupos/image layers, tilesets externos, imagens individuais, animação de tile, tileoffset não zero, parallax, tint/blend especiais, flags de transformação de GID, polígonos, objetos de tile ou templates. Metadados do editor explicitamente reconhecidos não têm efeito no runtime. Detalhes em [ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+A propriedade string `contentAsset` do tileset aponta para o nome do XNB, por exemplo `Textures/Terrain`. `image` mantém o caminho relativo ao PNG para editar no Tiled; o runtime usa Content.Load. O atlas original tem borda extrudada, PointClamp e nenhum mipmap. `TileMapRenderer` empresta texturas e desenha apenas a faixa visível, incluindo tiles parciais. Mapas e textura são carregados no início e compartilhados entre cenas.
+
+O jogo interpreta `mapId` string na raiz, objetos de type `spawn` como pontos nomeados e objetos de type `transition` como retângulos com propriedades string `targetMap` e `targetSpawn`. Novas áreas registradas nos dados não exigem alteração da engine. Na demo, objetos invisíveis são ignorados. Destinos, spawns, consistência dos tiles e sobreposição de spawn com paredes/portais são validados antes de ativar a primeira cena. O gatilho dispara com interseção de área positiva e aplica a troca no próximo Update; mero contato de bordas não dispara. Tab e o diagnóstico de cenas têm prioridade sobre um portal pendente.
+
+`TileCollision.IsBlocked` consulta a grade; `Move` exige uma área inicial livre e resolve X antes de Y, permitindo deslizar no eixo desobstruído. A varredura percorre as células atravessadas para impedir tunneling em cada eixo, sem biblioteca de física. Contato de bordas é permitido; cálculos intermediários em double e conversão conservadora para float evitam sobreposição por arredondamento. Não há colisão entre entidades, formas arbitrárias ou resolução automática de um spawn obstruído.
+
+## Conferência manual da Fase 5
+
+Fases anteriores aceitas, até `phase-4`. Falta confirmar:
+
+- Caminhe para a direita a partir do início: o bloco de pedra deve impedir passagem. Tente diagonais contra suas bordas e confirme deslizamento sem atravessar ou prender o personagem.
+- Contorne o bloco por baixo e suba sobre os tiles azuis à direita. A cena deve mudar para Sala de teste e reaparecer na entrada. Repita o caminho para voltar; não deve haver troca imediata de volta sem caminhar até o portal.
+- Teste caixas e limites do mapa; use F4 para inspecionar a extensão do mundo. Câmera, animação e camadas devem continuar corretas, com UI fixa e sem seams ao redimensionar ou alternar F2.
+- Tab, F3, minimizar/restaurar e encerramento continuam funcionando. Nas trocas, os contadores de cenas/texturas próprias permanecem 1/1.
 
 Sem remote configurado, nenhum provedor de CI foi assumido. A proposta é um workflow Linux/Windows com restore, build Release e testes, quando a hospedagem for definida; não foi criado nem ativado.
 
 ## Assets e licenças
 
-A grade, os marcadores quadriculados e o pixel branco são gerados pelo código e originais do projeto. `Content/Textures/Player.png` também é original: arte de diagnóstico criada para este projeto na Fase 4, sem material externo. SHA-256: `63df2ef1247f58815a441edd0fcb51874afe9e49354c16fe9ea6da82f0926131`. A única arte externa incorporada é a fonte **DejaVu Sans**, do [projeto DejaVu Fonts](https://dejavu-fonts.github.io/), com [licenças e avisos originais](https://dejavu-fonts.github.io/License.html) preservados abaixo. O PNG usado no experimento da Fase 0 continua fora da demo; o personagem incorporado agora é outro asset original.
+Os marcadores quadriculados e o pixel branco são gerados pelo código e originais do projeto. Os dois mapas e `Content/Textures/Terrain.png` também são originais, criados para esta demonstração; nenhum tileset externo foi incorporado. SHA-256 de Terrain.png: `0b3fdae712319858c24fe6aae65e8c94cf61072a1342a2bd919eb013b063fa45`. `Content/Textures/Player.png` também é original: arte de diagnóstico criada para este projeto na Fase 4, sem material externo. SHA-256: `63df2ef1247f58815a441edd0fcb51874afe9e49354c16fe9ea6da82f0926131`. A única arte externa incorporada é a fonte **DejaVu Sans**, do [projeto DejaVu Fonts](https://dejavu-fonts.github.io/), com [licenças e avisos originais](https://dejavu-fonts.github.io/License.html) preservados abaixo. O PNG usado no experimento da Fase 0 continua fora da demo; o personagem incorporado agora é outro asset original.
 
 ### Avisos da fonte incorporada
 

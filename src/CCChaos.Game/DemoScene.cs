@@ -1,4 +1,5 @@
 using CCChaos.Engine.Animation;
+using CCChaos.Engine.Collision;
 using CCChaos.Engine.Input;
 using CCChaos.Engine.Rendering;
 using CCChaos.Engine.Scenes;
@@ -9,14 +10,13 @@ namespace CCChaos.Game;
 
 internal sealed class DemoScene : IScene
 {
-    private const int WorldColumns = 96;
-    private const int WorldRows = 64;
     private readonly GraphicsDevice _graphicsDevice;
     private readonly SpriteRenderer _renderer;
     private readonly DemoConfiguration _configuration;
     private readonly ActionInput<DemoAction> _input;
     private readonly SceneResourceCounts _resources;
-    private readonly int _index;
+    private readonly MapAssets _area;
+    private readonly Action<MapAssets.Transition> _requestTransition;
     private readonly PlayerAssets _playerAssets;
     private readonly AnimationPlayer _animation;
     private string _idleClip = "idleDown";
@@ -30,17 +30,19 @@ internal sealed class DemoScene : IScene
     public bool FreeCamera { get; private set; }
 
     public DemoScene(GraphicsDevice graphicsDevice, SpriteRenderer renderer, DemoConfiguration configuration,
-        ActionInput<DemoAction> input, SceneResourceCounts resources, int index, PlayerAssets playerAssets)
+        ActionInput<DemoAction> input, SceneResourceCounts resources, PlayerAssets playerAssets, MapAssets area,
+        string spawn, Action<MapAssets.Transition> requestTransition)
     {
         _graphicsDevice = graphicsDevice;
         _renderer = renderer;
         _configuration = configuration;
         _input = input;
         _resources = resources;
-        _index = index;
+        _area = area;
+        _requestTransition = requestTransition;
         _playerAssets = playerAssets;
         _animation = new AnimationPlayer(playerAssets[_idleClip]);
-        _playerPosition = new Vector2(configuration.TileSize * 15, configuration.TileSize * 13);
+        _playerPosition = area.GetSpawn(spawn);
     }
 
     public void Enter()
@@ -68,8 +70,8 @@ internal sealed class DemoScene : IScene
         Vector2 direction = _input.GetMovement(DemoAction.MoveLeft, DemoAction.MoveRight, DemoAction.MoveUp, DemoAction.MoveDown);
         float deltaTime = (float)elapsed.TotalSeconds;
         Vector2 maximumCamera = new(
-            Math.Max(0, _configuration.TileSize * (float)WorldColumns - _configuration.Rendering.InternalWidth),
-            Math.Max(0, _configuration.TileSize * (float)WorldRows - _configuration.Rendering.InternalHeight));
+            Math.Max(0, _area.Map.PixelSize.X - _configuration.Rendering.InternalWidth),
+            Math.Max(0, _area.Map.PixelSize.Y - _configuration.Rendering.InternalHeight));
         if (FreeCamera)
         {
             Camera.Position = Vector2.Clamp(Camera.Position + direction * _configuration.CameraSpeed * deltaTime,
@@ -77,13 +79,21 @@ internal sealed class DemoScene : IScene
         }
         else
         {
-            Vector2 maximumPlayer = new(_configuration.TileSize * (float)WorldColumns - _playerAssets.Sheet.FrameSize.X,
-                _configuration.TileSize * (float)WorldRows - _playerAssets.Sheet.FrameSize.Y);
-            _playerPosition = Vector2.Clamp(_playerPosition + direction * _configuration.PlayerSpeed * deltaTime,
-                Vector2.Zero, maximumPlayer);
+            Vector2 size = _playerAssets.Sheet.FrameSize.ToVector2();
+            _playerPosition = TileCollision.Move(_area.Map, _playerPosition, size,
+                direction * _configuration.PlayerSpeed * deltaTime);
             // Mantém o personagem abaixo do painel de diagnóstico, sem mudar a câmera da engine.
             var anchor = new Vector2(_configuration.Rendering.InternalWidth * 0.5f, _configuration.Rendering.InternalHeight * 0.8f);
             Camera.Position = Vector2.Clamp(_playerPosition - anchor, Vector2.Zero, maximumCamera);
+            for (int i = 0; i < _area.Transitions.Count; i++)
+            {
+                MapAssets.Transition transition = _area.Transitions[i];
+                if (transition.Region.Intersects(_playerPosition, size))
+                {
+                    _requestTransition(transition);
+                    break;
+                }
+            }
         }
 
         string clip = _idleClip;
@@ -106,38 +116,22 @@ internal sealed class DemoScene : IScene
         if (!_entered) throw new InvalidOperationException("A cena precisa estar ativa para desenhar.");
         if (_markerInvalid) RecreateMarkerTexture();
         int tileSize = _configuration.TileSize;
-        Vector2 cameraPosition = Camera.DrawPosition;
-        int firstColumn = Math.Clamp((int)MathF.Floor(cameraPosition.X / tileSize), 0, WorldColumns - 1);
-        int firstRow = Math.Clamp((int)MathF.Floor(cameraPosition.Y / tileSize), 0, WorldRows - 1);
-        int lastColumn = Math.Min(WorldColumns, (int)MathF.Ceiling((cameraPosition.X + _configuration.Rendering.InternalWidth) / tileSize));
-        int lastRow = Math.Min(WorldRows, (int)MathF.Ceiling((cameraPosition.Y + _configuration.Rendering.InternalHeight) / tileSize));
+        var viewport = new Point(_configuration.Rendering.InternalWidth, _configuration.Rendering.InternalHeight);
         _renderer.BeginWorld(Camera, RenderLayer.Background);
-        for (int row = firstRow; row < lastRow; row++)
-        {
-            for (int column = firstColumn; column < lastColumn; column++)
-            {
-                int worldX = column * tileSize;
-                int worldY = row * tileSize;
-                bool alternate = ((column + row) & 1) != 0;
-                Color color = (_index & 1) == 0
-                    ? (alternate ? new Color(42, 60, 68) : new Color(32, 46, 55))
-                    : (alternate ? new Color(74, 52, 40) : new Color(58, 41, 34));
-                _renderer.DrawRectangle(new Rectangle(worldX, worldY, tileSize, tileSize), color);
-                _renderer.DrawRectangle(new Rectangle(worldX, worldY, tileSize, 1), new Color(72, 90, 100));
-                _renderer.DrawRectangle(new Rectangle(worldX, worldY, 1, tileSize), new Color(72, 90, 100));
-            }
-        }
-
+        _area.Renderer.DrawLayer(_renderer, Camera, viewport, RenderLayer.Background);
         _renderer.EndPass();
         _renderer.BeginWorld(Camera, RenderLayer.World);
+        _area.Renderer.DrawLayer(_renderer, Camera, viewport, RenderLayer.World);
         _renderer.DrawSprite(_markerTexture!, new Vector2(tileSize * 5 + 4, tileSize * 12 + 4), Color.White);
         _renderer.DrawSprite(_markerTexture!, new Vector2(tileSize * 15 + 4, tileSize * 13 + 4), Color.White);
         _renderer.DrawSprite(_markerTexture!, new Vector2(tileSize * 25 + 4, tileSize * 12 + 4), Color.White);
-        var playerDrawPosition = new Vector2(MathF.Round(_playerPosition.X), MathF.Round(_playerPosition.Y));
+        var playerDrawPosition = new Vector2(MathF.Round(_playerPosition.X, MidpointRounding.AwayFromZero),
+            MathF.Round(_playerPosition.Y, MidpointRounding.AwayFromZero));
         _renderer.DrawSprite(_playerAssets.Texture, playerDrawPosition, Color.White,
             _playerAssets.Sheet.GetFrameRectangle(_animation.FrameIndex));
         _renderer.EndPass();
         _renderer.BeginWorld(Camera, RenderLayer.Foreground);
+        _area.Renderer.DrawLayer(_renderer, Camera, viewport, RenderLayer.Foreground);
         _renderer.DrawRectangle(new Rectangle(tileSize * 5 + 8, tileSize * 11, 1, tileSize * 3), Color.Yellow);
         _renderer.EndPass();
     }

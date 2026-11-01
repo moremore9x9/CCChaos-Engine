@@ -15,6 +15,8 @@ internal sealed class DemoConfiguration
     public required int TileSize { get; init; }
     public required float CameraSpeed { get; init; }
     public required float PlayerSpeed { get; init; }
+    public required string[] MapFiles { get; init; }
+    public required string InitialSpawn { get; init; }
     public required Dictionary<DemoAction, Keys[]> Bindings { get; init; }
     public required DemoText Text { get; init; }
     public bool DiagnosticsVisible { get; init; } = true;
@@ -48,7 +50,7 @@ internal sealed class DemoConfiguration
         if (configuration.TileSize <= 0
             || configuration.TileSize > Math.Min(configuration.Rendering.InternalWidth, configuration.Rendering.InternalHeight))
         {
-            throw new JsonException("O tile do padrão de teste deve ser positivo e caber na resolução interna.");
+            throw new JsonException("O tamanho de tile deve ser positivo e caber na resolução interna.");
         }
 
         if (!float.IsFinite(configuration.CameraSpeed) || configuration.CameraSpeed <= 0)
@@ -66,6 +68,9 @@ internal sealed class DemoConfiguration
                 throw new JsonException($"Falta o binding da ação {action}.");
         }
         configuration.Text.Validate();
+        if (configuration.MapFiles is null || configuration.MapFiles.Length != configuration.Text.SceneNames.Length
+            || Array.Exists(configuration.MapFiles, string.IsNullOrWhiteSpace) || string.IsNullOrWhiteSpace(configuration.InitialSpawn))
+            throw new JsonException("mapFiles deve corresponder a text.sceneNames e initialSpawn deve ser válido.");
         return configuration;
     }
 }
