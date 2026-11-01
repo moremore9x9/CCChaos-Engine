@@ -1,8 +1,8 @@
 # Progresso
 
-## Fase ativa: 3 — input e cenas
+## Fase 3 concluída — input e cenas
 
-Sessão de 01/11/2026. Modo: edição do repositório e execução real de comandos. O proprietário confirmou funcionamento da Fase 2 e autorizou continuar; aceite em `a238c01`, tag `phase-2`. Fase 3 implementada e verificada automaticamente, aguardando conferência manual antes da conclusão/tag. Não iniciar a Fase 4 sem nova autorização.
+Sessão de 01/11/2026. Modo: edição do repositório e execução real de comandos. O proprietário confirmou funcionamento da Fase 2 e autorizou continuar; aceite em `a238c01`, tag `phase-2`. O proprietário confirmou que tudo funciona e autorizou continuar em 01/11/2026; este checkpoint registra o aceite e a conclusão da Fase 3.
 
 ## Histórico e ambiente
 
@@ -39,7 +39,7 @@ Sessão de 01/11/2026. Modo: edição do repositório e execução real de coman
 
 O heap variou 9512 bytes e ficou igual nas três últimas amostras; RSS ficou entre 186392576 e 187981824 bytes. As coletas completas são exclusivas do diagnóstico. Esses contadores não inventariam todos os recursos do device nem medem diretamente memória de GPU. A contagem final de recursos de cena foi zero; não foi imposto um limite arbitrário para esconder crescimento.
 
-## Conferência manual pendente
+## Conferência manual aceita pelo proprietário
 
 Na raiz, executar no mesmo terminal:
 
@@ -56,4 +56,4 @@ dotnet run --project src/CCChaos.Game
 
 ## Próximo passo
 
-Este checkpoint reúne a implementação e as verificações automáticas da Fase 3. Receber o aceite manual, corrigir problemas se houver e então criar `phase-3`. Fase 4 somente após nova autorização.
+O proprietário confirmou os controles e as cenas e autorizou a Fase 4: textura pelo pipeline, reutilização via ContentManager existente, spritesheet e animação por frames com definições JSON. Não iniciar a Fase 5 sem nova autorização.

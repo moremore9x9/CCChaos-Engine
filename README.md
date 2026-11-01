@@ -2,7 +2,7 @@
 
 Toolkit 2D pequeno sobre MonoGame, acompanhado de uma demonstração separada. Mecânicas de gênero e conteúdo pertencem ao jogo; a engine oferece infraestrutura reutilizável.
 
-**Estado:** Fases 0–2 concluídas (`phase-0`, `phase-1`, `phase-2`); Fase 3 implementada e verificada automaticamente, aguardando confirmação manual do movimento e das cenas. Consulte [o progresso](docs/PROGRESS.md), [a arquitetura](docs/ARCHITECTURE.md) e [as decisões](docs/DECISIONS.md).
+**Estado:** Fases 0–3 concluídas (`phase-0` a `phase-3`); controles e cenas confirmados pelo proprietário, Fase 4 autorizada. Consulte [o progresso](docs/PROGRESS.md), [a arquitetura](docs/ARCHITECTURE.md) e [as decisões](docs/DECISIONS.md).
 
 ## SDK e editor nesta máquina
 
@@ -103,9 +103,9 @@ Depois de 64 transições de aquecimento, o modo coleta heap gerenciado com GC c
 
 Na execução observada de 1000 transições medidas, o heap variou entre **1947304 e 1956816 bytes**, estabilizando em 1956816 nas amostras 500, 750 e 1000. Os contadores foram 1/1 durante a execução e 0/0 no descarte. RSS variou de 186392576 a 187981824 bytes. Isso é evidência para esta demo; não representa medição direta de memória de GPU ou garantia para conteúdos futuros.
 
-## Conferência manual para encerrar a Fase 3
+## Conferência manual da Fase 3
 
-As fases anteriores foram aceitas pelo proprietário. Agora:
+O proprietário confirmou que tudo está funcionando e autorizou continuar. Checklist entregue:
 
 - Mova o retângulo verde com setas e WASD; confirme resposta e velocidade diagonal comparável à horizontal/vertical. Soltar as teclas deve parar o movimento.
 - Pressione e segure Tab: deve haver uma única troca; solte e pressione novamente para voltar. Os temas e o nome da cena devem mudar; contadores de cenas/texturas devem permanecer 1/1.
