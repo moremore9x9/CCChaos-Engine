@@ -17,11 +17,51 @@
   "diagnosticsVisible": true,
   "logDiagnostics": true,
   "text": {
-    "heading": "CCChaos Engine - Fase 2",
-    "instructions": "Setas/WASD: câmera | F2: modo de escala | F3: diagnósticos\nEsc: sair | Acentos: ação, café, avô, maçã",
+    "heading": "CCChaos Engine - Fase 3",
+    "instructions": "Setas/WASD: mover | Tab: trocar cena\nF2: modo de escala | F3: diagnósticos | F4: câmera livre\nEsc: sair | Acentos: ação, café, avô, maçã",
     "warmingUp": "Inicializando diagnósticos...",
-    "diagnosticsFormat": "FPS: {0:F1} | UPS: {1:F1}\nIntervalo entre frames: {2:F2} ms\nCPU update: {3:F3} ms | draw: {4:F3} ms\nAlocações update/draw no intervalo: {5}/{6} bytes\nGC no intervalo (gen 0/1/2): {7}/{8}/{9}\nCâmera (draw): {10:0}, {11:0} | Escala: {12}",
+    "diagnosticsFormat": "FPS: {0:F1} | UPS: {1:F1}\nIntervalo entre frames: {2:F2} ms\nCPU update: {3:F3} ms | draw: {4:F3} ms\nAlocações update/draw no intervalo: {5}/{6} bytes\nGC no intervalo (gen 0/1/2): {7}/{8}/{9}\nCâmera: {10:0}, {11:0} ({17}) | Escala: {12}\nCena: {13} | Ativas/texturas: {14}/{15} | Trocas: {16}",
     "integerScaleLabel": "inteira",
-    "fitScaleLabel": "ajustada"
+    "fitScaleLabel": "ajustada",
+    "followCameraLabel": "seguindo",
+    "freeCameraLabel": "livre",
+    "sceneNames": [
+      "Pátio",
+      "Sala de teste"
+    ]
+  },
+  "playerSpeed": 90,
+  "bindings": {
+    "moveLeft": [
+      "a",
+      "left"
+    ],
+    "moveRight": [
+      "d",
+      "right"
+    ],
+    "moveUp": [
+      "w",
+      "up"
+    ],
+    "moveDown": [
+      "s",
+      "down"
+    ],
+    "exit": [
+      "escape"
+    ],
+    "toggleScaling": [
+      "f2"
+    ],
+    "toggleDiagnostics": [
+      "f3"
+    ],
+    "toggleCamera": [
+      "f4"
+    ],
+    "switchScene": [
+      "tab"
+    ]
   }
 }

@@ -2,7 +2,9 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using CCChaos.Engine;
+using CCChaos.Engine.Input;
 using CCChaos.Engine.Rendering;
+using Microsoft.Xna.Framework.Input;
 
 namespace CCChaos.Game;
 
@@ -12,6 +14,8 @@ internal sealed class DemoConfiguration
     public required RenderingSettings Rendering { get; init; }
     public required int TileSize { get; init; }
     public required float CameraSpeed { get; init; }
+    public required float PlayerSpeed { get; init; }
+    public required Dictionary<DemoAction, Keys[]> Bindings { get; init; }
     public required DemoText Text { get; init; }
     public bool DiagnosticsVisible { get; init; } = true;
     public bool LogDiagnostics { get; init; } = true;
@@ -26,6 +30,8 @@ internal sealed class DemoConfiguration
             UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
         };
         options.Converters.Add(new JsonStringEnumConverter<ScalingMode>(JsonNamingPolicy.CamelCase, allowIntegerValues: false));
+        options.Converters.Add(new JsonStringEnumConverter<DemoAction>(JsonNamingPolicy.CamelCase, allowIntegerValues: false));
+        options.Converters.Add(new JsonStringEnumConverter<Keys>(JsonNamingPolicy.CamelCase, allowIntegerValues: false));
         DemoConfiguration configuration = JsonSerializer.Deserialize<DemoConfiguration>(stream, options)
             ?? throw new JsonException("O arquivo de configuração está vazio.");
         ArgumentNullException.ThrowIfNull(configuration.Window);
@@ -49,6 +55,16 @@ internal sealed class DemoConfiguration
         {
             throw new JsonException("A velocidade da câmera deve ser finita e positiva.");
         }
+        if (!float.IsFinite(configuration.PlayerSpeed) || configuration.PlayerSpeed <= 0)
+        {
+            throw new JsonException("A velocidade do personagem deve ser finita e positiva.");
+        }
+        KeyboardInputSource<DemoAction>.ValidateBindings(configuration.Bindings);
+        foreach (DemoAction action in Enum.GetValues<DemoAction>())
+        {
+            if (!configuration.Bindings.ContainsKey(action))
+                throw new JsonException($"Falta o binding da ação {action}.");
+        }
         configuration.Text.Validate();
         return configuration;
     }
@@ -62,18 +78,25 @@ internal sealed class DemoText
     public required string DiagnosticsFormat { get; init; }
     public required string IntegerScaleLabel { get; init; }
     public required string FitScaleLabel { get; init; }
+    public required string FollowCameraLabel { get; init; }
+    public required string FreeCameraLabel { get; init; }
+    public required string[] SceneNames { get; init; }
 
     public void Validate()
     {
-        foreach (string value in new[] { Heading, Instructions, WarmingUp, DiagnosticsFormat, IntegerScaleLabel, FitScaleLabel })
+        foreach (string value in new[] { Heading, Instructions, WarmingUp, DiagnosticsFormat, IntegerScaleLabel, FitScaleLabel,
+            FollowCameraLabel, FreeCameraLabel })
         {
             if (string.IsNullOrWhiteSpace(value))
             {
                 throw new JsonException("Os textos da demonstração não podem ser vazios.");
             }
         }
+        if (SceneNames is null || SceneNames.Length < 2 || Array.Exists(SceneNames, string.IsNullOrWhiteSpace))
+            throw new JsonException("A demonstração precisa de ao menos dois nomes de cenas válidos.");
 
         // Rejeita placeholders inválidos antes de abrir uma janela.
-        _ = string.Format(CultureInfo.InvariantCulture, DiagnosticsFormat, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "");
+        _ = string.Format(CultureInfo.InvariantCulture, DiagnosticsFormat,
+            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "", "", 0, 0, 0, "");
     }
 }

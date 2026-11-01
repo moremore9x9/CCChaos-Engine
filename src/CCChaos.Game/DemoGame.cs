@@ -2,29 +2,30 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Text;
 using CCChaos.Engine.Diagnostics;
+using CCChaos.Engine.Input;
 using CCChaos.Engine.Rendering;
+using CCChaos.Engine.Scenes;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
-using Microsoft.Xna.Framework.Input;
 
 namespace CCChaos.Game;
 
 internal sealed class DemoGame : Microsoft.Xna.Framework.Game
 {
-    private const int WorldColumns = 96;
-    private const int WorldRows = 64;
     private readonly DemoConfiguration _configuration;
     private readonly int? _frameLimit;
     private readonly FrameDiagnostics _diagnostics = new();
     private readonly StringBuilder _diagnosticsText = new(512);
     private readonly GraphicsDeviceManager _graphics;
-    private readonly Camera2D _camera = new();
+    private readonly SceneManager _scenes = new();
+    private readonly SceneResourceCounts _sceneResources = new();
+    private readonly KeyboardInputSource<DemoAction> _keyboardSource;
+    private readonly ActionInput<DemoAction> _input;
+    private readonly SceneStressCheck? _sceneCheck;
+    private int _sceneIndex;
     private SpriteRenderer? _renderer;
-    private Texture2D? _markerTexture;
-    private bool _markerInvalid;
     private bool _resizing;
     private SpriteFont? _font;
-    private KeyboardState _previousKeyboard;
     private bool _diagnosticsVisible;
     private long _intervalStarted;
     private int _lastGen0;
@@ -33,11 +34,15 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
 
     public long DrawCount { get; private set; }
     public long UpdateCount { get; private set; }
+    public bool SceneCheckCompleted => _sceneCheck?.Completed ?? false;
 
-    public DemoGame(DemoConfiguration configuration, int? frameLimit)
+    public DemoGame(DemoConfiguration configuration, int? frameLimit, int? sceneCycles)
     {
         _configuration = configuration;
         _frameLimit = frameLimit;
+        _keyboardSource = new KeyboardInputSource<DemoAction>(configuration.Bindings);
+        _input = new ActionInput<DemoAction>(_keyboardSource);
+        if (sceneCycles.HasValue) _sceneCheck = new SceneStressCheck(sceneCycles.Value);
         _diagnosticsVisible = configuration.DiagnosticsVisible;
         // Game possui o manager registrado em seus serviços e o descarta ao encerrar.
         _graphics = new GraphicsDeviceManager(this)
@@ -65,11 +70,10 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
 
     protected override void LoadContent()
     {
-        // Content possui a fonte; a demonstração possui renderer e textura procedural.
+        // Content possui a fonte; a demonstração possui renderer e gerenciador, e cada cena possui sua textura.
         _font = Content.Load<SpriteFont>("Fonts/Diagnostics");
         _renderer = new SpriteRenderer(GraphicsDevice, _configuration.Rendering);
-        RecreateMarkerTexture();
-        GraphicsDevice.DeviceReset += OnDeviceReset;
+        _scenes.RequestChange(CreateScene());
         _diagnosticsText.Append(_configuration.Text.WarmingUp);
         _lastGen0 = GC.CollectionCount(0);
         _lastGen1 = GC.CollectionCount(1);
@@ -83,39 +87,21 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
         long started = Stopwatch.GetTimestamp();
         long allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
 
-        KeyboardState keyboard = Keyboard.GetState();
-        if (keyboard.IsKeyDown(Keys.Escape))
-        {
-            Exit();
-        }
-
-        if (keyboard.IsKeyDown(Keys.F3) && !_previousKeyboard.IsKeyDown(Keys.F3))
-        {
-            _diagnosticsVisible = !_diagnosticsVisible;
-        }
-
-        if (keyboard.IsKeyDown(Keys.F2) && !_previousKeyboard.IsKeyDown(Keys.F2))
-        {
+        _keyboardSource.Enabled = IsActive;
+        _input.Update();
+        if (_input.IsHeld(DemoAction.Exit)) Exit();
+        if (_input.IsPressed(DemoAction.ToggleDiagnostics)) _diagnosticsVisible = !_diagnosticsVisible;
+        if (_input.IsPressed(DemoAction.ToggleScaling))
             _renderer!.ScalingMode = _renderer.ScalingMode == ScalingMode.Integer ? ScalingMode.Fit : ScalingMode.Integer;
-        }
 
-        Vector2 direction = Vector2.Zero;
-        if (keyboard.IsKeyDown(Keys.Left) || keyboard.IsKeyDown(Keys.A)) direction.X--;
-        if (keyboard.IsKeyDown(Keys.Right) || keyboard.IsKeyDown(Keys.D)) direction.X++;
-        if (keyboard.IsKeyDown(Keys.Up) || keyboard.IsKeyDown(Keys.W)) direction.Y--;
-        if (keyboard.IsKeyDown(Keys.Down) || keyboard.IsKeyDown(Keys.S)) direction.Y++;
-        if (direction != Vector2.Zero)
+        if (_scenes.Current is not null && (_sceneCheck is not null
+            ? !_sceneCheck.Completed : _input.IsPressed(DemoAction.SwitchScene)))
         {
-            direction.Normalize();
-            Vector2 maximum = new(
-                Math.Max(0, _configuration.TileSize * (float)WorldColumns - _configuration.Rendering.InternalWidth),
-                Math.Max(0, _configuration.TileSize * (float)WorldRows - _configuration.Rendering.InternalHeight));
-            _camera.Position = Vector2.Clamp(
-                _camera.Position + direction * _configuration.CameraSpeed * (float)gameTime.ElapsedGameTime.TotalSeconds,
-                Vector2.Zero, maximum);
+            _sceneIndex = (_sceneIndex + 1) % _configuration.Text.SceneNames.Length;
+            _scenes.RequestChange(CreateScene());
         }
-
-        _previousKeyboard = keyboard;
+        _scenes.Update(gameTime.ElapsedGameTime);
+        _sceneCheck?.Observe(_scenes.TransitionCount - 1, _sceneResources);
         UpdateCount++;
         base.Update(gameTime);
 
@@ -128,11 +114,6 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
         long started = Stopwatch.GetTimestamp();
         long allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
 
-        if (_markerInvalid)
-        {
-            RecreateMarkerTexture();
-        }
-
         SpriteRenderer renderer = _renderer!;
         var presentation = GraphicsDevice.PresentationParameters;
         Rectangle clientBounds = Window.ClientBounds;
@@ -141,15 +122,15 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
             : new DisplayMetrics(presentation.BackBufferWidth, presentation.BackBufferHeight);
         if (renderer.BeginFrame(display, new Color(20, 24, 32), Color.Black))
         {
-            DrawWorld(renderer);
+            _scenes.Draw();
             renderer.BeginUi();
             renderer.DrawRectangle(new Rectangle(4, 4, _configuration.Rendering.InternalWidth - 8,
-                _diagnosticsVisible ? 164 : 52), new Color(0, 0, 0, 210));
+                _diagnosticsVisible ? 180 : 68), new Color(0, 0, 0, 210));
             renderer.DrawText(_font!, _configuration.Text.Heading, new Vector2(8, 8), Color.White);
             renderer.DrawText(_font!, _configuration.Text.Instructions, new Vector2(8, 24), Color.LightGray);
             if (_diagnosticsVisible)
             {
-                renderer.DrawText(_font!, _diagnosticsText, new Vector2(8, 64), Color.LightGreen);
+                renderer.DrawText(_font!, _diagnosticsText, new Vector2(8, 76), Color.LightGreen);
             }
 
             renderer.EndPass();
@@ -163,7 +144,7 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
         _diagnostics.RecordDraw(Stopwatch.GetElapsedTime(started), allocatedBytes);
 
         // Texto e log são atualizados fora dos trechos medidos; o intervalo real inclui esse custo.
-        bool finished = _frameLimit.HasValue && DrawCount >= _frameLimit.Value;
+        bool finished = (_frameLimit.HasValue && DrawCount >= _frameLimit.Value) || SceneCheckCompleted;
         RefreshDiagnostics(finished);
         if (finished)
         {
@@ -184,14 +165,19 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
         int gen0 = GC.CollectionCount(0);
         int gen1 = GC.CollectionCount(1);
         int gen2 = GC.CollectionCount(2);
+        var activeScene = _scenes.Current as DemoScene;
+        Vector2 cameraPosition = activeScene?.Camera.DrawPosition ?? Vector2.Zero;
         _diagnosticsText.Clear();
         _diagnosticsText.AppendFormat(CultureInfo.InvariantCulture, _configuration.Text.DiagnosticsFormat,
             snapshot.FramesPerSecond, snapshot.UpdatesPerSecond, snapshot.FrameIntervalMilliseconds,
             snapshot.UpdateMilliseconds, snapshot.DrawMilliseconds,
             snapshot.UpdateAllocatedBytes, snapshot.DrawAllocatedBytes,
             gen0 - _lastGen0, gen1 - _lastGen1, gen2 - _lastGen2,
-            _camera.DrawPosition.X, _camera.DrawPosition.Y,
-            _renderer!.ScalingMode == ScalingMode.Integer ? _configuration.Text.IntegerScaleLabel : _configuration.Text.FitScaleLabel);
+            cameraPosition.X, cameraPosition.Y,
+            _renderer!.ScalingMode == ScalingMode.Integer ? _configuration.Text.IntegerScaleLabel : _configuration.Text.FitScaleLabel,
+            _configuration.Text.SceneNames[_sceneIndex], _sceneResources.ActiveScenes, _sceneResources.Textures,
+            _scenes.TransitionCount - 1,
+            activeScene?.FreeCamera == true ? _configuration.Text.FreeCameraLabel : _configuration.Text.FollowCameraLabel);
         if (_configuration.LogDiagnostics)
         {
             Console.WriteLine(_diagnosticsText.ToString());
@@ -203,68 +189,7 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
         _intervalStarted = now;
     }
 
-    private void DrawWorld(SpriteRenderer renderer)
-    {
-        int tileSize = _configuration.TileSize;
-        Vector2 cameraPosition = _camera.DrawPosition;
-        int firstColumn = Math.Clamp((int)MathF.Floor(cameraPosition.X / tileSize), 0, WorldColumns - 1);
-        int firstRow = Math.Clamp((int)MathF.Floor(cameraPosition.Y / tileSize), 0, WorldRows - 1);
-        int lastColumn = Math.Min(WorldColumns, (int)MathF.Ceiling((cameraPosition.X + _configuration.Rendering.InternalWidth) / tileSize));
-        int lastRow = Math.Min(WorldRows, (int)MathF.Ceiling((cameraPosition.Y + _configuration.Rendering.InternalHeight) / tileSize));
-
-        renderer.BeginWorld(_camera, RenderLayer.Background);
-        for (int row = firstRow; row < lastRow; row++)
-        {
-            for (int column = firstColumn; column < lastColumn; column++)
-            {
-                int worldX = column * tileSize;
-                int worldY = row * tileSize;
-                Color color = ((column + row) & 1) == 0 ? new Color(32, 46, 55) : new Color(42, 60, 68);
-                renderer.DrawRectangle(new Rectangle(worldX, worldY, tileSize, tileSize), color);
-                renderer.DrawRectangle(new Rectangle(worldX, worldY, tileSize, 1), new Color(72, 90, 100));
-                renderer.DrawRectangle(new Rectangle(worldX, worldY, 1, tileSize), new Color(72, 90, 100));
-            }
-        }
-
-        renderer.EndPass();
-        renderer.BeginWorld(_camera, RenderLayer.World);
-        renderer.DrawSprite(_markerTexture!, new Vector2(tileSize * 5 + 4, tileSize * 12 + 4), Color.White);
-        renderer.DrawSprite(_markerTexture!, new Vector2(tileSize * 15 + 4, tileSize * 13 + 4), Color.White);
-        renderer.DrawSprite(_markerTexture!, new Vector2(tileSize * 25 + 4, tileSize * 12 + 4), Color.White);
-        renderer.EndPass();
-        renderer.BeginWorld(_camera, RenderLayer.Foreground);
-        renderer.DrawRectangle(new Rectangle(tileSize * 5 + 8, tileSize * 11, 1, tileSize * 3), Color.Yellow);
-        renderer.EndPass();
-    }
-
-    private void RecreateMarkerTexture()
-    {
-        var texture = new Texture2D(GraphicsDevice, 8, 8);
-        try
-        {
-            var pixels = new Color[64];
-            for (int y = 0; y < 8; y++)
-            {
-                for (int x = 0; x < 8; x++)
-                {
-                    pixels[y * 8 + x] = ((x + y) & 1) == 0 ? Color.OrangeRed : Color.White;
-                }
-            }
-
-            texture.SetData(pixels);
-        }
-        catch
-        {
-            texture.Dispose();
-            throw;
-        }
-
-        _markerTexture?.Dispose();
-        _markerTexture = texture;
-        _markerInvalid = false;
-    }
-
-    private void OnDeviceReset(object? sender, EventArgs e) => _markerInvalid = true;
+    private DemoScene CreateScene() => new(GraphicsDevice, _renderer!, _configuration, _input, _sceneResources, _sceneIndex);
 
     private void OnClientSizeChanged(object? sender, EventArgs e) => EnforceMinimumWindowSize();
 
@@ -308,15 +233,18 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
             if (disposing)
             {
                 Window.ClientSizeChanged -= OnClientSizeChanged;
-                if (_renderer is not null)
+                try
                 {
-                    GraphicsDevice.DeviceReset -= OnDeviceReset;
+                    _scenes.Dispose();
+                    if (_sceneResources.ActiveScenes != 0 || _sceneResources.Textures != 0)
+                        throw new InvalidOperationException("Restaram recursos de cena após o descarte.");
+                    Console.WriteLine("Recursos de cena após descarte: cenas=0; texturas=0.");
                 }
-
-                _renderer?.Dispose();
-                _renderer = null;
-                _markerTexture?.Dispose();
-                _markerTexture = null;
+                finally
+                {
+                    _renderer?.Dispose();
+                    _renderer = null;
+                }
             }
         }
         finally

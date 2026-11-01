@@ -121,3 +121,27 @@ Na Fase 2, o projeto de testes passou a referenciar diretamente o pacote MonoGam
 **Decisão:** grade procedural de 96×64 tiles com linhas de um pixel, sprites quadriculados originais de 8×8 e um marcador de camada frontal. Tiles e resolução são configurados em um único JSON; para este padrão, o tile deve ser positivo e caber na área interna. Setas/WASD movem somente a câmera de teste; F2 alterna escala e F3 controla o overlay. Velocidade inicial de 60 pixels/s também vem do JSON. A câmera é limitada às dimensões desse mundo de demonstração.
 
 **Consequências:** esses controles e limites pertencem ao jogo, sem antecipar os sistemas das fases 3–5. A textura procedural do jogo tem dono e tratamento de reset próprios; `ContentManager` permanece único para os assets compilados. Nenhuma nova biblioteca foi adicionada; o pacote MonoGame aprovado foi explicitado nos testes para os tipos matemáticos. O código original dos padrões não exige licença externa adicional.
+
+## D013 — Ações do jogo e fonte de input
+
+**Contexto:** o proprietário aceitou a Fase 2 e autorizou input e cenas. A seam Android de input passa a ser necessária, mas ainda não há demanda por eixos analógicos, gestos ou um framework de bindings.
+
+**Decisão:** `ActionInput<TAction>` sobre enum definido no jogo, com estados atual/anterior, held/pressed/released e direção digital normalizada. `IInputSource<TAction>` captura ações mantidas; `KeyboardInputSource<TAction>` associa arrays de `Keys` a ações e copia a configuração recebida. Sem aliases no enum de ações ou versões mutáveis dos arrays compartilhados. No host, uma captura por update antes da lógica; perda de foco desabilita a fonte. Bindings são JSON carregado no startup, com nomes em English e validação explícita.
+
+**Consequências:** outra fonte pode fornecer as mesmas ações digitais sem mudar as cenas, incluindo gamepad/touch. Não foi criado um segundo caminho de input, container ou event bus. Não há hot reload; o texto das instruções é dado separado e deve acompanhar mudanças de bindings. Movimento do personagem passa a usar setas/WASD conforme a Fase 3; a câmera livre da Fase 2 fica preservada em F4, com os mesmos eixos e velocidade configurável. Os dois modos de câmera pertencem à demo.
+
+## D014 — Uma cena ativa e troca na fronteira do update
+
+**Contexto:** são necessárias duas cenas e prova de ciclo de vida previsível, sem stack de cenas, transições animadas ou carregamento assíncrono.
+
+**Decisão:** interface `IScene` e gerenciador proprietário de uma cena ativa e uma pendente. RequestChange transfere propriedade somente quando aceita; pedidos sobrepostos são rejeitados e o chamador mantém a candidata rejeitada. A troca ocorre no início de Update: Exit e Dispose da anterior, Enter da próxima, Update da ativa. Pedidos feitos por callbacks aguardam o próximo Update. Draw não aplica trocas. Enter com falha leva a Dispose da candidata, sem Exit; falha em Exit ainda executa Dispose da anterior. Dispose do gerenciador descarta também uma pendente ainda não ativada.
+
+**Consequências:** o chamador trata falhas ou encerra; a cena anterior não é reconstruída implicitamente. As callbacks e o gerenciador usam um thread, sem reentrada de Update/Draw/Dispose. `TransitionCount` inclui a ativação inicial; a demo mostra trocas como esse valor menos um. A classe do jogo implementa a interface usando apenas API pública da engine, provando extensão por projeto sem referência reversa. Não há base Entity, ECS, reflection de tipos ou gerenciador duplicado de conteúdo.
+
+## D015 — Prova de transições e estado provisório da demo
+
+**Contexto:** a aceitação exige repetidas trocas com recursos/memória estáveis, e não apenas um teste determinístico com cenas falsas.
+
+**Decisão:** `--scene-cycles N`, mutuamente exclusivo com `--frames`, usa o caminho real de troca da demo. Fazer 64 transições de aquecimento e N medidas, verificando uma ativação e uma textura de cena vivas após cada update. Coletar heap gerenciado com GC completo em checkpoints somente nesse diagnóstico, além de RSS. Não fixar tolerância de memória sem dados; imprimir as amostras para avaliação e falhar em contagem inválida ou interrupção. No descarte, cenas e texturas de cena devem chegar a zero.
+
+**Consequências:** cada cena nova possui textura e inscrição de reset próprias, liberadas ao sair/descartar. Renderer e fonte permanecem compartilhados. O resultado observado está em PROGRESS.md; GC completo altera o timing e não deve ser confundido com perfil do jogo normal. O personagem verde é provisório, com velocidade 90 pixels/s e câmera ancorada abaixo do painel de diagnóstico. Posição e câmera reiniciam a cada ativação; persistência entre cenas não foi prometida nesta fase. Nomes dos dois cenários são dados UTF-8; cores e padrão técnico ficam no jogo. Animação, colisão e sistema de entidades permanecem nas fases 4, 5 e 6.

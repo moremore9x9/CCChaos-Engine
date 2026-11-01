@@ -2,7 +2,7 @@
 
 Toolkit 2D pequeno sobre MonoGame, acompanhado de uma demonstração separada. Mecânicas de gênero e conteúdo pertencem ao jogo; a engine oferece infraestrutura reutilizável.
 
-**Estado:** Fases 0, 1 e 2 concluídas (`phase-0`, `phase-1`, `phase-2`); funcionamento confirmado pelo proprietário e Fase 3 autorizada. Consulte [o progresso](docs/PROGRESS.md), [a arquitetura](docs/ARCHITECTURE.md) e [as decisões](docs/DECISIONS.md).
+**Estado:** Fases 0–2 concluídas (`phase-0`, `phase-1`, `phase-2`); Fase 3 implementada e verificada automaticamente, aguardando confirmação manual do movimento e das cenas. Consulte [o progresso](docs/PROGRESS.md), [a arquitetura](docs/ARCHITECTURE.md) e [as decisões](docs/DECISIONS.md).
 
 ## SDK e editor nesta máquina
 
@@ -45,9 +45,10 @@ dotnet build CCChaos.sln -c Release --no-restore -m:1
 dotnet test --solution CCChaos.sln -c Debug --no-build
 dotnet run --project src/CCChaos.Game --no-build
 dotnet run --project src/CCChaos.Game --no-build -- --frames 120
+dotnet run --project src/CCChaos.Game --no-build -- --scene-cycles 1000
 ```
 
-Builds Debug e Release verificados com zero warnings e erros; 34 testes xUnit passaram. `TreatWarningsAsErrors` está habilitado. Na Fase 2, smoke Debug de 180 draws e execução Release de 360 draws encerraram com código 0. Uma prova gráfica separada verificou resize/reset, recriação do renderer, camadas, UI e pixels do backbuffer. Os testes xUnit continuam sem criar objetos gráficos.
+Builds Debug e Release verificados com zero warnings e erros; **47 testes xUnit passaram**, incluindo input e ciclo de vida de cenas. `TreatWarningsAsErrors` permanece habilitado. Smoke normal de 180 draws e validação de 1000 transições após aquecimento encerraram com código 0 e nenhum recurso de cena vivo ao final. Os testes xUnit não criam objetos gráficos; as transições gráficas são exercitadas pela própria demo.
 
 O manifesto local fixa ferramentas MGCB em 3.8.6 e permite roll-forward delas para o runtime 10. Nenhum runtime 8 ou Wine foi necessário. O SDK e as referências dos projetos não usam versões flutuantes. Os templates foram instalados com `dotnet new install MonoGame.Templates.CSharp@3.8.6`; não são necessários para compilar um checkout existente.
 
@@ -55,13 +56,20 @@ O manifesto local fixa ferramentas MGCB em 3.8.6 e permite roll-forward delas pa
 
 Edite [settings.json](src/CCChaos.Game/Data/settings.json) e execute novamente com build para copiar a alteração à saída. Largura, altura, título, fullscreen, VSync e resize ficam em `window`. Campos desconhecidos, dimensões não positivas e textos vazios são rejeitados antes de abrir a janela. Textos visíveis também ficam nesse JSON UTF-8.
 
-- Setas ou `WASD`: mover a câmera de teste, em pixels do mundo.
+- Setas ou `WASD`: mover o personagem; a direção diagonal é normalizada.
+- `Tab`: trocar entre as cenas Pátio e Sala de teste, uma vez por pressionamento.
+- `F4`: alternar entre câmera seguindo o personagem e câmera livre; neste modo, as mesmas teclas movem somente a câmera.
 - `F2`: alternar entre escala inteira e `fit`.
 - `F3`: mostrar/ocultar o overlay.
 - `Esc` ou fechar a janela: encerrar.
 - `diagnosticsVisible`: estado inicial do overlay.
 - `logDiagnostics`: emitir amostras no terminal, independentemente do overlay.
 - `--frames N`: encerrar depois de N chamadas de `Draw`, com N inteiro positivo.
+- `--scene-cycles N`: validar N transições depois de 64 de aquecimento e encerrar. Esse argumento não é combinado com `--frames`.
+
+`bindings` mapeia ações do jogo para arrays de nomes de `Keys`, por exemplo `"moveLeft": ["a", "left"]`. Uma ação permanece mantida enquanto qualquer tecla associada estiver pressionada; pressed/released representam as bordas da ação agregada. Bindings são copiados ao iniciar e não há hot reload. Todos os comandos da demo têm binding obrigatório; valores desconhecidos/vazios são rejeitados. Ao mudar as teclas, ajuste também o texto de instruções no mesmo JSON.
+
+`playerSpeed` define a velocidade em pixels/s (90 por padrão); `cameraSpeed` continua definindo a velocidade da câmera livre (60). O personagem é provisório, desenhado como um retângulo verde com borda branca. A câmera o mantém abaixo do painel de diagnóstico. Cada ativação começa na posição inicial e no modo de acompanhamento; não há persistência entre essas cenas de teste.
 
 ## Resolução virtual, câmera e escala
 
@@ -77,7 +85,7 @@ A janela desktop é limitada à resolução interna mínima; uma tentativa de re
 
 A câmera mantém posição contínua e arredonda para pixels inteiros somente no draw. A mesma posição arredondada é usada pelas conversões. Mundo, área interna e backbuffer têm conversões distintas; as barras são excluídas de `TryScreenToInternal`. A UI usa coordenadas internas e permanece fixa enquanto o mundo se move. As camadas `Background`, `World` e `Foreground` têm passes explícitos, com ordem de chamadas preservada dentro de cada passe.
 
-A grade possui linhas de um pixel e três sprites quadriculados de um pixel; a linha amarela sobre o primeiro sprite demonstra a camada frontal. O mundo de teste é procedural, sem parser de mapa ou entidades. F3 libera espaço para avaliar o padrão. Setas/WASD são controles de diagnóstico; o input por ações continua previsto para a Fase 3.
+A grade possui linhas de um pixel e três sprites quadriculados de um pixel; a linha amarela sobre o primeiro sprite demonstra a camada frontal. O mundo de teste é procedural, sem parser de mapa ou sistema de entidades. F3 libera espaço para avaliar o padrão; F4 preserva a inspeção com câmera livre da Fase 2. A classe `DemoScene` do jogo implementa a API pública `IScene`; a engine não conhece seu personagem, tema ou regras.
 
 ## Diagnósticos e limites
 
@@ -85,17 +93,24 @@ O overlay informa FPS, UPS, intervalo médio entre frames, médias de CPU em upd
 
 Formatação e log ocorrem fora dos trechos medidos e podem alocar; o intervalo real entre frames inclui esse custo. A apresentação do backbuffer e outros threads ficam fora da medição de CPU/alocação dos callbacks. GC é contado para todo o processo. Tempos de CPU não medem GPU. Amostras iniciais incluem aquecimento; não representam desempenho estável.
 
-No smoke da Fase 2, amostras após aquecimento registraram aproximadamente 60 FPS/UPS e zero bytes em update/draw. Criação de batches e mudanças de recursos durante resize/reset podem alocar. Esses resultados curtos não garantem o comportamento de cenas futuras; a Fase 9 fará a validação representativa. Input por ações, cenas e animação ainda não foram implementados.
+No smoke normal da Fase 3, amostras após aquecimento registraram aproximadamente 60 FPS/UPS e zero bytes em update/draw. Ativação de cenas, criação de batches e resize/reset podem alocar. Esses resultados curtos não garantem o comportamento de cenas futuras; a Fase 9 fará a validação representativa. Animação, mapas, colisão e um sistema de entidades continuam nas próximas fases.
 
-## Conferência visual da Fase 2
+## Validação de cenas
 
-O proprietário confirmou o funcionamento da Fase 2, incluindo o comportamento de F2 após esclarecimento, e autorizou continuar. Checklist entregue:
+`--scene-cycles N` usa o mesmo caminho de criação, entrada, saída e descarte das trocas por Tab. Uma cena e uma textura própria devem permanecer vivas depois de cada update. No encerramento, os dois contadores devem ser zero. Fonte, batch, target e pixel branco compartilhados não entram nesses contadores de cena.
 
-- Teste 480×270, 960×540, 1280×720 e 803×487 no modo inteiro. Para tamanhos exatos, altere `window.width`/`window.height` no JSON e execute novamente **com build**. As barras devem ser simétricas até um pixel; a grade e os sprites devem ficar nítidos.
-- Mantenha uma seta/WASD pressionada: a câmera deve percorrer o mundo sem borrão ou frestas inesperadas; a UI deve permanecer fixa. Use F3 para esconder os diagnósticos e avaliar toda a grade.
-- Em 803×487, use F2: `fit` amplia a área útil e pode deixar pixels de espessuras desiguais. Volte ao modo inteiro para comparar uniformidade.
-- Redimensione repetidamente, minimize/restaure e tente reduzir abaixo da área interna. O jogo deve continuar desenhando e respeitar o mínimo, sem exceções.
-- Confira acentos, atualização dos diagnósticos, linha amarela sobre o sprite, F3 e encerramento por Esc/fechar a janela.
+Depois de 64 transições de aquecimento, o modo coleta heap gerenciado com GC completo no início e aproximadamente a cada quarto do total solicitado; também informa RSS. As coletas são exclusivas desse modo de diagnóstico e alteram o timing; não são executadas no jogo normal. As medidas são impressas, sem um limite arbitrário de memória que esconda crescimento. Interromper antes de completar retorna código 1.
+
+Na execução observada de 1000 transições medidas, o heap variou entre **1947304 e 1956816 bytes**, estabilizando em 1956816 nas amostras 500, 750 e 1000. Os contadores foram 1/1 durante a execução e 0/0 no descarte. RSS variou de 186392576 a 187981824 bytes. Isso é evidência para esta demo; não representa medição direta de memória de GPU ou garantia para conteúdos futuros.
+
+## Conferência manual para encerrar a Fase 3
+
+As fases anteriores foram aceitas pelo proprietário. Agora:
+
+- Mova o retângulo verde com setas e WASD; confirme resposta e velocidade diagonal comparável à horizontal/vertical. Soltar as teclas deve parar o movimento.
+- Pressione e segure Tab: deve haver uma única troca; solte e pressione novamente para voltar. Os temas e o nome da cena devem mudar; contadores de cenas/texturas devem permanecer 1/1.
+- Use F4 para a câmera livre e novamente para seguir o personagem. F2 e F3, resize, minimizar/restaurar e encerramento por Esc/fechar devem continuar funcionando.
+- Confira textos/acento e, se desejar, altere um binding no JSON, execute com build e confirme a nova tecla. O tempo de atualização dos rótulos dos diagnósticos continua próximo de um segundo.
 
 Sem remote configurado, nenhum provedor de CI foi assumido. A proposta é um workflow Linux/Windows com restore, build Release e testes, quando a hospedagem for definida; não foi criado nem ativado.
 

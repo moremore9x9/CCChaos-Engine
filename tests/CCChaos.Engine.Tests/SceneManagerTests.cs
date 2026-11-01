@@ -1,0 +1,170 @@
+using CCChaos.Engine.Scenes;
+using Xunit;
+
+namespace CCChaos.Engine.Tests;
+
+public sealed class SceneManagerTests
+{
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void DefersCallbackTransitionsAndPreservesLifecycleOrder(bool requestDuringDraw)
+    {
+        var log = new List<string>();
+        using var manager = new SceneManager();
+        var first = new FakeScene("first", log);
+        var second = new FakeScene("second", log);
+        if (requestDuringDraw) first.OnDraw = () => manager.RequestChange(second);
+        else first.OnUpdate = () => manager.RequestChange(second);
+        manager.RequestChange(first);
+        Assert.Null(manager.Current);
+        manager.Update(TimeSpan.Zero);
+        manager.Draw();
+        Assert.Same(first, manager.Current);
+        manager.Update(TimeSpan.Zero);
+        manager.Draw();
+
+        Assert.Equal(new[] { "first.Enter", "first.Update", "first.Draw", "first.Exit", "first.Dispose",
+            "second.Enter", "second.Update", "second.Draw" }, log);
+        Assert.Same(second, manager.Current);
+        Assert.Equal(2, manager.TransitionCount);
+    }
+
+    [Fact]
+    public void DisposesActiveAndUnenteredPendingScenesExactlyOnce()
+    {
+        var manager = new SceneManager();
+        var active = new FakeScene("active");
+        var pending = new FakeScene("pending");
+        manager.RequestChange(active);
+        manager.Update(TimeSpan.Zero);
+        manager.RequestChange(pending);
+        manager.Dispose();
+        manager.Dispose();
+
+        Assert.Equal(1, active.ExitCount);
+        Assert.Equal(1, active.DisposeCount);
+        Assert.Equal(0, pending.EnterCount);
+        Assert.Equal(0, pending.ExitCount);
+        Assert.Equal(1, pending.DisposeCount);
+        Assert.Null(manager.Current);
+        Assert.Throws<ObjectDisposedException>(() => manager.Update(TimeSpan.Zero));
+    }
+
+    [Fact]
+    public void CleansUpFailedActivationWithoutCallingExitOnUnenteredScene()
+    {
+        using var manager = new SceneManager();
+        var first = new FakeScene("first");
+        var failed = new FakeScene("failed") { FailEnter = true };
+        manager.RequestChange(first);
+        manager.Update(TimeSpan.Zero);
+        manager.RequestChange(failed);
+        Assert.Throws<InvalidOperationException>(() => manager.Update(TimeSpan.Zero));
+
+        Assert.Equal(1, first.ExitCount);
+        Assert.Equal(1, first.DisposeCount);
+        Assert.Equal(1, failed.EnterCount);
+        Assert.Equal(0, failed.ExitCount);
+        Assert.Equal(1, failed.DisposeCount);
+        Assert.Null(manager.Current);
+        Assert.Equal(1, manager.TransitionCount);
+    }
+
+    [Fact]
+    public void CleansUpBothScenesWhenExitFails()
+    {
+        using var manager = new SceneManager();
+        var first = new FakeScene("first") { FailExit = true };
+        var pending = new FakeScene("pending");
+        manager.RequestChange(first);
+        manager.Update(TimeSpan.Zero);
+        manager.RequestChange(pending);
+        Assert.Throws<InvalidOperationException>(() => manager.Update(TimeSpan.Zero));
+        Assert.Equal(1, first.DisposeCount);
+        Assert.Equal(0, pending.EnterCount);
+        Assert.Equal(1, pending.DisposeCount);
+        Assert.Null(manager.Current);
+    }
+
+    [Fact]
+    public void RejectsOverlappingRequestsAndKeepsRejectedOwnershipWithCaller()
+    {
+        using var manager = new SceneManager();
+        var first = new FakeScene("first");
+        var rejected = new FakeScene("rejected");
+        manager.RequestChange(first);
+        Assert.Throws<InvalidOperationException>(() => manager.RequestChange(rejected));
+        Assert.Equal(0, rejected.DisposeCount);
+        manager.Update(TimeSpan.Zero);
+        Assert.Throws<InvalidOperationException>(() => manager.RequestChange(first));
+        rejected.Dispose();
+    }
+
+    [Fact]
+    public void RejectsReentryAndNegativeTimeWithoutLosingPendingScene()
+    {
+        using var manager = new SceneManager();
+        var scene = new FakeScene("scene");
+        manager.RequestChange(scene);
+        Assert.Throws<ArgumentOutOfRangeException>(() => manager.Update(TimeSpan.FromTicks(-1)));
+        Assert.Equal(0, scene.EnterCount);
+        manager.Update(TimeSpan.Zero);
+        scene.OnUpdate = () => manager.Draw();
+        Assert.Throws<InvalidOperationException>(() => manager.Update(TimeSpan.Zero));
+        scene.OnUpdate = null;
+        manager.Update(TimeSpan.Zero);
+        Assert.Same(scene, manager.Current);
+    }
+
+    [Fact]
+    public void RepeatedTransitionsReleaseEveryPreviousScene()
+    {
+        var manager = new SceneManager();
+        FakeScene? previous = null;
+        for (int index = 0; index < 10000; index++)
+        {
+            var next = new FakeScene("scene");
+            manager.RequestChange(next);
+            manager.Update(TimeSpan.Zero);
+            manager.Draw();
+            if (previous is not null)
+            {
+                Assert.Equal(1, previous.ExitCount);
+                Assert.Equal(1, previous.DisposeCount);
+            }
+            Assert.Equal(0, next.DisposeCount);
+            previous = next;
+        }
+
+        manager.Dispose();
+        Assert.Equal(1, previous!.DisposeCount);
+        Assert.Equal(10000, manager.TransitionCount);
+    }
+
+    private sealed class FakeScene(string name, List<string>? log = null) : IScene
+    {
+        public int EnterCount { get; private set; }
+        public int ExitCount { get; private set; }
+        public int DisposeCount { get; private set; }
+        public bool FailEnter { get; init; }
+        public bool FailExit { get; init; }
+        public Action? OnUpdate { get; set; }
+        public Action? OnDraw { get; set; }
+        public void Enter()
+        {
+            EnterCount++;
+            log?.Add(name + ".Enter");
+            if (FailEnter) throw new InvalidOperationException("Falha simulada de ativação.");
+        }
+        public void Exit()
+        {
+            ExitCount++;
+            log?.Add(name + ".Exit");
+            if (FailExit) throw new InvalidOperationException("Falha simulada de saída.");
+        }
+        public void Update(TimeSpan elapsed) { log?.Add(name + ".Update"); OnUpdate?.Invoke(); }
+        public void Draw() { log?.Add(name + ".Draw"); OnDraw?.Invoke(); }
+        public void Dispose() { DisposeCount++; log?.Add(name + ".Dispose"); }
+    }
+}
