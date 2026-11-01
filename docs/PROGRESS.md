@@ -1,8 +1,8 @@
 # Progresso
 
-## Fase 4 implementada — assets e animação; aceite visual pendente
+## Fase 4 concluída — assets e animação
 
-Sessão de 01/11/2026. Modo: edição do repositório e execução real de comandos. O proprietário confirmou que tudo funciona na Fase 3 e autorizou continuar. Aceite registrado em `e2abbe4`, tag `phase-3`. Fase 4 implementada com as dependências já aprovadas; não iniciar a Fase 5 sem confirmação visual e nova autorização.
+Sessão de 01/11/2026. Modo: edição do repositório e execução real de comandos. O proprietário confirmou que tudo funciona na Fase 3 e autorizou continuar. Aceite registrado em `e2abbe4`, tag `phase-3`. O proprietário confirmou todos os itens visuais da Fase 4 e autorizou continuar. Este checkpoint registra o aceite; a Fase 5 está autorizada.
 
 ## Histórico e ambiente
 
@@ -41,7 +41,7 @@ Sessão de 01/11/2026. Modo: edição do repositório e execução real de coman
 
 Heap variou 9488 bytes e ficou igual desde a amostra 250. Coletas completas são exclusivas desse diagnóstico; não é comparação de otimização com a Fase 3. Contadores excluem assets compartilhados e não medem memória de GPU. Medições curtas não garantem a meta representativa da Fase 9. A prova gráfica confirma descarte; julgamento de animação/nitidez em movimento continua com o proprietário.
 
-## Conferência manual pendente
+## Conferência manual aceita pelo proprietário
 
 Na raiz, executar no mesmo terminal:
 
@@ -58,4 +58,4 @@ dotnet run --project src/CCChaos.Game
 
 ## Próximo passo
 
-Aguardar o aceite visual da Fase 4, então registrar sua conclusão e tag `phase-4`. Só iniciar a Fase 5 (Tiled, mundo e colisão) após autorização. Não há nova dependência ou alteração de API existente para aprovar nesta fase.
+Fase 4 aceita pelo proprietário. Iniciar a Fase 5: Tiled, mundo, colisão com tiles sólidos e transições definidas nos mapas; não iniciar a Fase 6 sem novo aceite.

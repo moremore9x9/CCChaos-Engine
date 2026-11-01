@@ -2,7 +2,7 @@
 
 Toolkit 2D pequeno sobre MonoGame, acompanhado de uma demonstração separada. Mecânicas de gênero e conteúdo pertencem ao jogo; a engine oferece infraestrutura reutilizável.
 
-**Estado:** Fases 0–3 concluídas (`phase-0` a `phase-3`); Fase 4 implementada e verificada automaticamente, aguardando aceite visual da animação. Consulte [o progresso](docs/PROGRESS.md), [a arquitetura](docs/ARCHITECTURE.md) e [as decisões](docs/DECISIONS.md).
+**Estado:** Fases 0–4 concluídas (`phase-0` a `phase-4`); animação confirmada pelo proprietário, Fase 5 autorizada. Consulte [o progresso](docs/PROGRESS.md), [a arquitetura](docs/ARCHITECTURE.md) e [as decisões](docs/DECISIONS.md).
 
 ## SDK e editor nesta máquina
 
@@ -115,7 +115,7 @@ A engine fornece `SpriteSheet`, `AnimationClip` imutável e `AnimationPlayer` po
 
 ## Conferência manual da Fase 4
 
-A Fase 3 foi aceita pelo proprietário e recebeu `phase-3`. A Fase 4 aguarda estes itens:
+A Fase 3 foi aceita pelo proprietário e recebeu `phase-3`. Os itens da Fase 4 abaixo foram confirmados pelo proprietário:
 
 - Mova com setas/WASD nas quatro direções: as pernas/braços devem alternar durante a caminhada. Ao soltar, o personagem deve parar em idle, preservando a direção. Na diagonal, a velocidade permanece normalizada.
 - Troque repetidamente com Tab: personagem reaparece no início, sem perder textura/animação; contadores de cenas/texturas permanecem 1/1. Fonte e spritesheet são compartilhados e ficam fora desses contadores.
