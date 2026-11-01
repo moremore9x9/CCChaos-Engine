@@ -1,8 +1,8 @@
 # Progresso
 
-## Fase ativa: 2 — renderização e câmera
+## Fase 2 concluída — renderização e câmera
 
-Sessão de 01/11/2026. Modo: edição do repositório e execução real de comandos. O proprietário confirmou a execução da Fase 1 com sucesso e autorizou continuar; encerramento registrado no commit `9fa0db9`, tag `phase-1`. Fase 2 implementada, aguardando confirmação visual antes da conclusão/tag. Não iniciar a Fase 3 sem nova autorização.
+Sessão de 01/11/2026. Modo: edição do repositório e execução real de comandos. O proprietário confirmou a execução da Fase 1 com sucesso e autorizou continuar; encerramento registrado no commit `9fa0db9`, tag `phase-1`. O proprietário confirmou que a Fase 2 funciona e autorizou continuar em 01/11/2026; este checkpoint registra o aceite e a conclusão da fase.
 
 ## Histórico e ambiente
 
@@ -30,9 +30,9 @@ Sessão de 01/11/2026. Modo: edição do repositório e execução real de coman
 - Preview Release: saída 0 após 360 draws e 363 updates. Captura `/tmp/ccchaos-phase2-preview.png` inspecionada: grade, sprites, acentos e UI visíveis no tamanho padrão; não substitui avaliação do movimento pelo proprietário.
 - Fonte e APIs verificadas nos XML docs/pacotes MonoGame instalados e pelo compilador. Formatação aplicada; UTF-8, JSON, links locais, direção das referências e diff conferidos. Somente os quatro Markdown autorizados são versionados; artefatos de build permanecem ignorados.
 
-## Conferência pendente do proprietário
+## Conferência aceita pelo proprietário
 
-O proprietário informou que quase tudo funcionou e, ao investigar F2, confirmou que o indicador muda entre `inteira` e `ajustada` na janela padrão. Em 960×540, os dois modos resultam no mesmo retângulo 960×540; esse comportamento não caracteriza falha no atalho. O texto do controle passou a dizer “modo de escala”, e o README explica a coincidência. A alteração de texto foi carregada em smoke com saída 0 após um draw; o mecanismo de input e o cálculo de escala foram preservados. Falta confirmar visualmente a comparação em janela não múltipla, como 803×487.
+O proprietário informou que quase tudo funcionou e, ao investigar F2, confirmou que o indicador muda entre `inteira` e `ajustada` na janela padrão. Em 960×540, os dois modos resultam no mesmo retângulo 960×540; esse comportamento não caracteriza falha no atalho. O texto do controle passou a dizer “modo de escala”, e o README explica a coincidência. A alteração de texto foi carregada em smoke com saída 0 após um draw; o mecanismo de input e o cálculo de escala foram preservados. Após o esclarecimento, o proprietário confirmou funcionamento e autorizou continuar; aceite manual recebido.
 
 Em cada terminal novo, configurar o SDK e executar:
 
@@ -49,6 +49,6 @@ A instrução de execução da última entrega omitiu esses exports e o propriet
 3. F2 em janela não múltipla: `fit` ocupa mais espaço e pode ter pixels de espessuras desiguais; retornar a `integer` para uniformidade estrita. A dimensão dependente em `fit` é quantizada ao pixel físico, conforme D010.
 4. Resize repetido, minimizar/restaurar e tentativa de reduzir abaixo do mínimo não causam erro; acentos, diagnósticos, marcador amarelo frontal, F3 e encerramento continuam funcionando.
 
-## Próximo passo
+## Próximo passo autorizado
 
-Este checkpoint reúne a implementação e as verificações automáticas da Fase 2. Receber a conferência visual, corrigir problemas se houver e então concluir com tag `phase-2`. Fase 3 somente após nova autorização.
+Fase 3: input por ações, personagem controlável e duas cenas com ciclo de vida previsível; repetir transições com memória e recursos monitorados. Não iniciar a Fase 4 sem nova autorização.

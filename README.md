@@ -2,7 +2,7 @@
 
 Toolkit 2D pequeno sobre MonoGame, acompanhado de uma demonstração separada. Mecânicas de gênero e conteúdo pertencem ao jogo; a engine oferece infraestrutura reutilizável.
 
-**Estado:** Fases 0 e 1 concluídas (`phase-0`, `phase-1`); Fase 2 implementada e verificada automaticamente, aguardando confirmação visual. Consulte [o progresso](docs/PROGRESS.md), [a arquitetura](docs/ARCHITECTURE.md) e [as decisões](docs/DECISIONS.md).
+**Estado:** Fases 0, 1 e 2 concluídas (`phase-0`, `phase-1`, `phase-2`); funcionamento confirmado pelo proprietário e Fase 3 autorizada. Consulte [o progresso](docs/PROGRESS.md), [a arquitetura](docs/ARCHITECTURE.md) e [as decisões](docs/DECISIONS.md).
 
 ## SDK e editor nesta máquina
 
@@ -87,9 +87,9 @@ Formatação e log ocorrem fora dos trechos medidos e podem alocar; o intervalo 
 
 No smoke da Fase 2, amostras após aquecimento registraram aproximadamente 60 FPS/UPS e zero bytes em update/draw. Criação de batches e mudanças de recursos durante resize/reset podem alocar. Esses resultados curtos não garantem o comportamento de cenas futuras; a Fase 9 fará a validação representativa. Input por ações, cenas e animação ainda não foram implementados.
 
-## Conferência visual para encerrar a Fase 2
+## Conferência visual da Fase 2
 
-A execução da Fase 1 foi confirmada pelo proprietário. Para esta fase:
+O proprietário confirmou o funcionamento da Fase 2, incluindo o comportamento de F2 após esclarecimento, e autorizou continuar. Checklist entregue:
 
 - Teste 480×270, 960×540, 1280×720 e 803×487 no modo inteiro. Para tamanhos exatos, altere `window.width`/`window.height` no JSON e execute novamente **com build**. As barras devem ser simétricas até um pixel; a grade e os sprites devem ficar nítidos.
 - Mantenha uma seta/WASD pressionada: a câmera deve percorrer o mundo sem borrão ou frestas inesperadas; a UI deve permanecer fixa. Use F3 para esconder os diagnósticos e avaliar toda a grade.
