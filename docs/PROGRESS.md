@@ -32,7 +32,15 @@ Sessão de 01/11/2026. Modo: edição do repositório e execução real de coman
 
 ## Conferência pendente do proprietário
 
-Com o SDK configurado conforme README, executar `dotnet run --project src/CCChaos.Game` e confirmar:
+Em cada terminal novo, configurar o SDK e executar:
+
+```sh
+export DOTNET_ROOT="$HOME/.local/share/ccchaos/dotnet"
+export PATH="$DOTNET_ROOT:$PATH"
+dotnet run --project src/CCChaos.Game
+```
+
+A instrução de execução da última entrega omitiu esses exports e o proprietário encontrou somente o SDK 10.0.111 de `/usr/share/dotnet`. O SDK isolado 10.0.403 foi novamente localizado e executado; o pin permanece igual. A sequência corrigida foi testada com `--frames 1`: SDK 10.0.403 selecionado, saída 0 após um draw e descarte normal. O ambiente global do shell não foi alterado. Confirmar visualmente:
 
 1. Modo inteiro em 480×270, 960×540, 1280×720 e 803×487: grade/sprites nítidos, barras centralizadas até um pixel, sem borrão ou frestas inesperadas. Para tamanho exato, alterar `window.width`/`window.height` no JSON e executar com build.
 2. Câmera movida por setas/WASD: movimento adequado e UI fixa. F3 permite observar toda a grade.

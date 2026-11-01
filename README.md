@@ -16,6 +16,8 @@ export PATH="$DOTNET_ROOT:$PATH"
 dotnet --version
 ```
 
+O resultado esperado é `10.0.403`. Se aparecer apenas `10.0.111` ou a mensagem de SDK compatível não encontrado, o terminal está usando a instalação do sistema. Os exports acima valem para o terminal atual; execute-os antes de `dotnet run`, build ou testes em um terminal novo. O ambiente global do shell não foi alterado.
+
 Para reproduzir a instalação do SDK sem alterar pacotes do sistema:
 
 ```sh
