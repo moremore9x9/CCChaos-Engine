@@ -13,14 +13,14 @@ Levantamento de 01/11/2026. Plano aprovado pelo proprietário na mesma data, inc
 | Driver | kernel `i915`; pacote Mesa `1:26.1.1-2`, libglvnd `1.7.0-3` |
 | Sistema | Manjaro Linux rolling x86_64; kernel `6.18.49-1-MANJARO`; glibc `2.43+r22+g8362e8ce10b2-2` |
 | Sessão | `XDG_SESSION_TYPE=wayland`, `WAYLAND_DISPLAY=wayland-0`, `DISPLAY=:0` |
-| OpenGL | `glxinfo -B` não abriu `:0`; EGL Wayland/X11 falhou; EGL surfaceless expôs somente llvmpipe, OpenGL 4.6 por software |
-| .NET | `dotnet --info`: comando não encontrado; SDK/runtime não encontrados nos locais usuais nem como pacotes do host |
-| MonoGame instalado | não localizado; templates, ferramentas e compatibilidade local ainda não validados |
+| OpenGL | acesso liberado: Intel HD Graphics 2500, aceleração direta, OpenGL core/compatibility 4.2 e GLES 3.0, Mesa 26.1.1 |
+| .NET | SDK oficial 10.0.403, MSBuild 18.9.15, runtime 10.0.14; instalado em `~/.local/share/ccchaos/dotnet` e executado com sucesso |
+| MonoGame instalado | templates e ferramentas 3.8.6; pipeline clássico e carregamento de PNG/SpriteFont validados em `net10.0` |
 | MonoGame aprovado para adoção | 3.8.6 estável, anúncio oficial em 26/10/2026; pacotes NuGet datados de 08/10/2026 |
-| Editor | Microsoft VS Code 1.139.1 via `com.visualstudio.code`, Flathub, runtime `org.freedesktop.Sdk/25.08`; sem extensão SDK .NET listada |
-| Git | 2.55.0; pasta `.git` vazia e somente para leitura; `git status` não reconhece repositório e `git init` falhou |
+| Editor | Microsoft VS Code nativo 1.144.0 em `~/.local/opt/ccchaos-vscode`; C# Dev Kit 3.40.215, C# 2.160.4; Flatpak 1.139.1 preservado |
+| Git | 2.55.0; repositório inicializado após liberação de acesso, commit inicial `5665135`; nenhum remote configurado |
 
-Não usar llvmpipe como evidência de desempenho da Intel. Falta confirmar o renderer acelerado, a versão OpenGL real e o caminho SDL/Wayland ou XWayland em execução local. A meta de 60 UPS/60 FPS ainda não foi medida.
+Na primeira inspeção, restrições de acesso permitiam apenas llvmpipe; após a liberação, o renderer Intel acelerado foi confirmado. `glxinfo` consulta o caminho GLX/XWayland da sessão Wayland; o transporte selecionado pelo SDL não foi identificado separadamente. O pacote Manjaro SDK 10.0.111/runtime 10.0.11 instalado pelo proprietário falha por exigir GLIBC_2.44 no host com glibc 2.43. A distribuição oficial isolada preserva o sistema e funciona. A meta de desempenho representativa ainda será validada na Fase 9.
 
 ## Estrutura aprovada
 
@@ -43,7 +43,7 @@ Esses projetos serão criados apenas na Fase 1. `Game → Engine` e `Tests → E
 
 Os [guias oficiais de plataformas](https://docs.monogame.net/articles/getting_started/platforms.html) recomendam class libraries para compartilhar código (`mglib`); Android tem pacote e executável próprios (`mgandroid`). **Escolha aprovada:** class library, compartilhando fontes e APIs, sem prometer uma única DLL para todos os backends. Quando Android entrar no escopo, compilar os mesmos fontes contra seu pacote MonoGame e validar em seu próprio projeto de plataforma. Não adicionar Android nem um Shared Project agora.
 
-A biblioteca usa tipos MonoGame e precisa de uma referência para compilação. O proprietário aprovou a referência de compilação ao pacote DesktopGL no projeto da engine desktop, como exceção limitada à regra de backend somente no `.csproj` do jogo; seleção de runtime, inicialização e código específico continuam no executável. Não assumir que `PrivateAssets` transforma uma assembly DesktopGL em portátil. A configuração exata do `mglib` 3.8.6 e o grafo de dependências precisam de inspeção após restaurar o template.
+A biblioteca usa tipos MonoGame e precisa de uma referência para compilação. O proprietário aprovou a referência de compilação ao pacote DesktopGL no projeto da engine desktop, como exceção limitada à regra de backend somente no `.csproj` do jogo; seleção de runtime, inicialização e código específico continuam no executável. Não assumir que `PrivateAssets` transforma uma assembly DesktopGL em portátil. O template `mglib` 3.8.6 inspecionado usa `net9.0` e `MonoGame.Framework.Native` com `PrivateAssets=All`; para a engine desktop será usado o pacote DesktopGL aprovado e `net10.0`.
 
 ## Renderização e tempo
 

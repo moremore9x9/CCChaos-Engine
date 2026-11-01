@@ -1,44 +1,24 @@
 # Progresso
 
-## Sessão de 01/11/2026
+## Fase 0 — concluída em 01/11/2026
 
-**Fase ativa: 0 — análise e plano de arquitetura.** Modo: edição de arquivos e execução real de comandos, com restrições de rede, Git e gráficos. Plano aprovado pelo proprietário em 01/11/2026; conclusão operacional pendente e Fase 1 não iniciada.
+Modo: edição do repositório e execução real de comandos. O proprietário aprovou o plano, as dependências, a referência MonoGame de compilação na engine e o VS Code Microsoft nativo ao lado do Flatpak. Também autorizou explicitamente iniciar a Fase 1.
 
-## Realizado
+## Entregue e verificado
 
-- Inspecionada a pasta: sem código, solução, documentos anteriores ou AGENTS.md aplicável encontrado.
-- `git status --short --branch`: falhou, pasta não reconhecida como repositório. `.git` vazio e somente para leitura; `git init` falhou com `Read-only file system`. Nenhum commit, tag ou push efetuado.
-- `dotnet --info`: falhou, comando ausente. Consultados pacotes locais e repositório do pacman; SDK 10 disponível, não instalado.
-- Levantados CPU, RAM utilizável, kernel, GPU PCI, driver e pacotes gráficos; registrados em ARCHITECTURE.md.
-- Sessão declarada Wayland; `glxinfo -B` falhou; `eglinfo -B` obteve apenas llvmpipe surfaceless. Aceleração real não verificada.
-- Encontrado Microsoft VS Code 1.139.1 via Flatpak; integração C# e debug não testados.
-- Consulta web a fontes oficiais confirmou MonoGame 3.8.6 estável, DesktopGL ainda distribuído e mudança da recomendação para Content Builder em C#; pipeline clássico mantido como proposta justificada.
-- Propostos estrutura de três projetos, compartilhamento futuro Android, renderização/timing, ownership, subset Tiled, testes e primeiro protótipo.
-- Criados apenas os quatro documentos autorizados. Nenhuma dependência, projeto de engine ou asset adicionado.
-- Verificados por script: exatamente quatro documentos, UTF-8 válido, links locais existentes, blocos de código fechados e ausência de espaços ao final das linhas. Nova consulta de `git status` confirmou o impedimento do repositório.
+- Plano pequeno de três projetos e limites engine/jogo, compartilhamento futuro Android, renderização/timing, ownership, subset Tiled e estratégia de testes nos quatro documentos autorizados.
+- Máquina de referência registrada: i5-3330, aproximadamente 3,71 GiB utilizáveis, Intel HD Graphics 2500/i915, Manjaro e Mesa 26.1.1. Acesso liberado confirmou OpenGL 4.2 acelerado, em sessão Wayland com GLX/XWayland disponível.
+- SDK Manjaro 10.0.111 instalado pelo proprietário apresentou erro de GLIBC_2.44. Distribuição oficial SDK 10.0.403/runtime 10.0.14 instalada em `~/.local/share/ccchaos/dotnet` e executada com sucesso, preservando o sistema.
+- Templates MonoGame 3.8.6 instalados; template `mglib` inspecionado. Pipeline clássico validado em experimento descartável fora de `src/`, retargetado para `net10.0`, com PNG original e fonte DejaVu Sans explícita.
+- Experimento `/tmp/ccchaos-probe-20261101`: build com zero warnings/erros; `ContentManager` carregou textura e SpriteFont, confirmou dimensões e caractere `ã`, e o programa encerrou com código 0 após três draws.
+- Ferramentas MGCB 3.8.6 restauradas com roll-forward para runtime 10, sem runtime 8 adicional.
+- VS Code Microsoft nativo 1.144.0 instalado em `~/.local/opt/ccchaos-vscode`; CLI confirmou C# Dev Kit 3.40.215, C# 2.160.4 e .NET Install Tool 3.2.0. Flatpak preservado.
+- Repositório Git inicializado após liberação de acesso. Commit inicial do plano aprovado: `5665135`. Este checkpoint registra a conclusão da Fase 0; nenhum push ou remote configurado.
 
-## Verificação e impedimentos
+## Limites
 
-Build, testes, MGCB, carregamento de assets e smoke gráfico **não executados**. Falta SDK; `curl` para `https://api.nuget.org/v3/index.json` falhou com `Could not resolve host`. A navegação web funciona por ferramenta separada e não comprova acesso de restore pelo terminal. O template `mglib` instalado e seu `.csproj` ainda precisam de inspeção.
+A capacidade física nominal de RAM e o transporte selecionado pelo SDL não foram identificados separadamente. Debug interativo do VS Code e avaliação visual da demonstração ficam para a Fase 1. Android não foi instalado nem testado. Não há evidência para garantir desempenho de cenas futuras.
 
-Antes de encerrar a Fase 0:
+## Próxima fase autorizada
 
-1. Aprovação do plano e das três decisões: recebida e registrada abaixo.
-2. Em ambiente autorizado, instalar SDK/templates/ferramentas pelos comandos do README, confirmar versões reais e acesso NuGet.
-3. Executar prova descartável `net10.0` com PNG e fonte, incluindo processamento MGCB e carregamento; registrar resultados. Inspecionar o template `mglib` e a referência de compilação aprovada.
-4. Confirmar OpenGL acelerado e funcionamento do editor/debugger na sessão local; atualizar a máquina de referência.
-5. Disponibilizar metadados Git graváveis, inspecionar novamente o estado, fazer commit `docs: record phase 0 architecture plan` e somente então tag `phase-0` quando a aceitação estiver completa.
-
-Não iniciar Fase 1 automaticamente, mesmo depois de resolver os impedimentos.
-
-## Aprovações do proprietário — 01/11/2026
-
-1. **Plano e dependências aprovados:** .NET 10, MonoGame 3.8.6 DesktopGL, pipeline clássico e xUnit v3 4.0.2/MTP. Defaults de D004/D005 aprovados; validação local continua pendente.
-2. **Referência de compilação MonoGame na engine aprovada:** exceção limitada documentada em D002. Inicialização/código específico permanecem no executável; não presumir DLL DesktopGL portátil para Android.
-3. **VS Code Microsoft nativo ao lado do Flatpak aprovado:** preservar a instalação existente.
-
-Na retomada após a aprovação, `dotnet` e `code` continuam indisponíveis no PATH do host; a instalação nativa prevista não foi encontrada. `.git` permanece somente para leitura e `git status` continua falhando. Novas tentativas de acesso a `api.nuget.org` e `dot.net` falharam por resolução DNS. O ambiente permite escrita somente na pasta de trabalho e em temporários; a instalação no sistema ou no diretório pessoal do editor precisa ocorrer no host. Nenhuma instalação foi executada e nenhuma nova aprovação das decisões acima é necessária.
-
-## Próximo trabalho autorizado
-
-Fechar as verificações e o registro Git da própria Fase 0. A Fase 1 exigirá autorização explícita e conterá somente solução/configuração, janela/loop, diagnósticos e saída após quantidade fixa de frames. As três seams Android serão introduzidas apenas nas respectivas fases.
+Fase 1: solução engine/game/tests, configurações compartilhadas e VS Code, janela configurável, loop fixo, diagnósticos e encerramento por `--frames`. A avaliação visual da janela, texto, resize e controle de diagnósticos exigirá confirmação do proprietário antes de marcar essa fase como concluída. A Fase 2 continuará dependendo de nova autorização.

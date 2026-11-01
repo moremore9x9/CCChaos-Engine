@@ -1,6 +1,6 @@
 # Decisões técnicas
 
-O plano e as dependências abaixo foram **aprovados pelo proprietário em 01/11/2026**, incluindo explicitamente a referência de compilação MonoGame na engine (D002) e o uso do VS Code Microsoft nativo ao lado do Flatpak (D006). Nenhuma dependência foi instalada ou adicionada a projetos. A consulta documental não equivale a compatibilidade validada no compilador local.
+O plano e as dependências abaixo foram **aprovados pelo proprietário em 01/11/2026**, incluindo explicitamente a referência de compilação MonoGame na engine (D002) e o uso do VS Code Microsoft nativo ao lado do Flatpak (D006). Após a liberação de acesso, SDK, templates e ferramentas foram instalados e o pipeline clássico foi validado em um experimento descartável `net10.0`.
 
 ## D001 — Toolchain e dependências
 
@@ -24,9 +24,9 @@ O [pacote DesktopGL](https://packages.nuget.org/packages/MonoGame.Framework.Desk
 
 ## D002 — Limites e compartilhamento Android
 
-**Contexto:** engine separada do jogo; o [MonoGame documenta `mglib` para compartilhar código](https://docs.monogame.net/articles/getting_started/platforms.html). Tipos como `Vector2` e `SpriteBatch` exigem referência MonoGame na compilação da biblioteca. Não foi possível inspecionar um template instalado nesta sessão.
+**Contexto:** engine separada do jogo; o [MonoGame documenta `mglib` para compartilhar código](https://docs.monogame.net/articles/getting_started/platforms.html). Tipos como `Vector2` e `SpriteBatch` exigem referência MonoGame na compilação da biblioteca. O template 3.8.6 instalado foi inspecionado: usa `net9.0` e `MonoGame.Framework.Native` com `PrivateAssets=All`.
 
-**Decisão:** manter os três projetos iniciais e usar class library SDK-style para a engine. Futuro Android recompila os mesmos fontes com seu pacote/plataforma; não adotar Shared Project, empacotamento de engine ou projeto Android antecipadamente. Exceção aprovada à regra de backend somente no `.csproj` do jogo: permitir a referência MonoGame de compilação na biblioteca desktop. Confirmar a configuração do template e o grafo de restore antes de implementá-la.
+**Decisão:** manter os três projetos iniciais e usar class library SDK-style para a engine. Futuro Android recompila os mesmos fontes com seu pacote/plataforma; não adotar Shared Project, empacotamento de engine ou projeto Android antecipadamente. Exceção aprovada à regra de backend somente no `.csproj` do jogo: permitir a referência MonoGame DesktopGL 3.8.6 de compilação na biblioteca desktop, com `PrivateAssets=all`. Retargetar para `net10.0` e manter o pacote aprovado, em vez de adicionar o pacote Native usado pelo template.
 
 **Consequências:** fronteira estrutural `Game → Engine`; API pública contém apenas conceitos comuns. A portabilidade dos fontes é uma meta a validar, não garantia de compatibilidade binária. Código e inicialização específicos do backend continuam no jogo. A exceção permite a referência necessária à biblioteca sem inventar pacote de referência neutro ou criar wrappers para cada tipo do MonoGame.
 
@@ -56,8 +56,16 @@ O [pacote DesktopGL](https://packages.nuget.org/packages/MonoGame.Framework.Desk
 
 ## D006 — Premissas operacionais e editor
 
-**Contexto:** apenas a pasta de trabalho pode ser editada; `.git` é somente para leitura. O terminal não resolve `api.nuget.org`; o ambiente não acessa display nem GPU. VS Code existe via Flatpak, com isolamento documentado pelo mantenedor.
+**Contexto:** a primeira inspeção sofreu restrições de escrita, rede, display e GPU. O proprietário liberou o acesso e instalou o SDK do Manjaro. Após a liberação, NuGet, Git e OpenGL acelerado estão acessíveis. VS Code existia via Flatpak, com isolamento documentado pelo mantenedor.
 
-**Decisão:** considerar os dados de CPU/RAM/PCI como referência provisória e exigir medição acelerada local. Não contornar as restrições de Git com metadados externos. Usar VS Code Microsoft nativo lado a lado com o Flatpak, conforme aprovação do proprietário, para simplificar SDK/debug. Build/test e processamento de conteúdo continuam não executados. Não assumir provedor de CI, refresh rate, versão real do SDK futuro ou suporte Android já testado.
+**Decisão:** registrar os dados reais da máquina em ARCHITECTURE.md. Usar Git normal na pasta de trabalho. Instalar VS Code Microsoft nativo lado a lado com o Flatpak, conforme aprovação do proprietário, para simplificar SDK/debug; instalação 1.144.0 e extensões C# verificadas pela CLI. Não assumir provedor de CI, refresh rate ou suporte Android já testado.
 
-**Consequências:** plano aprovado; conclusão operacional e tag `phase-0` dependem das verificações pendentes e do commit real. Resolver Git, toolchain e acesso de restore; para validação visual, usar sessão local. Nenhuma alteração de sistema ou editor foi feita. A Fase 1 continua dependendo de autorização explícita.
+**Consequências:** o experimento `mgdesktopgl` em `/tmp/ccchaos-probe-20261101` foi retargetado para `net10.0`, processou PNG original e SpriteFont pt-BR, carregou ambos e encerrou com código 0; build sem warnings. O proprietário aprovou o plano e autorizou explicitamente iniciar a Fase 1. Debug interativo e avaliação visual da demonstração serão conferidos nessa fase.
+
+## D007 — SDK isolado nesta máquina
+
+**Contexto:** o pacote Manjaro SDK 10.0.111/runtime 10.0.11 exige GLIBC_2.44; o host tem glibc 2.43. `dotnet --info` falhou ao carregar CoreCLR. A distribuição oficial SDK 10.0.403/runtime 10.0.14 foi instalada e executada com sucesso.
+
+**Decisão:** usar a distribuição oficial em `~/.local/share/ccchaos/dotnet`, com `DOTNET_ROOT` e `PATH` explícitos no terminal/editor. Fixar SDK 10.0.403 em `global.json` no bootstrap. Preservar os pacotes do sistema e não atualizar glibc para resolver o problema do projeto.
+
+**Consequências:** os comandos precisam encontrar esse SDK antes de `/usr/bin/dotnet`. Não alterar o ambiente global do usuário silenciosamente. As ferramentas MGCB 3.8.6 executaram no runtime 10 com roll-forward habilitado no manifesto; runtime 8 não foi instalado.
