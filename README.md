@@ -2,7 +2,7 @@
 
 Toolkit 2D pequeno sobre MonoGame, acompanhado de uma demonstração separada. Mecânicas de gênero e conteúdo pertencem ao jogo; a engine oferece infraestrutura reutilizável.
 
-**Estado:** Fases 0–3 concluídas (`phase-0` a `phase-3`); controles e cenas confirmados pelo proprietário, Fase 4 autorizada. Consulte [o progresso](docs/PROGRESS.md), [a arquitetura](docs/ARCHITECTURE.md) e [as decisões](docs/DECISIONS.md).
+**Estado:** Fases 0–3 concluídas (`phase-0` a `phase-3`); Fase 4 implementada e verificada automaticamente, aguardando aceite visual da animação. Consulte [o progresso](docs/PROGRESS.md), [a arquitetura](docs/ARCHITECTURE.md) e [as decisões](docs/DECISIONS.md).
 
 ## SDK e editor nesta máquina
 
@@ -48,7 +48,7 @@ dotnet run --project src/CCChaos.Game --no-build -- --frames 120
 dotnet run --project src/CCChaos.Game --no-build -- --scene-cycles 1000
 ```
 
-Builds Debug e Release verificados com zero warnings e erros; **47 testes xUnit passaram**, incluindo input e ciclo de vida de cenas. `TreatWarningsAsErrors` permanece habilitado. Smoke normal de 180 draws e validação de 1000 transições após aquecimento encerraram com código 0 e nenhum recurso de cena vivo ao final. Os testes xUnit não criam objetos gráficos; as transições gráficas são exercitadas pela própria demo.
+Builds Debug e Release verificados com zero warnings e erros; **64 testes xUnit passaram**, incluindo input, cenas, geometria de spritesheet e reprodução de animações. `TreatWarningsAsErrors` permanece habilitado. Smoke normal de 180 draws e validação de 1000 transições após aquecimento encerraram com código 0 e nenhum recurso de cena vivo ao final. Os testes xUnit não criam objetos gráficos; as transições gráficas são exercitadas pela própria demo.
 
 O manifesto local fixa ferramentas MGCB em 3.8.6 e permite roll-forward delas para o runtime 10. Nenhum runtime 8 ou Wine foi necessário. O SDK e as referências dos projetos não usam versões flutuantes. Os templates foram instalados com `dotnet new install MonoGame.Templates.CSharp@3.8.6`; não são necessários para compilar um checkout existente.
 
@@ -69,7 +69,7 @@ Edite [settings.json](src/CCChaos.Game/Data/settings.json) e execute novamente c
 
 `bindings` mapeia ações do jogo para arrays de nomes de `Keys`, por exemplo `"moveLeft": ["a", "left"]`. Uma ação permanece mantida enquanto qualquer tecla associada estiver pressionada; pressed/released representam as bordas da ação agregada. Bindings são copiados ao iniciar e não há hot reload. Todos os comandos da demo têm binding obrigatório; valores desconhecidos/vazios são rejeitados. Ao mudar as teclas, ajuste também o texto de instruções no mesmo JSON.
 
-`playerSpeed` define a velocidade em pixels/s (90 por padrão); `cameraSpeed` continua definindo a velocidade da câmera livre (60). O personagem é provisório, desenhado como um retângulo verde com borda branca. A câmera o mantém abaixo do painel de diagnóstico. Cada ativação começa na posição inicial e no modo de acompanhamento; não há persistência entre essas cenas de teste.
+`playerSpeed` define a velocidade em pixels/s (90 por padrão); `cameraSpeed` continua definindo a velocidade da câmera livre (60). O personagem usa spritesheet original 16×16, com poses idle/walk nas quatro direções; a escolha das poses pertence ao jogo. A câmera o mantém abaixo do painel de diagnóstico. Cada ativação começa na posição inicial e no modo de acompanhamento; não há persistência entre essas cenas de teste.
 
 ## Resolução virtual, câmera e escala
 
@@ -93,30 +93,40 @@ O overlay informa FPS, UPS, intervalo médio entre frames, médias de CPU em upd
 
 Formatação e log ocorrem fora dos trechos medidos e podem alocar; o intervalo real entre frames inclui esse custo. A apresentação do backbuffer e outros threads ficam fora da medição de CPU/alocação dos callbacks. GC é contado para todo o processo. Tempos de CPU não medem GPU. Amostras iniciais incluem aquecimento; não representam desempenho estável.
 
-No smoke normal da Fase 3, amostras após aquecimento registraram aproximadamente 60 FPS/UPS e zero bytes em update/draw. Ativação de cenas, criação de batches e resize/reset podem alocar. Esses resultados curtos não garantem o comportamento de cenas futuras; a Fase 9 fará a validação representativa. Animação, mapas, colisão e um sistema de entidades continuam nas próximas fases.
+No smoke normal da Fase 4, amostras após aquecimento registraram aproximadamente 60 FPS/UPS e zero bytes em update/draw. Ativação de cenas, criação de batches e resize/reset podem alocar. Esses resultados curtos não garantem o comportamento de cenas futuras; a Fase 9 fará a validação representativa. Mapas, colisão e um sistema de entidades continuam nas próximas fases.
 
 ## Validação de cenas
 
-`--scene-cycles N` usa o mesmo caminho de criação, entrada, saída e descarte das trocas por Tab. Uma cena e uma textura própria devem permanecer vivas depois de cada update. No encerramento, os dois contadores devem ser zero. Fonte, batch, target e pixel branco compartilhados não entram nesses contadores de cena.
+`--scene-cycles N` usa o mesmo caminho de criação, entrada, saída e descarte das trocas por Tab. Uma cena e uma textura própria devem permanecer vivas depois de cada update. No encerramento, os dois contadores devem ser zero. Fonte, spritesheet do personagem, batch, target e pixel branco compartilhados não entram nesses contadores de cena.
 
 Depois de 64 transições de aquecimento, o modo coleta heap gerenciado com GC completo no início e aproximadamente a cada quarto do total solicitado; também informa RSS. As coletas são exclusivas desse modo de diagnóstico e alteram o timing; não são executadas no jogo normal. As medidas são impressas, sem um limite arbitrário de memória que esconda crescimento. Interromper antes de completar retorna código 1.
 
-Na execução observada de 1000 transições medidas, o heap variou entre **1947304 e 1956816 bytes**, estabilizando em 1956816 nas amostras 500, 750 e 1000. Os contadores foram 1/1 durante a execução e 0/0 no descarte. RSS variou de 186392576 a 187981824 bytes. Isso é evidência para esta demo; não representa medição direta de memória de GPU ou garantia para conteúdos futuros.
+Na execução observada de 1000 transições medidas, o heap variou entre **1988360 e 1997848 bytes**, estabilizando em 1997848 desde a amostra 250 na Fase 4. Os contadores foram 1/1 durante a execução e 0/0 no descarte. RSS variou de 187502592 a 191418368 bytes. Isso é evidência para esta demo; não representa medição direta de memória de GPU ou garantia para conteúdos futuros.
 
-## Conferência manual da Fase 3
+## Spritesheet e animação
 
-O proprietário confirmou que tudo está funcionando e autorizou continuar. Checklist entregue:
+[Player.png](src/CCChaos.Game/Content/Textures/Player.png) é um atlas original de 54×72, com frames 16×16, margem externa de 1 pixel e espaçamento de 2 pixels. Os índices percorrem linhas: down 0–2, up 3–5, left 6–8, right 9–11. Há um pixel de extrusão por borda de cada célula. MGCB mantém o tamanho original, formato Color, alpha premultiplicado e nenhum mipmap; os recortes excluem as margens. PointClamp e posições inteiras no draw completam a proteção contra bleeding.
 
-- Mova o retângulo verde com setas e WASD; confirme resposta e velocidade diagonal comparável à horizontal/vertical. Soltar as teclas deve parar o movimento.
-- Pressione e segure Tab: deve haver uma única troca; solte e pressione novamente para voltar. Os temas e o nome da cena devem mudar; contadores de cenas/texturas devem permanecer 1/1.
-- Use F4 para a câmera livre e novamente para seguir o personagem. F2 e F3, resize, minimizar/restaurar e encerramento por Esc/fechar devem continuar funcionando.
-- Confira textos/acento e, se desejar, altere um binding no JSON, execute com build e confirme a nova tecla. O tempo de atualização dos rótulos dos diagnósticos continua próximo de um segundo.
+[player-animation.json](src/CCChaos.Game/Data/player-animation.json) define `textureAsset`, geometria do atlas e `clips`. Cada clip possui `frames`, `frameDurationMilliseconds` positivo e `loop`. Idle usa um frame; walk alterna `[base, base+1, base, base+2]`, inicialmente 100 ms por frame. Editar esse JSON não recompila a textura; executar com build copia os dados atualizados para a saída. Não há hot reload. Frames fora do atlas, células incompletas, clips obrigatórios ausentes e JSON inválido geram diagnóstico com caminho e saída 1 durante LoadContent.
+
+A engine fornece `SpriteSheet`, `AnimationClip` imutável e `AnimationPlayer` por instância. O player preserva o tempo ao receber novamente o mesmo clip; `Play(clip, restart: true)` reinicia. Clips sem loop mantêm o último frame e sinalizam término após sua duração completa. Avanço de tempo não percorre frames e aceita vários ciclos de uma vez. O JSON e a seleção de direção pertencem ao jogo; na diagonal, a pose vertical tem prioridade. Câmera livre deixa o personagem em idle na última direção.
+
+`Game.Content` carrega uma textura e uma fonte para toda a sessão; `PlayerAssets` apenas agrupa referências emprestadas e definições compartilhadas, sem cache ou segundo ContentManager. As cenas possuem estados de animação independentes e sua textura procedural de teste; nunca descartam o spritesheet. O encerramento descarta cenas/renderer antes de Game descartar Content.
+
+## Conferência manual da Fase 4
+
+A Fase 3 foi aceita pelo proprietário e recebeu `phase-3`. A Fase 4 aguarda estes itens:
+
+- Mova com setas/WASD nas quatro direções: as pernas/braços devem alternar durante a caminhada. Ao soltar, o personagem deve parar em idle, preservando a direção. Na diagonal, a velocidade permanece normalizada.
+- Troque repetidamente com Tab: personagem reaparece no início, sem perder textura/animação; contadores de cenas/texturas permanecem 1/1. Fonte e spritesheet são compartilhados e ficam fora desses contadores.
+- Confira os recortes em 960×540 e em uma janela como 803×487: sem pixels de frames vizinhos. F2/F3/F4, resize, minimizar/restaurar e fechamento continuam funcionando. Em fit, pixels de tamanhos desiguais são esperados.
+- Opcional: mude somente `walkDown.frameDurationMilliseconds` de 100 para 200 no JSON, execute com build e confirme caminhada para baixo mais lenta; depois restaure 100. A velocidade de deslocamento permanece 90 pixels/s.
 
 Sem remote configurado, nenhum provedor de CI foi assumido. A proposta é um workflow Linux/Windows com restore, build Release e testes, quando a hospedagem for definida; não foi criado nem ativado.
 
 ## Assets e licenças
 
-A grade, os sprites e o pixel branco são gerados pelo código e originais do projeto. A única arte externa incorporada é a fonte **DejaVu Sans**, do [projeto DejaVu Fonts](https://dejavu-fonts.github.io/), com [licenças e avisos originais](https://dejavu-fonts.github.io/License.html) preservados abaixo. O PNG original usado na prova do pipeline ficou apenas no experimento descartável em `/tmp`; não faz parte da demonstração.
+A grade, os marcadores quadriculados e o pixel branco são gerados pelo código e originais do projeto. `Content/Textures/Player.png` também é original: arte de diagnóstico criada para este projeto na Fase 4, sem material externo. SHA-256: `63df2ef1247f58815a441edd0fcb51874afe9e49354c16fe9ea6da82f0926131`. A única arte externa incorporada é a fonte **DejaVu Sans**, do [projeto DejaVu Fonts](https://dejavu-fonts.github.io/), com [licenças e avisos originais](https://dejavu-fonts.github.io/License.html) preservados abaixo. O PNG usado no experimento da Fase 0 continua fora da demo; o personagem incorporado agora é outro asset original.
 
 ### Avisos da fonte incorporada
 

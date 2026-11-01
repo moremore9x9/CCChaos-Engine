@@ -1,3 +1,4 @@
+using CCChaos.Engine.Animation;
 using CCChaos.Engine.Input;
 using CCChaos.Engine.Rendering;
 using CCChaos.Engine.Scenes;
@@ -10,13 +11,15 @@ internal sealed class DemoScene : IScene
 {
     private const int WorldColumns = 96;
     private const int WorldRows = 64;
-    private const int PlayerSize = 12;
     private readonly GraphicsDevice _graphicsDevice;
     private readonly SpriteRenderer _renderer;
     private readonly DemoConfiguration _configuration;
     private readonly ActionInput<DemoAction> _input;
     private readonly SceneResourceCounts _resources;
     private readonly int _index;
+    private readonly PlayerAssets _playerAssets;
+    private readonly AnimationPlayer _animation;
+    private string _idleClip = "idleDown";
     private Texture2D? _markerTexture;
     private bool _markerInvalid;
     private bool _entered;
@@ -27,7 +30,7 @@ internal sealed class DemoScene : IScene
     public bool FreeCamera { get; private set; }
 
     public DemoScene(GraphicsDevice graphicsDevice, SpriteRenderer renderer, DemoConfiguration configuration,
-        ActionInput<DemoAction> input, SceneResourceCounts resources, int index)
+        ActionInput<DemoAction> input, SceneResourceCounts resources, int index, PlayerAssets playerAssets)
     {
         _graphicsDevice = graphicsDevice;
         _renderer = renderer;
@@ -35,6 +38,8 @@ internal sealed class DemoScene : IScene
         _input = input;
         _resources = resources;
         _index = index;
+        _playerAssets = playerAssets;
+        _animation = new AnimationPlayer(playerAssets[_idleClip]);
         _playerPosition = new Vector2(configuration.TileSize * 15, configuration.TileSize * 13);
     }
 
@@ -72,14 +77,28 @@ internal sealed class DemoScene : IScene
         }
         else
         {
-            Vector2 maximumPlayer = new(_configuration.TileSize * (float)WorldColumns - PlayerSize,
-                _configuration.TileSize * (float)WorldRows - PlayerSize);
+            Vector2 maximumPlayer = new(_configuration.TileSize * (float)WorldColumns - _playerAssets.Sheet.FrameSize.X,
+                _configuration.TileSize * (float)WorldRows - _playerAssets.Sheet.FrameSize.Y);
             _playerPosition = Vector2.Clamp(_playerPosition + direction * _configuration.PlayerSpeed * deltaTime,
                 Vector2.Zero, maximumPlayer);
             // Mantém o personagem abaixo do painel de diagnóstico, sem mudar a câmera da engine.
             var anchor = new Vector2(_configuration.Rendering.InternalWidth * 0.5f, _configuration.Rendering.InternalHeight * 0.8f);
             Camera.Position = Vector2.Clamp(_playerPosition - anchor, Vector2.Zero, maximumCamera);
         }
+
+        string clip = _idleClip;
+        if (!FreeCamera && direction != Vector2.Zero)
+        {
+            // Na diagonal, a direção vertical define a pose; isso não altera o vetor normalizado de movimento.
+            (clip, _idleClip) = direction.Y switch
+            {
+                < 0 => ("walkUp", "idleUp"),
+                > 0 => ("walkDown", "idleDown"),
+                _ => direction.X < 0 ? ("walkLeft", "idleLeft") : ("walkRight", "idleRight"),
+            };
+        }
+        _animation.Play(_playerAssets[clip]);
+        _animation.Update(elapsed);
     }
 
     public void Draw()
@@ -114,9 +133,9 @@ internal sealed class DemoScene : IScene
         _renderer.DrawSprite(_markerTexture!, new Vector2(tileSize * 5 + 4, tileSize * 12 + 4), Color.White);
         _renderer.DrawSprite(_markerTexture!, new Vector2(tileSize * 15 + 4, tileSize * 13 + 4), Color.White);
         _renderer.DrawSprite(_markerTexture!, new Vector2(tileSize * 25 + 4, tileSize * 12 + 4), Color.White);
-        var playerBounds = new Rectangle((int)MathF.Round(_playerPosition.X), (int)MathF.Round(_playerPosition.Y), PlayerSize, PlayerSize);
-        _renderer.DrawRectangle(playerBounds, Color.White);
-        _renderer.DrawRectangle(new Rectangle(playerBounds.X + 1, playerBounds.Y + 1, PlayerSize - 2, PlayerSize - 2), Color.LimeGreen);
+        var playerDrawPosition = new Vector2(MathF.Round(_playerPosition.X), MathF.Round(_playerPosition.Y));
+        _renderer.DrawSprite(_playerAssets.Texture, playerDrawPosition, Color.White,
+            _playerAssets.Sheet.GetFrameRectangle(_animation.FrameIndex));
         _renderer.EndPass();
         _renderer.BeginWorld(Camera, RenderLayer.Foreground);
         _renderer.DrawRectangle(new Rectangle(tileSize * 5 + 8, tileSize * 11, 1, tileSize * 3), Color.Yellow);

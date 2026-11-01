@@ -26,6 +26,7 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
     private SpriteRenderer? _renderer;
     private bool _resizing;
     private SpriteFont? _font;
+    private PlayerAssets? _playerAssets;
     private bool _diagnosticsVisible;
     private long _intervalStarted;
     private int _lastGen0;
@@ -70,8 +71,9 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
 
     protected override void LoadContent()
     {
-        // Content possui a fonte; a demonstração possui renderer e gerenciador, e cada cena possui sua textura.
+        // Content possui fonte e spritesheet; as cenas apenas os emprestam e possuem sua textura procedural.
         _font = Content.Load<SpriteFont>("Fonts/Diagnostics");
+        _playerAssets = PlayerAssets.Load(Content);
         _renderer = new SpriteRenderer(GraphicsDevice, _configuration.Rendering);
         _scenes.RequestChange(CreateScene());
         _diagnosticsText.Append(_configuration.Text.WarmingUp);
@@ -189,7 +191,7 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
         _intervalStarted = now;
     }
 
-    private DemoScene CreateScene() => new(GraphicsDevice, _renderer!, _configuration, _input, _sceneResources, _sceneIndex);
+    private DemoScene CreateScene() => new(GraphicsDevice, _renderer!, _configuration, _input, _sceneResources, _sceneIndex, _playerAssets!);
 
     private void OnClientSizeChanged(object? sender, EventArgs e) => EnforceMinimumWindowSize();
 
