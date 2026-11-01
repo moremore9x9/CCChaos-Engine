@@ -67,6 +67,8 @@ Edite [settings.json](src/CCChaos.Game/Data/settings.json) e execute novamente c
 
 `rendering.internalWidth` e `rendering.internalHeight` definem a resolução interna (480×270 por padrão); `tileSize` define a grade (16), e `cameraSpeed` a velocidade de teste (60 pixels/s). Esses valores estão somente no JSON. `rendering.scalingMode` aceita `integer` ou `fit`; F2 altera o modo durante a execução. As opções são validadas antes de inicializar gráficos. Na demo, o tile deve caber na área interna e a janela inicial deve comportá-la.
 
+Na janela padrão 960×540, **os dois modos produzem a mesma imagem**, em escala 2. F2 alterna o modo; não alterna fatores de zoom nem a resolução interna. O indicador `Escala` confirma a mudança na próxima amostra dos diagnósticos, normalmente em até um segundo. Para ver diferença de tamanho, use uma janela como 803×487 e pressione F2 novamente.
+
 A escala inteira usa o maior múltiplo que cabe no backbuffer, com `PointClamp` e barras pretas centralizadas. Em 960×540, a área interna ocupa toda a janela em escala 2; em 803×487, ocupa 480×270, com barras de 161/162 pixels nas laterais e 108/109 em cima/baixo. Bordas opostas podem diferir em um pixel quando sobra dimensão ímpar.
 
 `fit` usa a maior área compatível com o aspecto, arredondando a dimensão dependente para baixo até o pixel físico. Em 803×487, resulta em 803×451, com 18 pixels acima/abaixo; a quantização pode alterar a razão por menos de um pixel nessa dimensão. A amostragem continua nearest-neighbor: não há filtro bilinear, mas os pixels podem ter larguras/alturas desiguais. Use `integer` para uniformidade estrita.

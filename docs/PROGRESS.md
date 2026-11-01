@@ -32,6 +32,8 @@ Sessão de 01/11/2026. Modo: edição do repositório e execução real de coman
 
 ## Conferência pendente do proprietário
 
+O proprietário informou que quase tudo funcionou e, ao investigar F2, confirmou que o indicador muda entre `inteira` e `ajustada` na janela padrão. Em 960×540, os dois modos resultam no mesmo retângulo 960×540; esse comportamento não caracteriza falha no atalho. O texto do controle passou a dizer “modo de escala”, e o README explica a coincidência. A alteração de texto foi carregada em smoke com saída 0 após um draw; o mecanismo de input e o cálculo de escala foram preservados. Falta confirmar visualmente a comparação em janela não múltipla, como 803×487.
+
 Em cada terminal novo, configurar o SDK e executar:
 
 ```sh
