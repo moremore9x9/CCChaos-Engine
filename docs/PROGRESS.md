@@ -1,8 +1,8 @@
 # Progresso
 
-## Fase 5 implementada — mapas, colisão e áreas; aceite visual pendente
+## Fase 5 concluída — mapas, colisão e áreas
 
-Sessão de 01/11/2026. Modo: edição do repositório e execução real de comandos. O proprietário confirmou todos os itens da Fase 4 e autorizou continuar. Aceite registrado em `7b4b39f`, tag `phase-4`. Fase 5 implementada e verificada automaticamente; não iniciar a Fase 6 sem aceite visual e nova autorização.
+Sessão de 01/11/2026. Modo: edição do repositório e execução real de comandos. O proprietário confirmou todos os itens da Fase 4 e autorizou continuar. Aceite registrado em `7b4b39f`, tag `phase-4`. Em 02/11/2026, o proprietário confirmou que tudo funciona e autorizou continuar; este checkpoint registra o aceite e a conclusão da Fase 5.
 
 ## Histórico e ambiente
 
@@ -43,7 +43,7 @@ Sessão de 01/11/2026. Modo: edição do repositório e execução real de coman
 
 Heap variou 8952 bytes; últimas duas amostras iguais. Coletas completas são exclusivas desse diagnóstico e alteram o timing. Contadores excluem Content/renderer compartilhados e não medem memória de GPU. Não é comparação de otimização com fases anteriores nem garantia do perfil representativo da Fase 9.
 
-## Conferência manual pendente
+## Conferência manual aceita pelo proprietário
 
 Na raiz, executar no mesmo terminal:
 
@@ -60,4 +60,4 @@ dotnet run --project src/CCChaos.Game
 
 ## Próximo passo
 
-Aguardar aceite visual da Fase 5, então registrar conclusão e tag `phase-5`. Somente depois de autorização iniciar a Fase 6 (entidades e interações). Nenhuma nova dependência ou quebra de API existente exige aprovação nesta fase.
+Fase 5 aceita pelo proprietário. Iniciar a Fase 6: entidades com IDs estáveis, ciclo de vida e interação com NPC. Não iniciar a Fase 7 sem novo aceite.

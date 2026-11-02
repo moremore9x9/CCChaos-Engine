@@ -2,7 +2,7 @@
 
 Toolkit 2D pequeno sobre MonoGame, acompanhado de uma demonstração separada. Mecânicas de gênero e conteúdo pertencem ao jogo; a engine oferece infraestrutura reutilizável.
 
-**Estado:** Fases 0–4 concluídas (`phase-0` a `phase-4`); Fase 5 implementada, aguardando aceite visual de colisão e portais. Consulte [o progresso](docs/PROGRESS.md), [a arquitetura](docs/ARCHITECTURE.md) e [as decisões](docs/DECISIONS.md).
+**Estado:** Fases 0–5 concluídas (`phase-0` a `phase-5`); colisão e portais confirmados pelo proprietário, Fase 6 autorizada. Consulte [o progresso](docs/PROGRESS.md), [a arquitetura](docs/ARCHITECTURE.md) e [as decisões](docs/DECISIONS.md).
 
 ## SDK e editor nesta máquina
 
@@ -140,7 +140,7 @@ O jogo interpreta `mapId` string na raiz, objetos de type `spawn` como pontos no
 
 ## Conferência manual da Fase 5
 
-Fases anteriores aceitas, até `phase-4`. Falta confirmar:
+O proprietário confirmou os itens da Fase 5 e autorizou continuar:
 
 - Caminhe para a direita a partir do início: o bloco de pedra deve impedir passagem. Tente diagonais contra suas bordas e confirme deslizamento sem atravessar ou prender o personagem.
 - Contorne o bloco por baixo e suba sobre os tiles azuis à direita. A cena deve mudar para Sala de teste e reaparecer na entrada. Repita o caminho para voltar; não deve haver troca imediata de volta sem caminhar até o portal.
