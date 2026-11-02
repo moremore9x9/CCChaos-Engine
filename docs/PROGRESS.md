@@ -1,8 +1,8 @@
 # Progresso
 
-## Fase 7 implementada — UI e diálogo; aceite visual pendente
+## Fase 7 concluída — UI e diálogo
 
-Sessão de 02/11/2026. Modo: edição do repositório e execução real de comandos. O proprietário confirmou a Fase 6 e autorizou continuar. Aceite em `51866a6`, tag `phase-6`. Fase 7 implementada e verificada automaticamente; não iniciar a Fase 8 sem confirmação visual e nova autorização.
+Sessão de 02/11/2026. Modo: edição do repositório e execução real de comandos. O proprietário confirmou a Fase 6 e autorizou continuar. Aceite em `51866a6`, tag `phase-6`. O proprietário confirmou que tudo funciona e autorizou continuar; este checkpoint registra o aceite e a conclusão da Fase 7.
 
 ## Histórico e ambiente
 
@@ -42,7 +42,7 @@ Sessão de 02/11/2026. Modo: edição do repositório e execução real de coman
 
 Heap variou 9152 bytes, sem alegar otimização ou atribuir a variação a uma causa não medida. Coletas completas alteram o timing; contadores não inventariam todos os objetos/memória de GPU. A UI não cria recursos gráficos próprios, mas modelos/string pages são gerenciados. A aprovação de legibilidade, sensação de foco e nitidez permanece humana.
 
-## Conferência manual pendente
+## Conferência manual aceita pelo proprietário
 
 Na raiz, no mesmo terminal:
 
@@ -59,4 +59,4 @@ dotnet run --project src/CCChaos.Game
 
 ## Próximo passo
 
-Aguardar aceite visual da Fase 7; então registrar conclusão e tag `phase-7`. Somente depois de nova autorização iniciar a Fase 8 (áudio e persistência). Nenhuma dependência nova ou quebra de API existente para aprovar.
+Fase 7 aceita pelo proprietário. Iniciar a Fase 8: áudio e persistência versionada/atômica, com localização de storage separada. Não iniciar a Fase 9 sem novo aceite.

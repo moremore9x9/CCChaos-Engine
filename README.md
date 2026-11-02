@@ -2,7 +2,7 @@
 
 Toolkit 2D pequeno sobre MonoGame, acompanhado de uma demonstração separada. Mecânicas de gênero e conteúdo pertencem ao jogo; a engine oferece infraestrutura reutilizável.
 
-**Estado:** Fases 0–6 concluídas (`phase-0` a `phase-6`); Fase 7 implementada, aguardando aceite visual do diálogo e do foco de input. Consulte [o progresso](docs/PROGRESS.md), [a arquitetura](docs/ARCHITECTURE.md) e [as decisões](docs/DECISIONS.md).
+**Estado:** Fases 0–7 concluídas (`phase-0` a `phase-7`); diálogo confirmado pelo proprietário, Fase 8 autorizada. Consulte [o progresso](docs/PROGRESS.md), [a arquitetura](docs/ARCHITECTURE.md) e [as decisões](docs/DECISIONS.md).
 
 ## SDK e editor nesta máquina
 
@@ -166,7 +166,7 @@ O rodapé da Fase 6 volta ao fechar; temporizadores de gameplay pausam junto do 
 
 ## Conferência manual da Fase 7
 
-Fases anteriores aceitas até `phase-6`. Falta confirmar:
+O proprietário confirmou os itens da Fase 7 e autorizou continuar:
 
 - E/Enter perto do NPC abre a primeira página com speaker, acentos e controles legíveis. Segurar não avança. Solte e pressione E/Enter/Espaço para percorrer todas as páginas e encerrar.
 - Enquanto conversa, tente movimento, Tab e F4: o mundo/câmera não devem mudar. F2/F3 e resize continuam disponíveis. Confira caixa/texto em 960×540 e 803×487, sem palavras cortadas ou texto fora da borda.
