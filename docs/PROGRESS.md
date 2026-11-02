@@ -1,8 +1,8 @@
 # Progresso
 
-## Fase 6 implementada — entidades e interação; aceite visual pendente
+## Fase 6 concluída — entidades e interação
 
-Sessão de 02/11/2026. Modo: edição do repositório e execução real de comandos. O proprietário confirmou a Fase 5 e autorizou continuar. Aceite registrado em `2540f50`, tag `phase-5`. Fase 6 implementada e verificada automaticamente; não iniciar a Fase 7 sem confirmação visual e nova autorização.
+Sessão de 02/11/2026. Modo: edição do repositório e execução real de comandos. O proprietário confirmou a Fase 5 e autorizou continuar. Aceite registrado em `2540f50`, tag `phase-5`. O proprietário confirmou que tudo funciona e autorizou continuar; este checkpoint registra o aceite e a conclusão da Fase 6.
 
 ## Histórico e ambiente
 
@@ -42,7 +42,7 @@ Sessão de 02/11/2026. Modo: edição do repositório e execução real de coman
 
 O heap caiu na última amostra; registrar os valores observados sem atribuir causa ou alegar otimização. Coletas completas desse modo alteram o timing. Contadores registram ativações, não todos os objetos gerenciados ou memória de GPU. O snapshot inclui somente dados; não é ainda um formato de save versionado. Reentrada da área reinicia posição/contador, conforme a política anterior.
 
-## Conferência manual pendente
+## Conferência manual aceita pelo proprietário
 
 Na raiz, no mesmo terminal:
 
@@ -59,4 +59,4 @@ dotnet run --project src/CCChaos.Game
 
 ## Próximo passo
 
-Aguardar aceite visual da Fase 6; então registrar conclusão e tag `phase-6`. Somente depois de nova autorização iniciar a Fase 7 (UI e diálogo com foco de input). Nenhuma dependência nova ou quebra de API existente para aprovar.
+Fase 6 aceita pelo proprietário. Iniciar a Fase 7: diálogo em dados, quebra de texto e foco de input separado. Não iniciar a Fase 8 sem novo aceite.

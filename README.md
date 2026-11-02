@@ -2,7 +2,7 @@
 
 Toolkit 2D pequeno sobre MonoGame, acompanhado de uma demonstração separada. Mecânicas de gênero e conteúdo pertencem ao jogo; a engine oferece infraestrutura reutilizável.
 
-**Estado:** Fases 0–5 concluídas (`phase-0` a `phase-5`); Fase 6 implementada, aguardando aceite visual das entidades e da interação com NPC. Consulte [o progresso](docs/PROGRESS.md), [a arquitetura](docs/ARCHITECTURE.md) e [as decisões](docs/DECISIONS.md).
+**Estado:** Fases 0–6 concluídas (`phase-0` a `phase-6`); interação confirmada pelo proprietário, Fase 7 autorizada. Consulte [o progresso](docs/PROGRESS.md), [a arquitetura](docs/ARCHITECTURE.md) e [as decisões](docs/DECISIONS.md).
 
 ## SDK e editor nesta máquina
 
@@ -153,7 +153,7 @@ Updates seguem jogador e NPCs na ordem do mapa. O desenho usa os pés (Y + altur
 
 ## Conferência manual da Fase 6
 
-Fases anteriores aceitas até `phase-5`. Falta confirmar:
+O proprietário confirmou os itens da Fase 6 e autorizou continuar:
 
 - No início, o NPC à direita deve ficar destacado. Pressione E ou Enter: confira a resposta legível no rodapé e o contorno dourado. Segure a tecla: não deve repetir nem impedir que a mensagem termine após três segundos. Solte e pressione para responder novamente.
 - Afaste-se para a esquerda para ver a patrulha animada. Tente interagir de longe e aproxime-se novamente: o NPC deve parar, olhar para o jogador e voltar a responder.
