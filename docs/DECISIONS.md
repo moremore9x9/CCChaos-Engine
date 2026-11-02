@@ -265,3 +265,19 @@ Na Fase 2, o projeto de testes passou a referenciar diretamente o pacote MonoGam
 **Decisão:** manter D002 e os fontes compartilháveis, documentar em ARCHITECTURE.md o projeto Android separado, compilação contra pacote próprio, Activity/lifecycle, touch/foco, métricas físicas/área útil/orientação, diretório privado e leitura de JSON por streams de assets. O método TitleContainer.OpenStream(string) está no XML instalado 3.8.6; isso não prova runtime Android. Assets precisam ser processados para a plataforma, e linker/JSON por reflexão precisa ser verificado no release móvel. Orientação, controles visíveis e eventual autosave dependem de decisão do jogo quando Android entrar no escopo.
 
 **Consequências:** nenhuma instalação, novo pacote, quarto seam genérico, abstração de arquivos ou refatoração preventiva nesta fase. As três seams reduzem acoplamento mas não resolvem automaticamente lifecycle/empacotamento. Não declarar compatibilidade de binário/XNB ou desempenho móvel sem compilação e execução reais. Windows continua com checklist explícita do proprietário; ausência de remote impede assumir workflow de CI hospedado.
+
+## D031 — Preservar ownership durante callbacks de transição
+
+**Contexto:** revisão posterior ao checkpoint de release reproduziu três falhas: RequestChange aceitava a própria cena dentro de Enter/Exit/Dispose, ou o destino já reservado durante Exit/Dispose da anterior. Current/pending ficam vazios em parte da troca, permitindo transferir a mesma instância outra vez e posteriormente reutilizá-la após Dispose. Isso viola o ownership de D014.
+
+**Decisão:** reservar duas referências internas durante transição/liberação e rejeitar os mesmos objetos em RequestChange. Limpar as reservas em finally; preservar Current e a ordem Exit/Dispose/Enter/Update, sem alterar assinaturas públicas. Pedidos de outra cena dentro de Enter/Exit continuam deferidos. Cinco casos novos de teste verificam rejeições e transições legítimas.
+
+**Consequências:** correção do contrato existente, sem aceitar como uso válido uma transferência duplicada de ownership. Sem estado global, alocações por frame, coleção histórica de cenas ou abstração adicional. Testes reproduziram a falha antes da correção; não afirmar execução Windows por causa desta verificação determinística.
+
+## D032 — Validação manual adiada e definição de próximo marco
+
+**Contexto:** o proprietário informou que não testará os pacotes agora, mas autorizou continuar; em seguida escolheu definir o próximo marco da engine.
+
+**Decisão:** manter Fase 9 e execução Windows pendentes, sem tag phase-9 nem aceite presumido. Prosseguir com correções verificáveis e registrar uma proposta pequena de próximo marco em PROGRESS.md. A escolha de definir o marco não é aprovação de implementar um novo jogo, porte Android ou mudança de escopo.
+
+**Consequências:** não repetir checks já aprovados sem mudança/falha nova. A correção de lifecycle exige regressão e novo pacote em diretório distinto, preservando artefatos anteriores. O próximo marco precisa de aceite do proprietário antes de implementação; a pendência Windows pode continuar registrada durante esse planejamento.

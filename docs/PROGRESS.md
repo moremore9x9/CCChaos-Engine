@@ -2,7 +2,7 @@
 
 ## Fase 9 preparada — aguardando execução Windows e aceite final
 
-Sessão de 02/11/2026. Modo: edição do repositório e execução real de comandos. O proprietário confirmou todos os testes e funcionamento da Fase 8 e autorizou continuar. Aceite registrado em `e80d6d0`, tag `phase-8`; implementação de áudio/save em `31a3b16`. A Fase 9 possui perfil e publicação em checkpoint. **Execução Windows e conferência final do pacote continuam pendentes**; não criar tag phase-9 antes do aceite.
+Sessão de 02/11/2026. Modo: edição do repositório e execução real de comandos. O proprietário confirmou todos os testes e funcionamento da Fase 8 e autorizou continuar. Aceite registrado em `e80d6d0`, tag `phase-8`; implementação de áudio/save em `31a3b16`. A Fase 9 possui perfil e publicação no checkpoint `a7fbd65`. O proprietário adiou a conferência manual e autorizou continuar; depois escolheu definir o próximo marco da engine. Isso não representa aceite da Fase 9. **Execução Windows e conferência final do pacote continuam pendentes**; não criar tag phase-9 antes do aceite.
 
 ## Histórico e ambiente
 
@@ -49,7 +49,7 @@ O bloqueio inicial de ~17,7 s da Fase 8 ocorreu com provas gráficas simultânea
 
 ## Conferência manual pendente
 
-O README contém a checklist completa. Artefatos finais: `artifacts/release/linux-x64` e `artifacts/release/win-x64`, com manifestos ao lado. Para desenvolvimento nesta máquina:
+O README contém a checklist completa. Artefatos do checkpoint de revisão: `artifacts/release-review/linux-x64` e `artifacts/release-review/win-x64`, com manifestos ao lado. Para desenvolvimento nesta máquina:
 
 ```sh
 export DOTNET_ROOT="$HOME/.local/share/ccchaos/dotnet"
@@ -67,6 +67,29 @@ $LASTEXITCODE
 
 Confirmar código 0/recursos 0/0/0, janela e diagnósticos; movimento/colisão/portais/Tab; animação/NPC/diálogo/acentos; F2 em 803×487, F3/F4, resize/minimizar/foco/DPI; áudio/F6–F8; F5/F9 e persistência após reiniciar; bloqueio durante diálogo e encerramento sem exceção. Informar versão de Windows, CPU/GPU/driver e escala do desktop. Runtime .NET já acompanha o pacote.
 
+## Revisão posterior ao checkpoint
+
+- Encontrado e reproduzido um erro de ownership no SceneManager: nos callbacks Enter/Exit/Dispose era possível aceitar novamente a instância em ativação/liberação ou o destino já reservado, gerando reativação após descarte. Três casos falharam antes da correção; dois casos de transição legítima passaram.
+- Corrigido com reservas temporárias de referências e limpeza em finally. Sem nova API pública nem mudança de ordem/Current. Pedidos para outra cena dentro de callbacks continuam deferidos, preservando D014. D031 registra a correção.
+- Após a correção: builds Debug/Release sem warnings/erros; **169 testes passaram em ambos**, sem falhas/skips. Cinco casos novos de lifecycle. Logs `/tmp/ccchaos-review-scenes-{before,after}.log`.
+- Regressão nativa Release após a correção: --scene-cycles 1000 terminou com código 0, **1065 updates/1043 draws**, contadores de cena/textura/entidade em 1/1/2 e 0/0/0 no descarte. Heap observado 2255712–2260624 bytes, sem alegação de otimização. Log `/tmp/ccchaos-scenes-review-cycles.log`.
+- Validação manual Windows permanece adiada pelo proprietário (D032). Não criar phase-9 nem substituir aceite humano por resultado de build/test. Novos pacotes serão publicados em `artifacts/release-review`, sem remover/substituir o diretório de artefatos anterior.
+
+## Proposta do próximo marco — aguardando aprovação
+
+**Marco 10: provar a engine em um segundo jogo consumidor.** O objetivo é testar a definição de extensibilidade do projeto com um consumidor independente da demonstração atual, antes de acrescentar sistemas ao core.
+
+Escopo proposto:
+
+1. Um projeto mínimo `samples/CCChaos.SampleGame`, referenciando Engine e as dependências já aprovadas; sem referência ao projeto CCChaos.Game e sem copiar suas classes internas.
+2. Uma cena própria implementando IScene, um tipo de entidade por composição e uma interação pertencente ao jogo. Exemplo recomendado: um interruptor altera um estado visível, sem introduzir colisão dinâmica ou mecânica de gênero.
+3. Definição e textos próprios em JSON; um snapshot próprio usa JsonSaveStore para persistir o estado da interação. Assets originais/reutilizáveis licenciados, sem asset manager adicional.
+4. Build limpo, testes focados da regra/estado do consumidor e smoke gráfico reproduzível, com lifecycle/disposal explícitos. Documentar como executar nos quatro arquivos existentes.
+
+**Aceite proposto:** o consumidor adiciona cena, entidade, interação e definição de conteúdo usando apenas API pública, sem modificar fontes da engine nem depender de internals da demo. A demo atual continua compilando/executando. Se surgir uma lacuna real do core, apresentar o caso mínimo e a mudança antes de implementá-la, especialmente se alterar API existente.
+
+**Fora deste marco:** porte Android, novo sistema de UI, ECS, editor, scripting, bibliotecas novas, expansão para RPG e empacotamento NuGet da engine. O consumidor é uma prova integrada pequena; o proprietário decide seu aceite e qualquer escopo adicional. Não criar o projeto antes de aprovar esta proposta.
+
 ## Próximo passo
 
-Aguardar resultado Windows e conferência dos pacotes publicados. Só então registrar aceite/commit/tag phase-9 e encerrar o roadmap. Sem fase seguinte automática, instalação Android ou expansão de mecânicas da demo. Se algum item falhar, corrigir e verificar a falha antes do encerramento.
+Aguardar aprovação do escopo do Marco 10 para implementá-lo. Manter resultado Windows/conferência dos pacotes como pendência separada da Fase 9; registrar aceite/tag phase-9 somente quando confirmado. Sem instalação Android nem expansão automática de mecânicas.

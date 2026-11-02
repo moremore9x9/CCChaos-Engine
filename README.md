@@ -48,7 +48,7 @@ dotnet run --project src/CCChaos.Game --no-build -- --frames 120
 dotnet run --project src/CCChaos.Game --no-build -- --scene-cycles 1000
 ```
 
-Builds Debug e Release verificados com zero warnings e erros; **164 testes xUnit passaram**, incluindo os sistemas anteriores, diálogo/foco e persistência em filesystem temporário. `TreatWarningsAsErrors` permanece habilitado. Smoke normal de 180 draws e validação de 1000 transições após aquecimento encerraram com código 0 e nenhum recurso de cena vivo ao final. Os testes xUnit não criam objetos gráficos; as transições gráficas são exercitadas pela própria demo.
+Builds Debug e Release verificados com zero warnings e erros; **169 testes xUnit passaram**, incluindo os sistemas anteriores, diálogo/foco, persistência em filesystem temporário e ownership de cenas em callbacks de lifecycle. `TreatWarningsAsErrors` permanece habilitado. Smoke normal de 180 draws e validação de 1000 transições após aquecimento encerraram com código 0 e nenhum recurso de cena vivo ao final. Os testes xUnit não criam objetos gráficos; as transições gráficas são exercitadas pela própria demo.
 
 O manifesto local fixa ferramentas MGCB em 3.8.6 e permite roll-forward delas para o runtime 10. Nenhum runtime 8 ou Wine foi necessário. O SDK e as referências dos projetos não usam versões flutuantes. Os templates foram instalados com `dotnet new install MonoGame.Templates.CSharp@3.8.6`; não são necessários para compilar um checkout existente.
 
@@ -211,6 +211,8 @@ Uma execução de 3600 draws na referência teve cerca de **59,6–59,8 FPS**, a
 
 ## Publicar Linux e Windows
 
+Os pacotes do checkpoint de revisão estão em `artifacts/release-review/`. A conferência manual foi adiada pelo proprietário; a Fase 9 permanece aberta.
+
 O [script de publicação](scripts/publish.sh) requer Bash e utilitários GNU do host Linux. Com o SDK fixado disponível:
 
 ```sh
@@ -234,7 +236,7 @@ Para conferir o manifesto no Linux, a partir da pasta publicada: `sha256sum -c .
 
 ## Conferência Windows e aceite final
 
-Copie `artifacts/release/win-x64` inteiro para uma máquina x64 com Windows compatível e driver OpenGL. No PowerShell, na pasta copiada:
+Copie `artifacts/release-review/win-x64` inteiro para uma máquina x64 com Windows compatível e driver OpenGL. No PowerShell, na pasta copiada:
 
 ```powershell
 .\CCChaos.Game.exe --frames 180 --save-directory "$env:TEMP\CCChaos-Phase9-Save"

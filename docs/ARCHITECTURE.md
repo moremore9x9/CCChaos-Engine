@@ -210,3 +210,7 @@ A escolha D002 permanece: projeto Android separado (`CCChaos.Game.Android` quand
 | Release e desempenho | Desktop sem trimming/AOT e JSON por reflexão | Verificar configuração do .NET Android/linker com DTOs reais, preservar metadata ou gerar contexto JSON se necessário; medir memória/tempo em dispositivo, áudio e retomada antes de prometer 60 FPS |
 
 Sem novo projeto, pacote, workload, modelo de interação touch ou abstração especulativa. Lógica pura de colisão/animação/input/cenas/entidades não usa SDL/GL/OS; a limitação imediata está em host, abertura de arquivos e empacotamento. Tiled JSON e schema de saves podem ser reutilizados, com teste de paths/case-sensitive/UTF-8 e sem garantir portabilidade binária dos assets. Em Android futuro, as três seams já existem, mas não eliminam os trabalhos concretos de lifecycle e leitura de assets.
+
+## Revisão de ownership das cenas
+
+Durante a troca, Current fica temporariamente vazio enquanto Exit/Dispose/Enter executam. O gerenciador reserva internamente o destino e a instância em liberação para impedir RequestChange dessas mesmas referências nos callbacks. Sem essa reserva, uma cena poderia entrar na fila e ser reativada após seu próprio descarte. As reservas são limpas em finally, inclusive em falhas; pedidos para outra cena continuam aceitos/deferidos. Não há nova API, enum de estados, coleção de instâncias históricas ou mudança da ordem de callbacks definida em D014.

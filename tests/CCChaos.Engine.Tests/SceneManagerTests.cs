@@ -102,6 +102,67 @@ public sealed class SceneManagerTests
     }
 
     [Fact]
+    public void RejectsRequestingTheSameSceneDuringItsEnter()
+    {
+        using var manager = new SceneManager();
+        var scene = new FakeScene("scene");
+        scene.OnEnter = () => Assert.Throws<InvalidOperationException>(() => manager.RequestChange(scene));
+        manager.RequestChange(scene);
+        manager.Update(TimeSpan.Zero);
+        manager.Update(TimeSpan.Zero);
+        Assert.Same(scene, manager.Current);
+        Assert.Equal(1, scene.EnterCount);
+        Assert.Equal(0, scene.DisposeCount);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void RejectsRequestingAReleasingSceneOrTheReservedTransitionTarget(bool requestFromDispose)
+    {
+        using var manager = new SceneManager();
+        var previous = new FakeScene("previous");
+        var next = new FakeScene("next");
+        Action callback = () =>
+        {
+            Assert.Throws<InvalidOperationException>(() => manager.RequestChange(previous));
+            Assert.Throws<InvalidOperationException>(() => manager.RequestChange(next));
+        };
+        if (requestFromDispose) previous.OnDispose = callback;
+        else previous.OnExit = callback;
+        manager.RequestChange(previous);
+        manager.Update(TimeSpan.Zero);
+        manager.RequestChange(next);
+        manager.Update(TimeSpan.Zero);
+        manager.Update(TimeSpan.Zero);
+        Assert.Same(next, manager.Current);
+        Assert.Equal(1, previous.DisposeCount);
+        Assert.Equal(1, next.EnterCount);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void DefersRequestsForAnotherSceneFromLifecycleCallbacks(bool requestFromExit)
+    {
+        using var manager = new SceneManager();
+        var first = new FakeScene("first");
+        var second = new FakeScene("second");
+        var third = new FakeScene("third");
+        if (requestFromExit) first.OnExit = () => manager.RequestChange(third);
+        else second.OnEnter = () => manager.RequestChange(third);
+        manager.RequestChange(first);
+        manager.Update(TimeSpan.Zero);
+        manager.RequestChange(second);
+        manager.Update(TimeSpan.Zero);
+        Assert.Same(second, manager.Current);
+        manager.Update(TimeSpan.Zero);
+        Assert.Same(third, manager.Current);
+        Assert.Equal(1, first.DisposeCount);
+        Assert.Equal(1, second.DisposeCount);
+    }
+
+    [Fact]
     public void RejectsReentryAndNegativeTimeWithoutLosingPendingScene()
     {
         using var manager = new SceneManager();
@@ -151,20 +212,25 @@ public sealed class SceneManagerTests
         public bool FailExit { get; init; }
         public Action? OnUpdate { get; set; }
         public Action? OnDraw { get; set; }
+        public Action? OnEnter { get; set; }
+        public Action? OnExit { get; set; }
+        public Action? OnDispose { get; set; }
         public void Enter()
         {
             EnterCount++;
             log?.Add(name + ".Enter");
+            OnEnter?.Invoke();
             if (FailEnter) throw new InvalidOperationException("Falha simulada de ativação.");
         }
         public void Exit()
         {
             ExitCount++;
             log?.Add(name + ".Exit");
+            OnExit?.Invoke();
             if (FailExit) throw new InvalidOperationException("Falha simulada de saída.");
         }
         public void Update(TimeSpan elapsed) { log?.Add(name + ".Update"); OnUpdate?.Invoke(); }
         public void Draw() { log?.Add(name + ".Draw"); OnDraw?.Invoke(); }
-        public void Dispose() { DisposeCount++; log?.Add(name + ".Dispose"); }
+        public void Dispose() { DisposeCount++; log?.Add(name + ".Dispose"); OnDispose?.Invoke(); }
     }
 }

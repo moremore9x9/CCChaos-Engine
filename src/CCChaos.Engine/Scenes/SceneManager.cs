@@ -9,6 +9,8 @@ public sealed class SceneManager : IDisposable
 {
     private IScene? _current;
     private IScene? _pending;
+    private IScene? _transitionTarget;
+    private IScene? _releasing;
     private bool _inCallback;
     private bool _disposed;
 
@@ -17,15 +19,17 @@ public sealed class SceneManager : IDisposable
     public long TransitionCount { get; private set; }
 
     /// <summary>
-    /// Transfere propriedade somente se o pedido for aceito. Pedidos sobrepostos ou da cena ativa são erros de uso.
+    /// Transfere propriedade somente se o pedido for aceito. Rejeita pedidos sobrepostos e instâncias já possuídas,
+    /// inclusive o destino reservado durante a troca e a cena dentro de Exit/Dispose.
     /// </summary>
     public void RequestChange(IScene next)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentNullException.ThrowIfNull(next);
-        if (_pending is not null || ReferenceEquals(next, _current))
+        if (_pending is not null || ReferenceEquals(next, _current)
+            || ReferenceEquals(next, _transitionTarget) || ReferenceEquals(next, _releasing))
         {
-            throw new InvalidOperationException("Já existe uma transição pendente ou a cena já está ativa.");
+            throw new InvalidOperationException("Já existe uma transição pendente ou o gerenciador já possui a cena.");
         }
 
         _pending = next;
@@ -46,6 +50,8 @@ public sealed class SceneManager : IDisposable
             {
                 IScene next = _pending;
                 _pending = null;
+                // A propriedade continua reservada enquanto Current fica vazio entre Exit e Enter.
+                _transitionTarget = next;
                 try
                 {
                     ReleaseCurrent();
@@ -57,6 +63,10 @@ public sealed class SceneManager : IDisposable
                 {
                     next.Dispose();
                     throw;
+                }
+                finally
+                {
+                    _transitionTarget = null;
                 }
             }
 
@@ -88,13 +98,15 @@ public sealed class SceneManager : IDisposable
         _current = null;
         if (previous is not null)
         {
+            _releasing = previous;
             try
             {
-                previous.Exit();
+                try { previous.Exit(); }
+                finally { previous.Dispose(); }
             }
             finally
             {
-                previous.Dispose();
+                _releasing = null;
             }
         }
     }
