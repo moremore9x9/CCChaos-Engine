@@ -1,8 +1,8 @@
 # Progresso
 
-## Fase 8 implementada — aguardando aceite manual
+## Fase 8 concluída — áudio e persistência
 
-Sessão de 02/11/2026. Modo: edição do repositório e execução real de comandos. O proprietário confirmou a Fase 7 e autorizou continuar. Aceite registrado em `0172421`, tag `phase-7`. A Fase 8 possui implementação/verificação automática em checkpoint; **a audição e o comportamento percebido ainda precisam de confirmação do proprietário**. Não criar tag phase-8 nem iniciar a Fase 9 antes disso.
+Sessão de 02/11/2026. Modo: edição do repositório e execução real de comandos. O proprietário confirmou a Fase 7 e autorizou continuar. Aceite registrado em `0172421`, tag `phase-7`. O proprietário confirmou todos os testes e o funcionamento, incluindo a conferência manual, e autorizou continuar. Este checkpoint registra o aceite e a conclusão da Fase 8.
 
 ## Histórico e ambiente
 
@@ -49,7 +49,7 @@ Heap variou 33504 bytes e ficou igual nos três últimos checkpoints. Não atrib
 
 Uma execução adicional com duas provas gráficas simultâneas registrou bloqueio inicial em Draw de aproximadamente 17,7 s, recuperação de UPS e depois amostras 0/0 bytes próximas de 60 FPS; terminou com código 0 (242 updates/180 draws). Log `/tmp/ccchaos-phase8-concurrent-smoke.log`. A causa não foi isolada; não extrapolar para desempenho normal. Smoke final repetido isoladamente. Se ocorrer no uso normal, investigar na Fase 9 antes de otimizar/trocar timing.
 
-## Conferência manual pendente
+## Conferência manual aceita pelo proprietário
 
 Na raiz, no mesmo terminal:
 
@@ -67,4 +67,4 @@ Para conferir sem usar o slot padrão: `dotnet run --project src/CCChaos.Game --
 
 ## Próximo passo
 
-Aguardar o aceite manual da Fase 8. Depois registrar confirmação, commit/tag phase-8 e, somente com autorização de continuar, iniciar Fase 9 (perfil representativo, release/publish Linux/Windows e plano Android). Não iniciar essa fase neste turno.
+Fase 8 aceita pelo proprietário. Iniciar Fase 9: perfil representativo, release/publish Linux/Windows e plano Android. A execução Windows permanece sob conferência do proprietário.

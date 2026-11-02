@@ -2,7 +2,7 @@
 
 Toolkit 2D pequeno sobre MonoGame, acompanhado de uma demonstração separada. Mecânicas de gênero e conteúdo pertencem ao jogo; a engine oferece infraestrutura reutilizável.
 
-**Estado:** Fases 0–7 concluídas (`phase-0` a `phase-7`); Fase 8 implementada em checkpoint, aguardando conferência auditiva/funcional do proprietário. Consulte [o progresso](docs/PROGRESS.md), [a arquitetura](docs/ARCHITECTURE.md) e [as decisões](docs/DECISIONS.md).
+**Estado:** Fases 0–8 concluídas (`phase-0` a `phase-8`); áudio e persistência confirmados pelo proprietário, Fase 9 autorizada. Consulte [o progresso](docs/PROGRESS.md), [a arquitetura](docs/ARCHITECTURE.md) e [as decisões](docs/DECISIONS.md).
 
 ## SDK e editor nesta máquina
 
@@ -184,7 +184,7 @@ A gravação serializa UTF-8 em temporário único no mesmo diretório, faz flus
 
 Arquivo ausente inicia uma sessão padrão. JSON inválido, campos duplicados/desconhecidos, área/IDs/posições/conjunto de NPCs/volumes inválidos ou erro de I/O geram aviso, preservando arquivo e sessão corrente. No startup, usa a sessão padrão. Versões antigas/futuras são recusadas sem migração inventada. F5 explícito pode substituir o slot existente, inclusive um slot inválido/incompatível; não há sobrescrita automática nem backup. As mensagens resumidas estão nos dados; o diagnóstico técnico vai ao terminal. `--scene-cycles` ignora o slot e desabilita salvar/carregar para manter a prova independente de dados locais.
 
-## Conferência manual da Fase 8
+## Conferência manual aceita da Fase 8
 
 As Fases 0–7 já foram aceitas. Com o SDK configurado, execute o jogo e confira:
 
@@ -192,7 +192,7 @@ As Fases 0–7 já foram aceitas. Com o SDK configurado, execute o jogo e confir
 2. Visitar a outra área, conversar, mover-se, escolher volumes/mute e pressionar F5. Mover-se/alterar volumes; F9 deve restaurar área, posição e ajustes. Fechar sem salvar e executar novamente deve restaurar o mesmo slot.
 3. Durante conversa, F5/F9 não salvam nem trocam a cena; soltar as teclas ao fechar mantém a barreira. Conferir mensagens, acentos e painel; F2/F3/F4, resize, portais, colisão e animação continuam funcionando. Arquivos corrompidos/versões incompatíveis já foram exercitados automaticamente em diretórios isolados.
 
-Som ouvido e comportamento percebido ainda dependem deste aceite. Não iniciar a Fase 9 antes da confirmação.
+O proprietário confirmou som e comportamento e autorizou a Fase 9.
 
 ## Assets e licenças
 
