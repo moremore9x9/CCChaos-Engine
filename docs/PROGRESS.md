@@ -1,48 +1,48 @@
 # Progresso
 
-## Fase 6 concluída — entidades e interação
+## Fase 7 implementada — UI e diálogo; aceite visual pendente
 
-Sessão de 02/11/2026. Modo: edição do repositório e execução real de comandos. O proprietário confirmou a Fase 5 e autorizou continuar. Aceite registrado em `2540f50`, tag `phase-5`. O proprietário confirmou que tudo funciona e autorizou continuar; este checkpoint registra o aceite e a conclusão da Fase 6.
+Sessão de 02/11/2026. Modo: edição do repositório e execução real de comandos. O proprietário confirmou a Fase 6 e autorizou continuar. Aceite em `51866a6`, tag `phase-6`. Fase 7 implementada e verificada automaticamente; não iniciar a Fase 8 sem confirmação visual e nova autorização.
 
 ## Histórico e ambiente
 
-- Fases concluídas: `phase-0` em `ec69179`, `phase-1` em `9fa0db9`, `phase-2` em `a238c01`, `phase-3` em `e2abbe4`, `phase-4` em `7b4b39f`, `phase-5` em `2540f50`. F2 integer/fit coincide em 960×540; testar 803×487 para ver diferença.
-- SDK oficial 10.0.403/runtime 10.0.14 em `~/.local/share/ccchaos/dotnet`, fixado em global.json, executado nos builds desta sessão. `/usr/bin/dotnet` Manjaro 10.0.111 foi preservado; a incompatibilidade glibc e o levantamento da máquina em 01/11 estão em ARCHITECTURE.md. Usar exports em cada terminal novo.
-- Máquina de referência registrada: Manjaro, i5-3330, aproximadamente 3,71 GiB utilizáveis, Intel HD Graphics 2500/i915, OpenGL 4.2 acelerado, Mesa 26.1.1. Wayland com janela acessível por X11/XWayland. MonoGame 3.8.6, xUnit v3 4.0.2; nenhuma versão de dependência alterada.
-- VS Code Microsoft nativo 1.144.0/C# ao lado do Flatpak, conforme aprovação anterior. Debug interativo, Windows, Android e editor Tiled sem validação pelo agente. Sem remote/provedor de CI configurado.
+- Fases concluídas: phase-0 `ec69179`, phase-1 `9fa0db9`, phase-2 `a238c01`, phase-3 `e2abbe4`, phase-4 `7b4b39f`, phase-5 `2540f50`, phase-6 `51866a6`. F2 integer/fit coincide em 960×540; 803×487 permite ver a diferença.
+- SDK oficial 10.0.403/runtime 10.0.14 em `~/.local/share/ccchaos/dotnet`, fixado em global.json. Builds desta sessão executados com exports abaixo. A incompatibilidade da instalação Manjaro preservada e o levantamento de 01/11 estão em ARCHITECTURE.md.
+- Referência registrada: Manjaro/i5-3330, aproximadamente 3,71 GiB utilizáveis, Intel HD Graphics 2500/i915, OpenGL 4.2/Mesa 26.1.1; Wayland com janela X11/XWayland. MonoGame 3.8.6 e xUnit v3 4.0.2, versões mantidas.
+- VS Code Microsoft nativo ao lado do Flatpak conforme aprovação anterior. Debug interativo, Windows, Android e editor Tiled ainda sem validação pelo agente. Sem remote/provedor de CI.
 
-## Implementado na Fase 6
+## Implementado na Fase 7
 
-- `Entities/Entity`: ID imutável, posição finita e tamanho positivo de definição; composição, sem herança/recursos/callbacks de jogo. `EntityState` captura Id/X/Y e restaura pela mesma identidade sem alterar tamanho/registro. Snapshot imutável, JSON amigável e sem dependência do runtime gráfico.
-- `EntityCollection`: registro ativo com ID ordinal único, ordem de inserção, busca/remoção e Clear. Uma instância pertence a uma coleção; falhas de Add não transferem registro. Remove/Clear desativa, sem descartar recursos externos. `InteractionQuery` escolhe por distância entre bordas de AABBs, limite inclusivo e desempate ordinal; ignora ator, inativos e outras coleções.
-- `DemoCharacter`: compõe entidade/animação, compartilha PlayerAssets e mantém o snap de draw. `DemoNpc`: patrulha horizontal curta, pausa por proximidade/resposta, orientação ao jogador por eixo predominante, chamada direta de interação e estado próprio com EntityState/contador. Temporizador, seleção, animação e assets ficam fora do snapshot e são reiniciados na restauração.
-- Mapas recebem pontos npc com entityId, patrolDistance, patrolSpeed e responseText. IDs explícitos `courtyard.greeter`/`room.greeter`; player reservado, duplicatas entre áreas/corredores obstruídos rejeitados. Textos e bindings E/Enter vêm dos dados UTF-8. Não há asset novo ou mudança de licença.
-- Cena registra/desativa entidades em Enter/Exit. Update segue jogador/NPCs na ordem dos dados; draw usa array separado por Y dos pés e ID, preservando camadas. E/Enter usa pressed; resposta no rodapé existente por 3 s, alcance 24 px. Câmera livre desabilita interação; jogador não é bloqueado pela mensagem.
-- Contadores e scene-cycles incluem entidades ativas: 1 cena/1 textura própria/2 entidades na demo, 0/0/0 após descarte. Texturas/fontes pertencem a Game.Content; clips gerenciados são compartilhados por PlayerAssets. Colisão com tiles, portais, câmera, UI e controles anteriores preservados.
-- Sem ECS, DI, event bus, pathfinding, entidade base para subclasses, nova dependência, shader, diálogo ou persistência automática entre áreas. Limites: NPC não bloqueia entidades; consulta não exige direção/linha de visão. Save/load continua na Fase 8 e diálogo/foco na Fase 7. Decisões D021/D022 documentadas.
+- `UI/TextWrapper`: lógica pura com medida de string completa, normalização de espaços/CR-LF, parágrafos e divisão de palavras longas por elementos Unicode completos; rejeita métricas inválidas/largura sem encaixe. Layout é calculado fora do loop estável.
+- `UI/DialogueSession`: páginas copiadas/validadas, abertura na primeira, avanço linear, fechamento na última confirmação/cancelamento e liberação das referências. Sem NPC, gráficos ou input na sessão.
+- `Input/GameplayInputGate`: bloqueio durante modal e até liberar todas as ações relevantes, incluindo frame de fechamento/liberação. Evita reabertura, movimento, Tab, F4 ou saída do jogo por tecla residual; rodapé instrui a liberar as teclas. Mantém input por ações da engine, sem outro caminho de teclado.
+- `DialogueCatalog`/`DemoDialogue` no jogo: diálogo em `Data/dialogue.json`, referências dialogueId nos mapas e validação no carregamento. Speaker/lines normalizados para NFC; caracteres precisam existir na fonte Latin-1. Medidas reais de SpriteFont conferidas em XML instalado/compilação e no runtime. Corpo preparado/paginado por largura e altura; quatro páginas no pátio e três na sala. Cabeçalhos/indicadores/controles validados, sem truncamento.
+- Caixa fixa no passe UI existente, com fundo/borda/speaker/contador/hints, usando SpriteFont e pixel emprestados. Corpo/geometria cacheados; indicador recalculado ao abrir/avançar. Nenhum asset, dependência, ContentManager ou recurso gráfico adicional.
+- E/Enter abre; E/Enter/Espaço avança/encerra, Esc cancela com prioridade. A confirmação de abertura não avança. Host pausa SceneManager.Update durante conversa/barreira: mundo, NPCs, câmera, animação e temporizadores ficam parados. Draw, input, diagnósticos, F2/F3, resize e fechamento da janela continuam. Rodapé/contador da Fase 6 preservados, com três segundos de tempo de gameplay após fechar/liberar.
+- Portal pendente tem prioridade; scene-cycles não abre conversa. Descarte fecha a sessão antes de cenas/renderer/Content. Sessão/foco são transitórios e não entram em snapshots. Sem widgets gerais, escolhas, pointer/touch, typewriter, áudio ou save/load antecipados. D023/D024 registradas; nenhuma API existente da engine quebrada.
 
 ## Verificações reais
 
-- Builds Debug/Release com TreatWarningsAsErrors: zero warnings/erros.
-- xUnit Debug/Release: **130 testes passaram**, sem falhas/skips. Os 17 casos novos cobrem identidade/posição/tamanho inválidos, snapshots JSON sem runtime, restauração por ID, ownership/rejeições, ordem/lista somente leitura, 10000 ciclos de registro/limpeza e interação (alcance exato/diagonal, zero, empate por ID, inativos/outro mundo e números grandes). Nenhum teste cria Game/GraphicsDevice/SpriteBatch.
-- Smoke normal Debug `--frames 180`: saída 0, **213 updates/180 draws**, cenas/texturas/entidades 1/1/2 e 0/0/0 no descarte. Após aquecimento, amostras aproximadamente 60 FPS/UPS e **0/0 bytes em update/draw**, incluindo consulta, animação e sorting do draw. Log `/tmp/ccchaos-phase6-smoke.log`; não é validação representativa da Fase 9.
-- Prova gráfica em `/tmp/ccchaos-phase6-probe`, compilando os mesmos fontes do jogo com fonte de input controlada: saída 0, **733 polls, três interações verificadas e dois portais**. Segurar Interact por 210 polls manteve contador 1 e permitiu expiração; soltar/pressionar incrementou para 2; fora do alcance não interagiu; patrulha moveu/alternou frames e interação ao retornar incrementou para 3. Snapshot camelCase restaurou posição/contador e descartou estado transitório. IDs mantidos na recriação, entidades antigas inativas, atlas reutilizado e descarte 0/0/0 com textura IsDisposed. Reflection somente no observador temporário; alocações dele não são perfil do jogo. Log `/tmp/ccchaos-phase6-probe.log`.
-- Dados inválidos em cópia isolada: ID de NPC duplicado entre áreas, ID player reservado e patrulha sobre parede produziram diagnóstico com caminho e saída 1; logs `/tmp/ccchaos-phase6-duplicate-id.log`, `/tmp/ccchaos-phase6-reserved-id.log` e `/tmp/ccchaos-phase6-blocked-patrol.log`. Dados de produção preservados.
-- Formatação, diff, UTF-8, quatro Markdown, links locais, JSON/TMJ/IDs, fronteira Engine/Game, restrições dos testes e licença da fonte conferidos. README da saída Release idêntico ao original.
-- Captura `/tmp/ccchaos-phase6-response.png` inspecionada: dois personagens, realce, contagem 2 e resposta pt-BR legível no rodapé, com UI fixa e sem clipping no tamanho padrão. Conferência humana de movimento/feedback permanece pendente.
-- Regressão Release `--scene-cycles 1000`: saída 0, **1083 updates/37 draws**, 64 trocas de aquecimento mais 1000 medidas. Contagens esperadas mantidas em todos os updates, 0/0/0 no fim. Log `/tmp/ccchaos-phase6-scene-cycles.log`. A execução concentrou updates e teve poucos draws; não é prova de 60 FPS durante troca forçada a cada update.
+- Builds Debug/Release: zero warnings/erros com TreatWarningsAsErrors.
+- xUnit Debug/Release: **145 testes passaram**, sem falhas/skips. Os 15 casos novos verificam wrapping com palavras/acentos/CR-LF/whitespace, graphemes/surrogates/emoji unido, métricas não aditivas, erros de medição, páginas copiadas/ciclo de sessão/rejeições e barreira de foco/liberação. Nenhum teste cria Game/GraphicsDevice/SpriteBatch.
+- Smoke Debug inicial `--frames 180`: saída 0, 230 updates/180 draws. Smoke final Release com os textos longos: saída 0, **222 updates/180 draws**, contadores 1/1/2 e 0/0/0 no descarte; amostras após aquecimento com **0/0 bytes em update/draw**. Últimos intervalos aproximadamente 59 FPS/UPS; houve recuperação de updates num intervalo (88,5 UPS), sem confundir UPS/FPS. Logs `/tmp/ccchaos-phase7-smoke.log` e `/tmp/ccchaos-phase7-smoke-final.log`; não são perfil representativo da Fase 9.
+- Prova do host em `/tmp/ccchaos-phase7-probe`, mesmos fontes do jogo com input controlado: saída 0, **654 polls, 7 páginas distintas nos dois diálogos e 12 verificações de página**, dois portais. Conferiu largura/altura e preservação da sequência completa de texto, primeira página não consumida pela abertura, hold por 240 polls sem avançar, mundo/câmera/Tab/F4 congelados, avanço até fechar, barreira contra ações residuais, retomada, reabertura, Esc sem sair mesmo mantido por 30 polls, conteúdo da outra área e descarte 0/0/0. Observação temporária por reflection fora da produção; fonte controlada não simula teclas no desktop. Log `/tmp/ccchaos-phase7-probe.log`.
+- A prova também fez resize para 803×487 durante diálogo. Capturas `/tmp/ccchaos-phase7-dialogue.png` e `/tmp/ccchaos-phase7-dialogue-resize.png` inspecionadas após resize: caixa/página/acentos/hints legíveis, sem texto fora da borda, letterboxing preservado. Amostras modais após aquecimento/reset registraram **0/0 bytes**; abrir/avançar e observação podem alocar. Não extrapolar isso para outros conteúdos/hardware.
+- Quatro erros em cópia isolada `/tmp/ccchaos-phase7-invalid-data`: referência missing, ID de diálogo duplicado, glyph U+1F680 ausente e JSON truncado produziram diagnóstico com caminho e código 1. Logs `/tmp/ccchaos-phase7-{missing-reference,duplicate-dialogue,missing-glyph,malformed-json}.log`. Dados de produção preservados.
+- Formatação `dotnet format whitespace --verify-no-changes`, diff, UTF-8, quatro Markdown, links locais, JSON/TMJ/referências, fronteira Engine/Game e restrições dos testes conferidos. README copiado à saída Release idêntico; avisos da fonte preservados sem alteração.
+- Regressão Release `--scene-cycles 1000`: saída 0, **1078 updates/1036 draws**, 64 trocas de aquecimento e 1000 medidas, contadores 1/1/2 em cada checkpoint e 0/0/0 no fim. Log `/tmp/ccchaos-phase7-scene-cycles.log`.
 
 | Trocas medidas | Heap gerenciado (bytes) | RSS (bytes) | Cenas/texturas/entidades |
 |---|---|---|---|
-| 0 | 2221952 | 148586496 | 1/1/2 |
-| 250 | 2226816 | 147705856 | 1/1/2 |
-| 500 | 2226816 | 147935232 | 1/1/2 |
-| 750 | 2226816 | 147898368 | 1/1/2 |
-| 1000 | 1744808 | 148705280 | 1/1/2 |
+| 0 | 2387928 | 137789440 | 1/1/2 |
+| 250 | 2392744 | 139247616 | 1/1/2 |
+| 500 | 2392744 | 137519104 | 1/1/2 |
+| 750 | 2396856 | 138362880 | 1/1/2 |
+| 1000 | 2397080 | 139288576 | 1/1/2 |
 
-O heap caiu na última amostra; registrar os valores observados sem atribuir causa ou alegar otimização. Coletas completas desse modo alteram o timing. Contadores registram ativações, não todos os objetos gerenciados ou memória de GPU. O snapshot inclui somente dados; não é ainda um formato de save versionado. Reentrada da área reinicia posição/contador, conforme a política anterior.
+Heap variou 9152 bytes, sem alegar otimização ou atribuir a variação a uma causa não medida. Coletas completas alteram o timing; contadores não inventariam todos os objetos/memória de GPU. A UI não cria recursos gráficos próprios, mas modelos/string pages são gerenciados. A aprovação de legibilidade, sensação de foco e nitidez permanece humana.
 
-## Conferência manual aceita pelo proprietário
+## Conferência manual pendente
 
 Na raiz, no mesmo terminal:
 
@@ -52,11 +52,11 @@ export PATH="$DOTNET_ROOT:$PATH"
 dotnet run --project src/CCChaos.Game
 ```
 
-1. No início, E/Enter deve acionar o NPC destacado à direita: resposta no rodapé, contorno dourado e término após três segundos. Segurar não repete; soltar/pressionar responde novamente.
-2. Afaste-se para a esquerda para ver a patrulha. Interação de longe não produz resposta; aproxime-se para o NPC parar/olhar e voltar a responder. Use F3 para liberar a visão se necessário.
-3. Conferir ordem por Y ao atravessar o NPC (sem colisão entre entidades), animação e câmera. F4 desabilita interação; F3 oculta diagnósticos e mantém o rodapé.
-4. Repetir Tab/portais: nenhum NPC duplicado ou resposta da cena anterior. Esperado 1/1/2; teste colisão com tiles, F2/resize, minimizar/restaurar e fechamento.
+1. E/Enter perto do NPC abre a primeira página; conferir speaker, acentos, contador e controles. Segurar não avança. Soltar/pressionar E/Enter/Espaço percorre e encerra a conversa.
+2. Durante conversa, testar movimento, Tab e F4: nada no mundo/câmera deve mudar. F2/F3, resize e fechar a janela continuam disponíveis. Conferir caixa em 960×540 e 803×487, sem palavras cortadas ou texto ultrapassando a borda.
+3. Esc fecha sem sair; manter Esc/movimento/confirmar ao fechar não gera ação residual. Soltar todas as teclas permite retomar. Rodapé breve reaparece e conta tempo após a retomada do gameplay.
+4. Reabrir/cancelar e visitar a outra área: conteúdo correto, nenhum diálogo antigo/NPC duplicado. Conferir portais, colisão, animação, minimizar/restaurar, contadores 1/1/2 e encerramento.
 
 ## Próximo passo
 
-Fase 6 aceita pelo proprietário. Iniciar a Fase 7: diálogo em dados, quebra de texto e foco de input separado. Não iniciar a Fase 8 sem novo aceite.
+Aguardar aceite visual da Fase 7; então registrar conclusão e tag `phase-7`. Somente depois de nova autorização iniciar a Fase 8 (áudio e persistência). Nenhuma dependência nova ou quebra de API existente para aprovar.

@@ -17,6 +17,7 @@ internal sealed class DemoNpc
     public DemoCharacter Character { get; }
     public bool ResponseVisible => Character.Entity.IsActive && _responseRemaining > TimeSpan.Zero;
     public string ResponseText => _definition.ResponseText;
+    public string DialogueId => _definition.DialogueId;
 
     public DemoNpc(MapAssets area, MapAssets.NpcDefinition definition, PlayerAssets assets,
         float interactionRange, TimeSpan responseDuration)

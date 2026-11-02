@@ -2,7 +2,7 @@
 
 Toolkit 2D pequeno sobre MonoGame, acompanhado de uma demonstração separada. Mecânicas de gênero e conteúdo pertencem ao jogo; a engine oferece infraestrutura reutilizável.
 
-**Estado:** Fases 0–6 concluídas (`phase-0` a `phase-6`); interação confirmada pelo proprietário, Fase 7 autorizada. Consulte [o progresso](docs/PROGRESS.md), [a arquitetura](docs/ARCHITECTURE.md) e [as decisões](docs/DECISIONS.md).
+**Estado:** Fases 0–6 concluídas (`phase-0` a `phase-6`); Fase 7 implementada, aguardando aceite visual do diálogo e do foco de input. Consulte [o progresso](docs/PROGRESS.md), [a arquitetura](docs/ARCHITECTURE.md) e [as decisões](docs/DECISIONS.md).
 
 ## SDK e editor nesta máquina
 
@@ -48,7 +48,7 @@ dotnet run --project src/CCChaos.Game --no-build -- --frames 120
 dotnet run --project src/CCChaos.Game --no-build -- --scene-cycles 1000
 ```
 
-Builds Debug e Release verificados com zero warnings e erros; **130 testes xUnit passaram**, incluindo input, cenas, animação, mapas, colisão, entidades, snapshots e interação. `TreatWarningsAsErrors` permanece habilitado. Smoke normal de 180 draws e validação de 1000 transições após aquecimento encerraram com código 0 e nenhum recurso de cena vivo ao final. Os testes xUnit não criam objetos gráficos; as transições gráficas são exercitadas pela própria demo.
+Builds Debug e Release verificados com zero warnings e erros; **145 testes xUnit passaram**, incluindo os sistemas anteriores, quebra de texto, sessão de diálogo e foco de input. `TreatWarningsAsErrors` permanece habilitado. Smoke normal de 180 draws e validação de 1000 transições após aquecimento encerraram com código 0 e nenhum recurso de cena vivo ao final. Os testes xUnit não criam objetos gráficos; as transições gráficas são exercitadas pela própria demo.
 
 O manifesto local fixa ferramentas MGCB em 3.8.6 e permite roll-forward delas para o runtime 10. Nenhum runtime 8 ou Wine foi necessário. O SDK e as referências dos projetos não usam versões flutuantes. Os templates foram instalados com `dotnet new install MonoGame.Templates.CSharp@3.8.6`; não são necessários para compilar um checkout existente.
 
@@ -57,13 +57,14 @@ O manifesto local fixa ferramentas MGCB em 3.8.6 e permite roll-forward delas pa
 Edite [settings.json](src/CCChaos.Game/Data/settings.json) e execute novamente com build para copiar a alteração à saída. Largura, altura, título, fullscreen, VSync e resize ficam em `window`. Campos desconhecidos, dimensões não positivas e textos vazios são rejeitados antes de abrir a janela. Textos visíveis também ficam nesse JSON UTF-8.
 
 - Setas ou `WASD`: mover o personagem; a direção diagonal é normalizada.
-- `E` ou `Enter`: interagir com o NPC destacado, uma vez por pressionamento.
+- `E` ou `Enter`: iniciar conversa com o NPC destacado, uma vez por pressionamento.
+- Durante a conversa, `E`, `Enter` ou `Espaço`: avançar/encerrar; `Esc`: fechar a caixa. Gameplay aguarda todas essas teclas e as ações de movimento/área serem liberadas antes de retomar.
 - Portais azuis: caminhar sobre eles troca entre Pátio e Sala de teste; o destino/spawn vem do mapa.
 - `Tab`: preservar a troca direta entre essas cenas, uma vez por pressionamento.
 - `F4`: alternar entre câmera seguindo o personagem e câmera livre; neste modo, as mesmas teclas movem somente a câmera.
 - `F2`: alternar entre escala inteira e `fit`.
 - `F3`: mostrar/ocultar o overlay.
-- `Esc` ou fechar a janela: encerrar.
+- `Esc` fora do diálogo e da barreira de liberação, ou fechar a janela: encerrar.
 - `diagnosticsVisible`: estado inicial do overlay.
 - `logDiagnostics`: emitir amostras no terminal, independentemente do overlay.
 - `--frames N`: encerrar depois de N chamadas de `Draw`, com N inteiro positivo.
@@ -95,7 +96,7 @@ O overlay informa FPS, UPS, intervalo médio entre frames, médias de CPU em upd
 
 Formatação e log ocorrem fora dos trechos medidos e podem alocar; o intervalo real entre frames inclui esse custo. A apresentação do backbuffer e outros threads ficam fora da medição de CPU/alocação dos callbacks. GC é contado para todo o processo. Tempos de CPU não medem GPU. Amostras iniciais incluem aquecimento; não representam desempenho estável.
 
-No smoke normal da Fase 6, amostras após aquecimento registraram aproximadamente 60 FPS/UPS e zero bytes em update/draw. Ativação de cenas, criação de batches e resize/reset podem alocar. Esses resultados curtos não garantem o comportamento de cenas futuras; a Fase 9 fará a validação representativa. Entidades e interação foram acrescentadas na Fase 6; diálogo e foco de UI continuam para a Fase 7.
+No smoke normal da Fase 7, amostras após aquecimento registraram zero bytes em update/draw, com FPS/UPS próximos do alvo e variação de cadência registrada no progresso. Ativação de cenas, criação de batches e resize/reset podem alocar. Esses resultados curtos não garantem o comportamento de cenas futuras; a Fase 9 fará a validação representativa. O diálogo modal da Fase 7 também teve amostras estáveis com zero bytes em update/draw; abrir/avançar/layout e reset podem alocar.
 
 ## Validação de cenas
 
@@ -103,7 +104,7 @@ No smoke normal da Fase 6, amostras após aquecimento registraram aproximadament
 
 Depois de 64 transições de aquecimento, o modo coleta heap gerenciado com GC completo no início e aproximadamente a cada quarto do total solicitado; também informa RSS. As coletas são exclusivas desse modo de diagnóstico e alteram o timing; não são executadas no jogo normal. As medidas são impressas, sem um limite arbitrário de memória que esconda crescimento. Interromper antes de completar retorna código 1.
 
-Na Fase 6, 1000 transições medidas mantiveram cenas/texturas/entidades em **1/1/2**, chegando a **0/0/0** no descarte. O heap observado variou de 1744808 a 2226816 bytes, com queda na última amostra; RSS ficou entre 147705856 e 148705280 bytes. Esse modo força trocas/coletas e não representa a cadência normal: houve 1083 updates e 37 draws nessa execução. Isso é evidência para esta demo; não representa medição direta de memória de GPU ou garantia para conteúdos futuros.
+Na Fase 7, 1000 transições medidas mantiveram cenas/texturas/entidades em **1/1/2**, chegando a **0/0/0** no descarte. O heap observado variou de 2387928 a 2397080 bytes; RSS ficou entre 137519104 e 139288576 bytes. Esse modo força trocas/coletas e não representa a cadência normal: houve 1078 updates e 1036 draws nessa execução. Isso é evidência para esta demo; não representa medição direta de memória de GPU ou garantia para conteúdos futuros.
 
 ## Spritesheet e animação
 
@@ -145,20 +146,32 @@ O jogo interpreta `mapId` string na raiz, objetos de type `spawn` como pontos no
 
 A demo usa composição: `DemoCharacter` junta entidade e animação; `DemoNpc` adiciona a patrulha e a resposta. O jogador tem ID `player`. Cada ponto Tiled de type `npc` define `entityId`, `patrolDistance`, `patrolSpeed` e `responseText`; IDs de NPC são explícitos, globalmente únicos e não podem usar o ID reservado do jogador. Os exemplos são `courtyard.greeter` e `room.greeter`. Reordenar os objetos ou recriar a cena não altera esses IDs. O corredor horizontal de patrulha precisa estar livre de tiles sólidos; distância zero permite um NPC parado.
 
-`interactionRange` define o alcance em pixels (24 inicialmente), entre as bordas; `interactionResponseSeconds` define a duração da resposta (3 segundos). Fora do alcance, o NPC patrulha; perto do jogador, para e se volta a ele pelo eixo predominante. O contorno azul passa a amarelo quando selecionado e dourado durante a resposta. E/Enter aciona uma resposta no rodapé e incrementa o contador do NPC, sem repetir por tecla mantida. A câmera livre desabilita essa ação. O jogador continua se movendo durante a mensagem; não há diálogo, wrapping ou foco de UI nesta fase. NPCs não bloqueiam fisicamente outras entidades.
+`interactionRange` define o alcance em pixels (24 inicialmente), entre as bordas; `interactionResponseSeconds` define a duração da resposta (3 segundos). Fora do alcance, o NPC patrulha; perto do jogador, para e se volta a ele pelo eixo predominante. O contorno azul passa a amarelo quando selecionado e dourado durante a resposta. A Fase 6 introduziu a resposta no rodapé e o contador por interação, sem repetir por tecla mantida. Na Fase 7, a interação também abre o diálogo descrito abaixo; o retorno breve aparece após o fechamento. A câmera livre desabilita essa ação. O mundo pausa durante o diálogo e a barreira de liberação; depois disso, o jogador pode mover-se durante a mensagem breve do rodapé. Seus três segundos contam tempo de gameplay, mantendo a política da Fase 6. NPCs não bloqueiam fisicamente outras entidades.
 
 Updates seguem jogador e NPCs na ordem do mapa. O desenho usa os pés (Y + altura), com desempate por ID, em um array separado; isso não muda a ordem dos comportamentos e preserva os passes/camadas. Todos compartilham a textura de Content e os clips gerenciados de PlayerAssets, com reprodução por instância. A entrada registra as entidades e a saída as desativa; o descarte deve terminar com cenas/texturas/entidades em 0/0/0.
 
 `EntityState` guarda somente `id`, `x` e `y`; tamanho pertence à definição. `CaptureState` aloca apenas quando solicitado, e `RestoreState` exige o mesmo ID. A demo também captura o contador de interações em `DemoNpc.State`; temporizadores, animação, seleção e recursos são transitórios. A prova verificou round-trip JSON e restauração. Isso prepara a Fase 8: ainda não há save/load nem persistência entre áreas. Posição/contagem reiniciam numa nova ativação, conforme a política das fases anteriores.
 
-## Conferência manual da Fase 6
+## UI e diálogo
 
-O proprietário confirmou os itens da Fase 6 e autorizou continuar:
+[dialogue.json](src/CCChaos.Game/Data/dialogue.json) contém um array `dialogues`: cada entrada tem `id`, `speaker` e `lines`. O NPC referencia a conversa pela propriedade string `dialogueId` no mapa. A conversa do pátio gera quatro páginas, e a da sala, três. Editar os textos requer copiar os dados com build; não recompila assets nem oferece hot reload. Referências ausentes, IDs repetidos, textos vazios, campos desconhecidos e caracteres não cobertos pela fonte produzem erro de carregamento com origem.
 
-- No início, o NPC à direita deve ficar destacado. Pressione E ou Enter: confira a resposta legível no rodapé e o contorno dourado. Segure a tecla: não deve repetir nem impedir que a mensagem termine após três segundos. Solte e pressione para responder novamente.
-- Afaste-se para a esquerda para ver a patrulha animada. Tente interagir de longe e aproxime-se novamente: o NPC deve parar, olhar para o jogador e voltar a responder.
-- Atravesse os personagens para conferir a ordem visual por Y: não há bloqueio entre entidades. Teste F4; E/Enter fica sem efeito nesse modo. F3 preserva o rodapé de interação ao ocultar os diagnósticos.
-- Repita Tab/portais e os controles anteriores: duas entidades ativas, uma cena/uma textura própria; sem NPC duplicado ou respostas da cena anterior. Confira câmera, colisão com tiles, resize, F2 e encerramento.
+A fonte continua sendo DejaVu Sans, com cobertura U+0020–U+00FF e avisos preservados. O conteúdo é normalizado para Unicode NFC, permitindo acentos brasileiros compostos/decompostos que resultem nos glyphs disponíveis. Caracteres fora da cobertura são rejeitados, em vez de aparecerem silenciosamente como `?`. A quebra usa `SpriteFont.MeasureString` para o candidato inteiro, respeitando métricas/kerning. Preserva parágrafos, normaliza espaços e divide palavras longas por elementos Unicode completos, sem separar pares surrogate ou marcas combinantes.
+
+O catálogo prepara todas as linhas/páginas no carregamento, conferindo largura e altura reais. Falas longas viram várias páginas; não são truncadas. `DialogueSession` da engine controla apenas a sequência. `DemoDialogue` do jogo desenha fundo, borda, speaker, indicador de página e controles no passe UI existente, na resolução interna e independente da câmera. Não cria texturas, fonte, ContentManager ou um sistema de widgets. Resize/F2 preserva as medidas internas; mudar a resolução interna/fonte exige reconstruir o layout, atualmente pelo reinício.
+
+O host captura input em todo update. Enquanto a caixa está aberta, apenas a conversa recebe avançar/cancelar; posição, animação, patrulha, câmera, Tab e portais ficam pausados. F2/F3, resize e fechar a janela continuam disponíveis. A confirmação que abre a conversa não avança a primeira página; manter pressionado não repete. `Esc` tem prioridade sobre avançar e fecha a caixa. A última confirmação encerra a sessão. `GameplayInputGate` bloqueia o frame de fechamento e aguarda liberação de movimento, E/Enter/Espaço, Esc, Tab e F4 antes de retomar o mundo, impedindo ações residuais. O rodapé mostra uma instrução para soltar as teclas enquanto aguarda.
+
+O rodapé da Fase 6 volta ao fechar; temporizadores de gameplay pausam junto do mundo. Conversas e foco são transitórios e não entram em snapshots. Um portal já solicitado tem prioridade sobre abrir conversa; o diagnóstico `--scene-cycles` não abre diálogos. Limites atuais: conversas lineares por teclado, sem escolhas, mouse, efeitos de digitação, scroll, layout geral de widgets ou persistência da UI. Save/load e áudio permanecem para a Fase 8.
+
+## Conferência manual da Fase 7
+
+Fases anteriores aceitas até `phase-6`. Falta confirmar:
+
+- E/Enter perto do NPC abre a primeira página com speaker, acentos e controles legíveis. Segurar não avança. Solte e pressione E/Enter/Espaço para percorrer todas as páginas e encerrar.
+- Enquanto conversa, tente movimento, Tab e F4: o mundo/câmera não devem mudar. F2/F3 e resize continuam disponíveis. Confira caixa/texto em 960×540 e 803×487, sem palavras cortadas ou texto fora da borda.
+- Esc deve fechar sem sair do jogo. Mantenha Esc ou movimento/confirmar ao fechar: nenhuma ação residual; solte todas as teclas e confirme que gameplay e interação retomam normalmente.
+- Abra/cancele/reabra, visite a outra área e converse com o outro NPC. Verifique conteúdo correto, ausência de conversa antiga, retorno do rodapé, portais, colisão e contadores 1/1/2.
 
 Sem remote configurado, nenhum provedor de CI foi assumido. A proposta é um workflow Linux/Windows com restore, build Release e testes, quando a hospedagem for definida; não foi criado nem ativado.
 

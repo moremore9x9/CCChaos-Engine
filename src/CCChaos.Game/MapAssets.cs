@@ -74,7 +74,8 @@ internal sealed class MapAssets
                     if (!item.IsPoint || distance < 0 || speed <= 0
                         || TileCollision.IsBlocked(map, item.Position, new Vector2(playerSize.X + distance, playerSize.Y)))
                         throw new InvalidDataException($"NPC '{id}' precisa de ponto e corredor de patrulha livre, distância não negativa e velocidade positiva.");
-                    npcs.Add(new NpcDefinition(id, item.Position, distance, speed, RequiredText(item.Properties, "responseText")));
+                    npcs.Add(new NpcDefinition(id, item.Position, distance, speed, RequiredText(item.Properties, "responseText"),
+                        RequiredText(item.Properties, "dialogueId")));
                 }
             }
             foreach ((string name, Vector2 position) in spawns)
@@ -127,5 +128,5 @@ internal sealed class MapAssets
     }
 
     internal readonly record struct Transition(MapObject Region, string TargetMap, string TargetSpawn);
-    internal sealed record NpcDefinition(string Id, Vector2 Position, float PatrolDistance, float PatrolSpeed, string ResponseText);
+    internal sealed record NpcDefinition(string Id, Vector2 Position, float PatrolDistance, float PatrolSpeed, string ResponseText, string DialogueId);
 }

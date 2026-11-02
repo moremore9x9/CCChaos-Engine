@@ -102,11 +102,16 @@ internal sealed class DemoText
     public required string[] SceneNames { get; init; }
     public required string InteractionHint { get; init; }
     public required string NoInteractionHint { get; init; }
+    public required string DialogueAdvanceHint { get; init; }
+    public required string DialogueCloseHint { get; init; }
+    public required string DialoguePageFormat { get; init; }
+    public required string DialogueReleaseHint { get; init; }
 
     public void Validate()
     {
         foreach (string value in new[] { Heading, Instructions, WarmingUp, DiagnosticsFormat, IntegerScaleLabel, FitScaleLabel,
-            FollowCameraLabel, FreeCameraLabel, InteractionHint, NoInteractionHint })
+            FollowCameraLabel, FreeCameraLabel, InteractionHint, NoInteractionHint,
+            DialogueAdvanceHint, DialogueCloseHint, DialoguePageFormat, DialogueReleaseHint })
         {
             if (string.IsNullOrWhiteSpace(value))
             {
@@ -119,5 +124,6 @@ internal sealed class DemoText
         // Rejeita placeholders inválidos antes de abrir uma janela.
         _ = string.Format(CultureInfo.InvariantCulture, DiagnosticsFormat,
             0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "", "", 0, 0, 0, "", 0);
+        _ = string.Format(CultureInfo.InvariantCulture, DialoguePageFormat, 1, 1);
     }
 }

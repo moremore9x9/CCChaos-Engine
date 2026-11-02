@@ -387,6 +387,11 @@
               "value": 12
             },
             {
+              "name": "dialogueId",
+              "type": "string",
+              "value": "room.greeting"
+            },
+            {
               "name": "responseText",
               "type": "string",
               "value": "Guia: Olá! Você chegou à sala de teste."

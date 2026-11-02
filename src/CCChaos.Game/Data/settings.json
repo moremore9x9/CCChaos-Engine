@@ -17,7 +17,7 @@
   "diagnosticsVisible": true,
   "logDiagnostics": true,
   "text": {
-    "heading": "CCChaos Engine - Fase 6",
+    "heading": "CCChaos Engine - Fase 7",
     "instructions": "WASD/setas: mover | E/Enter: interagir\nTab: área | F2: escala | F3: diagnósticos\nF4: câmera livre | Esc: sair | ação, café, avô, maçã",
     "warmingUp": "Inicializando diagnósticos...",
     "diagnosticsFormat": "FPS: {0:F1} | UPS: {1:F1}\nIntervalo entre frames: {2:F2} ms\nCPU update: {3:F3} ms | draw: {4:F3} ms\nAlocações update/draw no intervalo: {5}/{6} bytes\nGC no intervalo (gen 0/1/2): {7}/{8}/{9}\nCâmera: {10:0}, {11:0} ({17}) | Escala: {12}\nCena: {13} | Cenas/texturas: {14}/{15} | Entidades: {18} | Trocas: {16}",
@@ -30,7 +30,11 @@
       "Sala de teste"
     ],
     "interactionHint": "E/Enter: interagir com o NPC destacado.",
-    "noInteractionHint": "Aproxime-se do NPC para interagir (F4: câmera)."
+    "noInteractionHint": "Aproxime-se do NPC para interagir (F4: câmera).",
+    "dialogueAdvanceHint": "E/Enter/Espaço: avançar | Esc: fechar",
+    "dialogueCloseHint": "E/Enter/Espaço: encerrar | Esc: fechar",
+    "dialoguePageFormat": "{0}/{1}",
+    "dialogueReleaseHint": "Solte as teclas para retomar o jogo."
   },
   "playerSpeed": 90,
   "bindings": {
@@ -68,6 +72,11 @@
     "interact": [
       "e",
       "enter"
+    ],
+    "advanceDialogue": [
+      "e",
+      "enter",
+      "space"
     ]
   },
   "mapFiles": [

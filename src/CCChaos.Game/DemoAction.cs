@@ -12,4 +12,5 @@ internal enum DemoAction
     ToggleDiagnostics,
     ToggleCamera,
     SwitchScene,
+    AdvanceDialogue,
 }

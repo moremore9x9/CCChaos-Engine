@@ -16,6 +16,7 @@ internal sealed class DemoScene : IScene
     private readonly SceneResourceCounts _resources;
     private readonly MapAssets _area;
     private readonly Action<MapAssets.Transition> _requestTransition;
+    private readonly Func<DemoNpc, bool> _tryOpenDialogue;
     private static readonly Comparison<DemoCharacter> DrawComparison = CompareCharacters;
     private readonly EntityCollection _entities = new();
     private readonly DemoCharacter _player;
@@ -36,7 +37,7 @@ internal sealed class DemoScene : IScene
 
     public DemoScene(GraphicsDevice graphicsDevice, SpriteRenderer renderer, DemoConfiguration configuration,
         ActionInput<DemoAction> input, SceneResourceCounts resources, PlayerAssets playerAssets, MapAssets area,
-        string spawn, Action<MapAssets.Transition> requestTransition)
+        string spawn, Action<MapAssets.Transition> requestTransition, Func<DemoNpc, bool> tryOpenDialogue)
     {
         _graphicsDevice = graphicsDevice;
         _renderer = renderer;
@@ -45,6 +46,7 @@ internal sealed class DemoScene : IScene
         _resources = resources;
         _area = area;
         _requestTransition = requestTransition;
+        _tryOpenDialogue = tryOpenDialogue;
         _player = new DemoCharacter("player", area.GetSpawn(spawn), playerAssets, Color.White);
         _npcs = new DemoNpc[area.Npcs.Count];
         _npcEntities = new Entity[_npcs.Length];
@@ -128,7 +130,7 @@ internal sealed class DemoScene : IScene
         _interactionTarget = null;
         for (int i = 0; i < _npcs.Length; i++)
             if (ReferenceEquals(_npcs[i].Character.Entity, target)) _interactionTarget = _npcs[i];
-        if (_interactionTarget is not null && _input.IsPressed(DemoAction.Interact))
+        if (_interactionTarget is not null && _input.IsPressed(DemoAction.Interact) && _tryOpenDialogue(_interactionTarget))
         {
             _interactionTarget.Interact();
             _respondingNpc = _interactionTarget;

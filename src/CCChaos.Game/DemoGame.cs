@@ -21,12 +21,15 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
     private readonly SceneResourceCounts _sceneResources = new();
     private readonly KeyboardInputSource<DemoAction> _keyboardSource;
     private readonly ActionInput<DemoAction> _input;
+    private readonly GameplayInputGate _gameplayInput = new();
     private readonly SceneStressCheck? _sceneCheck;
     private int _sceneIndex;
     private SpriteRenderer? _renderer;
     private bool _resizing;
     private SpriteFont? _font;
     private PlayerAssets? _playerAssets;
+    private DemoDialogue? _dialogue;
+    private DialogueCatalog? _dialogues;
     private MapAssets[] _maps = [];
     private MapAssets.Transition? _pendingAreaTransition;
     private bool _diagnosticsVisible;
@@ -76,11 +79,15 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
     {
         // Content possui fonte e atlas compartilhados; as cenas apenas os emprestam e possuem sua textura procedural.
         _font = Content.Load<SpriteFont>("Fonts/Diagnostics");
+        _dialogue = new DemoDialogue(_font, _configuration);
+        _dialogues = DialogueCatalog.Load(_font, _dialogue);
         _playerAssets = PlayerAssets.Load(Content);
         _maps = new MapAssets[_configuration.MapFiles.Length];
         for (int i = 0; i < _maps.Length; i++)
             _maps[i] = MapAssets.Load(Content, _configuration.MapFiles[i], _configuration.TileSize, _playerAssets.Sheet.FrameSize.ToVector2());
         MapAssets.ValidateLinks(_maps, _configuration.InitialSpawn);
+        foreach (MapAssets area in _maps)
+            foreach (MapAssets.NpcDefinition npc in area.Npcs) _ = _dialogues.Get(npc.DialogueId);
         _renderer = new SpriteRenderer(GraphicsDevice, _configuration.Rendering);
         _scenes.RequestChange(CreateScene());
         _diagnosticsText.Append(_configuration.Text.WarmingUp);
@@ -98,27 +105,37 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
 
         _keyboardSource.Enabled = IsActive;
         _input.Update();
-        if (_input.IsHeld(DemoAction.Exit)) Exit();
         if (_input.IsPressed(DemoAction.ToggleDiagnostics)) _diagnosticsVisible = !_diagnosticsVisible;
         if (_input.IsPressed(DemoAction.ToggleScaling))
             _renderer!.ScalingMode = _renderer.ScalingMode == ScalingMode.Integer ? ScalingMode.Fit : ScalingMode.Integer;
 
-        if (_scenes.Current is not null && (_sceneCheck is not null
-            ? !_sceneCheck.Completed : _input.IsPressed(DemoAction.SwitchScene)))
+        bool modalActive = _dialogue!.IsOpen;
+        bool gameplayEnabled = _gameplayInput.Update(modalActive, AnyGameplayActionHeld());
+        if (modalActive)
         {
-            _pendingAreaTransition = null;
-            _sceneIndex = (_sceneIndex + 1) % _configuration.Text.SceneNames.Length;
-            _scenes.RequestChange(CreateScene());
+            if (_input.IsPressed(DemoAction.Exit)) _dialogue.Close();
+            else if (_input.IsPressed(DemoAction.AdvanceDialogue)) _dialogue.Advance();
         }
-        else if (_pendingAreaTransition is MapAssets.Transition transition)
+        if (gameplayEnabled)
         {
-            _pendingAreaTransition = null;
-            _sceneIndex = 0;
-            while (_sceneIndex < _maps.Length && _maps[_sceneIndex].Id != transition.TargetMap) _sceneIndex++;
-            if (_sceneIndex == _maps.Length) throw new InvalidOperationException("O destino validado não está mais registrado.");
-            _scenes.RequestChange(CreateScene(transition.TargetSpawn));
+            if (_input.IsHeld(DemoAction.Exit)) Exit();
+            if (_scenes.Current is not null && (_sceneCheck is not null
+                ? !_sceneCheck.Completed : _input.IsPressed(DemoAction.SwitchScene)))
+            {
+                _pendingAreaTransition = null;
+                _sceneIndex = (_sceneIndex + 1) % _configuration.Text.SceneNames.Length;
+                _scenes.RequestChange(CreateScene());
+            }
+            else if (_pendingAreaTransition is MapAssets.Transition transition)
+            {
+                _pendingAreaTransition = null;
+                _sceneIndex = 0;
+                while (_sceneIndex < _maps.Length && _maps[_sceneIndex].Id != transition.TargetMap) _sceneIndex++;
+                if (_sceneIndex == _maps.Length) throw new InvalidOperationException("O destino validado não está mais registrado.");
+                _scenes.RequestChange(CreateScene(transition.TargetSpawn));
+            }
+            _scenes.Update(gameTime.ElapsedGameTime);
         }
-        _scenes.Update(gameTime.ElapsedGameTime);
         _sceneCheck?.Observe(_scenes.TransitionCount - 1, _sceneResources, _maps[_sceneIndex].Npcs.Count + 1);
         UpdateCount++;
         base.Update(gameTime);
@@ -151,12 +168,14 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
                 renderer.DrawText(_font!, _diagnosticsText, new Vector2(8, 76), Color.LightGreen);
             }
 
-            if (_scenes.Current is DemoScene scene)
+            if (_scenes.Current is DemoScene scene && !_dialogue!.IsOpen)
             {
                 renderer.DrawRectangle(new Rectangle(4, _configuration.Rendering.InternalHeight - 22,
                     _configuration.Rendering.InternalWidth - 8, 18), new Color(0, 0, 0, 210));
-                renderer.DrawText(_font!, scene.StatusText, new Vector2(8, _configuration.Rendering.InternalHeight - 20), Color.White);
+                string status = _gameplayInput.WaitingForRelease ? _configuration.Text.DialogueReleaseHint : scene.StatusText;
+                renderer.DrawText(_font!, status, new Vector2(8, _configuration.Rendering.InternalHeight - 20), Color.White);
             }
+            _dialogue!.Draw(renderer);
             renderer.EndPass();
             renderer.EndFrame();
         }
@@ -214,7 +233,19 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
     }
 
     private DemoScene CreateScene(string? spawn = null) => new(GraphicsDevice, _renderer!, _configuration, _input, _sceneResources,
-        _playerAssets!, _maps[_sceneIndex], spawn ?? _configuration.InitialSpawn, RequestAreaTransition);
+        _playerAssets!, _maps[_sceneIndex], spawn ?? _configuration.InitialSpawn, RequestAreaTransition, TryOpenDialogue);
+
+    private bool TryOpenDialogue(DemoNpc npc)
+    {
+        if (_pendingAreaTransition.HasValue || _dialogue!.IsOpen || _sceneCheck is not null) return false;
+        _dialogue.Open(_dialogues!.Get(npc.DialogueId));
+        return true;
+    }
+
+    private bool AnyGameplayActionHeld() => _input.IsHeld(DemoAction.Interact) || _input.IsHeld(DemoAction.AdvanceDialogue)
+        || _input.IsHeld(DemoAction.Exit) || _input.IsHeld(DemoAction.SwitchScene) || _input.IsHeld(DemoAction.ToggleCamera)
+        || _input.IsHeld(DemoAction.MoveLeft) || _input.IsHeld(DemoAction.MoveRight)
+        || _input.IsHeld(DemoAction.MoveUp) || _input.IsHeld(DemoAction.MoveDown);
 
     private void RequestAreaTransition(MapAssets.Transition transition)
     {
@@ -266,6 +297,7 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
                 Window.ClientSizeChanged -= OnClientSizeChanged;
                 try
                 {
+                    _dialogue?.Close();
                     _scenes.Dispose();
                     if (_sceneResources.ActiveScenes != 0 || _sceneResources.Textures != 0 || _sceneResources.Entities != 0)
                         throw new InvalidOperationException("Restaram recursos de cena após o descarte.");
