@@ -119,7 +119,7 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
             _scenes.RequestChange(CreateScene(transition.TargetSpawn));
         }
         _scenes.Update(gameTime.ElapsedGameTime);
-        _sceneCheck?.Observe(_scenes.TransitionCount - 1, _sceneResources);
+        _sceneCheck?.Observe(_scenes.TransitionCount - 1, _sceneResources, _maps[_sceneIndex].Npcs.Count + 1);
         UpdateCount++;
         base.Update(gameTime);
 
@@ -151,6 +151,12 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
                 renderer.DrawText(_font!, _diagnosticsText, new Vector2(8, 76), Color.LightGreen);
             }
 
+            if (_scenes.Current is DemoScene scene)
+            {
+                renderer.DrawRectangle(new Rectangle(4, _configuration.Rendering.InternalHeight - 22,
+                    _configuration.Rendering.InternalWidth - 8, 18), new Color(0, 0, 0, 210));
+                renderer.DrawText(_font!, scene.StatusText, new Vector2(8, _configuration.Rendering.InternalHeight - 20), Color.White);
+            }
             renderer.EndPass();
             renderer.EndFrame();
         }
@@ -195,7 +201,7 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
             _renderer!.ScalingMode == ScalingMode.Integer ? _configuration.Text.IntegerScaleLabel : _configuration.Text.FitScaleLabel,
             _configuration.Text.SceneNames[_sceneIndex], _sceneResources.ActiveScenes, _sceneResources.Textures,
             _scenes.TransitionCount - 1,
-            activeScene?.FreeCamera == true ? _configuration.Text.FreeCameraLabel : _configuration.Text.FollowCameraLabel);
+            activeScene?.FreeCamera == true ? _configuration.Text.FreeCameraLabel : _configuration.Text.FollowCameraLabel, _sceneResources.Entities);
         if (_configuration.LogDiagnostics)
         {
             Console.WriteLine(_diagnosticsText.ToString());
@@ -261,9 +267,9 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
                 try
                 {
                     _scenes.Dispose();
-                    if (_sceneResources.ActiveScenes != 0 || _sceneResources.Textures != 0)
+                    if (_sceneResources.ActiveScenes != 0 || _sceneResources.Textures != 0 || _sceneResources.Entities != 0)
                         throw new InvalidOperationException("Restaram recursos de cena após o descarte.");
-                    Console.WriteLine("Recursos de cena após descarte: cenas=0; texturas=0.");
+                    Console.WriteLine("Recursos de cena após descarte: cenas=0; texturas=0; entidades=0.");
                 }
                 finally
                 {

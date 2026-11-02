@@ -15,6 +15,8 @@ internal sealed class DemoConfiguration
     public required int TileSize { get; init; }
     public required float CameraSpeed { get; init; }
     public required float PlayerSpeed { get; init; }
+    public required float InteractionRange { get; init; }
+    public required float InteractionResponseSeconds { get; init; }
     public required string[] MapFiles { get; init; }
     public required string InitialSpawn { get; init; }
     public required Dictionary<DemoAction, Keys[]> Bindings { get; init; }
@@ -62,6 +64,18 @@ internal sealed class DemoConfiguration
             throw new JsonException("A velocidade do personagem deve ser finita e positiva.");
         }
         KeyboardInputSource<DemoAction>.ValidateBindings(configuration.Bindings);
+        if (!float.IsFinite(configuration.InteractionRange) || configuration.InteractionRange < 0
+            || !float.IsFinite(configuration.InteractionResponseSeconds) || configuration.InteractionResponseSeconds <= 0)
+            throw new JsonException("interactionRange deve ser finito/não negativo e interactionResponseSeconds finito/positivo.");
+        try
+        {
+            if (TimeSpan.FromSeconds(configuration.InteractionResponseSeconds) <= TimeSpan.Zero)
+                throw new JsonException("interactionResponseSeconds é pequeno demais para TimeSpan.");
+        }
+        catch (OverflowException exception)
+        {
+            throw new JsonException("interactionResponseSeconds excede TimeSpan.", exception);
+        }
         foreach (DemoAction action in Enum.GetValues<DemoAction>())
         {
             if (!configuration.Bindings.ContainsKey(action))
@@ -86,11 +100,13 @@ internal sealed class DemoText
     public required string FollowCameraLabel { get; init; }
     public required string FreeCameraLabel { get; init; }
     public required string[] SceneNames { get; init; }
+    public required string InteractionHint { get; init; }
+    public required string NoInteractionHint { get; init; }
 
     public void Validate()
     {
         foreach (string value in new[] { Heading, Instructions, WarmingUp, DiagnosticsFormat, IntegerScaleLabel, FitScaleLabel,
-            FollowCameraLabel, FreeCameraLabel })
+            FollowCameraLabel, FreeCameraLabel, InteractionHint, NoInteractionHint })
         {
             if (string.IsNullOrWhiteSpace(value))
             {
@@ -102,6 +118,6 @@ internal sealed class DemoText
 
         // Rejeita placeholders inválidos antes de abrir uma janela.
         _ = string.Format(CultureInfo.InvariantCulture, DiagnosticsFormat,
-            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "", "", 0, 0, 0, "");
+            0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "", "", 0, 0, 0, "", 0);
     }
 }

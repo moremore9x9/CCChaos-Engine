@@ -16,9 +16,10 @@ internal sealed class MapAssets
     public TileMap Map { get; }
     public TileMapRenderer Renderer { get; }
     public IReadOnlyList<Transition> Transitions { get; }
+    public IReadOnlyList<NpcDefinition> Npcs { get; }
 
     private MapAssets(string id, string sourcePath, TileMap map, TileMapRenderer renderer,
-        Dictionary<string, Vector2> spawns, Transition[] transitions)
+        Dictionary<string, Vector2> spawns, Transition[] transitions, NpcDefinition[] npcs)
     {
         Id = id;
         SourcePath = sourcePath;
@@ -26,6 +27,7 @@ internal sealed class MapAssets
         Renderer = renderer;
         _spawns = spawns;
         Transitions = Array.AsReadOnly(transitions);
+        Npcs = Array.AsReadOnly(npcs);
     }
 
     public Vector2 GetSpawn(string name) => _spawns.TryGetValue(name, out Vector2 position) ? position
@@ -44,6 +46,7 @@ internal sealed class MapAssets
                 textures[i] = content.Load<Texture2D>(RequiredText(map.TileSets[i].Properties, "contentAsset"));
             var spawns = new Dictionary<string, Vector2>(StringComparer.Ordinal);
             var transitions = new List<Transition>();
+            var npcs = new List<NpcDefinition>();
             for (int i = 0; i < map.Objects.Count; i++)
             {
                 MapObject item = map.Objects[i];
@@ -63,13 +66,23 @@ internal sealed class MapAssets
                         throw new InvalidDataException($"Gatilho '{item.Name}' deve ser retângulo dentro do mapa.");
                     transitions.Add(new Transition(item, RequiredText(item.Properties, "targetMap"), RequiredText(item.Properties, "targetSpawn")));
                 }
+                else if (item.Type == "npc")
+                {
+                    string id = RequiredText(item.Properties, "entityId");
+                    float distance = RequiredNumber(item.Properties, "patrolDistance");
+                    float speed = RequiredNumber(item.Properties, "patrolSpeed");
+                    if (!item.IsPoint || distance < 0 || speed <= 0
+                        || TileCollision.IsBlocked(map, item.Position, new Vector2(playerSize.X + distance, playerSize.Y)))
+                        throw new InvalidDataException($"NPC '{id}' precisa de ponto e corredor de patrulha livre, distância não negativa e velocidade positiva.");
+                    npcs.Add(new NpcDefinition(id, item.Position, distance, speed, RequiredText(item.Properties, "responseText")));
+                }
             }
             foreach ((string name, Vector2 position) in spawns)
                 foreach (Transition transition in transitions)
                     if (transition.Region.Intersects(position, playerSize))
                         throw new InvalidDataException($"Spawn '{name}' sobrepõe o gatilho '{transition.Region.Name}'.");
             return new MapAssets(RequiredText(map.Properties, "mapId"), path, map,
-                new TileMapRenderer(map, textures), spawns, transitions.ToArray());
+                new TileMapRenderer(map, textures), spawns, transitions.ToArray(), npcs.ToArray());
         }
         catch (Exception exception) when (exception is InvalidDataException or ArgumentException or ContentLoadException)
         {
@@ -80,10 +93,13 @@ internal sealed class MapAssets
     public static void ValidateLinks(MapAssets[] maps, string initialSpawn)
     {
         var byId = new Dictionary<string, MapAssets>(StringComparer.Ordinal);
+        var entityIds = new HashSet<string>(StringComparer.Ordinal) { "player" };
         foreach (MapAssets map in maps)
         {
             if (!byId.TryAdd(map.Id, map)) throw new InvalidDataException($"mapId repetido: '{map.Id}'.");
             _ = map.GetSpawn(initialSpawn);
+            foreach (NpcDefinition npc in map.Npcs)
+                if (!entityIds.Add(npc.Id)) throw new InvalidDataException($"Mapa '{map.SourcePath}': entityId repetido ou reservado: '{npc.Id}'.");
         }
         foreach (MapAssets map in maps)
             foreach (Transition transition in map.Transitions)
@@ -102,5 +118,14 @@ internal sealed class MapAssets
         return value.GetString()!;
     }
 
+    private static float RequiredNumber(IReadOnlyDictionary<string, JsonElement> properties, string name)
+    {
+        if (!properties.TryGetValue(name, out JsonElement value) || value.ValueKind != JsonValueKind.Number
+            || !value.TryGetSingle(out float number) || !float.IsFinite(number))
+            throw new InvalidDataException($"Propriedade numérica finita obrigatória: '{name}'.");
+        return number;
+    }
+
     internal readonly record struct Transition(MapObject Region, string TargetMap, string TargetSpawn);
+    internal sealed record NpcDefinition(string Id, Vector2 Position, float PatrolDistance, float PatrolSpeed, string ResponseText);
 }

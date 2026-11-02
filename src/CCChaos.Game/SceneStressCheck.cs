@@ -10,10 +10,11 @@ internal sealed class SceneStressCheck(int target)
 
     public bool Completed { get; private set; }
 
-    public void Observe(long transitions, SceneResourceCounts resources)
+    public void Observe(long transitions, SceneResourceCounts resources, int expectedEntities)
     {
         if (resources.ActiveScenes != 1 || resources.Textures != 1)
             throw new InvalidOperationException("A cena deve possuir exatamente uma textura e uma ativação viva.");
+        if (resources.Entities != expectedEntities) throw new InvalidOperationException("Contagem de entidades ativas inválida.");
         if (transitions == _lastObserved) return;
         _lastObserved = transitions;
         long measured = transitions - WarmupTransitions;
@@ -23,7 +24,7 @@ internal sealed class SceneStressCheck(int target)
             long managedBytes = GC.GetTotalMemory(forceFullCollection: true);
             _minimumBytes = Math.Min(_minimumBytes, managedBytes);
             _maximumBytes = Math.Max(_maximumBytes, managedBytes);
-            Console.WriteLine($"Cenas: {measured}/{target} após aquecimento; ativas={resources.ActiveScenes}; texturas={resources.Textures}; heap gerenciado={managedBytes} bytes; RSS={Environment.WorkingSet} bytes.");
+            Console.WriteLine($"Cenas: {measured}/{target} após aquecimento; ativas={resources.ActiveScenes}; texturas={resources.Textures}; entidades={resources.Entities}; heap gerenciado={managedBytes} bytes; RSS={Environment.WorkingSet} bytes.");
         }
 
         if (measured >= target)

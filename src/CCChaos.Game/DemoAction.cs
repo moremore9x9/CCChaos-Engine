@@ -2,6 +2,7 @@ namespace CCChaos.Game;
 
 internal enum DemoAction
 {
+    Interact,
     MoveLeft,
     MoveRight,
     MoveUp,

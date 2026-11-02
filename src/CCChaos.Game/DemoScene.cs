@@ -1,5 +1,4 @@
-using CCChaos.Engine.Animation;
-using CCChaos.Engine.Collision;
+using CCChaos.Engine.Entities;
 using CCChaos.Engine.Input;
 using CCChaos.Engine.Rendering;
 using CCChaos.Engine.Scenes;
@@ -17,17 +16,23 @@ internal sealed class DemoScene : IScene
     private readonly SceneResourceCounts _resources;
     private readonly MapAssets _area;
     private readonly Action<MapAssets.Transition> _requestTransition;
-    private readonly PlayerAssets _playerAssets;
-    private readonly AnimationPlayer _animation;
-    private string _idleClip = "idleDown";
+    private static readonly Comparison<DemoCharacter> DrawComparison = CompareCharacters;
+    private readonly EntityCollection _entities = new();
+    private readonly DemoCharacter _player;
+    private readonly DemoNpc[] _npcs;
+    private readonly Entity[] _npcEntities;
+    private readonly DemoCharacter[] _drawOrder;
+    private DemoNpc? _interactionTarget;
+    private DemoNpc? _respondingNpc;
     private Texture2D? _markerTexture;
     private bool _markerInvalid;
     private bool _entered;
     private bool _disposed;
-    private Vector2 _playerPosition;
 
     public Camera2D Camera { get; } = new();
     public bool FreeCamera { get; private set; }
+    public string StatusText => _respondingNpc is { ResponseVisible: true } ? _respondingNpc.ResponseText
+        : _interactionTarget is not null ? _configuration.Text.InteractionHint : _configuration.Text.NoInteractionHint;
 
     public DemoScene(GraphicsDevice graphicsDevice, SpriteRenderer renderer, DemoConfiguration configuration,
         ActionInput<DemoAction> input, SceneResourceCounts resources, PlayerAssets playerAssets, MapAssets area,
@@ -40,9 +45,18 @@ internal sealed class DemoScene : IScene
         _resources = resources;
         _area = area;
         _requestTransition = requestTransition;
-        _playerAssets = playerAssets;
-        _animation = new AnimationPlayer(playerAssets[_idleClip]);
-        _playerPosition = area.GetSpawn(spawn);
+        _player = new DemoCharacter("player", area.GetSpawn(spawn), playerAssets, Color.White);
+        _npcs = new DemoNpc[area.Npcs.Count];
+        _npcEntities = new Entity[_npcs.Length];
+        _drawOrder = new DemoCharacter[_npcs.Length + 1];
+        _drawOrder[0] = _player;
+        TimeSpan responseDuration = TimeSpan.FromSeconds(configuration.InteractionResponseSeconds);
+        for (int i = 0; i < _npcs.Length; i++)
+        {
+            _npcs[i] = new DemoNpc(area, area.Npcs[i], playerAssets, configuration.InteractionRange, responseDuration);
+            _npcEntities[i] = _npcs[i].Character.Entity;
+            _drawOrder[i + 1] = _npcs[i].Character;
+        }
     }
 
     public void Enter()
@@ -50,7 +64,18 @@ internal sealed class DemoScene : IScene
         ObjectDisposedException.ThrowIf(_disposed, this);
         if (_entered) throw new InvalidOperationException("A cena já está ativa.");
         RecreateMarkerTexture();
-        _graphicsDevice.DeviceReset += OnDeviceReset;
+        try
+        {
+            _entities.Add(_player.Entity);
+            for (int i = 0; i < _npcs.Length; i++) _entities.Add(_npcs[i].Character.Entity);
+            _graphicsDevice.DeviceReset += OnDeviceReset;
+        }
+        catch
+        {
+            _entities.Clear();
+            throw;
+        }
+        _resources.EntitiesAdded(_entities.Count);
         _entered = true;
         _resources.SceneEntered();
     }
@@ -59,6 +84,10 @@ internal sealed class DemoScene : IScene
     {
         if (!_entered) return;
         _graphicsDevice.DeviceReset -= OnDeviceReset;
+        _resources.EntitiesRemoved(_entities.Count);
+        _entities.Clear();
+        _interactionTarget = null;
+        _respondingNpc = null;
         _entered = false;
         _resources.SceneExited();
     }
@@ -68,47 +97,43 @@ internal sealed class DemoScene : IScene
         if (!_entered) throw new InvalidOperationException("A cena precisa estar ativa para atualizar.");
         if (_input.IsPressed(DemoAction.ToggleCamera)) FreeCamera = !FreeCamera;
         Vector2 direction = _input.GetMovement(DemoAction.MoveLeft, DemoAction.MoveRight, DemoAction.MoveUp, DemoAction.MoveDown);
-        float deltaTime = (float)elapsed.TotalSeconds;
-        Vector2 maximumCamera = new(
+        var maximumCamera = new Vector2(
             Math.Max(0, _area.Map.PixelSize.X - _configuration.Rendering.InternalWidth),
             Math.Max(0, _area.Map.PixelSize.Y - _configuration.Rendering.InternalHeight));
         if (FreeCamera)
         {
-            Camera.Position = Vector2.Clamp(Camera.Position + direction * _configuration.CameraSpeed * deltaTime,
+            Camera.Position = Vector2.Clamp(Camera.Position + direction * _configuration.CameraSpeed * (float)elapsed.TotalSeconds,
                 Vector2.Zero, maximumCamera);
         }
         else
         {
-            Vector2 size = _playerAssets.Sheet.FrameSize.ToVector2();
-            _playerPosition = TileCollision.Move(_area.Map, _playerPosition, size,
-                direction * _configuration.PlayerSpeed * deltaTime);
-            // Mantém o personagem abaixo do painel de diagnóstico, sem mudar a câmera da engine.
+            _player.Move(_area.Map, direction * _configuration.PlayerSpeed * (float)elapsed.TotalSeconds);
+            // Mantém o personagem abaixo do painel sem alterar o contrato de câmera da engine.
             var anchor = new Vector2(_configuration.Rendering.InternalWidth * 0.5f, _configuration.Rendering.InternalHeight * 0.8f);
-            Camera.Position = Vector2.Clamp(_playerPosition - anchor, Vector2.Zero, maximumCamera);
+            Camera.Position = Vector2.Clamp(_player.Entity.Position - anchor, Vector2.Zero, maximumCamera);
             for (int i = 0; i < _area.Transitions.Count; i++)
             {
                 MapAssets.Transition transition = _area.Transitions[i];
-                if (transition.Region.Intersects(_playerPosition, size))
+                if (transition.Region.Intersects(_player.Entity.Position, _player.Entity.Size))
                 {
                     _requestTransition(transition);
                     break;
                 }
             }
         }
-
-        string clip = _idleClip;
-        if (!FreeCamera && direction != Vector2.Zero)
+        _player.UpdateAnimation(FreeCamera ? Vector2.Zero : direction, !FreeCamera && direction != Vector2.Zero, elapsed);
+        // Update segue a ordem dos dados; ordenar o draw não muda a ordem dos comportamentos.
+        for (int i = 0; i < _npcs.Length; i++) _npcs[i].Update(elapsed, _player);
+        Entity? target = FreeCamera ? null : InteractionQuery.FindNearest(_player.Entity, _npcEntities, _configuration.InteractionRange);
+        _interactionTarget = null;
+        for (int i = 0; i < _npcs.Length; i++)
+            if (ReferenceEquals(_npcs[i].Character.Entity, target)) _interactionTarget = _npcs[i];
+        if (_interactionTarget is not null && _input.IsPressed(DemoAction.Interact))
         {
-            // Na diagonal, a direção vertical define a pose; isso não altera o vetor normalizado de movimento.
-            (clip, _idleClip) = direction.Y switch
-            {
-                < 0 => ("walkUp", "idleUp"),
-                > 0 => ("walkDown", "idleDown"),
-                _ => direction.X < 0 ? ("walkLeft", "idleLeft") : ("walkRight", "idleRight"),
-            };
+            _interactionTarget.Interact();
+            _respondingNpc = _interactionTarget;
         }
-        _animation.Play(_playerAssets[clip]);
-        _animation.Update(elapsed);
+        for (int i = 0; i < _npcs.Length; i++) _npcs[i].SetTarget(ReferenceEquals(_npcs[i], _interactionTarget));
     }
 
     public void Draw()
@@ -125,15 +150,21 @@ internal sealed class DemoScene : IScene
         _renderer.DrawSprite(_markerTexture!, new Vector2(tileSize * 5 + 4, tileSize * 12 + 4), Color.White);
         _renderer.DrawSprite(_markerTexture!, new Vector2(tileSize * 15 + 4, tileSize * 13 + 4), Color.White);
         _renderer.DrawSprite(_markerTexture!, new Vector2(tileSize * 25 + 4, tileSize * 12 + 4), Color.White);
-        var playerDrawPosition = new Vector2(MathF.Round(_playerPosition.X, MidpointRounding.AwayFromZero),
-            MathF.Round(_playerPosition.Y, MidpointRounding.AwayFromZero));
-        _renderer.DrawSprite(_playerAssets.Texture, playerDrawPosition, Color.White,
-            _playerAssets.Sheet.GetFrameRectangle(_animation.FrameIndex));
+        Array.Sort(_drawOrder, DrawComparison);
+        for (int i = 0; i < _drawOrder.Length; i++) _drawOrder[i].Draw(_renderer);
         _renderer.EndPass();
         _renderer.BeginWorld(Camera, RenderLayer.Foreground);
         _area.Renderer.DrawLayer(_renderer, Camera, viewport, RenderLayer.Foreground);
         _renderer.DrawRectangle(new Rectangle(tileSize * 5 + 8, tileSize * 11, 1, tileSize * 3), Color.Yellow);
         _renderer.EndPass();
+    }
+
+    private static int CompareCharacters(DemoCharacter left, DemoCharacter right)
+    {
+        double leftBottom = (double)left.Entity.Position.Y + left.Entity.Size.Y;
+        double rightBottom = (double)right.Entity.Position.Y + right.Entity.Size.Y;
+        int depth = leftBottom.CompareTo(rightBottom);
+        return depth != 0 ? depth : string.CompareOrdinal(left.Entity.Id, right.Entity.Id);
     }
 
     private void OnDeviceReset(object? sender, EventArgs e) => _markerInvalid = true;

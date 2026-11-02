@@ -9,7 +9,7 @@
   "tilewidth": 16,
   "tileheight": 16,
   "nextlayerid": 5,
-  "nextobjectid": 3,
+  "nextobjectid": 4,
   "properties": [
     {
       "name": "mapId",
@@ -356,6 +356,40 @@
               "name": "targetSpawn",
               "type": "string",
               "value": "start"
+            }
+          ]
+        },
+        {
+          "id": 3,
+          "name": "greeter",
+          "type": "npc",
+          "point": true,
+          "x": 272,
+          "y": 208,
+          "width": 0,
+          "height": 0,
+          "rotation": 0,
+          "visible": true,
+          "properties": [
+            {
+              "name": "entityId",
+              "type": "string",
+              "value": "courtyard.greeter"
+            },
+            {
+              "name": "patrolDistance",
+              "type": "float",
+              "value": 16
+            },
+            {
+              "name": "patrolSpeed",
+              "type": "float",
+              "value": 12
+            },
+            {
+              "name": "responseText",
+              "type": "string",
+              "value": "Guia: Olá! Bem-vindo ao pátio."
             }
           ]
         }

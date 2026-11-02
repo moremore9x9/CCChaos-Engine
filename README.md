@@ -2,7 +2,7 @@
 
 Toolkit 2D pequeno sobre MonoGame, acompanhado de uma demonstração separada. Mecânicas de gênero e conteúdo pertencem ao jogo; a engine oferece infraestrutura reutilizável.
 
-**Estado:** Fases 0–5 concluídas (`phase-0` a `phase-5`); colisão e portais confirmados pelo proprietário, Fase 6 autorizada. Consulte [o progresso](docs/PROGRESS.md), [a arquitetura](docs/ARCHITECTURE.md) e [as decisões](docs/DECISIONS.md).
+**Estado:** Fases 0–5 concluídas (`phase-0` a `phase-5`); Fase 6 implementada, aguardando aceite visual das entidades e da interação com NPC. Consulte [o progresso](docs/PROGRESS.md), [a arquitetura](docs/ARCHITECTURE.md) e [as decisões](docs/DECISIONS.md).
 
 ## SDK e editor nesta máquina
 
@@ -48,7 +48,7 @@ dotnet run --project src/CCChaos.Game --no-build -- --frames 120
 dotnet run --project src/CCChaos.Game --no-build -- --scene-cycles 1000
 ```
 
-Builds Debug e Release verificados com zero warnings e erros; **113 testes xUnit passaram**, incluindo input, cenas, animação, subset Tiled, culling e colisão AABB. `TreatWarningsAsErrors` permanece habilitado. Smoke normal de 180 draws e validação de 1000 transições após aquecimento encerraram com código 0 e nenhum recurso de cena vivo ao final. Os testes xUnit não criam objetos gráficos; as transições gráficas são exercitadas pela própria demo.
+Builds Debug e Release verificados com zero warnings e erros; **130 testes xUnit passaram**, incluindo input, cenas, animação, mapas, colisão, entidades, snapshots e interação. `TreatWarningsAsErrors` permanece habilitado. Smoke normal de 180 draws e validação de 1000 transições após aquecimento encerraram com código 0 e nenhum recurso de cena vivo ao final. Os testes xUnit não criam objetos gráficos; as transições gráficas são exercitadas pela própria demo.
 
 O manifesto local fixa ferramentas MGCB em 3.8.6 e permite roll-forward delas para o runtime 10. Nenhum runtime 8 ou Wine foi necessário. O SDK e as referências dos projetos não usam versões flutuantes. Os templates foram instalados com `dotnet new install MonoGame.Templates.CSharp@3.8.6`; não são necessários para compilar um checkout existente.
 
@@ -57,6 +57,7 @@ O manifesto local fixa ferramentas MGCB em 3.8.6 e permite roll-forward delas pa
 Edite [settings.json](src/CCChaos.Game/Data/settings.json) e execute novamente com build para copiar a alteração à saída. Largura, altura, título, fullscreen, VSync e resize ficam em `window`. Campos desconhecidos, dimensões não positivas e textos vazios são rejeitados antes de abrir a janela. Textos visíveis também ficam nesse JSON UTF-8.
 
 - Setas ou `WASD`: mover o personagem; a direção diagonal é normalizada.
+- `E` ou `Enter`: interagir com o NPC destacado, uma vez por pressionamento.
 - Portais azuis: caminhar sobre eles troca entre Pátio e Sala de teste; o destino/spawn vem do mapa.
 - `Tab`: preservar a troca direta entre essas cenas, uma vez por pressionamento.
 - `F4`: alternar entre câmera seguindo o personagem e câmera livre; neste modo, as mesmas teclas movem somente a câmera.
@@ -86,7 +87,7 @@ A janela desktop é limitada à resolução interna mínima; uma tentativa de re
 
 A câmera mantém posição contínua e arredonda para pixels inteiros somente no draw. A mesma posição arredondada é usada pelas conversões. Mundo, área interna e backbuffer têm conversões distintas; as barras são excluídas de `TryScreenToInternal`. A UI usa coordenadas internas e permanece fixa enquanto o mundo se move. As camadas `Background`, `World` e `Foreground` têm passes explícitos, com ordem de chamadas preservada dentro de cada passe.
 
-O atlas dos mapas preserva linhas de um pixel no chão e três marcadores quadriculados de um pixel; a linha amarela sobre o primeiro sprite demonstra a camada frontal. O mundo agora vem de dois mapas Tiled JSON; ainda não há sistema de entidades. F3 libera espaço para avaliar o padrão; F4 preserva a inspeção com câmera livre da Fase 2. A classe `DemoScene` do jogo implementa a API pública `IScene`; a engine não conhece seu personagem, tema ou regras.
+O atlas dos mapas preserva linhas de um pixel no chão e três marcadores quadriculados de um pixel; a linha amarela sobre o primeiro sprite demonstra a camada frontal. O mundo vem de dois mapas Tiled JSON; a Fase 6 compõe os personagens com entidades da engine. F3 libera espaço para avaliar o padrão; F4 preserva a inspeção com câmera livre da Fase 2. A classe `DemoScene` do jogo implementa a API pública `IScene`; a engine não conhece seu personagem, tema ou regras.
 
 ## Diagnósticos e limites
 
@@ -94,15 +95,15 @@ O overlay informa FPS, UPS, intervalo médio entre frames, médias de CPU em upd
 
 Formatação e log ocorrem fora dos trechos medidos e podem alocar; o intervalo real entre frames inclui esse custo. A apresentação do backbuffer e outros threads ficam fora da medição de CPU/alocação dos callbacks. GC é contado para todo o processo. Tempos de CPU não medem GPU. Amostras iniciais incluem aquecimento; não representam desempenho estável.
 
-No smoke normal da Fase 5, amostras após aquecimento registraram aproximadamente 60 FPS/UPS e zero bytes em update/draw. Ativação de cenas, criação de batches e resize/reset podem alocar. Esses resultados curtos não garantem o comportamento de cenas futuras; a Fase 9 fará a validação representativa. Entidades e interações vêm na Fase 6.
+No smoke normal da Fase 6, amostras após aquecimento registraram aproximadamente 60 FPS/UPS e zero bytes em update/draw. Ativação de cenas, criação de batches e resize/reset podem alocar. Esses resultados curtos não garantem o comportamento de cenas futuras; a Fase 9 fará a validação representativa. Entidades e interação foram acrescentadas na Fase 6; diálogo e foco de UI continuam para a Fase 7.
 
 ## Validação de cenas
 
-`--scene-cycles N` usa o mesmo caminho de criação, entrada, saída e descarte das trocas por Tab. Uma cena e uma textura própria devem permanecer vivas depois de cada update. No encerramento, os dois contadores devem ser zero. Fonte, spritesheet do personagem, atlas de terreno, batch, target e pixel branco compartilhados não entram nesses contadores de cena.
+`--scene-cycles N` usa o mesmo caminho de criação, entrada, saída e descarte das trocas por Tab. Uma cena e uma textura própria devem permanecer vivas depois de cada update. No encerramento, os dois contadores devem ser zero. O overlay também informa entidades ativas: jogador mais os NPCs do mapa, duas na demo. Fonte, spritesheet do personagem, atlas de terreno, batch, target e pixel branco compartilhados não entram nos contadores de cena.
 
 Depois de 64 transições de aquecimento, o modo coleta heap gerenciado com GC completo no início e aproximadamente a cada quarto do total solicitado; também informa RSS. As coletas são exclusivas desse modo de diagnóstico e alteram o timing; não são executadas no jogo normal. As medidas são impressas, sem um limite arbitrário de memória que esconda crescimento. Interromper antes de completar retorna código 1.
 
-Na execução observada de 1000 transições medidas, o heap variou entre **2332720 e 2341672 bytes** na Fase 5, com as amostras 750 e 1000 iguais em 2341672. Os contadores foram 1/1 durante a execução e 0/0 no descarte. RSS variou de 194416640 a 196321280 bytes. Isso é evidência para esta demo; não representa medição direta de memória de GPU ou garantia para conteúdos futuros.
+Na Fase 6, 1000 transições medidas mantiveram cenas/texturas/entidades em **1/1/2**, chegando a **0/0/0** no descarte. O heap observado variou de 1744808 a 2226816 bytes, com queda na última amostra; RSS ficou entre 147705856 e 148705280 bytes. Esse modo força trocas/coletas e não representa a cadência normal: houve 1083 updates e 37 draws nessa execução. Isso é evidência para esta demo; não representa medição direta de memória de GPU ou garantia para conteúdos futuros.
 
 ## Spritesheet e animação
 
@@ -138,14 +139,26 @@ O jogo interpreta `mapId` string na raiz, objetos de type `spawn` como pontos no
 
 `TileCollision.IsBlocked` consulta a grade; `Move` exige uma área inicial livre e resolve X antes de Y, permitindo deslizar no eixo desobstruído. A varredura percorre as células atravessadas para impedir tunneling em cada eixo, sem biblioteca de física. Contato de bordas é permitido; cálculos intermediários em double e conversão conservadora para float evitam sobreposição por arredondamento. Não há colisão entre entidades, formas arbitrárias ou resolução automática de um spawn obstruído.
 
-## Conferência manual da Fase 5
+## Entidades e interação
 
-O proprietário confirmou os itens da Fase 5 e autorizou continuar:
+`Entity` contém ID imutável, posição e tamanho; `EntityCollection` registra entidades ativas com ID único e ordem de inserção. Uma instância pertence a uma única coleção. Remover/Clear desativa e libera referências; a coleção não descarta assets do jogo. Candidatas de outra coleção, inativas e a própria entidade são ignoradas por `InteractionQuery`. A consulta mede distância entre bordas de AABBs, inclui o limite configurado e desempata por ID ordinal. Não impõe direção ou linha de visão.
 
-- Caminhe para a direita a partir do início: o bloco de pedra deve impedir passagem. Tente diagonais contra suas bordas e confirme deslizamento sem atravessar ou prender o personagem.
-- Contorne o bloco por baixo e suba sobre os tiles azuis à direita. A cena deve mudar para Sala de teste e reaparecer na entrada. Repita o caminho para voltar; não deve haver troca imediata de volta sem caminhar até o portal.
-- Teste caixas e limites do mapa; use F4 para inspecionar a extensão do mundo. Câmera, animação e camadas devem continuar corretas, com UI fixa e sem seams ao redimensionar ou alternar F2.
-- Tab, F3, minimizar/restaurar e encerramento continuam funcionando. Nas trocas, os contadores de cenas/texturas próprias permanecem 1/1.
+A demo usa composição: `DemoCharacter` junta entidade e animação; `DemoNpc` adiciona a patrulha e a resposta. O jogador tem ID `player`. Cada ponto Tiled de type `npc` define `entityId`, `patrolDistance`, `patrolSpeed` e `responseText`; IDs de NPC são explícitos, globalmente únicos e não podem usar o ID reservado do jogador. Os exemplos são `courtyard.greeter` e `room.greeter`. Reordenar os objetos ou recriar a cena não altera esses IDs. O corredor horizontal de patrulha precisa estar livre de tiles sólidos; distância zero permite um NPC parado.
+
+`interactionRange` define o alcance em pixels (24 inicialmente), entre as bordas; `interactionResponseSeconds` define a duração da resposta (3 segundos). Fora do alcance, o NPC patrulha; perto do jogador, para e se volta a ele pelo eixo predominante. O contorno azul passa a amarelo quando selecionado e dourado durante a resposta. E/Enter aciona uma resposta no rodapé e incrementa o contador do NPC, sem repetir por tecla mantida. A câmera livre desabilita essa ação. O jogador continua se movendo durante a mensagem; não há diálogo, wrapping ou foco de UI nesta fase. NPCs não bloqueiam fisicamente outras entidades.
+
+Updates seguem jogador e NPCs na ordem do mapa. O desenho usa os pés (Y + altura), com desempate por ID, em um array separado; isso não muda a ordem dos comportamentos e preserva os passes/camadas. Todos compartilham a textura de Content e os clips gerenciados de PlayerAssets, com reprodução por instância. A entrada registra as entidades e a saída as desativa; o descarte deve terminar com cenas/texturas/entidades em 0/0/0.
+
+`EntityState` guarda somente `id`, `x` e `y`; tamanho pertence à definição. `CaptureState` aloca apenas quando solicitado, e `RestoreState` exige o mesmo ID. A demo também captura o contador de interações em `DemoNpc.State`; temporizadores, animação, seleção e recursos são transitórios. A prova verificou round-trip JSON e restauração. Isso prepara a Fase 8: ainda não há save/load nem persistência entre áreas. Posição/contagem reiniciam numa nova ativação, conforme a política das fases anteriores.
+
+## Conferência manual da Fase 6
+
+Fases anteriores aceitas até `phase-5`. Falta confirmar:
+
+- No início, o NPC à direita deve ficar destacado. Pressione E ou Enter: confira a resposta legível no rodapé e o contorno dourado. Segure a tecla: não deve repetir nem impedir que a mensagem termine após três segundos. Solte e pressione para responder novamente.
+- Afaste-se para a esquerda para ver a patrulha animada. Tente interagir de longe e aproxime-se novamente: o NPC deve parar, olhar para o jogador e voltar a responder.
+- Atravesse os personagens para conferir a ordem visual por Y: não há bloqueio entre entidades. Teste F4; E/Enter fica sem efeito nesse modo. F3 preserva o rodapé de interação ao ocultar os diagnósticos.
+- Repita Tab/portais e os controles anteriores: duas entidades ativas, uma cena/uma textura própria; sem NPC duplicado ou respostas da cena anterior. Confira câmera, colisão com tiles, resize, F2 e encerramento.
 
 Sem remote configurado, nenhum provedor de CI foi assumido. A proposta é um workflow Linux/Windows com restore, build Release e testes, quando a hospedagem for definida; não foi criado nem ativado.
 
