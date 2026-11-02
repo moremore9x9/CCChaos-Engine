@@ -57,7 +57,8 @@ internal sealed class DemoNpc
     public void Interact()
     {
         if (!Character.Entity.IsActive) throw new InvalidOperationException("NPC inativo não pode interagir.");
-        _interactionCount = checked(_interactionCount + 1);
+        // O contador persistido satura: um valor válido no limite não deve impedir uma nova conversa.
+        if (_interactionCount < int.MaxValue) _interactionCount++;
         _responseRemaining = _responseDuration;
     }
 

@@ -13,4 +13,9 @@ internal enum DemoAction
     ToggleCamera,
     SwitchScene,
     AdvanceDialogue,
+    SaveGame,
+    LoadGame,
+    CycleMusicVolume,
+    CycleEffectsVolume,
+    ToggleMute,
 }

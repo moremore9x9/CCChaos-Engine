@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Text;
 using CCChaos.Engine.Diagnostics;
 using CCChaos.Engine.Input;
+using CCChaos.Engine.Persistence;
 using CCChaos.Engine.Rendering;
 using CCChaos.Engine.Scenes;
 using Microsoft.Xna.Framework;
@@ -23,6 +24,11 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
     private readonly ActionInput<DemoAction> _input;
     private readonly GameplayInputGate _gameplayInput = new();
     private readonly SceneStressCheck? _sceneCheck;
+    private readonly JsonSaveStore<DemoSaveData> _saveStore;
+    private DemoAudio? _audio;
+    private string _audioText = string.Empty;
+    private string? _notification;
+    private TimeSpan _notificationRemaining;
     private int _sceneIndex;
     private SpriteRenderer? _renderer;
     private bool _resizing;
@@ -42,9 +48,11 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
     public long UpdateCount { get; private set; }
     public bool SceneCheckCompleted => _sceneCheck?.Completed ?? false;
 
-    public DemoGame(DemoConfiguration configuration, int? frameLimit, int? sceneCycles, IInputSource<DemoAction>? inputSource = null)
+    public DemoGame(DemoConfiguration configuration, int? frameLimit, int? sceneCycles, IInputSource<DemoAction>? inputSource = null,
+        IStorageLocation? storageLocation = null)
     {
         _configuration = configuration;
+        _saveStore = new JsonSaveStore<DemoSaveData>(storageLocation ?? new DesktopStorageLocation(), "save.json", version: 1);
         _frameLimit = frameLimit;
         _keyboardSource = new KeyboardInputSource<DemoAction>(configuration.Bindings);
         // A fonte alternativa é emprestada e permite exercitar o host com input determinístico, sem simular teclas do desktop.
@@ -89,7 +97,11 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
         foreach (MapAssets area in _maps)
             foreach (MapAssets.NpcDefinition npc in area.Npcs) _ = _dialogues.Get(npc.DialogueId);
         _renderer = new SpriteRenderer(GraphicsDevice, _configuration.Rendering);
-        _scenes.RequestChange(CreateScene());
+        _audio = DemoAudio.Load(Content, _configuration.Audio);
+        RefreshAudioText();
+        Console.WriteLine($"Slot de save: {_saveStore.FilePath}");
+        // O teste de trocas usa sempre as cenas originais, independente de saves do usuário.
+        if (_sceneCheck is not null || !LoadSavedScene(notifyMissing: false)) _scenes.RequestChange(CreateScene());
         _diagnosticsText.Append(_configuration.Text.WarmingUp);
         _lastGen0 = GC.CollectionCount(0);
         _lastGen1 = GC.CollectionCount(1);
@@ -105,6 +117,14 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
 
         _keyboardSource.Enabled = IsActive;
         _input.Update();
+        _audio!.SetActive(IsActive);
+        bool audioChanged = false;
+        if (_input.IsPressed(DemoAction.CycleMusicVolume)) { _audio.CycleMusic(); audioChanged = true; }
+        if (_input.IsPressed(DemoAction.CycleEffectsVolume)) { _audio.CycleEffects(); audioChanged = true; }
+        if (_input.IsPressed(DemoAction.ToggleMute)) { _audio.ToggleMute(); audioChanged = true; }
+        if (audioChanged) RefreshAudioText();
+        _notificationRemaining = gameTime.ElapsedGameTime >= _notificationRemaining ? TimeSpan.Zero
+            : _notificationRemaining - gameTime.ElapsedGameTime;
         if (_input.IsPressed(DemoAction.ToggleDiagnostics)) _diagnosticsVisible = !_diagnosticsVisible;
         if (_input.IsPressed(DemoAction.ToggleScaling))
             _renderer!.ScalingMode = _renderer.ScalingMode == ScalingMode.Integer ? ScalingMode.Fit : ScalingMode.Integer;
@@ -119,14 +139,16 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
         if (gameplayEnabled)
         {
             if (_input.IsHeld(DemoAction.Exit)) Exit();
-            if (_scenes.Current is not null && (_sceneCheck is not null
+            bool loaded = _sceneCheck is null && _scenes.Current is not null
+                && _input.IsPressed(DemoAction.LoadGame) && LoadSavedScene();
+            if (!loaded && _scenes.Current is not null && (_sceneCheck is not null
                 ? !_sceneCheck.Completed : _input.IsPressed(DemoAction.SwitchScene)))
             {
                 _pendingAreaTransition = null;
                 _sceneIndex = (_sceneIndex + 1) % _configuration.Text.SceneNames.Length;
                 _scenes.RequestChange(CreateScene());
             }
-            else if (_pendingAreaTransition is MapAssets.Transition transition)
+            else if (!loaded && _pendingAreaTransition is MapAssets.Transition transition)
             {
                 _pendingAreaTransition = null;
                 _sceneIndex = 0;
@@ -135,6 +157,14 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
                 _scenes.RequestChange(CreateScene(transition.TargetSpawn));
             }
             _scenes.Update(gameTime.ElapsedGameTime);
+            if (!loaded && _sceneCheck is null && !_pendingAreaTransition.HasValue && !_dialogue.IsOpen
+                && _input.IsPressed(DemoAction.SaveGame) && _scenes.Current is DemoScene scene)
+            {
+                DemoSaveData state = scene.CaptureState(_audio.Settings);
+                _ = state.Validate(_maps, _playerAssets!.Sheet.FrameSize.ToVector2());
+                SaveWriteResult result = _saveStore.Save(state);
+                Notify(result.Succeeded ? _configuration.Text.SaveSucceeded : _configuration.Text.SaveFailed, result.Error);
+            }
         }
         _sceneCheck?.Observe(_scenes.TransitionCount - 1, _sceneResources, _maps[_sceneIndex].Npcs.Count + 1);
         UpdateCount++;
@@ -163,6 +193,7 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
                 _diagnosticsVisible ? 180 : 68), new Color(0, 0, 0, 210));
             renderer.DrawText(_font!, _configuration.Text.Heading, new Vector2(8, 8), Color.White);
             renderer.DrawText(_font!, _configuration.Text.Instructions, new Vector2(8, 24), Color.LightGray);
+            renderer.DrawText(_font!, _audioText, new Vector2(8, 60), Color.LightBlue);
             if (_diagnosticsVisible)
             {
                 renderer.DrawText(_font!, _diagnosticsText, new Vector2(8, 76), Color.LightGreen);
@@ -172,7 +203,8 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
             {
                 renderer.DrawRectangle(new Rectangle(4, _configuration.Rendering.InternalHeight - 22,
                     _configuration.Rendering.InternalWidth - 8, 18), new Color(0, 0, 0, 210));
-                string status = _gameplayInput.WaitingForRelease ? _configuration.Text.DialogueReleaseHint : scene.StatusText;
+                string status = _gameplayInput.WaitingForRelease ? _configuration.Text.DialogueReleaseHint
+                    : _notificationRemaining > TimeSpan.Zero ? _notification! : scene.StatusText;
                 renderer.DrawText(_font!, status, new Vector2(8, _configuration.Rendering.InternalHeight - 20), Color.White);
             }
             _dialogue!.Draw(renderer);
@@ -232,20 +264,65 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
         _intervalStarted = now;
     }
 
-    private DemoScene CreateScene(string? spawn = null) => new(GraphicsDevice, _renderer!, _configuration, _input, _sceneResources,
-        _playerAssets!, _maps[_sceneIndex], spawn ?? _configuration.InitialSpawn, RequestAreaTransition, TryOpenDialogue);
+    private DemoScene CreateScene(string? spawn = null, DemoSaveData? state = null) => new(GraphicsDevice, _renderer!, _configuration, _input, _sceneResources,
+        _playerAssets!, _maps[_sceneIndex], spawn ?? _configuration.InitialSpawn, RequestAreaTransition, TryOpenDialogue, state);
+
+    private bool LoadSavedScene(bool notifyMissing = true)
+    {
+        SaveLoadResult<DemoSaveData> result = _saveStore.Load();
+        if (result.Status == SaveLoadStatus.Loaded)
+        {
+            int index;
+            try { index = result.Value!.Validate(_maps, _playerAssets!.Sheet.FrameSize.ToVector2()); }
+            catch (Exception exception) when (exception is ArgumentException or InvalidDataException)
+            {
+                Notify(_configuration.Text.SaveInvalid, $"Save inválido '{_saveStore.FilePath}': {exception.Message}");
+                return false;
+            }
+            _sceneIndex = index;
+            _scenes.RequestChange(CreateScene(state: result.Value));
+            _pendingAreaTransition = null;
+            _audio!.Apply(result.Value!.Audio);
+            RefreshAudioText();
+            Notify(_configuration.Text.LoadSucceeded);
+            return true;
+        }
+        if (notifyMissing || result.Status != SaveLoadStatus.Missing)
+            Notify(result.Status switch
+            {
+                SaveLoadStatus.Missing => _configuration.Text.SaveMissing,
+                SaveLoadStatus.UnsupportedVersion => _configuration.Text.SaveUnsupported,
+                SaveLoadStatus.IoError => _configuration.Text.SaveReadFailed,
+                _ => _configuration.Text.SaveInvalid,
+            }, result.Error);
+        return false;
+    }
+
+    private void Notify(string text, string? error = null)
+    {
+        _notification = text;
+        _notificationRemaining = TimeSpan.FromSeconds(3);
+        if (error is not null) Console.Error.WriteLine(error);
+        else Console.WriteLine(text);
+    }
+
+    private void RefreshAudioText() => _audioText = string.Format(CultureInfo.InvariantCulture, _configuration.Text.AudioFormat,
+        _audio!.Settings.MusicVolume, _audio.Settings.EffectsVolume, !_audio.IsAvailable ? _configuration.Text.AudioUnavailable
+            : _audio.Settings.Muted ? _configuration.Text.AudioMuted : _configuration.Text.AudioActive);
 
     private bool TryOpenDialogue(DemoNpc npc)
     {
         if (_pendingAreaTransition.HasValue || _dialogue!.IsOpen || _sceneCheck is not null) return false;
         _dialogue.Open(_dialogues!.Get(npc.DialogueId));
+        _audio!.PlayInteraction();
         return true;
     }
 
     private bool AnyGameplayActionHeld() => _input.IsHeld(DemoAction.Interact) || _input.IsHeld(DemoAction.AdvanceDialogue)
         || _input.IsHeld(DemoAction.Exit) || _input.IsHeld(DemoAction.SwitchScene) || _input.IsHeld(DemoAction.ToggleCamera)
         || _input.IsHeld(DemoAction.MoveLeft) || _input.IsHeld(DemoAction.MoveRight)
-        || _input.IsHeld(DemoAction.MoveUp) || _input.IsHeld(DemoAction.MoveDown);
+        || _input.IsHeld(DemoAction.MoveUp) || _input.IsHeld(DemoAction.MoveDown)
+        || _input.IsHeld(DemoAction.SaveGame) || _input.IsHeld(DemoAction.LoadGame);
 
     private void RequestAreaTransition(MapAssets.Transition transition)
     {
@@ -305,8 +382,8 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
                 }
                 finally
                 {
-                    _renderer?.Dispose();
-                    _renderer = null;
+                    try { _audio?.Dispose(); _audio = null; }
+                    finally { _renderer?.Dispose(); _renderer = null; }
                 }
             }
         }

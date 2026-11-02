@@ -11,17 +11,23 @@ internal static class Program
         {
             int? frameLimit = null;
             int? sceneCycles = null;
-            if (args.Length != 0)
+            string? saveDirectory = null;
+            for (int i = 0; i < args.Length; i += 2)
             {
-                if (args.Length != 2 || (args[0] != "--frames" && args[0] != "--scene-cycles")
-                    || !int.TryParse(args[1], NumberStyles.None, CultureInfo.InvariantCulture, out int value)
-                    || value <= 0)
+                if (i + 1 < args.Length && args[i] == "--save-directory" && saveDirectory is null
+                    && Path.IsPathFullyQualified(args[i + 1]))
                 {
-                    Console.Error.WriteLine("Uso: CCChaos.Game [--frames <inteiro positivo> | --scene-cycles <inteiro positivo>]");
+                    saveDirectory = args[i + 1];
+                    continue;
+                }
+                if (i + 1 >= args.Length || (args[i] != "--frames" && args[i] != "--scene-cycles")
+                    || frameLimit.HasValue || sceneCycles.HasValue
+                    || !int.TryParse(args[i + 1], NumberStyles.None, CultureInfo.InvariantCulture, out int value) || value <= 0)
+                {
+                    Console.Error.WriteLine("Uso: CCChaos.Game [--frames <inteiro positivo> | --scene-cycles <inteiro positivo>] [--save-directory <diretório absoluto>]");
                     return 2;
                 }
-
-                if (args[0] == "--frames") frameLimit = value;
+                if (args[i] == "--frames") frameLimit = value;
                 else sceneCycles = value;
             }
 
@@ -40,7 +46,7 @@ internal static class Program
             long draws;
             long updates;
             bool sceneCheckCompleted;
-            using (var game = new DemoGame(configuration, frameLimit, sceneCycles))
+            using (var game = new DemoGame(configuration, frameLimit, sceneCycles, storageLocation: new DesktopStorageLocation(saveDirectory)))
             {
                 game.Run();
                 draws = game.DrawCount;

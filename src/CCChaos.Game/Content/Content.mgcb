@@ -29,3 +29,13 @@
 /processorParam:ResizeToPowerOfTwo=False
 /processorParam:TextureFormat=Color
 /build:Textures/Terrain.png
+
+#begin Audio/Music.wav
+/importer:WavImporter
+/processor:SoundEffectProcessor
+/build:Audio/Music.wav
+
+#begin Audio/Interact.wav
+/importer:WavImporter
+/processor:SoundEffectProcessor
+/build:Audio/Interact.wav

@@ -21,6 +21,7 @@ internal sealed class DemoConfiguration
     public required string InitialSpawn { get; init; }
     public required Dictionary<DemoAction, Keys[]> Bindings { get; init; }
     public required DemoText Text { get; init; }
+    public required DemoAudioSettings Audio { get; init; }
     public bool DiagnosticsVisible { get; init; } = true;
     public bool LogDiagnostics { get; init; } = true;
 
@@ -82,6 +83,8 @@ internal sealed class DemoConfiguration
                 throw new JsonException($"Falta o binding da ação {action}.");
         }
         configuration.Text.Validate();
+        ArgumentNullException.ThrowIfNull(configuration.Audio);
+        configuration.Audio.Validate();
         if (configuration.MapFiles is null || configuration.MapFiles.Length != configuration.Text.SceneNames.Length
             || Array.Exists(configuration.MapFiles, string.IsNullOrWhiteSpace) || string.IsNullOrWhiteSpace(configuration.InitialSpawn))
             throw new JsonException("mapFiles deve corresponder a text.sceneNames e initialSpawn deve ser válido.");
@@ -106,12 +109,25 @@ internal sealed class DemoText
     public required string DialogueCloseHint { get; init; }
     public required string DialoguePageFormat { get; init; }
     public required string DialogueReleaseHint { get; init; }
+    public required string AudioFormat { get; init; }
+    public required string AudioActive { get; init; }
+    public required string AudioMuted { get; init; }
+    public required string AudioUnavailable { get; init; }
+    public required string SaveSucceeded { get; init; }
+    public required string SaveFailed { get; init; }
+    public required string LoadSucceeded { get; init; }
+    public required string SaveMissing { get; init; }
+    public required string SaveInvalid { get; init; }
+    public required string SaveUnsupported { get; init; }
+    public required string SaveReadFailed { get; init; }
 
     public void Validate()
     {
         foreach (string value in new[] { Heading, Instructions, WarmingUp, DiagnosticsFormat, IntegerScaleLabel, FitScaleLabel,
             FollowCameraLabel, FreeCameraLabel, InteractionHint, NoInteractionHint,
-            DialogueAdvanceHint, DialogueCloseHint, DialoguePageFormat, DialogueReleaseHint })
+            DialogueAdvanceHint, DialogueCloseHint, DialoguePageFormat, DialogueReleaseHint,
+            AudioFormat, AudioActive, AudioMuted, AudioUnavailable, SaveSucceeded, SaveFailed,
+            LoadSucceeded, SaveMissing, SaveInvalid, SaveUnsupported, SaveReadFailed })
         {
             if (string.IsNullOrWhiteSpace(value))
             {
@@ -125,5 +141,6 @@ internal sealed class DemoText
         _ = string.Format(CultureInfo.InvariantCulture, DiagnosticsFormat,
             0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "", "", 0, 0, 0, "", 0);
         _ = string.Format(CultureInfo.InvariantCulture, DialoguePageFormat, 1, 1);
+        _ = string.Format(CultureInfo.InvariantCulture, AudioFormat, 0f, 0f, AudioActive);
     }
 }

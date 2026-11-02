@@ -29,6 +29,7 @@ internal sealed class DemoScene : IScene
     private bool _markerInvalid;
     private bool _entered;
     private bool _disposed;
+    private bool _skipRestoredUpdate;
 
     public Camera2D Camera { get; } = new();
     public bool FreeCamera { get; private set; }
@@ -37,7 +38,7 @@ internal sealed class DemoScene : IScene
 
     public DemoScene(GraphicsDevice graphicsDevice, SpriteRenderer renderer, DemoConfiguration configuration,
         ActionInput<DemoAction> input, SceneResourceCounts resources, PlayerAssets playerAssets, MapAssets area,
-        string spawn, Action<MapAssets.Transition> requestTransition, Func<DemoNpc, bool> tryOpenDialogue)
+        string spawn, Action<MapAssets.Transition> requestTransition, Func<DemoNpc, bool> tryOpenDialogue, DemoSaveData? state = null)
     {
         _graphicsDevice = graphicsDevice;
         _renderer = renderer;
@@ -59,7 +60,23 @@ internal sealed class DemoScene : IScene
             _npcEntities[i] = _npcs[i].Character.Entity;
             _drawOrder[i + 1] = _npcs[i].Character;
         }
+        if (state is not null)
+        {
+            _player.RestoreState(state.Player);
+            foreach (DemoNpc npc in _npcs)
+                npc.RestoreState(Array.Find(state.Npcs, saved => saved.Entity.Id == npc.Character.Entity.Id)!);
+            FollowPlayer();
+            _skipRestoredUpdate = true;
+        }
     }
+
+    public DemoSaveData CaptureState(DemoAudioSettings audio) => new()
+    {
+        AreaId = _area.Id,
+        Player = _player.Entity.CaptureState(),
+        Npcs = Array.ConvertAll(_npcs, npc => npc.CaptureState()),
+        Audio = audio,
+    };
 
     public void Enter()
     {
@@ -97,6 +114,8 @@ internal sealed class DemoScene : IScene
     public void Update(TimeSpan elapsed)
     {
         if (!_entered) throw new InvalidOperationException("A cena precisa estar ativa para atualizar.");
+        // O primeiro update aplica a transição sem alterar o snapshot por teclas que já estavam mantidas.
+        if (_skipRestoredUpdate) { _skipRestoredUpdate = false; return; }
         if (_input.IsPressed(DemoAction.ToggleCamera)) FreeCamera = !FreeCamera;
         Vector2 direction = _input.GetMovement(DemoAction.MoveLeft, DemoAction.MoveRight, DemoAction.MoveUp, DemoAction.MoveDown);
         var maximumCamera = new Vector2(
@@ -110,9 +129,7 @@ internal sealed class DemoScene : IScene
         else
         {
             _player.Move(_area.Map, direction * _configuration.PlayerSpeed * (float)elapsed.TotalSeconds);
-            // Mantém o personagem abaixo do painel sem alterar o contrato de câmera da engine.
-            var anchor = new Vector2(_configuration.Rendering.InternalWidth * 0.5f, _configuration.Rendering.InternalHeight * 0.8f);
-            Camera.Position = Vector2.Clamp(_player.Entity.Position - anchor, Vector2.Zero, maximumCamera);
+            FollowPlayer();
             for (int i = 0; i < _area.Transitions.Count; i++)
             {
                 MapAssets.Transition transition = _area.Transitions[i];
@@ -167,6 +184,15 @@ internal sealed class DemoScene : IScene
         double rightBottom = (double)right.Entity.Position.Y + right.Entity.Size.Y;
         int depth = leftBottom.CompareTo(rightBottom);
         return depth != 0 ? depth : string.CompareOrdinal(left.Entity.Id, right.Entity.Id);
+    }
+
+    private void FollowPlayer()
+    {
+        // Mantém o personagem abaixo do painel sem alterar o contrato de câmera da engine.
+        var anchor = new Vector2(_configuration.Rendering.InternalWidth * 0.5f, _configuration.Rendering.InternalHeight * 0.8f);
+        var maximum = new Vector2(Math.Max(0, _area.Map.PixelSize.X - _configuration.Rendering.InternalWidth),
+            Math.Max(0, _area.Map.PixelSize.Y - _configuration.Rendering.InternalHeight));
+        Camera.Position = Vector2.Clamp(_player.Entity.Position - anchor, Vector2.Zero, maximum);
     }
 
     private void OnDeviceReset(object? sender, EventArgs e) => _markerInvalid = true;

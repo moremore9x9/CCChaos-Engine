@@ -2,7 +2,7 @@
 
 Toolkit 2D pequeno sobre MonoGame, acompanhado de uma demonstração separada. Mecânicas de gênero e conteúdo pertencem ao jogo; a engine oferece infraestrutura reutilizável.
 
-**Estado:** Fases 0–7 concluídas (`phase-0` a `phase-7`); diálogo confirmado pelo proprietário, Fase 8 autorizada. Consulte [o progresso](docs/PROGRESS.md), [a arquitetura](docs/ARCHITECTURE.md) e [as decisões](docs/DECISIONS.md).
+**Estado:** Fases 0–7 concluídas (`phase-0` a `phase-7`); Fase 8 implementada em checkpoint, aguardando conferência auditiva/funcional do proprietário. Consulte [o progresso](docs/PROGRESS.md), [a arquitetura](docs/ARCHITECTURE.md) e [as decisões](docs/DECISIONS.md).
 
 ## SDK e editor nesta máquina
 
@@ -48,7 +48,7 @@ dotnet run --project src/CCChaos.Game --no-build -- --frames 120
 dotnet run --project src/CCChaos.Game --no-build -- --scene-cycles 1000
 ```
 
-Builds Debug e Release verificados com zero warnings e erros; **145 testes xUnit passaram**, incluindo os sistemas anteriores, quebra de texto, sessão de diálogo e foco de input. `TreatWarningsAsErrors` permanece habilitado. Smoke normal de 180 draws e validação de 1000 transições após aquecimento encerraram com código 0 e nenhum recurso de cena vivo ao final. Os testes xUnit não criam objetos gráficos; as transições gráficas são exercitadas pela própria demo.
+Builds Debug e Release verificados com zero warnings e erros; **164 testes xUnit passaram**, incluindo os sistemas anteriores, diálogo/foco e persistência em filesystem temporário. `TreatWarningsAsErrors` permanece habilitado. Smoke normal de 180 draws e validação de 1000 transições após aquecimento encerraram com código 0 e nenhum recurso de cena vivo ao final. Os testes xUnit não criam objetos gráficos; as transições gráficas são exercitadas pela própria demo.
 
 O manifesto local fixa ferramentas MGCB em 3.8.6 e permite roll-forward delas para o runtime 10. Nenhum runtime 8 ou Wine foi necessário. O SDK e as referências dos projetos não usam versões flutuantes. Os templates foram instalados com `dotnet new install MonoGame.Templates.CSharp@3.8.6`; não são necessários para compilar um checkout existente.
 
@@ -64,6 +64,9 @@ Edite [settings.json](src/CCChaos.Game/Data/settings.json) e execute novamente c
 - `F4`: alternar entre câmera seguindo o personagem e câmera livre; neste modo, as mesmas teclas movem somente a câmera.
 - `F2`: alternar entre escala inteira e `fit`.
 - `F3`: mostrar/ocultar o overlay.
+- `F5`: salvar a área ativa; `F9`: carregar o slot. Bloqueados durante diálogo/barreira de liberação.
+- `F6`/`F7`: aumentar música/efeitos em 10 pontos percentuais, voltando a zero após 100%; `F8`: alternar mute. Continuam disponíveis no diálogo.
+- `--save-directory /caminho/absoluto`: trocar o diretório do slot para uma sessão/teste isolado; combinável com um dos limites abaixo.
 - `Esc` fora do diálogo e da barreira de liberação, ou fechar a janela: encerrar.
 - `diagnosticsVisible`: estado inicial do overlay.
 - `logDiagnostics`: emitir amostras no terminal, independentemente do overlay.
@@ -72,7 +75,7 @@ Edite [settings.json](src/CCChaos.Game/Data/settings.json) e execute novamente c
 
 `bindings` mapeia ações do jogo para arrays de nomes de `Keys`, por exemplo `"moveLeft": ["a", "left"]`. Uma ação permanece mantida enquanto qualquer tecla associada estiver pressionada; pressed/released representam as bordas da ação agregada. Bindings são copiados ao iniciar e não há hot reload. Todos os comandos da demo têm binding obrigatório; valores desconhecidos/vazios são rejeitados. Ao mudar as teclas, ajuste também o texto de instruções no mesmo JSON.
 
-`playerSpeed` define a velocidade em pixels/s (90 por padrão); `cameraSpeed` continua definindo a velocidade da câmera livre (60). O personagem usa spritesheet original 16×16, com poses idle/walk nas quatro direções; a escolha das poses pertence ao jogo. A colisão usa a AABB do frame completo (16×16 por padrão), e a câmera o mantém abaixo do painel de diagnóstico. Cada ativação começa na posição inicial e no modo de acompanhamento; não há persistência entre essas cenas de teste.
+`playerSpeed` define a velocidade em pixels/s (90 por padrão); `cameraSpeed` continua definindo a velocidade da câmera livre (60). O personagem usa spritesheet original 16×16, com poses idle/walk nas quatro direções; a escolha das poses pertence ao jogo. A colisão usa a AABB do frame completo (16×16 por padrão), e a câmera o mantém abaixo do painel de diagnóstico. Tab/portais começam na posição inicial e no modo de acompanhamento; carregar um save restaura o snapshot da área salva. As demais áreas continuam reiniciando ao entrar.
 
 ## Resolução virtual, câmera e escala
 
@@ -150,7 +153,7 @@ A demo usa composição: `DemoCharacter` junta entidade e animação; `DemoNpc` 
 
 Updates seguem jogador e NPCs na ordem do mapa. O desenho usa os pés (Y + altura), com desempate por ID, em um array separado; isso não muda a ordem dos comportamentos e preserva os passes/camadas. Todos compartilham a textura de Content e os clips gerenciados de PlayerAssets, com reprodução por instância. A entrada registra as entidades e a saída as desativa; o descarte deve terminar com cenas/texturas/entidades em 0/0/0.
 
-`EntityState` guarda somente `id`, `x` e `y`; tamanho pertence à definição. `CaptureState` aloca apenas quando solicitado, e `RestoreState` exige o mesmo ID. A demo também captura o contador de interações em `DemoNpc.State`; temporizadores, animação, seleção e recursos são transitórios. A prova verificou round-trip JSON e restauração. Isso prepara a Fase 8: ainda não há save/load nem persistência entre áreas. Posição/contagem reiniciam numa nova ativação, conforme a política das fases anteriores.
+`EntityState` guarda somente `id`, `x` e `y`; tamanho pertence à definição. `CaptureState` aloca apenas quando solicitado, e `RestoreState` exige o mesmo ID. A demo também captura o contador de interações em `DemoNpc.State`; temporizadores, animação, seleção e recursos são transitórios. A prova verificou round-trip JSON e restauração. Na Fase 8 esses snapshots entram no slot descrito abaixo. Tab/portais continuam reiniciando posição/contagem da área de destino; não há um estado global de todas as áreas.
 
 ## UI e diálogo
 
@@ -162,22 +165,38 @@ O catálogo prepara todas as linhas/páginas no carregamento, conferindo largura
 
 O host captura input em todo update. Enquanto a caixa está aberta, apenas a conversa recebe avançar/cancelar; posição, animação, patrulha, câmera, Tab e portais ficam pausados. F2/F3, resize e fechar a janela continuam disponíveis. A confirmação que abre a conversa não avança a primeira página; manter pressionado não repete. `Esc` tem prioridade sobre avançar e fecha a caixa. A última confirmação encerra a sessão. `GameplayInputGate` bloqueia o frame de fechamento e aguarda liberação de movimento, E/Enter/Espaço, Esc, Tab e F4 antes de retomar o mundo, impedindo ações residuais. O rodapé mostra uma instrução para soltar as teclas enquanto aguarda.
 
-O rodapé da Fase 6 volta ao fechar; temporizadores de gameplay pausam junto do mundo. Conversas e foco são transitórios e não entram em snapshots. Um portal já solicitado tem prioridade sobre abrir conversa; o diagnóstico `--scene-cycles` não abre diálogos. Limites atuais: conversas lineares por teclado, sem escolhas, mouse, efeitos de digitação, scroll, layout geral de widgets ou persistência da UI. Save/load e áudio permanecem para a Fase 8.
+O rodapé da Fase 6 volta ao fechar; temporizadores de gameplay pausam junto do mundo. Conversas e foco são transitórios e não entram em snapshots. Um portal já solicitado tem prioridade sobre abrir conversa; o diagnóstico `--scene-cycles` não abre diálogos. Limites atuais: conversas lineares por teclado, sem escolhas, mouse, efeitos de digitação, scroll, layout geral de widgets ou persistência da UI. A Fase 8 acrescenta áudio e save/load sem persistir a UI.
 
-## Conferência manual da Fase 7
+## Áudio e persistência — Fase 8
 
-O proprietário confirmou os itens da Fase 7 e autorizou continuar:
+`audio.musicVolume` e `audio.effectsVolume` são valores finitos entre 0 e 1; `audio.muted` é booleano. Os valores iniciais são 10%/35%, sem mute. Há uma música original curta em loop e um efeito original ao abrir conversa com NPC. F6/F7/F8 mostram os níveis no painel; F7 pode ser ouvido na próxima interação. Perder foco pausa a música e interrompe o efeito; recuperar foco retoma a música. Ausência de dispositivo de áudio permite execução silenciosa com aviso; assets ausentes/corrompidos continuam erros de conteúdo. Nesta sessão, PipeWire estava **mudo e em 0%**; o agente preservou a configuração do sistema. Para conferir som, ajuste a saída pelo controle de áudio do desktop.
 
-- E/Enter perto do NPC abre a primeira página com speaker, acentos e controles legíveis. Segurar não avança. Solte e pressione E/Enter/Espaço para percorrer todas as páginas e encerrar.
-- Enquanto conversa, tente movimento, Tab e F4: o mundo/câmera não devem mudar. F2/F3 e resize continuam disponíveis. Confira caixa/texto em 960×540 e 803×487, sem palavras cortadas ou texto fora da borda.
-- Esc deve fechar sem sair do jogo. Mantenha Esc ou movimento/confirmar ao fechar: nenhuma ação residual; solte todas as teclas e confirme que gameplay e interação retomam normalmente.
-- Abra/cancele/reabra, visite a outra área e converse com o outro NPC. Verifique conteúdo correto, ausência de conversa antiga, retorno do rodapé, portais, colisão e contadores 1/1/2.
+Um slot `save.json` contém `version: 1` e `data`: `areaId`, `player` (id/x/y), `npcs` (entity/interactionCount) e `audio` (volumes/mute). Salvar é explícito, em F5; iniciar o jogo tenta carregar o slot, e F9 restaura novamente. **Fechar não salva automaticamente.** NPCs são identificados por ID estável; animação, câmera livre, patrulha, diálogo e timers são transitórios. O contador satura em Int32.MaxValue, sem impedir novas conversas. Ao carregar, a câmera volta a acompanhar o jogador. F9 válido tem prioridade sobre Tab/portal no mesmo update; F5 não captura jogador sobre portal nem durante conversa.
 
-Sem remote configurado, nenhum provedor de CI foi assumido. A proposta é um workflow Linux/Windows com restore, build Release e testes, quando a hospedagem for definida; não foi criado nem ativado.
+O diretório padrão vem de `Environment.SpecialFolder.LocalApplicationData` mais `CCChaos/Demo`: normalmente `~/.local/share/CCChaos/Demo` no Linux e `%LOCALAPPDATA%/CCChaos/Demo` no Windows. O caminho efetivo é escrito no log. Não é a pasta do checkout, de Content nem do executável. O override exige caminho absoluto, por exemplo:
+
+```sh
+dotnet run --project src/CCChaos.Game -- --save-directory /tmp/ccchaos-manual-save
+dotnet run --project src/CCChaos.Game -- --frames 180 --save-directory /tmp/ccchaos-smoke-save
+```
+
+A gravação serializa UTF-8 em temporário único no mesmo diretório, faz flush/fecha e publica por substituição do arquivo. Falhas anteriores à publicação preservam o slot; só o temporário criado nessa operação pode ser removido. Não há garantia de durabilidade contra corte de energia, coordenação entre processos nem limpeza automática de temporários órfãos. Leitura/gravação limitam o slot a 1 MiB; operações pequenas são síncronas e podem alocar/pausar somente quando solicitadas.
+
+Arquivo ausente inicia uma sessão padrão. JSON inválido, campos duplicados/desconhecidos, área/IDs/posições/conjunto de NPCs/volumes inválidos ou erro de I/O geram aviso, preservando arquivo e sessão corrente. No startup, usa a sessão padrão. Versões antigas/futuras são recusadas sem migração inventada. F5 explícito pode substituir o slot existente, inclusive um slot inválido/incompatível; não há sobrescrita automática nem backup. As mensagens resumidas estão nos dados; o diagnóstico técnico vai ao terminal. `--scene-cycles` ignora o slot e desabilita salvar/carregar para manter a prova independente de dados locais.
+
+## Conferência manual da Fase 8
+
+As Fases 0–7 já foram aceitas. Com o SDK configurado, execute o jogo e confira:
+
+1. Música em loop e efeito ao conversar; F6/F7 alteram os níveis, F8 silencia/retoma. Trocar o foco pausa/retoma a música. Verificar ausência de estalos perceptíveis na junção do loop e volume confortável.
+2. Visitar a outra área, conversar, mover-se, escolher volumes/mute e pressionar F5. Mover-se/alterar volumes; F9 deve restaurar área, posição e ajustes. Fechar sem salvar e executar novamente deve restaurar o mesmo slot.
+3. Durante conversa, F5/F9 não salvam nem trocam a cena; soltar as teclas ao fechar mantém a barreira. Conferir mensagens, acentos e painel; F2/F3/F4, resize, portais, colisão e animação continuam funcionando. Arquivos corrompidos/versões incompatíveis já foram exercitados automaticamente em diretórios isolados.
+
+Som ouvido e comportamento percebido ainda dependem deste aceite. Não iniciar a Fase 9 antes da confirmação.
 
 ## Assets e licenças
 
-Os marcadores quadriculados e o pixel branco são gerados pelo código e originais do projeto. Os dois mapas e `Content/Textures/Terrain.png` também são originais, criados para esta demonstração; nenhum tileset externo foi incorporado. SHA-256 de Terrain.png: `0b3fdae712319858c24fe6aae65e8c94cf61072a1342a2bd919eb013b063fa45`. `Content/Textures/Player.png` também é original: arte de diagnóstico criada para este projeto na Fase 4, sem material externo. SHA-256: `63df2ef1247f58815a441edd0fcb51874afe9e49354c16fe9ea6da82f0926131`. A única arte externa incorporada é a fonte **DejaVu Sans**, do [projeto DejaVu Fonts](https://dejavu-fonts.github.io/), com [licenças e avisos originais](https://dejavu-fonts.github.io/License.html) preservados abaixo. O PNG usado no experimento da Fase 0 continua fora da demo; o personagem incorporado agora é outro asset original.
+Os marcadores quadriculados e o pixel branco são gerados pelo código e originais do projeto. Os dois mapas e `Content/Textures/Terrain.png` também são originais, criados para esta demonstração; nenhum tileset externo foi incorporado. SHA-256 de Terrain.png: `0b3fdae712319858c24fe6aae65e8c94cf61072a1342a2bd919eb013b063fa45`. `Content/Textures/Player.png` também é original: arte de diagnóstico criada para este projeto na Fase 4, sem material externo. SHA-256: `63df2ef1247f58815a441edd0fcb51874afe9e49354c16fe9ea6da82f0926131`. Os arquivos `Content/Audio/Music.wav` (8 s) e `Interact.wav` (0,18 s) são originais, sintetizados para a Fase 8 com ondas triangulares/envelopes, sem amostras ou melodias de terceiros; PCM mono 16 bits/22050 Hz. SHA-256: Music `ea6bdbd769229ff6d9207dda1052c7aa7ef0ba16beba6f6abe031dd172889f81`; Interact `e78253efe3ee87ef7cbb6131d2da5cebb164e39361b0f22cea214b87bbd07184`. A única arte externa incorporada é a fonte **DejaVu Sans**, do [projeto DejaVu Fonts](https://dejavu-fonts.github.io/), com [licenças e avisos originais](https://dejavu-fonts.github.io/License.html) preservados abaixo. O PNG usado no experimento da Fase 0 continua fora da demo; o personagem incorporado agora é outro asset original.
 
 ### Avisos da fonte incorporada
 
