@@ -2,7 +2,7 @@
 
 Toolkit 2D pequeno sobre MonoGame, acompanhado de uma demonstração separada. Mecânicas de gênero e conteúdo pertencem ao jogo; a engine oferece infraestrutura reutilizável.
 
-**Estado:** Fases 0–8 concluídas (`phase-0` a `phase-8`); áudio e persistência confirmados pelo proprietário, Fase 9 autorizada. Consulte [o progresso](docs/PROGRESS.md), [a arquitetura](docs/ARCHITECTURE.md) e [as decisões](docs/DECISIONS.md).
+**Estado:** Fases 0–8 concluídas (`phase-0` a `phase-8`); Fase 9 preparada em checkpoint. Publicação Windows verificada em build; execução Windows e aceite final pendentes. Consulte [o progresso](docs/PROGRESS.md), [a arquitetura](docs/ARCHITECTURE.md) e [as decisões](docs/DECISIONS.md).
 
 ## SDK e editor nesta máquina
 
@@ -71,7 +71,8 @@ Edite [settings.json](src/CCChaos.Game/Data/settings.json) e execute novamente c
 - `diagnosticsVisible`: estado inicial do overlay.
 - `logDiagnostics`: emitir amostras no terminal, independentemente do overlay.
 - `--frames N`: encerrar depois de N chamadas de `Draw`, com N inteiro positivo.
-- `--scene-cycles N`: validar N transições depois de 64 de aquecimento e encerrar. Esse argumento não é combinado com `--frames`.
+- `--scene-cycles N`: validar N transições depois de 64 de aquecimento e encerrar.
+- `--profile N`: roteiro automatizado com 1800–36000 draws (3600 recomendado), ignorando teclado e save existente. Não combinar `--frames`, `--scene-cycles` e `--profile`.
 
 `bindings` mapeia ações do jogo para arrays de nomes de `Keys`, por exemplo `"moveLeft": ["a", "left"]`. Uma ação permanece mantida enquanto qualquer tecla associada estiver pressionada; pressed/released representam as bordas da ação agregada. Bindings são copiados ao iniciar e não há hot reload. Todos os comandos da demo têm binding obrigatório; valores desconhecidos/vazios são rejeitados. Ao mudar as teclas, ajuste também o texto de instruções no mesmo JSON.
 
@@ -194,7 +195,63 @@ As Fases 0–7 já foram aceitas. Com o SDK configurado, execute o jogo e confir
 
 O proprietário confirmou som e comportamento e autorizou a Fase 9.
 
+## Perfil reproduzível — Fase 9
+
+Com Release já compilado, sem debugger e sem outra prova gráfica em paralelo:
+
+```sh
+dotnet run --project src/CCChaos.Game -c Release --no-build -- --profile 3600
+```
+
+O input controlado percorre cenas originais, conversa com NPC, caminha, mantém contato com parede, move câmera livre e volta ao ponto inicial. A prova valida movimento/contato, modal, câmera e contadores de recursos. O roteiro é específico aos mapas/defaults da demo; modificar spawn, obstáculos, velocidades ou bindings sem adaptar o diagnóstico pode invalidá-lo. Não representa jogos com centenas de NPCs ou conteúdo ainda inexistente.
+
+Cada ciclo possui 1200 updates, com aquecimento/eventos fora das janelas estáveis. O perfil mede CPU de update/draw, alocações do thread, intervalo real entre draws, média/p95 pelo método nearest-rank e máximo. FPS/UPS usam contagens separadas nas janelas; catch-up pode produzir quantidades distintas. Linhas `PROFILE` contêm JSON com chaves em English para comparação. GC cobre a execução desde antes de criar Game; memória é capturada após descarte, sem forçar coleta e inclui buffers do diagnóstico. Coletas/formatação do relatório não entram nas janelas estáveis.
+
+Uma execução de 3600 draws na referência teve cerca de **59,6–59,8 FPS**, aproximadamente 60 UPS e **zero bytes em update/draw** nas quatro janelas. P95 de intervalo foi aproximadamente 17,0–17,2 ms; houve pico de 35,7 ms no diálogo. Isso não garante todos os frames abaixo de 16,67 ms nem mede GPU. Não surgiu gargalo demonstrado nos callbacks medidos; nenhuma otimização, interpolação, pooling ou troca de timestep foi introduzida. Resultados completos e limitações estão em PROGRESS.md.
+
+## Publicar Linux e Windows
+
+O [script de publicação](scripts/publish.sh) requer Bash e utilitários GNU do host Linux. Com o SDK fixado disponível:
+
+```sh
+scripts/publish.sh
+# Para repetir, escolha outra saída ainda inexistente:
+scripts/publish.sh /tmp/ccchaos-release-repeat
+```
+
+Gera `artifacts/release/linux-x64/` e `win-x64/`, mais manifestos SHA-256 de caminhos relativos. A saída precisa ser nova: o script não apaga diretórios nem mistura arquivos obsoletos. Publish Release/self-contained usa runtime **10.0.14**, fixado no script e conferido no SDK 10.0.403; versões de pacotes/ferramentas permanecem fixadas. Sem trimming, single-file ou ReadyToRun; JIT/tiered compilation mantêm os defaults medidos. Cada pasta contém executável, runtime, bibliotecas nativas do RID, cinco XNB, cinco arquivos de dados e avisos de dependências/fonte.
+
+A publicação inclui .NET, sem exigir SDK/runtime instalado no computador do jogador. Continuam necessários OS compatível, bibliotecas do sistema e driver OpenGL/áudio; não presumir que o suporte de Windows 8.1 do MonoGame equivale ao do .NET 10. Consulte a [matriz atual do runtime](https://learn.microsoft.com/en-us/dotnet/core/install/windows). O pacote Linux foi executado em Manjaro; outras distribuições não foram executadas. Windows foi compilado/publicado por cross-publish, não executado pelo agente. A escolha segue os modos documentados de [.NET publish](https://learn.microsoft.com/en-us/dotnet/core/deploying/) e [distribuição MonoGame](https://docs.monogame.net/articles/getting_started/packaging_games.html).
+
+Copie a pasta inteira, preservando sua estrutura. O diretório de trabalho pode ser outro:
+
+```sh
+cd /tmp
+/caminho/ProjectCCChaos/artifacts/release/linux-x64/CCChaos.Game --frames 180
+```
+
+Para conferir o manifesto no Linux, a partir da pasta publicada: `sha256sum -c ../linux-x64.sha256` (ou `win-x64.sha256`). Reprodutibilidade significa mesmos inputs, SDK/runtime, RID e commit: o SDK inclui o commit na versão informativa. Comparações entre commits/documentação diferentes não têm hashes iguais por definição. O script produz pastas verificáveis; para transportar, pode compactar a pasta inteira mantendo os avisos. Sem remote/provedor CI identificado; ao escolher hospedagem, recomenda-se build/test em Linux e Windows, sem presumir GPU no runner.
+
+## Conferência Windows e aceite final
+
+Copie `artifacts/release/win-x64` inteiro para uma máquina x64 com Windows compatível e driver OpenGL. No PowerShell, na pasta copiada:
+
+```powershell
+.\CCChaos.Game.exe --frames 180 --save-directory "$env:TEMP\CCChaos-Phase9-Save"
+$LASTEXITCODE
+.\CCChaos.Game.exe --save-directory "$env:TEMP\CCChaos-Phase9-Save"
+```
+
+1. O smoke abre a janela, mostra diagnósticos e retorna **0**, com recursos de cena 0/0/0 no log. Não precisa instalar SDK/runtime .NET. Registrar versão do Windows, CPU/GPU, driver e escala do desktop usados.
+2. Na execução interativa: mover/colidir, portais/Tab, animação/NPC/diálogo e acentos; F2 em 803×487, F3/F4, resize/minimizar/restaurar e foco. Conferir nitidez/letterboxing e legibilidade com escala do desktop diferente de 100%, se disponível.
+3. Conferir áudio/F6–F8 e pausa por foco; salvar F5, alterar estado, restaurar F9, fechar/reabrir e validar o mesmo slot. Diálogo deve bloquear F5/F9 até liberação. Fechar a janela sem exceção.
+4. No Linux, conferir a pasta publicada em execução interativa com os mesmos controles. Confirmar se ocorre pausa perceptível depois do aquecimento; máximos isolados de frame não são automaticamente um gargalo da engine.
+
+Enviar resultado dos itens, código do smoke e ambiente Windows. A Fase 9 só recebe tag `phase-9` após esse aceite. O plano Android detalhado está em ARCHITECTURE.md; não foi criado projeto/workload Android.
+
 ## Assets e licenças
+
+[DEPENDENCY-NOTICES.txt](DEPENDENCY-NOTICES.txt) preserva os textos originais de MonoGame, SDL, NVorbis e OpenAL Soft (LGPL v2 e avisos adicionais), com referências às fontes correspondentes. O script também copia os avisos originais do runtime pack .NET como DOTNET-LICENSE.txt/DOTNET-NOTICES.txt. As bibliotecas nativas permanecem arquivos separados, sem alteração. Estes textos legais preservam seus idiomas originais.
 
 Os marcadores quadriculados e o pixel branco são gerados pelo código e originais do projeto. Os dois mapas e `Content/Textures/Terrain.png` também são originais, criados para esta demonstração; nenhum tileset externo foi incorporado. SHA-256 de Terrain.png: `0b3fdae712319858c24fe6aae65e8c94cf61072a1342a2bd919eb013b063fa45`. `Content/Textures/Player.png` também é original: arte de diagnóstico criada para este projeto na Fase 4, sem material externo. SHA-256: `63df2ef1247f58815a441edd0fcb51874afe9e49354c16fe9ea6da82f0926131`. Os arquivos `Content/Audio/Music.wav` (8 s) e `Interact.wav` (0,18 s) são originais, sintetizados para a Fase 8 com ondas triangulares/envelopes, sem amostras ou melodias de terceiros; PCM mono 16 bits/22050 Hz. SHA-256: Music `ea6bdbd769229ff6d9207dda1052c7aa7ef0ba16beba6f6abe031dd172889f81`; Interact `e78253efe3ee87ef7cbb6131d2da5cebb164e39361b0f22cea214b87bbd07184`. A única arte externa incorporada é a fonte **DejaVu Sans**, do [projeto DejaVu Fonts](https://dejavu-fonts.github.io/), com [licenças e avisos originais](https://dejavu-fonts.github.io/License.html) preservados abaixo. O PNG usado no experimento da Fase 0 continua fora da demo; o personagem incorporado agora é outro asset original.
 

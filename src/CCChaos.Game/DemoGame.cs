@@ -24,6 +24,7 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
     private readonly ActionInput<DemoAction> _input;
     private readonly GameplayInputGate _gameplayInput = new();
     private readonly SceneStressCheck? _sceneCheck;
+    private readonly DemoPerformanceRun? _performanceRun;
     private readonly JsonSaveStore<DemoSaveData> _saveStore;
     private DemoAudio? _audio;
     private string _audioText = string.Empty;
@@ -49,11 +50,12 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
     public bool SceneCheckCompleted => _sceneCheck?.Completed ?? false;
 
     public DemoGame(DemoConfiguration configuration, int? frameLimit, int? sceneCycles, IInputSource<DemoAction>? inputSource = null,
-        IStorageLocation? storageLocation = null)
+        IStorageLocation? storageLocation = null, DemoPerformanceRun? performanceRun = null)
     {
         _configuration = configuration;
         _saveStore = new JsonSaveStore<DemoSaveData>(storageLocation ?? new DesktopStorageLocation(), "save.json", version: 1);
-        _frameLimit = frameLimit;
+        _performanceRun = performanceRun;
+        _frameLimit = performanceRun?.FrameLimit ?? frameLimit;
         _keyboardSource = new KeyboardInputSource<DemoAction>(configuration.Bindings);
         // A fonte alternativa é emprestada e permite exercitar o host com input determinístico, sem simular teclas do desktop.
         _input = new ActionInput<DemoAction>(inputSource ?? _keyboardSource);
@@ -100,8 +102,8 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
         _audio = DemoAudio.Load(Content, _configuration.Audio);
         RefreshAudioText();
         Console.WriteLine($"Slot de save: {_saveStore.FilePath}");
-        // O teste de trocas usa sempre as cenas originais, independente de saves do usuário.
-        if (_sceneCheck is not null || !LoadSavedScene(notifyMissing: false)) _scenes.RequestChange(CreateScene());
+        // Diagnósticos automatizados usam cenas originais, independente de saves do usuário.
+        if (_sceneCheck is not null || _performanceRun is not null || !LoadSavedScene(notifyMissing: false)) _scenes.RequestChange(CreateScene());
         _diagnosticsText.Append(_configuration.Text.WarmingUp);
         _lastGen0 = GC.CollectionCount(0);
         _lastGen1 = GC.CollectionCount(1);
@@ -171,7 +173,10 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
         base.Update(gameTime);
 
         long allocatedBytes = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
-        _diagnostics.RecordUpdate(Stopwatch.GetElapsedTime(started), allocatedBytes);
+        TimeSpan duration = Stopwatch.GetElapsedTime(started);
+        _diagnostics.RecordUpdate(duration, allocatedBytes);
+        if (_performanceRun is not null && _scenes.Current is DemoScene activeScene)
+            _performanceRun.RecordUpdate(duration, allocatedBytes, activeScene, _dialogue.IsOpen, IsActive, _sceneResources);
     }
 
     protected override void Draw(GameTime gameTime)
@@ -216,7 +221,10 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
         DrawCount++;
 
         long allocatedBytes = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
-        _diagnostics.RecordDraw(Stopwatch.GetElapsedTime(started), allocatedBytes);
+        long ended = Stopwatch.GetTimestamp();
+        TimeSpan duration = Stopwatch.GetElapsedTime(started, ended);
+        _diagnostics.RecordDraw(duration, allocatedBytes);
+        _performanceRun?.RecordDraw(duration, allocatedBytes, ended);
 
         // Texto e log são atualizados fora dos trechos medidos; o intervalo real inclui esse custo.
         bool finished = (_frameLimit.HasValue && DrawCount >= _frameLimit.Value) || SceneCheckCompleted;

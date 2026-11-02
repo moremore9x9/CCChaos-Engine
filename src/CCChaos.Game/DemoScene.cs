@@ -33,6 +33,8 @@ internal sealed class DemoScene : IScene
 
     public Camera2D Camera { get; } = new();
     public bool FreeCamera { get; private set; }
+    public Vector2 PlayerPosition => _player.Entity.Position;
+    public int EntityCount => _npcs.Length + 1;
     public string StatusText => _respondingNpc is { ResponseVisible: true } ? _respondingNpc.ResponseText
         : _interactionTarget is not null ? _configuration.Text.InteractionHint : _configuration.Text.NoInteractionHint;
 

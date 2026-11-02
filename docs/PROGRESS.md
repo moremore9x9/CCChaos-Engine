@@ -1,57 +1,55 @@
 # Progresso
 
-## Fase 8 concluída — áudio e persistência
+## Fase 9 preparada — aguardando execução Windows e aceite final
 
-Sessão de 02/11/2026. Modo: edição do repositório e execução real de comandos. O proprietário confirmou a Fase 7 e autorizou continuar. Aceite registrado em `0172421`, tag `phase-7`. O proprietário confirmou todos os testes e o funcionamento, incluindo a conferência manual, e autorizou continuar. Este checkpoint registra o aceite e a conclusão da Fase 8.
+Sessão de 02/11/2026. Modo: edição do repositório e execução real de comandos. O proprietário confirmou todos os testes e funcionamento da Fase 8 e autorizou continuar. Aceite registrado em `e80d6d0`, tag `phase-8`; implementação de áudio/save em `31a3b16`. A Fase 9 possui perfil e publicação em checkpoint. **Execução Windows e conferência final do pacote continuam pendentes**; não criar tag phase-9 antes do aceite.
 
 ## Histórico e ambiente
 
-- Fases aceitas: phase-0 `ec69179`, phase-1 `9fa0db9`, phase-2 `a238c01`, phase-3 `e2abbe4`, phase-4 `7b4b39f`, phase-5 `2540f50`, phase-6 `51866a6`, phase-7 `0172421`. Implementação do diálogo em `5fac1e7`; evidências anteriores preservadas no histórico. F2 integer/fit coincide em 960×540; 803×487 permite ver a diferença.
-- SDK oficial 10.0.403/runtime 10.0.14 em `~/.local/share/ccchaos/dotnet`, fixado em global.json. Builds/testes desta sessão usaram exports abaixo. SDK do sistema 10.0.111/runtime 10.0.11 permanece incompatível com glibc 2.43; detalhes em ARCHITECTURE.md.
-- Referência: Manjaro/i5-3330, aproximadamente 3,71 GiB utilizáveis, Intel HD Graphics 2500/i915, OpenGL 4.2/Mesa 26.1.1; Wayland com janela X11/XWayland. MonoGame 3.8.6/xUnit v3 4.0.2 mantidos. Nenhuma dependência nova, shader ou ferramenta instalada na Fase 8.
-- VS Code Microsoft nativo ao lado do Flatpak conforme aprovação. Sem remote/provedor CI. Windows, Android, debug interativo e editor Tiled continuam sem execução validada pelo agente.
-- PipeWire: saída padrão observada **muda e com volume 0%**, preservada. O dispositivo nativo aceitou reprodução; isso não comprova som ouvido. O proprietário deve ajustar o mixer do desktop se necessário para a conferência auditiva.
+- Fases aceitas: phase-0 `ec69179`, phase-1 `9fa0db9`, phase-2 `a238c01`, phase-3 `e2abbe4`, phase-4 `7b4b39f`, phase-5 `2540f50`, phase-6 `51866a6`, phase-7 `0172421`, phase-8 `e80d6d0`.
+- .NET SDK oficial 10.0.403/runtime 10.0.14 em `~/.local/share/ccchaos/dotnet`; global.json sem roll-forward. SDK do sistema 10.0.111/runtime 10.0.11 exige GLIBC_2.44 e foi preservado. Usar exports abaixo. MonoGame 3.8.6, xUnit v3 4.0.2, MTP 2.5.1 mantidos.
+- Referência: Manjaro/i5-3330, aproximadamente 3,71 GiB utilizáveis, Intel HD Graphics 2500/i915, Mesa 26.1.1/OpenGL 4.2; Wayland com janela X11/XWayland. Levantamento detalhado em ARCHITECTURE.md. VS Code Microsoft nativo ao lado do Flatpak aprovado; debug interativo, Tiled e Android não executados pelo agente. Sem remote/provedor CI configurado.
+- Nenhuma dependência nova, atualização de pacote, shader, workload, pooling, threading ou mudança de timestep. Runtime packs oficiais .NET 10.0.14 dos dois RIDs foram baixados no restore para self-contained; versão conferida nos BundledVersions.props do SDK e runtimeconfig das publicações.
 
-## Implementado na Fase 8
+## Implementado na Fase 9
 
-- `Audio/AudioChannel` possui uma SoundEffectInstance, emprestando SoundEffect. Loop configurado antes de play; reinício explícito, pause/resume/stop e volume finito 0–1. Dispose idempotente e rejeição de uso após descarte; clip permanece com Content/chamador.
-- `DemoAudio` possui dois canais de sessão, com música original de oito segundos em loop e efeito original de 0,18 s ao abrir conversa. PCM mono 16 bits/22050 Hz pelo WavImporter/SoundEffectProcessor no MGCB existente. Game.Content é o único dono dos clips; canais são descartados antes dele. Sem MediaPlayer global, streaming, mixer próprio, pooling ou sobreposição de efeitos.
-- F6/F7 alteram música/efeitos em 10 pontos percentuais, voltando a zero após 100%; F8 mute. Volumes iniciais 10%/35%, configuráveis. Legenda cacheada, strings em settings.json. Primeiro play acontece após restaurar volumes/mute do slot, sem pulso inicial com ajustes padrão. Música pausa ao perder foco, efeito para; recuperação retoma música. Falta de dispositivo gera modo silencioso/aviso; falhas de asset não são ocultadas.
-- `Persistence/IStorageLocation` é a seam de diretório absoluto. `DesktopStorageLocation` no jogo resolve LocalApplicationData/CCChaos/Demo; --save-directory exige override absoluto. Engine não escolhe path de plataforma; Android poderá fornecer seu diretório próprio sem implementação antecipada.
-- `JsonSaveStore<T>` com envelope UTF-8 camelCase version/data, schema estrito/sem duplicatas, versão conferida antes do payload e limite padrão 1 MiB. Load não altera arquivos/cria diretórios; retorna Loaded/Missing/Invalid/UnsupportedVersion/IoError. Save usa temporário CreateNew no mesmo diretório, Flush(true), fechamento e File.Move(overwrite:true). Falha anterior à publicação preserva slot; limpeza só do temporário adquirido. Sem backup, coordenação de escritores, migração inventada ou limpeza de órfãos.
-- `DemoSaveData` versão 1 guarda somente área ativa, jogador id/x/y, NPCs entity/interactionCount e ajustes de áudio. Validação completa de área, conjunto/IDs únicos, posição livre na grade, jogador fora de portal, contador não negativo e volumes antes de aplicar. Contador satura em Int32.MaxValue para continuar interagindo mesmo no limite.
-- F5 salva explicitamente, F9 carrega, startup tenta carregar; sair não grava. F5/F9 passam pelo foco/barreira do diálogo. Load válido precede Tab/portal, prepara snapshot antes de Enter e pula primeiro Update para não mover imediatamente por teclas mantidas. Câmera acompanha posição restaurada. Saves inválidos/incompatíveis permanecem intactos até eventual F5 explícito. Falha mantém sessão atual; startup usa padrão. F9 mantido desde startup não cria dois pedidos de cena.
-- D020/D021 preservadas: Tab/portais reiniciam áreas visitadas; não há persistência de todas as áreas. Animação, orientação, patrulha, conversa/foco e timers são transitórios. Scene-cycles ignora slot e não salva/carrega. D025–D027 registram novas decisões/premissas. Sem quebra de API existente da engine.
+- `DemoPerformanceRun`, somente no jogo, implementa a fonte de ações existente. --profile N aceita 1800–36000 draws, exclusivo com --frames/--scene-cycles. Ignora teclado e saves locais; não grava. Roteiro de 1200 polls alterna área, conversa, movimento, contato com parede, câmera livre e retorno. Valida movimento/contato reais, diálogo aberto, câmera e contadores de recursos. Dados/defaults alterados podem exigir adaptar o roteiro; não é um benchmark genérico.
+- Janelas estáveis excluem eventos/aquecimento (diálogo 140–230, movimento 270–350/390–470, colisão 560–600, câmera 750–830). Cronômetros/alocações existentes reutilizados; buffers de intervalos por cenário são alocados antes do jogo. Relatório após Dispose calcula média, p95 nearest-rank e máximo, separa FPS/UPS, CPU e bytes. GC/memória são capturados antes da formatação final; memória inclui buffers retidos e não força coleta. Interromper antes do limite retorna 1; argumentos inválidos, 2.
+- Release usa Optimize/Deterministic do SDK. scripts/publish.sh produz linux-x64 e win-x64 self-contained, runtime fixado 10.0.14, sem trimming/single-file/AOT/ReadyToRun, mantendo JIT/tiered defaults medidos. Exige saída nova e não remove diretórios. Manifestos SHA-256 ordenam caminhos relativos e ficam fora das pastas publicadas. Nenhuma promessa de hashes iguais entre commits distintos: versão informativa inclui SourceRevisionId.
+- Content/Data/README e DEPENDENCY-NOTICES.txt acompanham cada pacote. Avisos originais de MonoGame, SDL, NVorbis e OpenAL Soft, inclusive LGPL v2 e referência ao commit da fonte usada, foram preservados. O SDK não copiou automaticamente LICENSE.TXT/THIRD-PARTY-NOTICES.TXT do runtime pack nesta versão; script consulta NuGetPackageRoot e copia como DOTNET-LICENSE.txt/DOTNET-NOTICES.txt. Avisos da fonte continuam no README, sem alteração de TTF.
+- Plano Android em ARCHITECTURE.md: projeto/Activity próprios, recompilar fontes contra pacote Android, input touch/gamepad, métricas físicas/área útil/rotação, storage privado, JSON por streams de assets, XNB para o target, lifecycle/surface loss e linker/reflection. As três seams existem; loaders da demo ainda usam paths desktop e precisam de abertura compatível com assets no host móvel. Nenhum projeto ou abstração móvel antecipada. D028–D030 registradas.
 
 ## Verificações reais
 
-- Builds Debug/Release: **zero warnings e erros**, TreatWarningsAsErrors mantido. Pipeline compilou ambos os WAV e a aplicação carregou os XNB.
-- xUnit Debug/Release: **164 testes passaram**, zero falhas/skips. Os 19 novos casos cobrem ausência sem criar diretórios, round-trip/substituição/UTF-8/EntityState, schema antigo/futuro reconhecido antes do payload, truncamento/nulos/campos ausentes/duplicados/desconhecidos/estado inválido, limites de tamanho, erro de serialização preservando bytes, falha de publicação/diretório e proteção de paths. Diretórios temporários exclusivos; nenhum teste instancia Game/device/SpriteBatch ou áudio nativo.
-- Smoke Debug inicial --frames 180: saída 0, 194 updates/180 draws. Smoke final Release: saída 0, **187 updates/180 draws**, contadores 1/1/2 e 0/0/0 no descarte. Após aquecimento, amostras **0/0 bytes em update/draw**, 59,6–59,8 FPS e 59,6–60,6 UPS; última 59,8/59,8. Logs `/tmp/ccchaos-phase8-smoke.log` e `/tmp/ccchaos-phase8-final-smoke.log`. Sem alegação de ganho ou perfil representativo.
-- Prova nativa temporária `/tmp/ccchaos-phase8-probe`, compilando os mesmos fontes do jogo com input controlado e storage isolado. Modo write completou 180 polls/saída 0: Tab para room, interação/contador, bloqueio F5/F9 no modal, volumes/mute, movimento, F5, alterações e F9 com snapshot exato, corrupção de JSON seguida de F9 preservando referência da cena/ajustes/bytes. Ao final repôs somente o slot válido da prova para o próximo processo. Log `/tmp/ccchaos-phase8-write.log`.
-- Outro processo, modo read: **snapshot exato** da área room, jogador (240,222.99985), NPC room.greeter (272,208), contador 1 e áudio 20%/45%/mudo; 180 polls/saída 0. Readheld repetiu com F9 mantido desde antes da primeira ativação, sem pedido de cena sobreposto. Logs `/tmp/ccchaos-phase8-{read,readheld}.log`.
-- Prova com contador salvo Int32.MaxValue abriu conversa, manteve contador saturado e salvou novamente; 180 polls/saída 0. Log `/tmp/ccchaos-phase8-counter.log`.
-- Provas de áudio nativo: efeito em loop ainda Playing após 400 ms (clip 180 ms); play/pause/resume/stop, volume zero e rejeição de NaN/infinito/-1/2, Dispose repetido, erro após Dispose e clip emprestado preservado. Perda/retorno de foco conferiu música Paused/Playing e efeito Stopped. A prova final também conferiu canais e clips descartados após Game.Dispose, e canais Stopped com ajustes salvos aplicados antes do primeiro play. Log `/tmp/ccchaos-phase8-disposal.log`. Dispositivo disponível, sem capturar áudio nem alterar mixer. Os sleeps/observações da prova ficam fora da produção e invalidam suas amostras como benchmark.
-- Legenda medida com SpriteFont real: 257×12 dentro da largura disponível. Captura `/tmp/ccchaos-phase8-ui.png` inspecionada: texto/acentos/volumes/mute/notificação dentro do painel, mundo e letterboxing preservados. Apenas janela identificada da prova foi capturada.
-- Sete cópias isoladas com JSON truncado, versões 0/2, área desconhecida, jogador fora do mapa, volume >1 e NPC nulo: **todos saída 0**, diagnósticos específicos e `cmp` confirmou arquivos inalterados. Logs `/tmp/ccchaos-phase8-error-*.log`. Unit tests também cobrem erro de I/O/escrita e limites. Nenhum save real do usuário alterado.
-- Dispositivo deliberadamente indisponível apenas no processo (`ALSOFT_DRIVERS=ccchaos_unavailable`): aviso/mode silencioso, 34 updates/30 draws, saída 0 e recursos de cena 0/0/0; log `/tmp/ccchaos-phase8-no-audio.log`.
-- Regressão Release --scene-cycles 1000: saída 0, **1065 updates/1053 draws**, 64 trocas de aquecimento e 1000 medidas; cenas/texturas/entidades 1/1/2 em todos checkpoints e 0/0/0 ao descartar. Log `/tmp/ccchaos-phase8-cycles.log`.
+- Builds Debug/Release: **zero warnings/erros**, TreatWarningsAsErrors mantido. xUnit em ambos: **164 passaram**, zero falhas/skips; engine/lógica anteriores preservadas. Nenhum teste xUnit cria Game/device/áudio. O novo diagnóstico pertence ao jogo e verifica seus invariantes no runtime gráfico.
+- --profile 0, 1799 e 36001 retornaram 2; combinar --profile/--frames retornou 2. Script recusou saída existente com código 2 antes de publicar, preservando-a. Bash -n e formatação/diff conferidos.
+- Perfil Release de **3600 draws/3654 updates**, saída 0, sem debugger nem outra prova gráfica simultânea. Contadores conferidos durante todos os updates, 0/0/0 no descarte. Janelas medidas abaixo; não incluir eventos/primeiros frames nas conclusões de estado estável. Log `/tmp/ccchaos-phase9-profile.log`.
 
-| Trocas medidas | Heap gerenciado (bytes) | RSS (bytes) | Cenas/texturas/entidades |
-|---|---|---|---|
-| 0 | 2454248 | 187289600 | 1/1/2 |
-| 250 | 2483640 | 188760064 | 1/1/2 |
-| 500 | 2487752 | 186888192 | 1/1/2 |
-| 750 | 2487752 | 187785216 | 1/1/2 |
-| 1000 | 2487752 | 188149760 | 1/1/2 |
+| Cenário | Updates/draws | FPS / UPS | Frame médio / p95 / máximo (ms) | CPU update / draw média (ms) | Bytes update/draw |
+|---|---|---|---|---|---|
+| Diálogo | 273/271 | 59,60 / 60,04 | 16,778 / 17,134 / 35,690 | 0,0072 / 0,5494 | 0/0 |
+| Movimento | 486/485 | 59,82 / 59,95 | 16,716 / 17,018 / 20,146 | 0,0243 / 0,5347 | 0/0 |
+| Colisão | 123/122 | 59,80 / 60,29 | 16,722 / 17,139 / 17,355 | 0,0269 / 0,5879 | 0/0 |
+| Câmera | 243/242 | 59,83 / 60,08 | 16,715 / 17,126 / 18,834 | 0,0270 / 0,5469 | 0/0 |
 
-Heap variou 33504 bytes e ficou igual nos três últimos checkpoints. Não atribuir essa variação a uma causa não medida nem tratar RSS como memória de GPU. Canais/clips permanecem de sessão; as coletas/trocas forçadas alteram timing e alocam. Não há promessa de zero alocações ao salvar/carregar/trocar área/mudar volume. Atomicidade pressupõe um escritor no filesystem local, sem garantia de durabilidade contra falta de energia. Windows/Android ainda não executados.
+- Perfil inicial: zero updates medidos sem foco e GC 0/0/0 na execução. Máximo CPU update 0,0919 ms; draw 3,8981 ms. A cadência teve picos maiores que 16,67 ms, sem causa isolada; isso não comprova gargalo em callback nem garante todos os frames dentro do orçamento. Nenhuma otimização foi proposta/alegada. Fonte da medição inclui startup/transições fora das janelas e buffers, logo não comparar heap diretamente com scene-cycles como se fosse ganho/regressão da engine.
+- Primeira publicação dos dois RIDs concluiu, com apphost ELF/PE x64 e runtime coreclr da arquitetura correta. Cinco XNB e cinco arquivos de dados em cada; MonoGame/NVorbis e SDL/OpenAL presentes. Runtimeconfig confirma includedFrameworks Microsoft.NETCore.App 10.0.14. ldd de SDL/OpenAL Linux não apontou dependência ausente. Isso não testa execução Windows nem todas as dependências/carregamentos opcionais do sistema.
+- Smoke publicado Linux, executado a partir de `/tmp` com DOTNET_ROOT/DOTNET_ROOT_X64 removidos do processo: **184 updates/180 draws**, saída 0 e descarte 0/0/0. Amostras estáveis 0/0 bytes; log `/tmp/ccchaos-phase9-published-smoke.log`. Não usou diretório de trabalho do checkout nem o SDK para iniciar o apphost.
+- Segunda publicação com avisos completos em `/tmp/ccchaos-phase9-verified-release`: todos os avisos .NET comparados byte a byte aos packs resolvidos, README idêntico ao checkout, dados/Content conferidos. Tamanho dos arquivos da pasta: linux-x64 89163018 bytes; win-x64 86263197 bytes. Pastas com runtime, não instaladores; não incluem driver OpenGL/serviços/bibliotecas do OS.
 
-Uma execução adicional com duas provas gráficas simultâneas registrou bloqueio inicial em Draw de aproximadamente 17,7 s, recuperação de UPS e depois amostras 0/0 bytes próximas de 60 FPS; terminou com código 0 (242 updates/180 draws). Log `/tmp/ccchaos-phase8-concurrent-smoke.log`. A causa não foi isolada; não extrapolar para desempenho normal. Smoke final repetido isoladamente. Se ocorrer no uso normal, investigar na Fase 9 antes de otimizar/trocar timing.
+- Perfil da pasta publicada, com os campos finais do relatório, **1844 updates/1800 draws**, saída 0. Quatro cenários com zero bytes em update/draw; FPS 59,64–59,82, p95 17,00–17,18 ms, máximo 32,25 ms (movimento). Zero updates medidos sem foco, GC 0/0/0; snapshot após Dispose e antes da formatação com 4236536 bytes gerenciados/RSS 140095488 bytes. O slot de teste continha JSON inválido; `cmp` confirmou que foi ignorado/preservado. Log `/tmp/ccchaos-phase9-published-profile.log`.
+- Regressão da pasta publicada --scene-cycles 1000: **1065 updates/1056 draws**, saída 0; 64 trocas de aquecimento e 1000 medidas. Cenas/texturas/entidades em 1/1/2 nos cinco checkpoints, 0/0/0 no descarte. Heap gerenciado: 2369256, 2373088, 2373088, 2373088 e 1889008 bytes; RSS 145436672–147312640 bytes. A queda final não foi atribuída a otimização; coletas forçadas/caches e timing tornam esse modo impróprio como benchmark de FPS. Log `/tmp/ccchaos-phase9-published-cycles.log`.
+- Publicação repetida em `/tmp/ccchaos-phase9-reproduced-release`, sem mudar inputs/commit/toolchain: `cmp` dos dois manifestos confirmou **212 arquivos idênticos em cada RID**, incluindo DLL/PDB, executável, runtime, Content/Data/README/avisos. Logs `/tmp/ccchaos-phase9-{verified,reproduced}-publish.log`. Artefatos finais são novamente publicados após o commit do checkpoint, para incorporar seu SourceRevisionId.
 
-## Conferência manual aceita pelo proprietário
+## Limites e evidência preservada
 
-Na raiz, no mesmo terminal:
+As Fases 0–8 estão aceitas. A Fase 8 verificou round-trip real entre processos, F5/F9/modal, contador saturado, arquivos corrompidos/versões desconhecidas preservados e áudio nativo/disposal; o proprietário confirmou audição e comportamento. Save continua sendo um snapshot da área ativa, sem autosave nem estado de todas as áreas.
+
+O bloqueio inicial de ~17,7 s da Fase 8 ocorreu com provas gráficas simultâneas, não reapareceu no smoke isolado; não foi atribuída causa. A Fase 9 executa uma prova gráfica por vez. Picos reais de apresentação continuam documentados; CPU medido não é GPU e não inclui todo o loop. Não prometer jitter zero, desempenho de mundos maiores ou outras máquinas. Perfil é uma medição representativa da demo existente, não de todos os sistemas futuros. Publicar Windows não valida janela, DPI, driver, som, saves ou descarte naquele OS. Android é plano de compatibilidade, sem build/runtime.
+
+## Conferência manual pendente
+
+O README contém a checklist completa. Artefatos finais: `artifacts/release/linux-x64` e `artifacts/release/win-x64`, com manifestos ao lado. Para desenvolvimento nesta máquina:
 
 ```sh
 export DOTNET_ROOT="$HOME/.local/share/ccchaos/dotnet"
@@ -59,12 +57,16 @@ export PATH="$DOTNET_ROOT:$PATH"
 dotnet run --project src/CCChaos.Game
 ```
 
-1. Conferir música em loop e efeito ao conversar. F6/F7 mudam níveis; F8 silencia/retoma. Trocar foco pausa/retoma música. Ajustar o volume/mute do desktop se a saída ainda estiver muda/0%; conferir junção do loop e volume confortável.
-2. Visitar outra área, conversar/mover-se, escolher volumes/mute e pressionar F5. Alterar posição/ajustes; F9 deve restaurar. Fechar sem outro F5 e reabrir: mesmo estado salvo. O slot cobre só a área salva, sem guardar todas as visitas.
-3. F5/F9 durante conversa não afetam sessão; soltar teclas ao fechar mantém a barreira. Conferir mensagens/painel/acentos e regressão visual de F2/F3/F4, resize, portais, colisão e animação. Arquivos corrompidos e versões incompatíveis já foram exercitados em cópias isoladas.
+No Linux, executar a pasta publicada e conferir controles/renderização/áudio/save e ausência de pausa perceptível depois do aquecimento. No Windows compatível, copiar a pasta win-x64 inteira e executar no PowerShell:
 
-Para conferir sem usar o slot padrão: `dotnet run --project src/CCChaos.Game -- --save-directory /tmp/ccchaos-manual-save`. Não apagar/editar saves reais para executar a checklist.
+```powershell
+.\CCChaos.Game.exe --frames 180 --save-directory "$env:TEMP\CCChaos-Phase9-Save"
+$LASTEXITCODE
+.\CCChaos.Game.exe --save-directory "$env:TEMP\CCChaos-Phase9-Save"
+```
+
+Confirmar código 0/recursos 0/0/0, janela e diagnósticos; movimento/colisão/portais/Tab; animação/NPC/diálogo/acentos; F2 em 803×487, F3/F4, resize/minimizar/foco/DPI; áudio/F6–F8; F5/F9 e persistência após reiniciar; bloqueio durante diálogo e encerramento sem exceção. Informar versão de Windows, CPU/GPU/driver e escala do desktop. Runtime .NET já acompanha o pacote.
 
 ## Próximo passo
 
-Fase 8 aceita pelo proprietário. Iniciar Fase 9: perfil representativo, release/publish Linux/Windows e plano Android. A execução Windows permanece sob conferência do proprietário.
+Aguardar resultado Windows e conferência dos pacotes publicados. Só então registrar aceite/commit/tag phase-9 e encerrar o roadmap. Sem fase seguinte automática, instalação Android ou expansão de mecânicas da demo. Se algum item falhar, corrigir e verificar a falha antes do encerramento.

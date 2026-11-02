@@ -11,6 +11,7 @@ internal static class Program
         {
             int? frameLimit = null;
             int? sceneCycles = null;
+            int? profileFrames = null;
             string? saveDirectory = null;
             for (int i = 0; i < args.Length; i += 2)
             {
@@ -20,15 +21,20 @@ internal static class Program
                     saveDirectory = args[i + 1];
                     continue;
                 }
-                if (i + 1 >= args.Length || (args[i] != "--frames" && args[i] != "--scene-cycles")
-                    || frameLimit.HasValue || sceneCycles.HasValue
+                if (i + 1 >= args.Length || (args[i] != "--frames" && args[i] != "--scene-cycles" && args[i] != "--profile")
+                    || frameLimit.HasValue || sceneCycles.HasValue || profileFrames.HasValue
                     || !int.TryParse(args[i + 1], NumberStyles.None, CultureInfo.InvariantCulture, out int value) || value <= 0)
                 {
-                    Console.Error.WriteLine("Uso: CCChaos.Game [--frames <inteiro positivo> | --scene-cycles <inteiro positivo>] [--save-directory <diretório absoluto>]");
+                    Console.Error.WriteLine("Uso: CCChaos.Game [--frames N | --scene-cycles N | --profile N] [--save-directory <diretório absoluto>]; profile: 1800–36000 frames.");
                     return 2;
                 }
                 if (args[i] == "--frames") frameLimit = value;
-                else sceneCycles = value;
+                else if (args[i] == "--scene-cycles") sceneCycles = value;
+                else
+                {
+                    if (value is < 1800 or > 36000) { Console.Error.WriteLine("profile requer 1800–36000 frames."); return 2; }
+                    profileFrames = value;
+                }
             }
 
             DemoConfiguration configuration;
@@ -46,13 +52,21 @@ internal static class Program
             long draws;
             long updates;
             bool sceneCheckCompleted;
-            using (var game = new DemoGame(configuration, frameLimit, sceneCycles, storageLocation: new DesktopStorageLocation(saveDirectory)))
+            DemoPerformanceRun? profile = profileFrames.HasValue ? new DemoPerformanceRun(profileFrames.Value) : null;
+            using (var game = new DemoGame(configuration, frameLimit, sceneCycles, inputSource: profile,
+                storageLocation: new DesktopStorageLocation(saveDirectory), performanceRun: profile))
             {
                 game.Run();
                 draws = game.DrawCount;
                 updates = game.UpdateCount;
                 sceneCheckCompleted = game.SceneCheckCompleted;
             }
+            if (profile is not null && draws < profile.FrameLimit)
+            {
+                Console.Error.WriteLine("O perfil foi interrompido antes de completar os frames solicitados.");
+                return 1;
+            }
+            profile?.Report();
 
             if (sceneCycles.HasValue && !sceneCheckCompleted)
             {
