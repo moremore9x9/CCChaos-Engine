@@ -1,6 +1,13 @@
 # Progresso
 
-## Fase 10 implementada — aguardando verificação visual do proprietário — 08/11/2026
+## Aceite da Fase 10 e autorização da Fase 11 — 08/11/2026
+
+Sessão de 08/11/2026. Modo: decisão do proprietário e registro documental. O proprietário **confirmou que a Fase 10 está testada e funcionando** e **autorizou a continuidade para a Fase 11 (Mundos Mutáveis e Objetos Persistentes)**. A decisão está registrada em D036.
+
+- A tag `phase-10` é criada no commit deste registro. O aceite cobre a ordenação determinística de profundidade por Y dos pés (`FeetY`), desempate ordinal estável (`Id`, `PartIndex`, `Sequence`), props altos com footprint separado da área visual (`Props.png`, `props.json`, árvore 16×48), oclusão estática/dinâmica e ausência de alocações por frame no desenho.
+- A Fase 11 está autorizada com o escopo: separação conceitual e estrutural entre dados autorados de mapa, runtime de mundo e estado persistente; colocação e remoção de objetos com identidades estáveis; consultas de ocupação de células e atualização dinâmica de colisão; persistência entre transições de cena e reinicializações de aplicação (save/load) sem corrupção das definições de mapa.
+
+## Fase 10 implementada — 08/11/2026
 
 Sessão de 08/11/2026. Modo: implementação incremental da Fase 10 autorizada em D034, com testes reais, perfil, smoke e publicação. Nenhuma fase posterior foi implementada; a tag `phase-10` **não foi criada**, aguardando verificação visual do proprietário conforme o plano.
 

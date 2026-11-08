@@ -309,3 +309,11 @@ Na Fase 2, o projeto de testes passou a referenciar diretamente o pacote MonoGam
 4. Preservar o roteiro de benchmarks de `DemoPerformanceRun` e a suite de transições de cena `--scene-cycles 1000`.
 
 **Consequências:** zero alocações por frame na ordenação e no desenho de props. A engine fornece apenas a chave e a comparação; o jogo gerencia as coleções e os recortes visuais. A árvore foi posicionada em `Courtyard.tmj` e `Room.tmj` de forma a permitir passagem livre na frente e atrás para conferência visual sem colidir com os caminhos fixos do roteiro de perfil da Fase 9.
+
+## D036 — Aceite da Fase 10 e autorização da Fase 11
+
+**Contexto:** o proprietário realizou a validação visual interativa da Fase 10 (passagem de personagens atrás e na frente da árvore, colisão na base e oclusão estática por beirais) e autorizou continuar.
+
+**Decisão:** registrar o aceite da Fase 10, criar a tag `phase-10` e autorizar o início do planejamento e implementação da Fase 11 (Mundos Mutáveis e Objetos Persistentes), conforme definido no Plano 3.0.
+
+**Consequências:** a Fase 10 está formalmente concluída e aceita. A Fase 11 abordará a separação entre definições estáticas de mapa (`MapAssets`/`TileMap`), estado ativo em tempo de execução e estado persistente mutável (remoção/inserção de objetos, atualização de ocupação/colisão e preservação entre trocas de cena e ciclos de save/load).
