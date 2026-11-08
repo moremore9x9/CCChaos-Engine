@@ -281,3 +281,11 @@ Na Fase 2, o projeto de testes passou a referenciar diretamente o pacote MonoGam
 **Decisão:** manter Fase 9 e execução Windows pendentes, sem tag phase-9 nem aceite presumido. Prosseguir com correções verificáveis e registrar uma proposta pequena de próximo marco em PROGRESS.md. A escolha de definir o marco não é aprovação de implementar um novo jogo, porte Android ou mudança de escopo.
 
 **Consequências:** não repetir checks já aprovados sem mudança/falha nova. A correção de lifecycle exige regressão e novo pacote em diretório distinto, preservando artefatos anteriores. O próximo marco precisa de aceite do proprietário antes de implementação; a pendência Windows pode continuar registrada durante esse planejamento.
+
+## D033 — Plano 3.0 adotado e auditoria da fundação
+
+**Contexto:** o proprietário entregou o Plano 3.0 consolidado em 08/11/2026. O repositório tinha as Fases 0–8 aceitas e a Fase 9 preparada, sem aceite/tag; a proposta anterior de um segundo jogo consumidor aguardava aprovação. O Plano 3.0 substitui instruções de roadmap conflitantes e exige auditoria de compatibilidade antes da Fase 10.
+
+**Decisão:** adotar o Plano 3.0 como referência ativa e não recriar fases aceitas. Registrar a auditoria em PROGRESS.md. Manter a Fase 9 sem tag até decisão do proprietário sobre a execução Windows/conferência manual. Considerar a Fase 10 (renderização avançada) como próximo marco, mas não iniciar sua implementação sem autorização explícita. A proposta anterior de segundo jogo consumidor fica superada e não autorizada.
+
+**Consequências:** nenhuma mudança de código, dependência, backend ou API pública nesta auditoria. A lacuna da Fase 10 é confirmada: ordenação de profundidade apenas local à demo, sem sprite alto/multi-tile nem oclusão dinâmica. As lacunas de mundo persistente, ações, relógio, navegação e UI pertencem às fases seguintes. Builds, 169 testes e smoke atuais permanecem a linha de base; qualquer implementação da Fase 10 exige aceite do escopo e verificação visual do proprietário.

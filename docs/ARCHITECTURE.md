@@ -194,6 +194,10 @@ scripts/publish.sh executa no host Linux e publica ambos RIDs em Release/self-co
 
 Self-contained evita instalação do .NET pelo jogador; não embute driver OpenGL, kernel, libc ou serviços do desktop. Manjaro é a única distribuição executada nesta referência. PE x64 e seus assets/nativos foram inspecionados no pacote Windows, o que não substitui runtime Windows. A checklist está no README; não há CI remoto configurado nem prova Windows/Android implícita. Sem instalador ou assinatura de release nesta demonstração.
 
+## Auditoria para a Fase 10
+
+A auditoria de 08/11/2026 confirmou que o renderer e os passes atuais são compatíveis com o Plano 3.0, mas a ordenação por Y dos pés está apenas em `DemoScene`; não existe sprite alto/multi-tile de objeto nem prova de oclusão atrás/na frente. A Fase 10 deverá reutilizar `SpriteBatch`/`SpriteRenderer` e manter separados bounds visuais, colisão e oclusão. Nenhum shader, render graph, ECS ou dependência nova foi aprovado por esta auditoria; o escopo proposto está em `PROGRESS.md`.
+
 ## Plano de compatibilidade Android
 
 A escolha D002 permanece: projeto Android separado (`CCChaos.Game.Android` quando autorizado) recompila os fontes da engine com o pacote MonoGame Android; não referenciar binário DesktopGL e não supor execução de EXE desktop. Orientação atual: [plataformas MonoGame](https://docs.monogame.net/articles/getting_started/platforms.html). Conferir novamente template, pacote, workload/JDK/SDK instalados na ocasião, em vez de copiar versões da documentação como se estivessem verificadas nesta máquina.

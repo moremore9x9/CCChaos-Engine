@@ -2,7 +2,7 @@
 
 Toolkit 2D pequeno sobre MonoGame, acompanhado de uma demonstração separada. Mecânicas de gênero e conteúdo pertencem ao jogo; a engine oferece infraestrutura reutilizável.
 
-**Estado:** Fases 0–8 concluídas (`phase-0` a `phase-8`); Fase 9 preparada em checkpoint. Publicação Windows verificada em build; execução Windows e aceite final pendentes. Consulte [o progresso](docs/PROGRESS.md), [a arquitetura](docs/ARCHITECTURE.md) e [as decisões](docs/DECISIONS.md).
+**Estado:** Fases 0–8 concluídas (`phase-0` a `phase-8`); Fase 9 preparada em checkpoint. Publicação Windows verificada em build; execução Windows e aceite final pendentes. O Plano 3.0 consolidado foi adotado; a auditoria de compatibilidade está registrada e a Fase 10 aguarda autorização. Consulte [o progresso](docs/PROGRESS.md), [a arquitetura](docs/ARCHITECTURE.md) e [as decisões](docs/DECISIONS.md).
 
 ## SDK e editor nesta máquina
 

@@ -1,5 +1,34 @@
 # Progresso
 
+## Auditoria de compatibilidade com o Plano 3.0 — 08/11/2026
+
+Sessão de 08/11/2026. Modo: inspeção do repositório, leitura de fontes/documentação, builds/testes reais e smoke gráfico; nenhuma fase nova foi implementada. O estado de partida é o commit `b9833ff`, árvore limpa e tags `phase-0` a `phase-8`; a Fase 9 continua sem tag/aceite. O Plano 3.0 consolidado foi adotado e substitui a proposta anterior de um segundo jogo consumidor.
+
+### Evidência executada
+
+- SDK real 10.0.403/runtime 10.0.14; MonoGame 3.8.6; nenhuma dependência nova.
+- Builds Debug e Release da solução: **zero warnings/erros**, `TreatWarningsAsErrors` mantido. Logs `/tmp/ccchaos-plan3-audit-build-{debug,release}.log`.
+- xUnit em Debug e Release: **169 passaram**, zero falhas/skips; nenhum teste cria Game/device/áudio. Logs `/tmp/ccchaos-plan3-audit-test-{debug,release}.log`.
+- Smoke gráfico real: `--frames 180 --save-directory /tmp/ccchaos-plan3-audit-save`, saída 0; **213 updates/180 draws**, cenas/texturas/entidades 1/1/2 e 0/0/0 no descarte, 0 bytes nos trechos medidos. Log `/tmp/ccchaos-plan3-audit-smoke.log`.
+
+### Resultado
+
+- **Fronteiras:** `CCChaos.Engine` não referencia `CCChaos.Game`; o jogo consome somente API pública; MonoGame continua responsável por lifecycle, timing, device, SpriteBatch, Content, input, áudio e matemática. Nenhuma duplicação de framework foi encontrada.
+- **Fases 0–8:** os sistemas aceitos permanecem compatíveis com os requisitos gerais do Plano 3.0. Persistência versionada/atômica, subset Tiled estrito, entidades por composição, input por ações, diálogo modal e separação engine/jogo continuam válidos. As ausências de mundo persistente multiárea, relógio de simulação, pipeline genérico de ações, navegação, UI de slots e validação headless correspondem às fases 11–16 e não são regressões da fundação.
+- **Fase 9:** implementação e evidência de perfil/publicação existem; a execução Windows e a conferência manual do proprietário continuam pendentes. O Plano 3.0 admite validação Windows "where possible"; portanto a lacuna é de aceite humano, não de código já conhecido. Não criar `phase-9` sem essa decisão.
+- **Fase 10:** a lacuna real é de renderização avançada. A demo ordena personagens por Y dos pés + ID e usa passes Background/World/Foreground, mas a ordenação é local ao jogo; não há sprite alto/multi-tile de objeto nem um caso que prove personagem atrás/na frente de um objeto alto. O alvo da Fase 10 não está implementado.
+- **Riscos para a Fase 10:** separar bounds visuais, colisão e oclusão; manter o renderer/SpriteBatch atuais; não introduzir sorting instável, shader, render graph, ECS ou dependência nova; preservar as fases 1–9 e o save atual.
+
+### Proposta para a Fase 10 (aguardando autorização)
+
+1. Introduzir na engine apenas uma estrutura pequena de ordenação determinística de sprites de mundo por Y dos pés e desempate estável (ID + parte), reutilizando `SpriteBatch`/`SpriteRenderer`; sem novo backend, shader ou render graph.
+2. Provar composição multi-tile com um objeto alto original (por exemplo, árvore 16×48) desenhado como frame regular ou partes com a mesma chave de profundidade; colisão restrita ao footprint, distinta da área visual.
+3. Colocar personagens e objetos altos no mesmo fluxo ordenado; manter as camadas de tiles Background/World/Foreground e usar o foreground/parte superior para oclusão quando o personagem estiver atrás.
+4. Testes determinísticos de ordenação/empate e geometria; smoke gráfico e checklist visual de "atrás/na frente"; atualizar os quatro documentos e os avisos de assets.
+5. Não implementar mundo persistente, relógio, navegação, ferramentas ou inventário nesta fase.
+
+**Aceite proposto:** personagens passam corretamente na frente e atrás de objetos altos, a ordem é determinística inclusive em empates, a composição multi-tile não altera colisão/ocupação, e as fases anteriores continuam com build/testes/smoke sem regressão. A aprovação do escopo e a decisão sobre a pendência da Fase 9 são do proprietário.
+
 ## Fase 9 preparada — aguardando execução Windows e aceite final
 
 Sessão de 02/11/2026. Modo: edição do repositório e execução real de comandos. O proprietário confirmou todos os testes e funcionamento da Fase 8 e autorizou continuar. Aceite registrado em `e80d6d0`, tag `phase-8`; implementação de áudio/save em `31a3b16`. A Fase 9 possui perfil e publicação no checkpoint `a7fbd65`. O proprietário adiou a conferência manual e autorizou continuar; depois escolheu definir o próximo marco da engine. Isso não representa aceite da Fase 9. **Execução Windows e conferência final do pacote continuam pendentes**; não criar tag phase-9 antes do aceite.
@@ -75,21 +104,10 @@ Confirmar código 0/recursos 0/0/0, janela e diagnósticos; movimento/colisão/p
 - Regressão nativa Release após a correção: --scene-cycles 1000 terminou com código 0, **1065 updates/1043 draws**, contadores de cena/textura/entidade em 1/1/2 e 0/0/0 no descarte. Heap observado 2255712–2260624 bytes, sem alegação de otimização. Log `/tmp/ccchaos-scenes-review-cycles.log`.
 - Validação manual Windows permanece adiada pelo proprietário (D032). Não criar phase-9 nem substituir aceite humano por resultado de build/test. Novos pacotes serão publicados em `artifacts/release-review`, sem remover/substituir o diretório de artefatos anterior.
 
-## Proposta do próximo marco — aguardando aprovação
+## Proposta anterior — superada pelo Plano 3.0
 
-**Marco 10: provar a engine em um segundo jogo consumidor.** O objetivo é testar a definição de extensibilidade do projeto com um consumidor independente da demonstração atual, antes de acrescentar sistemas ao core.
-
-Escopo proposto:
-
-1. Um projeto mínimo `samples/CCChaos.SampleGame`, referenciando Engine e as dependências já aprovadas; sem referência ao projeto CCChaos.Game e sem copiar suas classes internas.
-2. Uma cena própria implementando IScene, um tipo de entidade por composição e uma interação pertencente ao jogo. Exemplo recomendado: um interruptor altera um estado visível, sem introduzir colisão dinâmica ou mecânica de gênero.
-3. Definição e textos próprios em JSON; um snapshot próprio usa JsonSaveStore para persistir o estado da interação. Assets originais/reutilizáveis licenciados, sem asset manager adicional.
-4. Build limpo, testes focados da regra/estado do consumidor e smoke gráfico reproduzível, com lifecycle/disposal explícitos. Documentar como executar nos quatro arquivos existentes.
-
-**Aceite proposto:** o consumidor adiciona cena, entidade, interação e definição de conteúdo usando apenas API pública, sem modificar fontes da engine nem depender de internals da demo. A demo atual continua compilando/executando. Se surgir uma lacuna real do core, apresentar o caso mínimo e a mudança antes de implementá-la, especialmente se alterar API existente.
-
-**Fora deste marco:** porte Android, novo sistema de UI, ECS, editor, scripting, bibliotecas novas, expansão para RPG e empacotamento NuGet da engine. O consumidor é uma prova integrada pequena; o proprietário decide seu aceite e qualquer escopo adicional. Não criar o projeto antes de aprovar esta proposta.
+A proposta de um segundo jogo consumidor (`samples/CCChaos.SampleGame`), registrada em 02/11/2026, foi substituída pelo Plano 3.0. Ela não está autorizada e não deve ser implementada; o próximo marco é a Fase 10 descrita acima. O histórico completo permanece no Git.
 
 ## Próximo passo
 
-Aguardar aprovação do escopo do Marco 10 para implementá-lo. Manter resultado Windows/conferência dos pacotes como pendência separada da Fase 9; registrar aceite/tag phase-9 somente quando confirmado. Sem instalação Android nem expansão automática de mecânicas.
+Aguardar duas decisões do proprietário: (1) aceitar a Fase 9 com a limitação Windows documentada ou manter a pendência; (2) autorizar o escopo da Fase 10 descrito acima. Nenhuma implementação da Fase 10 foi iniciada nesta sessão. Sem instalação Android, sem o marco anterior de segundo jogo e sem tag `phase-9`.
