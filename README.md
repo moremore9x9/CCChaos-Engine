@@ -2,7 +2,7 @@
 
 Toolkit 2D pequeno sobre MonoGame, acompanhado de uma demonstração separada. Mecânicas de gênero e conteúdo pertencem ao jogo; a engine oferece infraestrutura reutilizável.
 
-**Estado:** Fases 0–8 concluídas (`phase-0` a `phase-8`); Fase 9 preparada em checkpoint. Publicação Windows verificada em build; execução Windows e aceite final pendentes. O Plano 3.0 consolidado foi adotado; a auditoria de compatibilidade está registrada e a Fase 10 aguarda autorização. Consulte [o progresso](docs/PROGRESS.md), [a arquitetura](docs/ARCHITECTURE.md) e [as decisões](docs/DECISIONS.md).
+**Estado:** Fases 0–9 concluídas (`phase-0` a `phase-9`); a execução Windows da Fase 9 não foi realizada e permanece como limitação documentada, sem bloquear o aceite. A Fase 10 (renderização avançada) está autorizada com escopo mínimo. O Plano 3.0 consolidado é a referência ativa. Consulte [o progresso](docs/PROGRESS.md), [a arquitetura](docs/ARCHITECTURE.md) e [as decisões](docs/DECISIONS.md).
 
 ## SDK e editor nesta máquina
 
@@ -100,7 +100,7 @@ O overlay informa FPS, UPS, intervalo médio entre frames, médias de CPU em upd
 
 Formatação e log ocorrem fora dos trechos medidos e podem alocar; o intervalo real entre frames inclui esse custo. A apresentação do backbuffer e outros threads ficam fora da medição de CPU/alocação dos callbacks. GC é contado para todo o processo. Tempos de CPU não medem GPU. Amostras iniciais incluem aquecimento; não representam desempenho estável.
 
-No smoke normal da Fase 7, amostras após aquecimento registraram zero bytes em update/draw, com FPS/UPS próximos do alvo e variação de cadência registrada no progresso. Ativação de cenas, criação de batches e resize/reset podem alocar. Esses resultados curtos não garantem o comportamento de cenas futuras; a Fase 9 fará a validação representativa. O diálogo modal da Fase 7 também teve amostras estáveis com zero bytes em update/draw; abrir/avançar/layout e reset podem alocar.
+No smoke normal da Fase 7, amostras após aquecimento registraram zero bytes em update/draw, com FPS/UPS próximos do alvo e variação de cadência registrada no progresso. Ativação de cenas, criação de batches e resize/reset podem alocar. Esses resultados curtos não garantem o comportamento de cenas futuras; a Fase 9 fez a validação representativa, com a limitação Windows documentada. O diálogo modal da Fase 7 também teve amostras estáveis com zero bytes em update/draw; abrir/avançar/layout e reset podem alocar.
 
 ## Validação de cenas
 
@@ -211,7 +211,7 @@ Uma execução de 3600 draws na referência teve cerca de **59,6–59,8 FPS**, a
 
 ## Publicar Linux e Windows
 
-Os pacotes do checkpoint de revisão estão em `artifacts/release-review/`. A conferência manual foi adiada pelo proprietário; a Fase 9 permanece aberta.
+Os pacotes do checkpoint de revisão estão em `artifacts/release-review/`. A Fase 9 foi aceita com a limitação Windows documentada; a conferência manual naquele OS não foi executada.
 
 O [script de publicação](scripts/publish.sh) requer Bash e utilitários GNU do host Linux. Com o SDK fixado disponível:
 
@@ -234,7 +234,9 @@ cd /tmp
 
 Para conferir o manifesto no Linux, a partir da pasta publicada: `sha256sum -c ../linux-x64.sha256` (ou `win-x64.sha256`). Reprodutibilidade significa mesmos inputs, SDK/runtime, RID e commit: o SDK inclui o commit na versão informativa. Comparações entre commits/documentação diferentes não têm hashes iguais por definição. O script produz pastas verificáveis; para transportar, pode compactar a pasta inteira mantendo os avisos. Sem remote/provedor CI identificado; ao escolher hospedagem, recomenda-se build/test em Linux e Windows, sem presumir GPU no runner.
 
-## Conferência Windows e aceite final
+## Conferência Windows — limitação documentada da Fase 9
+
+A Fase 9 foi aceita sem execução Windows. Esta conferência continua recomendada para validar o pacote naquele OS, mas não é pré-requisito do aceite já registrado nem da tag `phase-9`.
 
 Copie `artifacts/release-review/win-x64` inteiro para uma máquina x64 com Windows compatível e driver OpenGL. No PowerShell, na pasta copiada:
 
@@ -249,7 +251,7 @@ $LASTEXITCODE
 3. Conferir áudio/F6–F8 e pausa por foco; salvar F5, alterar estado, restaurar F9, fechar/reabrir e validar o mesmo slot. Diálogo deve bloquear F5/F9 até liberação. Fechar a janela sem exceção.
 4. No Linux, conferir a pasta publicada em execução interativa com os mesmos controles. Confirmar se ocorre pausa perceptível depois do aquecimento; máximos isolados de frame não são automaticamente um gargalo da engine.
 
-Enviar resultado dos itens, código do smoke e ambiente Windows. A Fase 9 só recebe tag `phase-9` após esse aceite. O plano Android detalhado está em ARCHITECTURE.md; não foi criado projeto/workload Android.
+Enviar o resultado, se esta validação futura for executada. A Fase 9 foi aceita com esta limitação e recebeu a tag `phase-9`; a ausência de execução Windows continua registrada e não deve ser convertida em alegação de compatibilidade. O plano Android detalhado está em ARCHITECTURE.md; não foi criado projeto/workload Android.
 
 ## Assets e licenças
 

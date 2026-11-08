@@ -1,8 +1,17 @@
 # Progresso
 
+## Aceite da Fase 9 com limitação Windows — 08/11/2026
+
+Sessão de 08/11/2026. Modo: decisão do proprietário e registro documental; nenhuma implementação nova nesta etapa. O proprietário **aceitou a Fase 9 com a limitação Windows documentada** e **autorizou explicitamente o escopo mínimo da Fase 10** proposto na auditoria. A decisão está registrada em D034.
+
+- A tag `phase-9` é criada no commit deste registro. O aceite cobre o que foi realmente verificado: builds/testes Debug e Release, perfis Linux e da pasta publicada, smoke publicado, inspeção de manifestos/avisos e o pacote `win-x64` apenas como build/cross-publish.
+- Execução Windows, janela/DPI/driver, áudio, save e descarte naquele OS **não foram realizados e não são alegados**. A checklist do README permanece como validação futura recomendada, mas não bloqueia mais o aceite.
+- A Fase 10 está autorizada com o escopo mínimo: ordenação determinística de profundidade, um sprite alto/multi-tile de prova, oclusão por foreground, testes puros, smoke e checklist visual. Sem ECS, física, shader, render graph, dependência nova ou Android.
+- A Fase 10 não recebe a tag `phase-10` antes da verificação visual do proprietário; o trabalho deve parar antes da Fase 11.
+
 ## Auditoria de compatibilidade com o Plano 3.0 — 08/11/2026
 
-Sessão de 08/11/2026. Modo: inspeção do repositório, leitura de fontes/documentação, builds/testes reais e smoke gráfico; nenhuma fase nova foi implementada. O estado de partida é o commit `b9833ff`, árvore limpa e tags `phase-0` a `phase-8`; a Fase 9 continua sem tag/aceite. O Plano 3.0 consolidado foi adotado e substitui a proposta anterior de um segundo jogo consumidor.
+Sessão de 08/11/2026. Modo: inspeção do repositório, leitura de fontes/documentação, builds/testes reais e smoke gráfico; nenhuma fase nova foi implementada. O estado de partida é o commit `b9833ff`, árvore limpa e tags `phase-0` a `phase-8`; a Fase 9 continuava sem tag/aceite (decisão posterior registrada no topo). O Plano 3.0 consolidado foi adotado e substitui a proposta anterior de um segundo jogo consumidor.
 
 ### Evidência executada
 
@@ -15,7 +24,7 @@ Sessão de 08/11/2026. Modo: inspeção do repositório, leitura de fontes/docum
 
 - **Fronteiras:** `CCChaos.Engine` não referencia `CCChaos.Game`; o jogo consome somente API pública; MonoGame continua responsável por lifecycle, timing, device, SpriteBatch, Content, input, áudio e matemática. Nenhuma duplicação de framework foi encontrada.
 - **Fases 0–8:** os sistemas aceitos permanecem compatíveis com os requisitos gerais do Plano 3.0. Persistência versionada/atômica, subset Tiled estrito, entidades por composição, input por ações, diálogo modal e separação engine/jogo continuam válidos. As ausências de mundo persistente multiárea, relógio de simulação, pipeline genérico de ações, navegação, UI de slots e validação headless correspondem às fases 11–16 e não são regressões da fundação.
-- **Fase 9:** implementação e evidência de perfil/publicação existem; a execução Windows e a conferência manual do proprietário continuam pendentes. O Plano 3.0 admite validação Windows "where possible"; portanto a lacuna é de aceite humano, não de código já conhecido. Não criar `phase-9` sem essa decisão.
+- **Fase 9:** implementação e evidência de perfil/publicação existem; a execução Windows e a conferência manual do proprietário continuam pendentes. O Plano 3.0 admite validação Windows "where possible"; portanto a lacuna é de aceite humano, não de código já conhecido. A decisão posterior do proprietário (aceite com limitação) está no topo e em D034.
 - **Fase 10:** a lacuna real é de renderização avançada. A demo ordena personagens por Y dos pés + ID e usa passes Background/World/Foreground, mas a ordenação é local ao jogo; não há sprite alto/multi-tile de objeto nem um caso que prove personagem atrás/na frente de um objeto alto. O alvo da Fase 10 não está implementado.
 - **Riscos para a Fase 10:** separar bounds visuais, colisão e oclusão; manter o renderer/SpriteBatch atuais; não introduzir sorting instável, shader, render graph, ECS ou dependência nova; preservar as fases 1–9 e o save atual.
 
@@ -27,15 +36,15 @@ Sessão de 08/11/2026. Modo: inspeção do repositório, leitura de fontes/docum
 4. Testes determinísticos de ordenação/empate e geometria; smoke gráfico e checklist visual de "atrás/na frente"; atualizar os quatro documentos e os avisos de assets.
 5. Não implementar mundo persistente, relógio, navegação, ferramentas ou inventário nesta fase.
 
-**Aceite proposto:** personagens passam corretamente na frente e atrás de objetos altos, a ordem é determinística inclusive em empates, a composição multi-tile não altera colisão/ocupação, e as fases anteriores continuam com build/testes/smoke sem regressão. A aprovação do escopo e a decisão sobre a pendência da Fase 9 são do proprietário.
+**Aceite proposto:** personagens passam corretamente na frente e atrás de objetos altos, a ordem é determinística inclusive em empates, a composição multi-tile não altera colisão/ocupação, e as fases anteriores continuam com build/testes/smoke sem regressão. A aprovação do escopo e a decisão sobre a pendência da Fase 9 eram do proprietário; ambas foram respondidas e estão no topo e em D034.
 
-## Fase 9 preparada — aguardando execução Windows e aceite final
+## Fase 9 preparada — aceita com limitação Windows em 08/11/2026
 
-Sessão de 02/11/2026. Modo: edição do repositório e execução real de comandos. O proprietário confirmou todos os testes e funcionamento da Fase 8 e autorizou continuar. Aceite registrado em `e80d6d0`, tag `phase-8`; implementação de áudio/save em `31a3b16`. A Fase 9 possui perfil e publicação no checkpoint `a7fbd65`. O proprietário adiou a conferência manual e autorizou continuar; depois escolheu definir o próximo marco da engine. Isso não representa aceite da Fase 9. **Execução Windows e conferência final do pacote continuam pendentes**; não criar tag phase-9 antes do aceite.
+Sessão de 02/11/2026. Modo: edição do repositório e execução real de comandos. O proprietário confirmou todos os testes e funcionamento da Fase 8 e autorizou continuar. Aceite registrado em `e80d6d0`, tag `phase-8`; implementação de áudio/save em `31a3b16`. A Fase 9 possui perfil e publicação no checkpoint `a7fbd65`. O proprietário adiou a conferência manual e autorizou continuar; depois escolheu definir o próximo marco da engine. Na sessão de 08/11/2026, aceitou a Fase 9 **com a limitação Windows documentada**, sem alegar execução naquele OS; o registro e a tag `phase-9` estão no topo deste documento e em D034.
 
 ## Histórico e ambiente
 
-- Fases aceitas: phase-0 `ec69179`, phase-1 `9fa0db9`, phase-2 `a238c01`, phase-3 `e2abbe4`, phase-4 `7b4b39f`, phase-5 `2540f50`, phase-6 `51866a6`, phase-7 `0172421`, phase-8 `e80d6d0`.
+- Fases aceitas: phase-0 `ec69179`, phase-1 `9fa0db9`, phase-2 `a238c01`, phase-3 `e2abbe4`, phase-4 `7b4b39f`, phase-5 `2540f50`, phase-6 `51866a6`, phase-7 `0172421`, phase-8 `e80d6d0`, phase-9 no commit do aceite de 08/11/2026 (limitação Windows documentada).
 - .NET SDK oficial 10.0.403/runtime 10.0.14 em `~/.local/share/ccchaos/dotnet`; global.json sem roll-forward. SDK do sistema 10.0.111/runtime 10.0.11 exige GLIBC_2.44 e foi preservado. Usar exports abaixo. MonoGame 3.8.6, xUnit v3 4.0.2, MTP 2.5.1 mantidos.
 - Referência: Manjaro/i5-3330, aproximadamente 3,71 GiB utilizáveis, Intel HD Graphics 2500/i915, Mesa 26.1.1/OpenGL 4.2; Wayland com janela X11/XWayland. Levantamento detalhado em ARCHITECTURE.md. VS Code Microsoft nativo ao lado do Flatpak aprovado; debug interativo, Tiled e Android não executados pelo agente. Sem remote/provedor CI configurado.
 - Nenhuma dependência nova, atualização de pacote, shader, workload, pooling, threading ou mudança de timestep. Runtime packs oficiais .NET 10.0.14 dos dois RIDs foram baixados no restore para self-contained; versão conferida nos BundledVersions.props do SDK e runtimeconfig das publicações.
@@ -72,13 +81,13 @@ Sessão de 02/11/2026. Modo: edição do repositório e execução real de coman
 
 ## Limites e evidência preservada
 
-As Fases 0–8 estão aceitas. A Fase 8 verificou round-trip real entre processos, F5/F9/modal, contador saturado, arquivos corrompidos/versões desconhecidas preservados e áudio nativo/disposal; o proprietário confirmou audição e comportamento. Save continua sendo um snapshot da área ativa, sem autosave nem estado de todas as áreas.
+As Fases 0–9 estão aceitas. A Fase 8 verificou round-trip real entre processos, F5/F9/modal, contador saturado, arquivos corrompidos/versões desconhecidas preservados e áudio nativo/disposal; o proprietário confirmou audição e comportamento. A Fase 9 foi aceita com a execução Windows documentada como não realizada. Save continua sendo um snapshot da área ativa, sem autosave nem estado de todas as áreas.
 
 O bloqueio inicial de ~17,7 s da Fase 8 ocorreu com provas gráficas simultâneas, não reapareceu no smoke isolado; não foi atribuída causa. A Fase 9 executa uma prova gráfica por vez. Picos reais de apresentação continuam documentados; CPU medido não é GPU e não inclui todo o loop. Não prometer jitter zero, desempenho de mundos maiores ou outras máquinas. Perfil é uma medição representativa da demo existente, não de todos os sistemas futuros. Publicar Windows não valida janela, DPI, driver, som, saves ou descarte naquele OS. Android é plano de compatibilidade, sem build/runtime.
 
-## Conferência manual pendente
+## Conferência manual da Fase 9 — limitação documentada
 
-O README contém a checklist completa. Artefatos do checkpoint de revisão: `artifacts/release-review/linux-x64` e `artifacts/release-review/win-x64`, com manifestos ao lado. Para desenvolvimento nesta máquina:
+A Fase 9 foi aceita sem a execução Windows. O README contém a checklist completa, mantida como validação futura recomendada. Artefatos do checkpoint de revisão: `artifacts/release-review/linux-x64` e `artifacts/release-review/win-x64`, com manifestos ao lado. Para desenvolvimento nesta máquina:
 
 ```sh
 export DOTNET_ROOT="$HOME/.local/share/ccchaos/dotnet"
@@ -102,7 +111,7 @@ Confirmar código 0/recursos 0/0/0, janela e diagnósticos; movimento/colisão/p
 - Corrigido com reservas temporárias de referências e limpeza em finally. Sem nova API pública nem mudança de ordem/Current. Pedidos para outra cena dentro de callbacks continuam deferidos, preservando D014. D031 registra a correção.
 - Após a correção: builds Debug/Release sem warnings/erros; **169 testes passaram em ambos**, sem falhas/skips. Cinco casos novos de lifecycle. Logs `/tmp/ccchaos-review-scenes-{before,after}.log`.
 - Regressão nativa Release após a correção: --scene-cycles 1000 terminou com código 0, **1065 updates/1043 draws**, contadores de cena/textura/entidade em 1/1/2 e 0/0/0 no descarte. Heap observado 2255712–2260624 bytes, sem alegação de otimização. Log `/tmp/ccchaos-scenes-review-cycles.log`.
-- Validação manual Windows permanece adiada pelo proprietário (D032). Não criar phase-9 nem substituir aceite humano por resultado de build/test. Novos pacotes serão publicados em `artifacts/release-review`, sem remover/substituir o diretório de artefatos anterior.
+- Validação manual Windows permanecia adiada pelo proprietário (D032). O aceite posterior com limitação está registrado no topo deste documento e em D034; nenhum resultado de build/test foi usado para alegar execução Windows.
 
 ## Proposta anterior — superada pelo Plano 3.0
 
@@ -110,4 +119,4 @@ A proposta de um segundo jogo consumidor (`samples/CCChaos.SampleGame`), registr
 
 ## Próximo passo
 
-Aguardar duas decisões do proprietário: (1) aceitar a Fase 9 com a limitação Windows documentada ou manter a pendência; (2) autorizar o escopo da Fase 10 descrito acima. Nenhuma implementação da Fase 10 foi iniciada nesta sessão. Sem instalação Android, sem o marco anterior de segundo jogo e sem tag `phase-9`.
+Implementar somente a Fase 10 autorizada, de forma incremental e com evidência: helper determinístico de ordenação, sprite alto/multi-tile de prova, personagens e objetos no mesmo fluxo, oclusão por foreground, testes, smoke e checklist visual. Parar antes da Fase 11 e não criar `phase-10` antes do aceite visual do proprietário. Sem instalação Android, sem o marco anterior de segundo jogo e sem alegar execução Windows.
