@@ -1,5 +1,44 @@
 # Progresso
 
+## Fase 10 implementada — aguardando verificação visual do proprietário — 08/11/2026
+
+Sessão de 08/11/2026. Modo: implementação incremental da Fase 10 autorizada em D034, com testes reais, perfil, smoke e publicação. Nenhuma fase posterior foi implementada; a tag `phase-10` **não foi criada**, aguardando verificação visual do proprietário conforme o plano.
+
+### Implementado na Fase 10
+
+- **Engine (`CCChaos.Engine.Rendering`):**
+  - `DepthSortKey`: chave de profundidade por `FeetY`, `Id` (string ordinal), `PartIndex` e `Sequence`. Implementa `IComparable<DepthSortKey>`, `IEquatable<DepthSortKey>` e operadores `<, <=, >, >=, ==, !=`. Rejeita valores não finitos ou negativos de parte/sequência.
+  - `DepthSort`: comparação pura e determinística `Compare(in DepthSortKey left, in DepthSortKey right)` sem dependências externas.
+- **Jogo (`CCChaos.Game`):**
+  - Asset original `Content/Textures/Props.png` (16×48, árvore de diagnóstico original criada para esta fase) e processado via MGCB em `Props.xnb`.
+  - `props.json`: define o prop `tree` com recorte 16×48 e footprint 16×16 na base (`VisualOffset = (0, -32)`).
+  - `PropAssets`: carrega a textura de props e suas definições tipadas, validando dimensões e recortes.
+  - `MapAssets`: interpreta objetos Tiled de type `prop`, validando que sejam retângulos alinhados à grade, contidos no mapa, com área visual válida e cujo footprint esteja integralmente marcado como sólido na camada de colisão.
+  - `DemoScene`: unifica o desenho de jogador, NPCs e props em um único buffer pré-alocado `DrawItem[] _drawOrder`, com chave atualizada a cada frame e ordenado com `DepthSort.Compare`, sem alocações por frame.
+  - Mapas: árvore adicionada em `Courtyard.tmj` (x=208, y=160) e em `Room.tmj` (x=368, y=208), com footprint sólido na camada `Obstacles`. O posicionamento no pátio permite passagem livre nas quatro direções (atrás da copa e na frente da base) e não obstrui o roteiro do perfil da Fase 9.
+
+### Evidências executadas
+
+- **Builds Debug e Release:** compilação limpa, **zero warnings e zero erros**, `TreatWarningsAsErrors` preservado.
+- **Testes xUnit:** **176 passaram** em Debug e Release (7 testes novos de `DepthSortKey` e `DepthSort`), zero falhas, zero skips. Nenhum teste cria Game/device/áudio.
+- **Smoke gráfico:** `--frames 180 --save-directory /tmp/ccchaos-phase10-smoke-save`, saída 0, 199 updates / 180 draws, recursos descartados 0/0/0, 0 bytes alocados em estado estável.
+- **Perfil Release (`--profile 1800`):** 1816 updates / 1800 draws, código 0. Zero alocações em update e draw nos 4 cenários (diálogo, caminhada, colisão, câmera); GC 0/0/0; recursos descartados 0/0/0.
+- **Regressão de ciclo de cenas (`--scene-cycles 1000`):** 1000 trocas completadas, saída 0, recursos descartados 0/0/0.
+- **Publicação:** `scripts/publish.sh` validado com sucesso para `linux-x64` e `win-x64`. Smoke da versão publicada Linux executou com código 0 e recursos descartados 0/0/0.
+
+### Conferência manual recomendada para o proprietário
+
+Executar a demo interativamente:
+```sh
+export DOTNET_ROOT="$HOME/.local/share/ccchaos/dotnet"
+export PATH="$DOTNET_ROOT:$PATH"
+dotnet run --project src/CCChaos.Game
+```
+1. **Passagem por trás da árvore:** mover o personagem até a posição acima do tronco (ex.: Y ≈ 140–150 na coluna X ≈ 208). O personagem deve ficar visualmente atrás da copa da árvore (a copa oclui o corpo do personagem).
+2. **Passagem na frente da árvore:** mover o personagem para logo abaixo da base (ex.: Y ≈ 176–190 na coluna X ≈ 208). O personagem deve ficar visualmente na frente do tronco (o personagem oclui a base da árvore).
+3. **Colisão:** tentar andar diretamente sobre a base (X=208, Y=160). O movimento deve ser bloqueado pelo footprint sólido.
+4. **Oclusão estática (Foreground):** caminhar sob os beirais/overhangs do mapa (ex.: X=192–224, Y=176). A camada foreground continua ocluindo o personagem e props.
+
 ## Aceite da Fase 9 com limitação Windows — 08/11/2026
 
 Sessão de 08/11/2026. Modo: decisão do proprietário e registro documental; nenhuma implementação nova nesta etapa. O proprietário **aceitou a Fase 9 com a limitação Windows documentada** e **autorizou explicitamente o escopo mínimo da Fase 10** proposto na auditoria. A decisão está registrada em D034.

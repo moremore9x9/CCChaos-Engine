@@ -17,12 +17,13 @@ internal sealed class DemoScene : IScene
     private readonly MapAssets _area;
     private readonly Action<MapAssets.Transition> _requestTransition;
     private readonly Func<DemoNpc, bool> _tryOpenDialogue;
-    private static readonly Comparison<DemoCharacter> DrawComparison = CompareCharacters;
+    private static readonly Comparison<DrawItem> DrawComparison = CompareDrawItems;
     private readonly EntityCollection _entities = new();
     private readonly DemoCharacter _player;
     private readonly DemoNpc[] _npcs;
     private readonly Entity[] _npcEntities;
-    private readonly DemoCharacter[] _drawOrder;
+    private readonly DrawItem[] _drawOrder;
+    private readonly PropAssets _propAssets;
     private DemoNpc? _interactionTarget;
     private DemoNpc? _respondingNpc;
     private Texture2D? _markerTexture;
@@ -39,8 +40,9 @@ internal sealed class DemoScene : IScene
         : _interactionTarget is not null ? _configuration.Text.InteractionHint : _configuration.Text.NoInteractionHint;
 
     public DemoScene(GraphicsDevice graphicsDevice, SpriteRenderer renderer, DemoConfiguration configuration,
-        ActionInput<DemoAction> input, SceneResourceCounts resources, PlayerAssets playerAssets, MapAssets area,
-        string spawn, Action<MapAssets.Transition> requestTransition, Func<DemoNpc, bool> tryOpenDialogue, DemoSaveData? state = null)
+        ActionInput<DemoAction> input, SceneResourceCounts resources, PlayerAssets playerAssets, PropAssets propAssets,
+        MapAssets area, string spawn, Action<MapAssets.Transition> requestTransition, Func<DemoNpc, bool> tryOpenDialogue,
+        DemoSaveData? state = null)
     {
         _graphicsDevice = graphicsDevice;
         _renderer = renderer;
@@ -48,20 +50,23 @@ internal sealed class DemoScene : IScene
         _input = input;
         _resources = resources;
         _area = area;
+        _propAssets = propAssets;
         _requestTransition = requestTransition;
         _tryOpenDialogue = tryOpenDialogue;
         _player = new DemoCharacter("player", area.GetSpawn(spawn), playerAssets, Color.White);
         _npcs = new DemoNpc[area.Npcs.Count];
         _npcEntities = new Entity[_npcs.Length];
-        _drawOrder = new DemoCharacter[_npcs.Length + 1];
-        _drawOrder[0] = _player;
+        _drawOrder = new DrawItem[_npcs.Length + 1 + area.Props.Count];
+        _drawOrder[0] = new DrawItem(_player, null);
         TimeSpan responseDuration = TimeSpan.FromSeconds(configuration.InteractionResponseSeconds);
         for (int i = 0; i < _npcs.Length; i++)
         {
             _npcs[i] = new DemoNpc(area, area.Npcs[i], playerAssets, configuration.InteractionRange, responseDuration);
             _npcEntities[i] = _npcs[i].Character.Entity;
-            _drawOrder[i + 1] = _npcs[i].Character;
+            _drawOrder[i + 1] = new DrawItem(_npcs[i].Character, null);
         }
+        for (int i = 0; i < area.Props.Count; i++)
+            _drawOrder[_npcs.Length + 1 + i] = new DrawItem(null, area.Props[i]);
         if (state is not null)
         {
             _player.RestoreState(state.Player);
@@ -171,8 +176,9 @@ internal sealed class DemoScene : IScene
         _renderer.DrawSprite(_markerTexture!, new Vector2(tileSize * 5 + 4, tileSize * 12 + 4), Color.White);
         _renderer.DrawSprite(_markerTexture!, new Vector2(tileSize * 15 + 4, tileSize * 13 + 4), Color.White);
         _renderer.DrawSprite(_markerTexture!, new Vector2(tileSize * 25 + 4, tileSize * 12 + 4), Color.White);
+        for (int i = 0; i < _drawOrder.Length; i++) _drawOrder[i].RefreshKey(i);
         Array.Sort(_drawOrder, DrawComparison);
-        for (int i = 0; i < _drawOrder.Length; i++) _drawOrder[i].Draw(_renderer);
+        for (int i = 0; i < _drawOrder.Length; i++) _drawOrder[i].Draw(_renderer, _propAssets.Texture);
         _renderer.EndPass();
         _renderer.BeginWorld(Camera, RenderLayer.Foreground);
         _area.Renderer.DrawLayer(_renderer, Camera, viewport, RenderLayer.Foreground);
@@ -180,12 +186,48 @@ internal sealed class DemoScene : IScene
         _renderer.EndPass();
     }
 
-    private static int CompareCharacters(DemoCharacter left, DemoCharacter right)
+    private static int CompareDrawItems(DrawItem left, DrawItem right) => DepthSort.Compare(left.Key, right.Key);
+
+    private struct DrawItem
     {
-        double leftBottom = (double)left.Entity.Position.Y + left.Entity.Size.Y;
-        double rightBottom = (double)right.Entity.Position.Y + right.Entity.Size.Y;
-        int depth = leftBottom.CompareTo(rightBottom);
-        return depth != 0 ? depth : string.CompareOrdinal(left.Entity.Id, right.Entity.Id);
+        public DepthSortKey Key;
+        public readonly DemoCharacter? Character;
+        public readonly MapAssets.PropPlacement? Prop;
+
+        public DrawItem(DemoCharacter? character, MapAssets.PropPlacement? prop)
+        {
+            Key = default;
+            Character = character;
+            Prop = prop;
+        }
+
+        public void RefreshKey(int sequence)
+        {
+            if (Character is not null)
+            {
+                Key = new DepthSortKey(Character.Entity.Position.Y + Character.Entity.Size.Y, Character.Entity.Id,
+                    sequence: sequence);
+                return;
+            }
+
+            MapAssets.PropPlacement prop = Prop!;
+            Key = new DepthSortKey(prop.Position.Y + prop.Definition.FootprintSize.Y, prop.Id, sequence: sequence);
+        }
+
+        public readonly void Draw(SpriteRenderer renderer, Texture2D propTexture)
+        {
+            if (Character is not null)
+            {
+                Character.Draw(renderer);
+                return;
+            }
+
+            MapAssets.PropPlacement prop = Prop!;
+            Vector2 position = prop.Position + prop.Definition.VisualOffset;
+            position = new Vector2(MathF.Round(position.X, MidpointRounding.AwayFromZero),
+                MathF.Round(position.Y, MidpointRounding.AwayFromZero));
+            renderer.DrawSprite(propTexture, position, Color.White, prop.Definition.SourceRectangle);
+        }
     }
 
     private void FollowPlayer()

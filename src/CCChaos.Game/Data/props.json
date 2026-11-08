@@ -1,0 +1,13 @@
+{
+  "textureAsset": "Textures/Props",
+  "props": {
+    "tree": {
+      "sourceX": 0,
+      "sourceY": 0,
+      "width": 16,
+      "height": 48,
+      "footprintWidth": 16,
+      "footprintHeight": 16
+    }
+  }
+}

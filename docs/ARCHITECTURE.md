@@ -218,3 +218,16 @@ Sem novo projeto, pacote, workload, modelo de interação touch ou abstração e
 ## Revisão de ownership das cenas
 
 Durante a troca, Current fica temporariamente vazio enquanto Exit/Dispose/Enter executam. O gerenciador reserva internamente o destino e a instância em liberação para impedir RequestChange dessas mesmas referências nos callbacks. Sem essa reserva, uma cena poderia entrar na fila e ser reativada após seu próprio descarte. As reservas são limpas em finally, inclusive em falhas; pedidos para outra cena continuam aceitos/deferidos. Não há nova API, enum de estados, coleção de instâncias históricas ou mudança da ordem de callbacks definida em D014.
+
+## Renderização avançada e profundidade — Fase 10
+
+A Fase 10 introduz na engine (`CCChaos.Engine.Rendering`) uma estrutura pura e determinística de ordenação por profundidade: `DepthSortKey` e `DepthSort`.
+
+- **Chave de ordenação (`DepthSortKey`):** `FeetY` (posição vertical da base/pés), `Id` (identificador único da entidade/prop, desempate ordinal não dependente de cultura), `PartIndex` (para composição multi-parte de sprites) e `Sequence` (desempate final estável mantendo a ordem de inserção do quadro).
+- **Separação conceitual:**
+  - **Área visual:** retângulo de desenho do sprite (ex.: árvore 16×48).
+  - **Footprint e colisão:** área física de ocupação na grade (ex.: 16×16 na base). A árvore possui `VisualOffset = (0, -32)`, projetando o topo da copa 32 pixels acima de sua base sólida.
+  - **Ocupação e grade:** o footprint precisa estar explicitamente alinhado à grade de tiles e marcado como sólido na camada de colisão do mapa.
+  - **Oclusão dinâmica:** personagens com `FeetY` menor que o `FeetY` do objeto são desenhados antes dele (ficando atrás da copa); personagens com `FeetY` maior são desenhados depois (ficando na frente do tronco).
+  - **Oclusão estática:** a camada `Foreground` (Overhang) do mapa continua sendo desenhada após a camada de entidades/props, cobrindo tudo o que passar por baixo de beirais e telhados.
+- **Buffer de desenho no jogo:** `DemoScene` utiliza um array estático pré-alocado `_drawOrder` contendo jogador, NPCs e props de cenário. A chave é recalculada a cada frame e ordenada com `Array.Sort` e `DepthSort.Compare`, com **zero alocações** durante o frame.

@@ -17,9 +17,10 @@ internal sealed class MapAssets
     public TileMapRenderer Renderer { get; }
     public IReadOnlyList<Transition> Transitions { get; }
     public IReadOnlyList<NpcDefinition> Npcs { get; }
+    public IReadOnlyList<PropPlacement> Props { get; }
 
     private MapAssets(string id, string sourcePath, TileMap map, TileMapRenderer renderer,
-        Dictionary<string, Vector2> spawns, Transition[] transitions, NpcDefinition[] npcs)
+        Dictionary<string, Vector2> spawns, Transition[] transitions, NpcDefinition[] npcs, PropPlacement[] props)
     {
         Id = id;
         SourcePath = sourcePath;
@@ -28,12 +29,14 @@ internal sealed class MapAssets
         _spawns = spawns;
         Transitions = Array.AsReadOnly(transitions);
         Npcs = Array.AsReadOnly(npcs);
+        Props = Array.AsReadOnly(props);
     }
 
     public Vector2 GetSpawn(string name) => _spawns.TryGetValue(name, out Vector2 position) ? position
         : throw new InvalidDataException($"Mapa '{SourcePath}': spawn '{name}' não definido.");
 
-    public static MapAssets Load(ContentManager content, string relativePath, int expectedTileSize, Vector2 playerSize)
+    public static MapAssets Load(ContentManager content, string relativePath, int expectedTileSize, Vector2 playerSize,
+        PropAssets propAssets)
     {
         string path = Path.Combine(AppContext.BaseDirectory, "Data", relativePath);
         try
@@ -47,6 +50,7 @@ internal sealed class MapAssets
             var spawns = new Dictionary<string, Vector2>(StringComparer.Ordinal);
             var transitions = new List<Transition>();
             var npcs = new List<NpcDefinition>();
+            var props = new List<PropPlacement>();
             for (int i = 0; i < map.Objects.Count; i++)
             {
                 MapObject item = map.Objects[i];
@@ -77,13 +81,39 @@ internal sealed class MapAssets
                     npcs.Add(new NpcDefinition(id, item.Position, distance, speed, RequiredText(item.Properties, "responseText"),
                         RequiredText(item.Properties, "dialogueId")));
                 }
+                else if (item.Type == "prop")
+                {
+                    string id = RequiredText(item.Properties, "entityId");
+                    string propId = RequiredText(item.Properties, "propId");
+                    PropAssets.PropDefinition definition = propAssets.Get(propId);
+                    if (item.IsPoint || item.Size != definition.FootprintSize)
+                        throw new InvalidDataException($"Prop '{id}' deve ser retângulo com o footprint de '{propId}'.");
+                    if (item.Position.X % expectedTileSize != 0 || item.Position.Y % expectedTileSize != 0)
+                        throw new InvalidDataException($"Prop '{id}' deve estar alinhado à grade de tiles.");
+                    int left = (int)(item.Position.X / expectedTileSize);
+                    int top = (int)(item.Position.Y / expectedTileSize);
+                    int right = (int)((item.Position.X + item.Size.X) / expectedTileSize);
+                    int bottom = (int)((item.Position.Y + item.Size.Y) / expectedTileSize);
+                    if (left < 0 || top < 0 || right > map.Width || bottom > map.Height)
+                        throw new InvalidDataException($"Footprint do prop '{id}' está fora do mapa.");
+                    for (int row = top; row < bottom; row++)
+                        for (int column = left; column < right; column++)
+                            if (!map.IsSolid(column, row))
+                                throw new InvalidDataException($"Footprint do prop '{id}' precisa ser sólido.");
+                    Vector2 visual = item.Position + definition.VisualOffset;
+                    if (visual.X < 0 || visual.Y < 0
+                        || (double)visual.X + definition.Size.X > map.PixelSize.X
+                        || (double)visual.Y + definition.Size.Y > map.PixelSize.Y)
+                        throw new InvalidDataException($"Área visual do prop '{id}' está fora do mapa.");
+                    props.Add(new PropPlacement(id, item.Position, definition));
+                }
             }
             foreach ((string name, Vector2 position) in spawns)
                 foreach (Transition transition in transitions)
                     if (transition.Region.Intersects(position, playerSize))
                         throw new InvalidDataException($"Spawn '{name}' sobrepõe o gatilho '{transition.Region.Name}'.");
             return new MapAssets(RequiredText(map.Properties, "mapId"), path, map,
-                new TileMapRenderer(map, textures), spawns, transitions.ToArray(), npcs.ToArray());
+                new TileMapRenderer(map, textures), spawns, transitions.ToArray(), npcs.ToArray(), props.ToArray());
         }
         catch (Exception exception) when (exception is InvalidDataException or ArgumentException or ContentLoadException)
         {
@@ -101,6 +131,8 @@ internal sealed class MapAssets
             _ = map.GetSpawn(initialSpawn);
             foreach (NpcDefinition npc in map.Npcs)
                 if (!entityIds.Add(npc.Id)) throw new InvalidDataException($"Mapa '{map.SourcePath}': entityId repetido ou reservado: '{npc.Id}'.");
+            foreach (PropPlacement prop in map.Props)
+                if (!entityIds.Add(prop.Id)) throw new InvalidDataException($"Mapa '{map.SourcePath}': entityId repetido ou reservado: '{prop.Id}'.");
         }
         foreach (MapAssets map in maps)
             foreach (Transition transition in map.Transitions)
@@ -129,4 +161,5 @@ internal sealed class MapAssets
 
     internal readonly record struct Transition(MapObject Region, string TargetMap, string TargetSpawn);
     internal sealed record NpcDefinition(string Id, Vector2 Position, float PatrolDistance, float PatrolSpeed, string ResponseText, string DialogueId);
+    internal sealed record PropPlacement(string Id, Vector2 Position, PropAssets.PropDefinition Definition);
 }

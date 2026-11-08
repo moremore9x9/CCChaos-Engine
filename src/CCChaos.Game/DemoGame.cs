@@ -35,6 +35,7 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
     private bool _resizing;
     private SpriteFont? _font;
     private PlayerAssets? _playerAssets;
+    private PropAssets? _propAssets;
     private DemoDialogue? _dialogue;
     private DialogueCatalog? _dialogues;
     private MapAssets[] _maps = [];
@@ -92,9 +93,11 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
         _dialogue = new DemoDialogue(_font, _configuration);
         _dialogues = DialogueCatalog.Load(_font, _dialogue);
         _playerAssets = PlayerAssets.Load(Content);
+        _propAssets = PropAssets.Load(Content);
         _maps = new MapAssets[_configuration.MapFiles.Length];
         for (int i = 0; i < _maps.Length; i++)
-            _maps[i] = MapAssets.Load(Content, _configuration.MapFiles[i], _configuration.TileSize, _playerAssets.Sheet.FrameSize.ToVector2());
+            _maps[i] = MapAssets.Load(Content, _configuration.MapFiles[i], _configuration.TileSize,
+                _playerAssets.Sheet.FrameSize.ToVector2(), _propAssets);
         MapAssets.ValidateLinks(_maps, _configuration.InitialSpawn);
         foreach (MapAssets area in _maps)
             foreach (MapAssets.NpcDefinition npc in area.Npcs) _ = _dialogues.Get(npc.DialogueId);
@@ -273,7 +276,7 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
     }
 
     private DemoScene CreateScene(string? spawn = null, DemoSaveData? state = null) => new(GraphicsDevice, _renderer!, _configuration, _input, _sceneResources,
-        _playerAssets!, _maps[_sceneIndex], spawn ?? _configuration.InitialSpawn, RequestAreaTransition, TryOpenDialogue, state);
+        _playerAssets!, _propAssets!, _maps[_sceneIndex], spawn ?? _configuration.InitialSpawn, RequestAreaTransition, TryOpenDialogue, state);
 
     private bool LoadSavedScene(bool notifyMissing = true)
     {

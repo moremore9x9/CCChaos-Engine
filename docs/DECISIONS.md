@@ -297,3 +297,15 @@ Na Fase 2, o projeto de testes passou a referenciar diretamente o pacote MonoGam
 **Decisão:** registrar o aceite da Fase 9 no estado efetivamente verificado (builds/testes Debug e Release, perfis Linux e da pasta publicada, smoke publicado, inspeção de manifestos/avisos) e criar a tag `phase-9`. Manter a checklist Windows como validação futura recomendada, sem alegar execução ou compatibilidade de runtime Windows. Autorizar a Fase 10 com escopo mínimo: helper determinístico de ordenação por Y dos pés com desempate estável, prova de um sprite alto/multi-tile com colisão separada da área visual, personagens e objetos no mesmo fluxo ordenado, oclusão pela camada foreground, testes puros, smoke e checklist visual. Reutilizar `SpriteBatch`, `SpriteRenderer` e os passes Background/World/Foreground existentes.
 
 **Consequências:** `phase-9` deixa de estar bloqueada; a ausência de verificação Windows permanece limitação explícita e não vira aceite presumido. A Fase 10 pode ser implementada incrementalmente, mas não recebe tag `phase-10` antes da verificação visual do proprietário. O trabalho para antes da Fase 11. Sem ECS, física, shader, render graph, dependência nova ou Android.
+
+## D035 — Ordenação de profundidade, sprites altos e oclusão na Fase 10
+
+**Contexto:** o proprietário autorizou o escopo mínimo da Fase 10 em D034. A demo precisava provar que personagens podem mover-se na frente e atrás de objetos altos sem instabilidade de ordenação, sem novo backend gráfico, shader, render graph ou dependência nova.
+
+**Decisão:**
+1. Criar na engine `DepthSortKey` e `DepthSort` em `CCChaos.Engine.Rendering`, ordenando puramente por `FeetY` (float), `Id` (string ordinal), `PartIndex` (int) e `Sequence` (int). A estrutura é pura, sem referências ao MonoGame, e testável por testes de unidade determinísticos.
+2. Manter a separação estrita entre limites visuais, pegada física (footprint) e colisão: props altos (como a árvore 16×48 com footprint 16×16) são definidos em `Data/props.json` e posicionados via camada de objetos Tiled (tipo `prop`). A colisão permanece restrita aos tiles da pegada na camada de obstáculos do mapa.
+3. No jogo, unificar personagens e props no mesmo buffer pré-alocado `_drawOrder` em `DemoScene`, ordenando com `DepthSort.Compare` antes do passe de entidades. A camada de overhang (Foreground) estática é desenhada após o passe ordenado.
+4. Preservar o roteiro de benchmarks de `DemoPerformanceRun` e a suite de transições de cena `--scene-cycles 1000`.
+
+**Consequências:** zero alocações por frame na ordenação e no desenho de props. A engine fornece apenas a chave e a comparação; o jogo gerencia as coleções e os recortes visuais. A árvore foi posicionada em `Courtyard.tmj` e `Room.tmj` de forma a permitir passagem livre na frente e atrás para conferência visual sem colidir com os caminhos fixos do roteiro de perfil da Fase 9.
