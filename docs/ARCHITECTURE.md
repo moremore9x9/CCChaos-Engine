@@ -231,3 +231,35 @@ A Fase 10 introduz na engine (`CCChaos.Engine.Rendering`) uma estrutura pura e d
   - **Oclusão dinâmica:** personagens com `FeetY` menor que o `FeetY` do objeto são desenhados antes dele (ficando atrás da copa); personagens com `FeetY` maior são desenhados depois (ficando na frente do tronco).
   - **Oclusão estática:** a camada `Foreground` (Overhang) do mapa continua sendo desenhada após a camada de entidades/props, cobrindo tudo o que passar por baixo de beirais e telhados.
 - **Buffer de desenho no jogo:** `DemoScene` utiliza um array estático pré-alocado `_drawOrder` contendo jogador, NPCs e props de cenário. A chave é recalculada a cada frame e ordenada com `Array.Sort` e `DepthSort.Compare`, com **zero alocações** durante o frame.
+
+## Mundos Mutáveis, Colisão Dinâmica e Persistência — Fase 11
+
+A Fase 11 implementa a infraestrutura para modificação do mundo em tempo de execução, atualização dinâmica de colisão e persistência multi-área sem alterar as definições autoradas imutáveis do Tiled (.tmj).
+
+### 1. Separação de responsabilidades e colisão dinâmica
+- **Contrato de Colisão (`ICollisionSource`):** interface fundamental em `CCChaos.Engine.Collision` que expõe `TileSize`, `PixelSize` e `IsSolid(int column, int row)`. Implementada por `TileMap` (estático) e `DynamicObstacleGrid` (composição dinâmica).
+- **Extensão de `TileCollision`:** os métodos de teste e resolução de movimento (`Move`, `IsBlocked`, etc.) aceitam `ICollisionSource`, preservando retrocompatibilidade total com sobrecargas de `TileMap`.
+- **Grade Dinâmica (`DynamicObstacleGrid`):** decora uma fonte base sem alterá-la. Rastreia contagens de bloqueadores por célula (`int[] _dynamicBlockers`) para permitir que múltiplos bloqueadores independentes compartilhem ou sobreponham células sem que a remoção de um limpe indevidamente o outro. Fornece `IsSolid`, `IsOccupied`, `CanPlace`, `AddObstacle`, `RemoveObstacle` e `ClearDynamicObstacles`.
+- **Diferença entre Solidez e Ocupação:** `IsSolid` verifica se o terreno base é sólido OU se há bloqueador dinâmico; `IsOccupied` verifica estritamente se há bloqueador dinâmico ativo. `CanPlace` garante que a célula está dentro dos limites, livre de terreno base e desocupada.
+
+### 2. Estado persistente do mundo (`CCChaos.Engine.World`)
+- **`PlacedObjectState`:** DTO imutável puro contendo `Id`, `DefinitionId`, `TileX` e `TileY`. Independente de subsistemas gráficos ou MonoGame ContentManager.
+- **`AreaWorldState`:** coleção isolada por área com índices por ID e por coordenada `Point`. Gera identificadores estáveis e determinísticos (`placed.{AreaId}.{TileX}.{TileY}.{Seq}`) e mantém a sequência após restaurações (`Restore`), evitando colisões de ID após recarregamento.
+- **`WorldState`:** repositório raiz mantido pelo jogo (`DemoGame`) sobrevivendo ao ciclo de vida e descarte de instâncias de `DemoScene`.
+
+### 3. Integração na demonstração (`CCChaos.Game`)
+- **Ações de Colocação e Remoção:** ações digitais `PlaceObject` (tecla P) e `RemoveObject` (tecla X), mapeadas nas configurações de input.
+- **Orientação do Personagem:** `DemoCharacter.FacingDirection` calcula a célula à frente do jogador a partir do centro da sua caixa de colisão e da orientação atual.
+- **Validação Estrita de Colocação:**
+  1. Limites do mapa e checagem de `DynamicObstacleGrid.CanPlace`.
+  2. AABB do jogador (evita prender o personagem no objeto recém-colocado).
+  3. AABBs e corredores de patrulha de NPCs.
+  4. Regiões de transição de mapa (portais).
+  5. Pontos de spawn protegidos de jogadores e entidades.
+- **Capacidade de Renderização e Alocação Zero:** `DemoScene` utiliza um buffer dinâmico `DrawItem[] _drawOrder` com contador de slice `_drawCount`. Quando novos objetos são colocados, a capacidade cresce controladamente via `Array.Resize`. Durante o frame normal (caminhada, animação, câmera), a ordenação ocorre na fatia ativa com `Array.Sort(_drawOrder, 0, _drawCount)` e `IComparable<DrawItem>`, mantendo **zero alocações por frame** em estado estável.
+- **Diferimento de Remoção de Props Autorados:** props autorados na Fase 10 têm seus footprints gravados na camada estática `Obstacles` do Tiled, indistinguíveis de rochas e paredes permanentes. Limpar colisões autoradas sem rastreamento de autoria corromperia a integridade do mapa; portanto, a remoção de props autorados permanece explicitamente diferida. Apenas objetos colocados em tempo de execução são removíveis.
+
+### 4. Persistência e retrocompatibilidade de Save/Load
+- **Extensão do Envelope:** `DemoSaveData` (versão 1) adiciona a propriedade opcional `AreaSaveData[]? Areas`. Saves antigos da Fase 10 continuam sendo carregados normalmente com `Areas` vazio.
+- **Validação Rigorosa no Carregamento:** valida se as áreas salvas existem, se as definições dos props são conhecidas em `PropAssets`, se as coordenadas estão dentro dos mapas, se não há sobreposição com terreno sólido do mapa base, se não há sobreposição mútua de footprints e se não colidem com o jogador salvo.
+- **Reconstrução Atômica:** ao carregar um save, o `WorldState` é limpo e reconstruído com os dados persistidos antes de inicializar a nova cena ativa, populando imediatamente a grade de colisão e o buffer de desenho.

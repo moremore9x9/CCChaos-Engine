@@ -6,6 +6,7 @@ using CCChaos.Engine.Input;
 using CCChaos.Engine.Persistence;
 using CCChaos.Engine.Rendering;
 using CCChaos.Engine.Scenes;
+using CCChaos.Engine.World;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 
@@ -20,6 +21,7 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
     private readonly GraphicsDeviceManager _graphics;
     private readonly SceneManager _scenes = new();
     private readonly SceneResourceCounts _sceneResources = new();
+    private readonly WorldState _worldState = new();
     private readonly KeyboardInputSource<DemoAction> _keyboardSource;
     private readonly ActionInput<DemoAction> _input;
     private readonly GameplayInputGate _gameplayInput = new();
@@ -165,8 +167,8 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
             if (!loaded && _sceneCheck is null && !_pendingAreaTransition.HasValue && !_dialogue.IsOpen
                 && _input.IsPressed(DemoAction.SaveGame) && _scenes.Current is DemoScene scene)
             {
-                DemoSaveData state = scene.CaptureState(_audio.Settings);
-                _ = state.Validate(_maps, _playerAssets!.Sheet.FrameSize.ToVector2());
+                DemoSaveData state = scene.CaptureState(_audio.Settings, _worldState);
+                _ = state.Validate(_maps, _playerAssets!.Sheet.FrameSize.ToVector2(), _propAssets!);
                 SaveWriteResult result = _saveStore.Save(state);
                 Notify(result.Succeeded ? _configuration.Text.SaveSucceeded : _configuration.Text.SaveFailed, result.Error);
             }
@@ -276,7 +278,8 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
     }
 
     private DemoScene CreateScene(string? spawn = null, DemoSaveData? state = null) => new(GraphicsDevice, _renderer!, _configuration, _input, _sceneResources,
-        _playerAssets!, _propAssets!, _maps[_sceneIndex], spawn ?? _configuration.InitialSpawn, RequestAreaTransition, TryOpenDialogue, state);
+        _playerAssets!, _propAssets!, _maps[_sceneIndex], spawn ?? _configuration.InitialSpawn, RequestAreaTransition, TryOpenDialogue,
+        _worldState.GetOrCreate(_maps[_sceneIndex].Id), state);
 
     private bool LoadSavedScene(bool notifyMissing = true)
     {
@@ -284,12 +287,23 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
         if (result.Status == SaveLoadStatus.Loaded)
         {
             int index;
-            try { index = result.Value!.Validate(_maps, _playerAssets!.Sheet.FrameSize.ToVector2()); }
+            try { index = result.Value!.Validate(_maps, _playerAssets!.Sheet.FrameSize.ToVector2(), _propAssets!); }
             catch (Exception exception) when (exception is ArgumentException or InvalidDataException)
             {
                 Notify(_configuration.Text.SaveInvalid, $"Save inválido '{_saveStore.FilePath}': {exception.Message}");
                 return false;
             }
+
+            _worldState.Clear();
+            if (result.Value!.Areas is not null)
+            {
+                foreach (AreaSaveData areaData in result.Value.Areas)
+                {
+                    AreaWorldState areaState = _worldState.GetOrCreate(areaData.AreaId);
+                    areaState.Restore(areaData.PlacedObjects);
+                }
+            }
+
             _sceneIndex = index;
             _scenes.RequestChange(CreateScene(state: result.Value));
             _pendingAreaTransition = null;
@@ -333,6 +347,7 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
         || _input.IsHeld(DemoAction.Exit) || _input.IsHeld(DemoAction.SwitchScene) || _input.IsHeld(DemoAction.ToggleCamera)
         || _input.IsHeld(DemoAction.MoveLeft) || _input.IsHeld(DemoAction.MoveRight)
         || _input.IsHeld(DemoAction.MoveUp) || _input.IsHeld(DemoAction.MoveDown)
+        || _input.IsHeld(DemoAction.PlaceObject) || _input.IsHeld(DemoAction.RemoveObject)
         || _input.IsHeld(DemoAction.SaveGame) || _input.IsHeld(DemoAction.LoadGame);
 
     private void RequestAreaTransition(MapAssets.Transition transition)

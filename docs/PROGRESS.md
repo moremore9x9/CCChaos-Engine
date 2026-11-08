@@ -1,5 +1,72 @@
 # Progresso
 
+## Aceite da Fase 11 — 08/11/2026
+
+Sessão de 08/11/2026. Modo: decisão do proprietário e registro documental. O proprietário **confirmou que a Fase 11 está testada e funcionando** ("Tudo testado e funcionando. Continue"). A decisão está registrada em D038.
+
+- A tag `phase-11` é criada no commit deste registro. O aceite cobre:
+  - Abstração e composição de colisão (`ICollisionSource`, `DynamicObstacleGrid`, extensão de `TileCollision`).
+  - Colocação e remoção de objetos em tempo de execução via teclas P e X com validação atômica e estrita.
+  - Atualização imediata de colisão dinâmica e ordenação de profundidade sem corromper o terreno estático do mapa Tiled.
+  - Diferimento seguro da remoção de props autorados.
+  - Persistência multi-área isolada através de `WorldState` e `AreaWorldState` com IDs estáveis e determinação da sequência.
+  - Persistência em disco via `DemoSaveData` (versão 1 estendida com `Areas`), validação estrita de integridade e compatibilidade retroativa total com saves de fases anteriores.
+  - Zero alocações por frame em estado estável (`Array.Sort` em fatia com `IComparable<DrawItem>`), verificado em benchmarks de 1800 frames e 1000 transições de cenas.
+- Conforme alinhado com o proprietário, a próxima fase aguarda a entrega de seu prompt revisado individualmente.
+
+## Fase 11 implementada (Mundos Mutáveis e Objetos Persistentes) — 08/11/2026
+
+Sessão de 08/11/2026. Modo: implementação incremental da Fase 11 cobrindo os Estágios 11A, 11B, 11C, 11D e 11E. Conforme a regra de governança, a tag `phase-11` **não foi criada**, aguardando verificação e aprovação do proprietário.
+
+### Implementado na Fase 11
+
+- **Engine (`CCChaos.Engine.Collision`):**
+  - `ICollisionSource`: interface desacoplada expondo `TileSize`, `PixelSize` e `IsSolid(int column, int row)`. Implementada por `TileMap` e `DynamicObstacleGrid`.
+  - `TileCollision`: métodos estendidos para operar sobre `ICollisionSource`, preservando sobrecargas originais de `TileMap`.
+  - `DynamicObstacleGrid`: decorador de colisão dinâmica com contagem de bloqueadores independentes por célula (`int[] _dynamicBlockers`), permitindo adicionar e remover obstáculos sem desobstruir terreno permanente ou bloqueadores sobrepostos. Fornece `IsSolid`, `IsOccupied`, `CanPlace`, `AddObstacle`, `RemoveObstacle` e `ClearDynamicObstacles`.
+- **Engine (`CCChaos.Engine.World`):**
+  - `PlacedObjectState`: DTO imutável puro contendo `Id`, `DefinitionId`, `TileX` e `TileY`.
+  - `AreaWorldState`: gerenciador persistente por área indexando objetos por ID e por posição `Point`. Gera IDs estáveis (`placed.{AreaId}.{X}.{Y}.{Seq}`) e previne colisões de identificadores em restaurações.
+  - `WorldState`: repositório raiz multi-área de propriedade do jogo.
+- **Jogo (`CCChaos.Game`):**
+  - `DemoCharacter`: rastreia `FacingDirection` (`Point`) baseando-se na direção de movimento e aceita `ICollisionSource` em `Move`.
+  - `DemoAction`: adicionadas as ações `PlaceObject` (P) e `RemoveObject` (X), com bindings em `settings.json` e atualização do texto de instruções.
+  - `MapAssets`: expõe `Spawns` de forma somente leitura para proteção de áreas de surgimento.
+  - `DemoScene`:
+    - Constrói `DynamicObstacleGrid` sobre o mapa base e hidrata com os objetos da `AreaWorldState`.
+    - Validação atômica ao colocar objetos: limites, colisão do terreno base, ocupação dinâmica, AABB do jogador (evita prender o personagem), AABBs e corredores de patrulha de NPCs, portais de transição e spawns protegidos.
+    - Atualização imediata de colisão dinâmica e do buffer de desenho ordenado.
+    - Buffer de desenho dinâmico com crescimento controlado (`Array.Resize`) e ordenação da fatia ativa com `Array.Sort(_drawOrder, 0, _drawCount)` e `IComparable<DrawItem>`, mantendo zero alocações por frame em estado estável.
+    - Diferimento seguro da remoção de props autorados para proteger o terreno permanente do mapa.
+  - `DemoSaveData` & `DemoGame`:
+    - Adicionada propriedade opcional `Areas` (versão 1), mantendo compatibilidade retroativa total com saves da Fase 10.
+    - Validação minuciosa de objetos salvos contra mapas, definições de props, limites, colisão estática, sobreposições mútuas e colisão com a posição salva do jogador.
+    - Restauração atômica do `WorldState` e reconstrução completa de cenas ao carregar.
+
+### Evidências executadas
+
+- **Builds Debug e Release:** compilação limpa, **zero warnings e zero erros**, `TreatWarningsAsErrors` estritamente preservado.
+- **Testes xUnit:** **201 passaram** em Debug e Release (25 testes novos: 12 em `DynamicObstacleGridTests` e 13 em `WorldStateTests`), zero falhas, zero skips.
+- **Smoke gráfico:** `--frames 180`, saída 0, 185 updates / 180 draws, recursos descartados 0/0/0, **0 bytes alocados em estado estável**.
+- **Perfil Release (`--profile 1800`):** 1816 updates / 1800 draws, código 0. **Zero alocações** em update e draw em todos os 4 cenários (diálogo, caminhada, colisão, câmera); GC 0/0/0; recursos descartados 0/0/0.
+- **Regressão de ciclo de cenas (`--scene-cycles 1000`):** 1000 trocas completadas, saída 0, heap estável (2.520.776 B a 2.525.688 B), recursos descartados 0/0/0.
+
+### Conferência manual recomendada para o proprietário
+
+Executar a demo interativamente:
+```sh
+export DOTNET_ROOT="$HOME/.local/share/ccchaos/dotnet"
+export PATH="$DOTNET_ROOT:$PATH"
+dotnet run --project src/CCChaos.Game
+```
+1. **Colocar objeto (P):** posicionar o personagem voltado para uma célula livre e pressionar `P`. Uma árvore será imediatamente colocada à frente do jogador.
+2. **Colisão imediata:** tentar andar em direção à árvore colocada. O movimento é imediatamente bloqueado pelo footprint de 1 tile.
+3. **Ordenação imediata de profundidade:** caminhar logo acima da copa da árvore colocada (o personagem fica atrás da copa) e caminhar logo abaixo da base (o personagem fica na frente da base).
+4. **Remover objeto (X):** posicionar o personagem de frente para a árvore colocada e pressionar `X`. A árvore é removida, sua renderização cessa e a colisão é imediatamente liberada, permitindo andar sobre o tile.
+5. **Tentativa de remover prop autorado:** posicionar o personagem de frente para a árvore original do mapa e pressionar `X`. A árvore NÃO é removida e a colisão permanente permanece intacta (remoção de props autorados diferida com segurança).
+6. **Persistência multi-área (Tab):** colocar uma árvore no Pátio, pressionar `Tab` para ir para a Sala de Teste, colocar uma árvore na Sala de Teste, e pressionar `Tab` para retornar ao Pátio. A árvore do Pátio permanece lá com colisão e ordenação corretas. Retornar à Sala de Teste e verificar que a sua árvore também permanece intacta.
+7. **Persistência de Save/Load (F5/F9):** colocar árvores em ambas as áreas, pressionar `F5` para salvar. Mover-se ou fechar o jogo, reabrir a demo e pressionar `F9` (ou reiniciar o jogo). As árvores em ambas as áreas são totalmente restauradas com colisão e renderização perfeitas.
+
 ## Aceite da Fase 10 e autorização da Fase 11 — 08/11/2026
 
 Sessão de 08/11/2026. Modo: decisão do proprietário e registro documental. O proprietário **confirmou que a Fase 10 está testada e funcionando** e **autorizou a continuidade para a Fase 11 (Mundos Mutáveis e Objetos Persistentes)**. A decisão está registrada em D036.

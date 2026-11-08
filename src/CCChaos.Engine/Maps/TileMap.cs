@@ -1,10 +1,11 @@
 using System.Text.Json;
+using CCChaos.Engine.Collision;
 using Microsoft.Xna.Framework;
 
 namespace CCChaos.Engine.Maps;
 
 /// <summary>Mapa finito imutável em pixels, sem recursos gráficos ou comportamento de jogo.</summary>
-public sealed class TileMap
+public sealed class TileMap : ICollisionSource
 {
     private readonly bool[] _solid;
     public int Width { get; }

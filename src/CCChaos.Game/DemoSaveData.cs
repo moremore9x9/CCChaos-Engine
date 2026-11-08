@@ -1,23 +1,26 @@
 using CCChaos.Engine.Collision;
 using CCChaos.Engine.Entities;
+using CCChaos.Engine.World;
 using Microsoft.Xna.Framework;
 
 namespace CCChaos.Game;
 
-// O slot captura a área ativa; as demais áreas continuam reiniciando conforme a política da demonstração.
+// O slot captura a área ativa e o estado persistente das áreas modificadas.
 internal sealed record DemoSaveData
 {
     public required string AreaId { get; init; }
     public required EntityState Player { get; init; }
     public required DemoNpc.State[] Npcs { get; init; }
     public required DemoAudioSettings Audio { get; init; }
+    public AreaSaveData[]? Areas { get; init; } = [];
 
-    public int Validate(MapAssets[] maps, Vector2 playerSize)
+    public int Validate(MapAssets[] maps, Vector2 playerSize, PropAssets propAssets)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(AreaId);
         ArgumentNullException.ThrowIfNull(Player);
         ArgumentNullException.ThrowIfNull(Npcs);
         ArgumentNullException.ThrowIfNull(Audio);
+        ArgumentNullException.ThrowIfNull(propAssets);
         Audio.Validate();
         int index = Array.FindIndex(maps, map => map.Id == AreaId);
         if (index < 0) throw new InvalidDataException($"Área salva não existe: '{AreaId}'.");
@@ -38,6 +41,73 @@ internal sealed record DemoSaveData
                 || TileCollision.IsBlocked(area.Map, new Vector2(state.Entity.X, state.Entity.Y), playerSize))
                 throw new InvalidDataException("Estado de NPC salvo inválido, desconhecido ou repetido.");
         }
+
+        if (Areas is not null)
+        {
+            var areaIds = new HashSet<string>(StringComparer.Ordinal);
+            foreach (AreaSaveData areaSave in Areas)
+            {
+                ArgumentNullException.ThrowIfNull(areaSave);
+                ArgumentException.ThrowIfNullOrWhiteSpace(areaSave.AreaId);
+                if (!areaIds.Add(areaSave.AreaId))
+                    throw new InvalidDataException($"Área duplicada no save: '{areaSave.AreaId}'.");
+
+                MapAssets? targetMap = Array.Find(maps, m => m.Id == areaSave.AreaId);
+                if (targetMap is null)
+                    throw new InvalidDataException($"Área com objetos salvos não existe: '{areaSave.AreaId}'.");
+
+                if (areaSave.PlacedObjects is null)
+                    throw new InvalidDataException($"Coleção de objetos nula na área '{areaSave.AreaId}'.");
+
+                var objectIds = new HashSet<string>(StringComparer.Ordinal);
+                var occupiedPositions = new HashSet<Point>();
+
+                foreach (PlacedObjectState obj in areaSave.PlacedObjects)
+                {
+                    ArgumentNullException.ThrowIfNull(obj);
+                    ArgumentException.ThrowIfNullOrWhiteSpace(obj.Id);
+                    ArgumentException.ThrowIfNullOrWhiteSpace(obj.DefinitionId);
+                    if (!objectIds.Add(obj.Id))
+                        throw new InvalidDataException($"ID de objeto colocado repetido no save: '{obj.Id}'.");
+
+                    PropAssets.PropDefinition def = propAssets.Get(obj.DefinitionId);
+                    int tilesX = (int)(def.FootprintSize.X / targetMap.Map.TileSize.X);
+                    int tilesY = (int)(def.FootprintSize.Y / targetMap.Map.TileSize.Y);
+
+                    if (obj.TileX < 0 || obj.TileY < 0 || obj.TileX + tilesX > targetMap.Map.Width || obj.TileY + tilesY > targetMap.Map.Height)
+                        throw new InvalidDataException($"Objeto '{obj.Id}' fora dos limites do mapa '{areaSave.AreaId}'.");
+
+                    for (int y = obj.TileY; y < obj.TileY + tilesY; y++)
+                    {
+                        for (int x = obj.TileX; x < obj.TileX + tilesX; x++)
+                        {
+                            var pt = new Point(x, y);
+                            if (!occupiedPositions.Add(pt))
+                                throw new InvalidDataException($"Sobreposição de objetos salvos na célula ({x}, {y}) do mapa '{areaSave.AreaId}'.");
+
+                            if (targetMap.Map.IsSolid(x, y))
+                                throw new InvalidDataException($"Objeto salvo '{obj.Id}' sobrepõe terreno sólido no mapa '{areaSave.AreaId}'.");
+                        }
+                    }
+
+                    if (areaSave.AreaId == AreaId)
+                    {
+                        var objPixelRect = new Rectangle(obj.TileX * targetMap.Map.TileSize.X, obj.TileY * targetMap.Map.TileSize.Y,
+                            (int)def.FootprintSize.X, (int)def.FootprintSize.Y);
+                        var playerPixelRect = new Rectangle((int)Player.X, (int)Player.Y, (int)playerSize.X, (int)playerSize.Y);
+                        if (objPixelRect.Intersects(playerPixelRect))
+                            throw new InvalidDataException($"Objeto salvo '{obj.Id}' sobrepõe a posição salva do jogador.");
+                    }
+                }
+            }
+        }
+
         return index;
     }
+}
+
+internal sealed record AreaSaveData
+{
+    public required string AreaId { get; init; }
+    public required PlacedObjectState[] PlacedObjects { get; init; }
 }

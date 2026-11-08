@@ -317,3 +317,30 @@ Na Fase 2, o projeto de testes passou a referenciar diretamente o pacote MonoGam
 **Decisão:** registrar o aceite da Fase 10, criar a tag `phase-10` e autorizar o início do planejamento e implementação da Fase 11 (Mundos Mutáveis e Objetos Persistentes), conforme definido no Plano 3.0.
 
 **Consequências:** a Fase 10 está formalmente concluída e aceita. A Fase 11 abordará a separação entre definições estáticas de mapa (`MapAssets`/`TileMap`), estado ativo em tempo de execução e estado persistente mutável (remoção/inserção de objetos, atualização de ocupação/colisão e preservação entre trocas de cena e ciclos de save/load).
+
+## D037 — Mundos Mutáveis, Colisão Dinâmica e Persistência de Objetos na Fase 11
+
+**Contexto:** a Fase 11 autorizada pelo proprietário exige modificar o mundo em tempo de execução (colocar e remover objetos simples, atualizar colisão e ordenação imediatamente), preservar essas modificações entre transições de áreas e salvamentos/carregamentos, mantendo os arquivos `.tmj` autorados do Tiled estritamente imutáveis. Na Fase 10, os props autorados tiveram seus footprints gravados na camada estática `Obstacles` do mapa, de forma indistinguível de paredes permanentes.
+
+**Decisão:**
+1. **Colisão Compositora e Fonte Abstrata (`ICollisionSource`):** criar a interface `ICollisionSource` em `CCChaos.Engine.Collision` implementada por `TileMap` e `DynamicObstacleGrid`. Estender `TileCollision` para aceitar `ICollisionSource`, mantendo total retrocompatibilidade com sobrecargas de `TileMap`.
+2. **Grade Dinâmica (`DynamicObstacleGrid`):** decorar o mapa base estático rastreando contagens de bloqueadores por célula (`int[] _dynamicBlockers`) para garantir que múltiplos bloqueadores independentes possam coexistir sem que a remoção de um anule indevidamente a colisão do outro. Fornecer `IsSolid`, `IsOccupied`, `CanPlace`, `AddObstacle`, `RemoveObstacle` e `ClearDynamicObstacles`.
+3. **Diferimento da Remoção de Props Autorados:** como a camada `Obstacles` do Tiled não distingue props de terreno permanente, anular cegamente colisões no mapa base destruiria a integridade física do mundo. A remoção de props autorados fica explicitamente diferida até que camadas autoradas conscientes de propriedade sejam introduzidas em fases futuras. Apenas objetos criados em tempo de execução são removíveis.
+4. **Estado Persistente (`WorldState`, `AreaWorldState`, `PlacedObjectState`):** criar estruturas puras de dados em `CCChaos.Engine.World`. O jogo (`DemoGame`) possui a instância de `WorldState`, que sobrevive ao descarte de instâncias de `DemoScene`. Cada área mantém seu conjunto de objetos com IDs estáveis (`placed.{AreaId}.{X}.{Y}.{Seq}`) e sequenciamento resiliente a restaurações (`Restore`).
+5. **Integração na Demonstração (`CCChaos.Game`):**
+   - Ações `PlaceObject` (P) e `RemoveObject` (X), direcionadas à célula à frente do jogador via `DemoCharacter.FacingDirection`.
+   - Validação atômica e estrita contra limites do mapa, solidez do terreno, ocupação dinâmica, AABB do jogador (evitando travamentos), AABBs e corredores de patrulha de NPCs, portais de transição e pontos de spawn protegidos.
+   - Buffer de renderização em `DemoScene` com crescimento controlado via `Array.Resize` nas mutações e ordenação na fatia ativa via `Array.Sort(_drawOrder, 0, _drawCount)` e `IComparable<DrawItem>`, mantendo zero alocações por frame em estado estável.
+6. **Persistência e Retrocompatibilidade de Save/Load:**
+   - Adicionar `AreaSaveData[]? Areas` opcional em `DemoSaveData` (versão 1), permitindo carregamento transparente de saves antigos da Fase 10.
+   - Validação estrita ao carregar: integridade de áreas, props conhecidos, limites, solidez do terreno base, ausência de sobreposição mútua e colisão com a posição salva do jogador. Rejeição segura de saves corrompidos sem destruição dos dados do usuário.
+
+**Consequências:** zero alocações por frame em estado estável confirmadas por perfil (`--profile 1800`), integridade de memória atestada em 1000 trocas de cena (`--scene-cycles 1000`), 201 testes unitários aprovados em Debug e Release, e arquivos `.tmj` originais totalmente preservados.
+
+## D038 — Aceite da Fase 11 e preparação da Fase 12
+
+**Contexto:** o proprietário realizou a validação manual interativa da Fase 11 (colocação e remoção de objetos, colisão imediata, passagem na frente/atrás da árvore colocada, persistência multi-área via Tab e persistência de save/load via F5/F9) e autorizou formalmente a continuidade ("Tudo testado e funcionando. Continue").
+
+**Decisão:** registrar o aceite formal da Fase 11, criar a tag `phase-11` e aguardar a entrega do prompt específico da próxima fase pelo proprietário, preservando o modelo acordado de desenvolvimento fase a fase com prompts revisados individualmente.
+
+**Consequências:** a Fase 11 está formalmente aceita e tagueada como `phase-11`. O repositório permanece em estado íntegro, limpo, com 201 testes unitários aprovados em Debug e Release, e zero alocações por frame em estado estável. Nenhuma fase subsequente será implementada sem o prompt específico fornecido pelo proprietário.

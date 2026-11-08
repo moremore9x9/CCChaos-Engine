@@ -13,6 +13,8 @@ internal enum DemoAction
     ToggleCamera,
     SwitchScene,
     AdvanceDialogue,
+    PlaceObject,
+    RemoveObject,
     SaveGame,
     LoadGame,
     CycleMusicVolume,

@@ -18,6 +18,7 @@ internal sealed class DemoCharacter
     public Entity Entity { get; }
     public Color Tint { get; }
     public Color? OutlineColor { get; set; }
+    public Point FacingDirection { get; private set; } = new(0, 1);
 
     public DemoCharacter(string id, Vector2 position, PlayerAssets assets, Color tint)
     {
@@ -27,7 +28,9 @@ internal sealed class DemoCharacter
         _animation = new AnimationPlayer(assets[_idleClip]);
     }
 
-    public void Move(TileMap map, Vector2 displacement) => Entity.Position = TileCollision.Move(map, Entity.Position, Entity.Size, displacement);
+    public void Move(ICollisionSource collision, Vector2 displacement) => Entity.Position = TileCollision.Move(collision, Entity.Position, Entity.Size, displacement);
+
+    public void Move(TileMap map, Vector2 displacement) => Move((ICollisionSource)map, displacement);
 
     public void UpdateAnimation(Vector2 direction, bool moving, TimeSpan elapsed)
     {
@@ -35,12 +38,30 @@ internal sealed class DemoCharacter
         if (direction != Vector2.Zero)
         {
             // A pose vertical tem prioridade na diagonal, como nas fases anteriores.
-            (_walkClip, _idleClip) = direction.Y switch
+            if (direction.Y < 0)
             {
-                < 0 => ("walkUp", "idleUp"),
-                > 0 => ("walkDown", "idleDown"),
-                _ => direction.X < 0 ? ("walkLeft", "idleLeft") : ("walkRight", "idleRight"),
-            };
+                _walkClip = "walkUp";
+                _idleClip = "idleUp";
+                FacingDirection = new Point(0, -1);
+            }
+            else if (direction.Y > 0)
+            {
+                _walkClip = "walkDown";
+                _idleClip = "idleDown";
+                FacingDirection = new Point(0, 1);
+            }
+            else if (direction.X < 0)
+            {
+                _walkClip = "walkLeft";
+                _idleClip = "idleLeft";
+                FacingDirection = new Point(-1, 0);
+            }
+            else
+            {
+                _walkClip = "walkRight";
+                _idleClip = "idleRight";
+                FacingDirection = new Point(1, 0);
+            }
         }
         _animation.Play(_assets[moving ? _walkClip : _idleClip]);
         _animation.Update(elapsed);
@@ -51,6 +72,7 @@ internal sealed class DemoCharacter
         Entity.RestoreState(state);
         _idleClip = "idleDown";
         _walkClip = "walkDown";
+        FacingDirection = new Point(0, 1);
         _animation.Play(_assets[_idleClip], restart: true);
     }
 

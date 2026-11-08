@@ -18,6 +18,7 @@ internal sealed class MapAssets
     public IReadOnlyList<Transition> Transitions { get; }
     public IReadOnlyList<NpcDefinition> Npcs { get; }
     public IReadOnlyList<PropPlacement> Props { get; }
+    public IReadOnlyDictionary<string, Vector2> Spawns => _spawns;
 
     private MapAssets(string id, string sourcePath, TileMap map, TileMapRenderer renderer,
         Dictionary<string, Vector2> spawns, Transition[] transitions, NpcDefinition[] npcs, PropPlacement[] props)

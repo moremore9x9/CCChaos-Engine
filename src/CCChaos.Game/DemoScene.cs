@@ -1,7 +1,9 @@
+using CCChaos.Engine.Collision;
 using CCChaos.Engine.Entities;
 using CCChaos.Engine.Input;
 using CCChaos.Engine.Rendering;
 using CCChaos.Engine.Scenes;
+using CCChaos.Engine.World;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 
@@ -17,13 +19,15 @@ internal sealed class DemoScene : IScene
     private readonly MapAssets _area;
     private readonly Action<MapAssets.Transition> _requestTransition;
     private readonly Func<DemoNpc, bool> _tryOpenDialogue;
-    private static readonly Comparison<DrawItem> DrawComparison = CompareDrawItems;
     private readonly EntityCollection _entities = new();
     private readonly DemoCharacter _player;
     private readonly DemoNpc[] _npcs;
     private readonly Entity[] _npcEntities;
-    private readonly DrawItem[] _drawOrder;
     private readonly PropAssets _propAssets;
+    private readonly AreaWorldState _areaState;
+    private readonly DynamicObstacleGrid _collisionGrid;
+    private DrawItem[] _drawOrder;
+    private int _drawCount;
     private DemoNpc? _interactionTarget;
     private DemoNpc? _respondingNpc;
     private Texture2D? _markerTexture;
@@ -42,7 +46,7 @@ internal sealed class DemoScene : IScene
     public DemoScene(GraphicsDevice graphicsDevice, SpriteRenderer renderer, DemoConfiguration configuration,
         ActionInput<DemoAction> input, SceneResourceCounts resources, PlayerAssets playerAssets, PropAssets propAssets,
         MapAssets area, string spawn, Action<MapAssets.Transition> requestTransition, Func<DemoNpc, bool> tryOpenDialogue,
-        DemoSaveData? state = null)
+        AreaWorldState areaState, DemoSaveData? state = null)
     {
         _graphicsDevice = graphicsDevice;
         _renderer = renderer;
@@ -53,10 +57,24 @@ internal sealed class DemoScene : IScene
         _propAssets = propAssets;
         _requestTransition = requestTransition;
         _tryOpenDialogue = tryOpenDialogue;
+        _areaState = areaState;
+        _collisionGrid = new DynamicObstacleGrid(_area.Map);
+
+        foreach (PlacedObjectState placed in _areaState.GetAll())
+        {
+            PropAssets.PropDefinition def = _propAssets.Get(placed.DefinitionId);
+            int tilesX = (int)(def.FootprintSize.X / _configuration.TileSize);
+            int tilesY = (int)(def.FootprintSize.Y / _configuration.TileSize);
+            _collisionGrid.AddObstacle(new Point(placed.TileX, placed.TileY), new Point(tilesX, tilesY));
+        }
+
         _player = new DemoCharacter("player", area.GetSpawn(spawn), playerAssets, Color.White);
         _npcs = new DemoNpc[area.Npcs.Count];
         _npcEntities = new Entity[_npcs.Length];
-        _drawOrder = new DrawItem[_npcs.Length + 1 + area.Props.Count];
+
+        int totalItems = _npcs.Length + 1 + area.Props.Count + _areaState.Count;
+        _drawOrder = new DrawItem[Math.Max(16, totalItems)];
+        _drawCount = totalItems;
         _drawOrder[0] = new DrawItem(_player, null);
         TimeSpan responseDuration = TimeSpan.FromSeconds(configuration.InteractionResponseSeconds);
         for (int i = 0; i < _npcs.Length; i++)
@@ -67,6 +85,15 @@ internal sealed class DemoScene : IScene
         }
         for (int i = 0; i < area.Props.Count; i++)
             _drawOrder[_npcs.Length + 1 + i] = new DrawItem(null, area.Props[i]);
+
+        int placedIndex = _npcs.Length + 1 + area.Props.Count;
+        foreach (PlacedObjectState placed in _areaState.GetAll())
+        {
+            PropAssets.PropDefinition def = _propAssets.Get(placed.DefinitionId);
+            Vector2 pixelPos = new Vector2(placed.TileX * _configuration.TileSize, placed.TileY * _configuration.TileSize);
+            _drawOrder[placedIndex++] = new DrawItem(null, new MapAssets.PropPlacement(placed.Id, pixelPos, def));
+        }
+
         if (state is not null)
         {
             _player.RestoreState(state.Player);
@@ -77,13 +104,30 @@ internal sealed class DemoScene : IScene
         }
     }
 
-    public DemoSaveData CaptureState(DemoAudioSettings audio) => new()
+    public DemoSaveData CaptureState(DemoAudioSettings audio, WorldState worldState)
     {
-        AreaId = _area.Id,
-        Player = _player.Entity.CaptureState(),
-        Npcs = Array.ConvertAll(_npcs, npc => npc.CaptureState()),
-        Audio = audio,
-    };
+        var areas = new List<AreaSaveData>();
+        foreach (AreaWorldState areaState in worldState.Areas.Values)
+        {
+            if (areaState.Count > 0)
+            {
+                areas.Add(new AreaSaveData
+                {
+                    AreaId = areaState.AreaId,
+                    PlacedObjects = areaState.GetAll().ToArray(),
+                });
+            }
+        }
+
+        return new DemoSaveData
+        {
+            AreaId = _area.Id,
+            Player = _player.Entity.CaptureState(),
+            Npcs = Array.ConvertAll(_npcs, npc => npc.CaptureState()),
+            Audio = audio,
+            Areas = areas.ToArray(),
+        };
+    }
 
     public void Enter()
     {
@@ -135,7 +179,7 @@ internal sealed class DemoScene : IScene
         }
         else
         {
-            _player.Move(_area.Map, direction * _configuration.PlayerSpeed * (float)elapsed.TotalSeconds);
+            _player.Move(_collisionGrid, direction * _configuration.PlayerSpeed * (float)elapsed.TotalSeconds);
             FollowPlayer();
             for (int i = 0; i < _area.Transitions.Count; i++)
             {
@@ -146,6 +190,11 @@ internal sealed class DemoScene : IScene
                     break;
                 }
             }
+        }
+        if (!FreeCamera)
+        {
+            if (_input.IsPressed(DemoAction.PlaceObject)) TryPlaceObject();
+            else if (_input.IsPressed(DemoAction.RemoveObject)) TryRemoveObject();
         }
         _player.UpdateAnimation(FreeCamera ? Vector2.Zero : direction, !FreeCamera && direction != Vector2.Zero, elapsed);
         // Update segue a ordem dos dados; ordenar o draw não muda a ordem dos comportamentos.
@@ -176,9 +225,9 @@ internal sealed class DemoScene : IScene
         _renderer.DrawSprite(_markerTexture!, new Vector2(tileSize * 5 + 4, tileSize * 12 + 4), Color.White);
         _renderer.DrawSprite(_markerTexture!, new Vector2(tileSize * 15 + 4, tileSize * 13 + 4), Color.White);
         _renderer.DrawSprite(_markerTexture!, new Vector2(tileSize * 25 + 4, tileSize * 12 + 4), Color.White);
-        for (int i = 0; i < _drawOrder.Length; i++) _drawOrder[i].RefreshKey(i);
-        Array.Sort(_drawOrder, DrawComparison);
-        for (int i = 0; i < _drawOrder.Length; i++) _drawOrder[i].Draw(_renderer, _propAssets.Texture);
+        for (int i = 0; i < _drawCount; i++) _drawOrder[i].RefreshKey(i);
+        Array.Sort(_drawOrder, 0, _drawCount);
+        for (int i = 0; i < _drawCount; i++) _drawOrder[i].Draw(_renderer, _propAssets.Texture);
         _renderer.EndPass();
         _renderer.BeginWorld(Camera, RenderLayer.Foreground);
         _area.Renderer.DrawLayer(_renderer, Camera, viewport, RenderLayer.Foreground);
@@ -186,9 +235,111 @@ internal sealed class DemoScene : IScene
         _renderer.EndPass();
     }
 
-    private static int CompareDrawItems(DrawItem left, DrawItem right) => DepthSort.Compare(left.Key, right.Key);
+    private bool TryPlaceObject()
+    {
+        int tileSize = _configuration.TileSize;
+        int playerTileX = (int)MathF.Floor((_player.Entity.Position.X + _player.Entity.Size.X * 0.5f) / tileSize);
+        int playerTileY = (int)MathF.Floor((_player.Entity.Position.Y + _player.Entity.Size.Y * 0.5f) / tileSize);
+        Point targetTile = new Point(playerTileX + _player.FacingDirection.X, playerTileY + _player.FacingDirection.Y);
 
-    private struct DrawItem
+        const string definitionId = "tree";
+        PropAssets.PropDefinition def = _propAssets.Get(definitionId);
+        int tilesX = (int)(def.FootprintSize.X / tileSize);
+        int tilesY = (int)(def.FootprintSize.Y / tileSize);
+        Point footprintTiles = new Point(tilesX, tilesY);
+
+        // 1. Validar limites e colisão estática/dinâmica
+        if (!_collisionGrid.CanPlace(targetTile, footprintTiles)) return false;
+
+        // 2. Validar contra a AABB do jogador (evita prender o jogador no objeto)
+        var targetPixelRect = new Rectangle(targetTile.X * tileSize, targetTile.Y * tileSize,
+            (int)def.FootprintSize.X, (int)def.FootprintSize.Y);
+        var playerPixelRect = new Rectangle((int)_player.Entity.Position.X, (int)_player.Entity.Position.Y,
+            (int)_player.Entity.Size.X, (int)_player.Entity.Size.Y);
+        if (targetPixelRect.Intersects(playerPixelRect)) return false;
+
+        // 3. Validar contra NPCs (posição atual e corredor de patrulha)
+        for (int i = 0; i < _npcs.Length; i++)
+        {
+            DemoNpc npc = _npcs[i];
+            var npcPixelRect = new Rectangle((int)npc.Character.Entity.Position.X, (int)npc.Character.Entity.Position.Y,
+                (int)npc.Character.Entity.Size.X, (int)npc.Character.Entity.Size.Y);
+            if (targetPixelRect.Intersects(npcPixelRect)) return false;
+
+            MapAssets.NpcDefinition npcDef = _area.Npcs[i];
+            var patrolRect = new Rectangle((int)npcDef.Position.X, (int)npcDef.Position.Y,
+                (int)(npc.Character.Entity.Size.X + npcDef.PatrolDistance), (int)npc.Character.Entity.Size.Y);
+            if (targetPixelRect.Intersects(patrolRect)) return false;
+        }
+
+        // 4. Validar contra transições de área (portais)
+        for (int i = 0; i < _area.Transitions.Count; i++)
+        {
+            MapAssets.Transition transition = _area.Transitions[i];
+            if (transition.Region.Intersects(new Vector2(targetPixelRect.X, targetPixelRect.Y),
+                new Vector2(targetPixelRect.Width, targetPixelRect.Height)))
+                return false;
+        }
+
+        // 5. Validar contra pontos de spawn protegidos
+        foreach (Vector2 spawnPos in _area.Spawns.Values)
+        {
+            var spawnRect = new Rectangle((int)spawnPos.X, (int)spawnPos.Y, tileSize, tileSize);
+            if (targetPixelRect.Intersects(spawnRect)) return false;
+        }
+
+        // 6. Persistir no estado autoritativo
+        if (!_areaState.TryAdd(definitionId, targetTile, out PlacedObjectState? created)) return false;
+
+        // 7. Atualizar colisão imediata
+        _collisionGrid.AddObstacle(targetTile, footprintTiles);
+
+        // 8. Atualizar lista de renderização com capacidade controlada
+        if (_drawCount == _drawOrder.Length)
+        {
+            Array.Resize(ref _drawOrder, Math.Max(_drawOrder.Length * 2, 4));
+        }
+        var pixelPos = new Vector2(targetTile.X * tileSize, targetTile.Y * tileSize);
+        var placement = new MapAssets.PropPlacement(created!.Id, pixelPos, def);
+        _drawOrder[_drawCount++] = new DrawItem(null, placement);
+
+        return true;
+    }
+
+    private bool TryRemoveObject()
+    {
+        int tileSize = _configuration.TileSize;
+        int playerTileX = (int)MathF.Floor((_player.Entity.Position.X + _player.Entity.Size.X * 0.5f) / tileSize);
+        int playerTileY = (int)MathF.Floor((_player.Entity.Position.Y + _player.Entity.Size.Y * 0.5f) / tileSize);
+        Point targetTile = new Point(playerTileX + _player.FacingDirection.X, playerTileY + _player.FacingDirection.Y);
+
+        if (!_areaState.TryRemoveAt(targetTile, out PlacedObjectState? removed)) return false;
+
+        PropAssets.PropDefinition def = _propAssets.Get(removed!.DefinitionId);
+        int tilesX = (int)(def.FootprintSize.X / tileSize);
+        int tilesY = (int)(def.FootprintSize.Y / tileSize);
+        Point footprintTiles = new Point(tilesX, tilesY);
+
+        _collisionGrid.RemoveObstacle(targetTile, footprintTiles);
+
+        for (int i = 0; i < _drawCount; i++)
+        {
+            if (_drawOrder[i].Prop is { } prop && string.Equals(prop.Id, removed.Id, StringComparison.Ordinal))
+            {
+                int remaining = _drawCount - i - 1;
+                if (remaining > 0)
+                {
+                    Array.Copy(_drawOrder, i + 1, _drawOrder, i, remaining);
+                }
+                _drawOrder[--_drawCount] = default;
+                break;
+            }
+        }
+
+        return true;
+    }
+
+    private struct DrawItem : IComparable<DrawItem>
     {
         public DepthSortKey Key;
         public readonly DemoCharacter? Character;
@@ -213,6 +364,8 @@ internal sealed class DemoScene : IScene
             MapAssets.PropPlacement prop = Prop!;
             Key = new DepthSortKey(prop.Position.Y + prop.Definition.FootprintSize.Y, prop.Id, sequence: sequence);
         }
+
+        public readonly int CompareTo(DrawItem other) => DepthSort.Compare(Key, other.Key);
 
         public readonly void Draw(SpriteRenderer renderer, Texture2D propTexture)
         {
