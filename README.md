@@ -1,8 +1,8 @@
 # CCChaos Engine
 
-Toolkit 2D pequeno sobre MonoGame, acompanhado de uma demonstração separada. Mecânicas de gênero e conteúdo pertencem ao jogo; a engine oferece infraestrutura reutilizável.
+Engine de jogos 2D customizada desenvolvida sobre MonoGame, inspirada pelos requisitos técnicos de mundos com sistemas interconectados como Stardew Valley. Fornece infraestrutura técnica modular, especializada e performática (ciclo de vida de cenas, renderização 2D ordenada, mapas baseados em tiles, colisão, entidades, diálogo e persistência), mantendo separação estrita em relação às mecânicas de gameplay do jogo consumidor (`CCChaos.Game`).
 
-**Estado:** Fases 0–9 concluídas (`phase-0` a `phase-9`); a execução Windows da Fase 9 não foi realizada e permanece como limitação documentada, sem bloquear o aceite. A Fase 10 (renderização avançada) está autorizada com escopo mínimo. O Plano 3.0 consolidado é a referência ativa. Consulte [o progresso](docs/PROGRESS.md), [a arquitetura](docs/ARCHITECTURE.md) e [as decisões](docs/DECISIONS.md).
+**Estado:** Fases 0–10 concluídas e aceitas (`phase-0` a `phase-10`). A execução Windows da Fase 9 permanece como limitação documentada, sem bloquear o aceite. O Plano 3.0 consolidado é a referência ativa. Consulte [o progresso](docs/PROGRESS.md), [a arquitetura](docs/ARCHITECTURE.md) e [as decisões](docs/DECISIONS.md).
 
 ## SDK e editor nesta máquina
 
@@ -48,7 +48,7 @@ dotnet run --project src/CCChaos.Game --no-build -- --frames 120
 dotnet run --project src/CCChaos.Game --no-build -- --scene-cycles 1000
 ```
 
-Builds Debug e Release verificados com zero warnings e erros; **169 testes xUnit passaram**, incluindo os sistemas anteriores, diálogo/foco, persistência em filesystem temporário e ownership de cenas em callbacks de lifecycle. `TreatWarningsAsErrors` permanece habilitado. Smoke normal de 180 draws e validação de 1000 transições após aquecimento encerraram com código 0 e nenhum recurso de cena vivo ao final. Os testes xUnit não criam objetos gráficos; as transições gráficas são exercitadas pela própria demo.
+Builds Debug e Release verificados com zero warnings e erros; **176 testes xUnit passaram**, incluindo ordenação determinística de profundidade por Y dos pés, sistemas anteriores, diálogo/foco, persistência em filesystem temporário e ownership de cenas em callbacks de lifecycle. `TreatWarningsAsErrors` permanece habilitado. Smoke normal de 180 draws e validação de 1000 transições após aquecimento encerraram com código 0 e nenhum recurso de cena vivo ao final. Os testes xUnit não criam objetos gráficos; as transições gráficas são exercitadas pela própria demo.
 
 O manifesto local fixa ferramentas MGCB em 3.8.6 e permite roll-forward delas para o runtime 10. Nenhum runtime 8 ou Wine foi necessário. O SDK e as referências dos projetos não usam versões flutuantes. Os templates foram instalados com `dotnet new install MonoGame.Templates.CSharp@3.8.6`; não são necessários para compilar um checkout existente.
 
@@ -221,7 +221,7 @@ scripts/publish.sh
 scripts/publish.sh /tmp/ccchaos-release-repeat
 ```
 
-Gera `artifacts/release/linux-x64/` e `win-x64/`, mais manifestos SHA-256 de caminhos relativos. A saída precisa ser nova: o script não apaga diretórios nem mistura arquivos obsoletos. Publish Release/self-contained usa runtime **10.0.14**, fixado no script e conferido no SDK 10.0.403; versões de pacotes/ferramentas permanecem fixadas. Sem trimming, single-file ou ReadyToRun; JIT/tiered compilation mantêm os defaults medidos. Cada pasta contém executável, runtime, bibliotecas nativas do RID, cinco XNB, cinco arquivos de dados e avisos de dependências/fonte.
+Gera `artifacts/release/linux-x64/` e `win-x64/`, mais manifestos SHA-256 de caminhos relativos. A saída precisa ser nova: o script não apaga diretórios nem mistura arquivos obsoletos. Publish Release/self-contained usa runtime **10.0.14**, fixado no script e conferido no SDK 10.0.403; versões de pacotes/ferramentas permanecem fixadas. Sem trimming, single-file ou ReadyToRun; JIT/tiered compilation mantêm os defaults medidos. Cada pasta contém executável, runtime, bibliotecas nativas do RID, seis XNB, seis arquivos de dados e avisos de dependências/fonte.
 
 A publicação inclui .NET, sem exigir SDK/runtime instalado no computador do jogador. Continuam necessários OS compatível, bibliotecas do sistema e driver OpenGL/áudio; não presumir que o suporte de Windows 8.1 do MonoGame equivale ao do .NET 10. Consulte a [matriz atual do runtime](https://learn.microsoft.com/en-us/dotnet/core/install/windows). O pacote Linux foi executado em Manjaro; outras distribuições não foram executadas. Windows foi compilado/publicado por cross-publish, não executado pelo agente. A escolha segue os modos documentados de [.NET publish](https://learn.microsoft.com/en-us/dotnet/core/deploying/) e [distribuição MonoGame](https://docs.monogame.net/articles/getting_started/packaging_games.html).
 
