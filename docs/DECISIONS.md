@@ -352,3 +352,11 @@ Na Fase 2, o projeto de testes passou a referenciar diretamente o pacote MonoGam
 **Decisão:** combinar fontes físicas antes de `ActionInput`, que permanece o único rastreador de bordas; resolver tiles, entidades e objetos colocados com `TargetResolver` escopado à cena/área ativa; manter elegibilidade, mutações e feedback de demo no jogo. Coordenadas de cursor passam pela apresentação e pela câmera já existentes. A seleção transitória não altera o save e é revalidada antes de uso. Autoria Tiled permanece imutável e seus props não se tornam removíveis.
 
 **Consequências:** P/X mantêm o fluxo direcional e validações existentes; clique esquerdo inspeciona alvos dentro do alcance e exibe seus IDs no rodapé. Builds Debug/Release foram aprovados sem warnings; 244 testes passaram em ambas as configurações. Smoke, perfil Release de 1800 draws e 1000 trocas de cena passaram; o perfil mediu zero bytes em update/draw nas quatro janelas estáveis e o descarte terminou em 0/0/0. O aceite manual e a tag `phase-12` permanecem pendentes; esta decisão não registra validação visual ou interação manual.
+
+## D040 — Confirmação parcial da inspeção por mouse
+
+**Contexto:** após o commit `d30ff5c`, o proprietário informou que testou a ação de inspecionar e confirmou que está funcionando.
+
+**Decisão:** registrar somente a confirmação do fluxo básico de inspeção por mouse. Não inferir que alcance, letterboxing/resize, bloqueio de UI/diálogo, transições, P/X ou save/load foram validados manualmente.
+
+**Consequências:** a etapa manual de seleção por mouse tem confirmação do proprietário; os demais itens da checklist em `docs/PROGRESS.md` continuam pendentes. Não criar a tag `phase-12` até a conclusão e aprovação dos critérios restantes.

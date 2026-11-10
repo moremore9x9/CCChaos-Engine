@@ -2,7 +2,7 @@
 
 ## Fase 12 implementada e verificação automatizada — 10/11/2026
 
-As etapas 12A–12E implementam e verificam a infraestrutura de ações contextuais, targeting espacial e integração mínima na demo. **O aceite manual do proprietário permanece pendente**; este registro não afirma observação visual da seleção por mouse nem cria a tag `phase-12`.
+As etapas 12A–12E implementam e verificam a infraestrutura de ações contextuais, targeting espacial e integração mínima na demo. O proprietário confirmou que a ação de inspeção por mouse funciona; **o restante do aceite manual permanece pendente**, e esta confirmação parcial não cria a tag `phase-12`.
 
 ### Implementado
 
@@ -19,14 +19,14 @@ As etapas 12A–12E implementam e verificam a infraestrutura de ações contextu
 - Smoke Debug de 180 frames: saída normal e descarte 0/0/0.
 - Perfil Release de 1800 draws: 1826 updates/1800 draws; **0 bytes em update/draw nas quatro janelas estáveis**, GC 0/0/0 e recursos descartados 0/0/0.
 - `--scene-cycles 1000`: 1000 transições concluídas; heap observado de 2.541.600 a 2.546.512 bytes, sem crescimento contínuo; recursos 0/0/0 no encerramento.
-- Os testes e perfil não simulam cliques reais nem executam `DemoSaveData` por F5/F9 interativamente. O schema de save não mudou; a regressão manual de save/load ainda faz parte do aceite abaixo.
+- A suíte e o perfil não simulam cliques reais nem executam `DemoSaveData` por F5/F9 interativamente. O proprietário confirmou a inspeção por mouse; alcance, viewport, diálogos, transições e save/load ainda precisam ser conferidos manualmente. O schema de save não mudou.
 
 ### Checklist manual para aceite do proprietário
 
 Execute a demo com um diretório de save isolado (`--save-directory /tmp/ccchaos-phase12-manual-save`) e confira:
 
 1. **Alvo direcional:** mover o personagem, observar a prioridade cardinal em movimento diagonal e pressionar P/X uma vez; alvo válido coloca/remove o objeto esperado sem repetição por tecla mantida.
-2. **Seleção por mouse:** clicar em NPC e objeto runtime dentro do alcance; conferir no rodapé tile, entidade e ID persistente. Clicar em tile sem alvo ou fora do alcance não deve identificar outro objeto.
+2. **Seleção por mouse (confirmada parcialmente pelo proprietário):** a ação básica de inspecionar foi testada e funciona. Completar a conferência clicando em NPC e objeto runtime dentro do alcance, verificando tile/IDs e que tiles vazios ou fora do alcance não selecionam outro objeto.
 3. **Coordenadas mundo/tela:** mover a câmera com F4 e selecionar alvos conhecidos; o tile/ID deve acompanhar a posição desenhada, sem deslocamento de câmera.
 4. **Resize/letterboxing:** redimensionar a janela (por exemplo, 803×487), alternar F2 entre escala inteira e `fit`, e confirmar que barras/cliques fora da viewport não selecionam.
 5. **P/X e integridade:** confirmar colocação inválida bloqueada, remoção somente de objeto runtime, colisão/renderização imediatas e que prop autorado no Tiled permanece intacto.

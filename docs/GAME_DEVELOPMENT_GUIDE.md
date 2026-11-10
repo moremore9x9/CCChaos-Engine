@@ -141,7 +141,7 @@ A tabela abaixo resume a infraestrutura verificada automaticamente até a Fase 1
 | Colisão | **Implementado e verificado** | `TileCollision` com sweep por eixo e `DynamicObstacleGrid` para obstáculos de runtime. |
 | Entidades e interação | **Implementado e verificado** | Primitivas `Entity`, `EntityCollection`, `EntityState`, `InteractionQuery`; não há ECS nem física de entidades. |
 | Input | **Implementado e verificado automaticamente** | Ações digitais, composição teclado/mouse, bordas, supressão até liberação e `GameplayInputGate`; gamepad/touch são planejados. |
-| Targeting espacial | **Implementado e verificado automaticamente** | `TargetResolver` para direção/cursor, tiles, entidades e objetos runtime; feedback da demo no rodapé. Aceite manual pendente. |
+| Targeting espacial | **Implementado e verificado automaticamente** | `TargetResolver` para direção/cursor, tiles, entidades e objetos runtime; o proprietário confirmou a ação básica de inspeção. A conferência manual restante está pendente. |
 | Animação | **Implementado e verificado** | `SpriteSheet`, `AnimationClip`, `AnimationPlayer`; a escolha de poses pertence ao jogo. |
 | UI e diálogo | **Parcial** | `DialogueSession`, `TextWrapper`, diálogo linear, supressão modal e consumo de cliques do HUD; não há sistema de widgets ou escolhas. |
 | Áudio | **Implementado e verificado** | `AudioChannel` sobre `SoundEffectInstance`; música/efeito da demo e fallback para ausência de hardware. |
@@ -272,7 +272,7 @@ Todos os comandos devem ser executados a partir da raiz do repositório:
    ```
    O diretório precisa ser absoluto. `--save-directory` pode ser combinado com `--frames`, `--scene-cycles` ou `--profile`.
 
-**Verificação automatizada da Fase 12 (10/11/2026):** build Debug e Release com **0 warnings e 0 erros**; **244 testes aprovados** em cada configuração; smoke `--frames 180` e `--scene-cycles 1000` terminaram com descarte 0/0/0. `--profile 1800` registrou zero bytes em update/draw nas quatro janelas estáveis. O aceite manual, incluindo clique real e F5/F9, permanece pendente e está listado em [PROGRESS.md](PROGRESS.md).
+**Verificação automatizada da Fase 12 (10/11/2026):** build Debug e Release com **0 warnings e 0 erros**; **244 testes aprovados** em cada configuração; smoke `--frames 180` e `--scene-cycles 1000` terminaram com descarte 0/0/0. `--profile 1800` registrou zero bytes em update/draw nas quatro janelas estáveis. O proprietário confirmou que a ação básica de inspeção por mouse funciona; as demais conferências manuais, inclusive F5/F9, permanecem pendentes e estão listadas em [PROGRESS.md](PROGRESS.md).
 
 ---
 
