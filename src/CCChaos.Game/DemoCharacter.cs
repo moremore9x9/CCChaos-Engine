@@ -37,7 +37,7 @@ internal sealed class DemoCharacter
         if (!Entity.IsActive) throw new InvalidOperationException("O personagem precisa estar ativo para atualizar.");
         if (direction != Vector2.Zero)
         {
-            // A pose vertical tem prioridade na diagonal, como nas fases anteriores.
+            // A direção vertical vence na diagonal; sem movimento, mantém a última direção cardinal válida.
             if (direction.Y < 0)
             {
                 _walkClip = "walkUp";

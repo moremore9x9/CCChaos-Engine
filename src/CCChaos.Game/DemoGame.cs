@@ -23,6 +23,7 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
     private readonly SceneResourceCounts _sceneResources = new();
     private readonly WorldState _worldState = new();
     private readonly KeyboardInputSource<DemoAction> _keyboardSource;
+    private readonly MouseInputSource<DemoAction> _mouseSource;
     private readonly ActionInput<DemoAction> _input;
     private readonly GameplayInputGate _gameplayInput = new();
     private readonly SceneStressCheck? _sceneCheck;
@@ -35,6 +36,7 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
     private int _sceneIndex;
     private SpriteRenderer? _renderer;
     private bool _resizing;
+    private bool _suppressInputUntilRelease;
     private SpriteFont? _font;
     private PlayerAssets? _playerAssets;
     private PropAssets? _propAssets;
@@ -60,8 +62,10 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
         _performanceRun = performanceRun;
         _frameLimit = performanceRun?.FrameLimit ?? frameLimit;
         _keyboardSource = new KeyboardInputSource<DemoAction>(configuration.Bindings);
+        _mouseSource = new MouseInputSource<DemoAction>(configuration.MouseBindings);
         // A fonte alternativa é emprestada e permite exercitar o host com input determinístico, sem simular teclas do desktop.
-        _input = new ActionInput<DemoAction>(inputSource ?? _keyboardSource);
+        var physicalInput = new CompositeInputSource<DemoAction>(_keyboardSource, _mouseSource);
+        _input = new ActionInput<DemoAction>(inputSource ?? physicalInput);
         if (sceneCycles.HasValue) _sceneCheck = new SceneStressCheck(sceneCycles.Value);
         _diagnosticsVisible = configuration.DiagnosticsVisible;
         // Game possui o manager registrado em seus serviços e o descarta ao encerrar.
@@ -85,6 +89,7 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
     {
         base.Initialize();
         Window.ClientSizeChanged += OnClientSizeChanged;
+        Activated += OnGameActivated;
         EnforceMinimumWindowSize();
     }
 
@@ -123,6 +128,12 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
         long allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
 
         _keyboardSource.Enabled = IsActive;
+        _mouseSource.Enabled = IsActive;
+        if (_suppressInputUntilRelease)
+        {
+            _input.SuppressUntilAllReleased();
+            _suppressInputUntilRelease = false;
+        }
         _input.Update();
         _audio!.SetActive(IsActive);
         bool audioChanged = false;
@@ -277,8 +288,10 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
         _intervalStarted = now;
     }
 
-    private DemoScene CreateScene(string? spawn = null, DemoSaveData? state = null) => new(GraphicsDevice, _renderer!, _configuration, _input, _sceneResources,
-        _playerAssets!, _propAssets!, _maps[_sceneIndex], spawn ?? _configuration.InitialSpawn, RequestAreaTransition, TryOpenDialogue,
+    private DemoScene CreateScene(string? spawn = null, DemoSaveData? state = null) => new(GraphicsDevice, _renderer!,
+        _configuration, _input, _mouseSource, GetWindowClientSize, IsMouseInputConsumedByUi,
+        _sceneResources, _playerAssets!, _propAssets!, _maps[_sceneIndex],
+        spawn ?? _configuration.InitialSpawn, RequestAreaTransition, TryOpenDialogue,
         _worldState.GetOrCreate(_maps[_sceneIndex].Id), state);
 
     private bool LoadSavedScene(bool notifyMissing = true)
@@ -348,7 +361,38 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
         || _input.IsHeld(DemoAction.MoveLeft) || _input.IsHeld(DemoAction.MoveRight)
         || _input.IsHeld(DemoAction.MoveUp) || _input.IsHeld(DemoAction.MoveDown)
         || _input.IsHeld(DemoAction.PlaceObject) || _input.IsHeld(DemoAction.RemoveObject)
+        || _input.IsHeld(DemoAction.SelectTarget)
         || _input.IsHeld(DemoAction.SaveGame) || _input.IsHeld(DemoAction.LoadGame);
+
+    private Point GetWindowClientSize()
+    {
+        Rectangle bounds = Window.ClientBounds;
+        return new Point(bounds.Width, bounds.Height);
+    }
+
+    private bool IsMouseInputConsumedByUi(Vector2 windowPosition, Point windowSize)
+    {
+        SpriteRenderer renderer = _renderer!;
+        if (_dialogue!.IsOpen
+            || !renderer.Layout.TryWindowToInternal(windowPosition, windowSize, out Vector2 internalPosition))
+        {
+            return true;
+        }
+
+        var cursor = new Point((int)MathF.Floor(internalPosition.X), (int)MathF.Floor(internalPosition.Y));
+        var headerBounds = new Rectangle(4, 4, _configuration.Rendering.InternalWidth - 8,
+            _diagnosticsVisible ? 180 : 68);
+        if (headerBounds.Contains(cursor)) return true;
+
+        if (_scenes.Current is DemoScene && !_dialogue.IsOpen)
+        {
+            var statusBounds = new Rectangle(4, _configuration.Rendering.InternalHeight - 22,
+                _configuration.Rendering.InternalWidth - 8, 18);
+            if (statusBounds.Contains(cursor)) return true;
+        }
+
+        return false;
+    }
 
     private void RequestAreaTransition(MapAssets.Transition transition)
     {
@@ -356,7 +400,13 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
         _pendingAreaTransition = transition;
     }
 
-    private void OnClientSizeChanged(object? sender, EventArgs e) => EnforceMinimumWindowSize();
+    private void OnClientSizeChanged(object? sender, EventArgs e)
+    {
+        _input.SuppressUntilAllReleased();
+        EnforceMinimumWindowSize();
+    }
+
+    private void OnGameActivated(object? sender, EventArgs e) => _suppressInputUntilRelease = true;
 
     private void EnforceMinimumWindowSize()
     {
@@ -398,6 +448,7 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
             if (disposing)
             {
                 Window.ClientSizeChanged -= OnClientSizeChanged;
+                Activated -= OnGameActivated;
                 try
                 {
                     _dialogue?.Close();

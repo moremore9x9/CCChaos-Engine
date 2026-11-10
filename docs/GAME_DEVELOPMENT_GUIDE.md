@@ -1,0 +1,2095 @@
+# CCChaos Engine — Guia Oficial de Desenvolvimento de Jogos
+
+<!--
+Metadados do Documento:
+- Projeto: CCChaos Engine
+- Finalidade: Guia técnico oficial para desenvolvimento de jogos 2D sobre a CCChaos Engine
+- Última Fase Automatizada: Fase 12 (aceite manual pendente)
+- Revisão Git de Referência: cbbed21 (tag: phase-11)
+- Data de Publicação: Novembro de 2026
+- Última Revisão: 10/11/2026
+- Escopo: Guia completo para desenvolvedores de jogos (C#, .NET 10, MonoGame 3.8.6 DesktopGL), capítulos 1–20
+- Documento Mestre Normativo: CCChaos Engine Master Development Plan 3.0
+-->
+
+> **Referência Normativa:** Este guia é a documentação técnica oficial voltada a desenvolvedores que criam jogos utilizando a **CCChaos Engine**. Todo o conteúdo aqui descrito é baseado na implementação real e verificada do repositório, com foco rigoroso em integridade técnica, desempenho determinístico de runtime e zero alocações por frame em estado estacionário.
+
+> **Documentos autoritativos do repositório:** [README](../README.md) · [Arquitetura](ARCHITECTURE.md) · [Decisões](DECISIONS.md) · [Progresso](PROGRESS.md). Este guia é a exceção autorizada à regra dos quatro documentos; ele explica **como usar** os sistemas existentes, enquanto os demais documentos permanecem responsáveis pelo estado do projeto, pelas decisões arquiteturais e pelo histórico de fases.
+
+### Legenda de status
+
+| Indicador | Significado |
+|---|---|
+| **Implementado e verificado** | Existe no código e é exercitado por testes, build, smoke ou uso documentado. |
+| **Parcial** | Existe, mas tem limitações explícitas de escopo, plataforma ou integração. |
+| **Planejado** | Descrito no Plano 3.0 ou como direção futura; **não** é uma API atual. |
+
+Exemplos marcados como **conceituais** ilustram um padrão de implementação e não devem ser tratados como código compilado ou como API pública existente.
+
+---
+
+## Sumário
+
+1. [Capítulo 1: Introdução à CCChaos Engine](#capítulo-1-introdução-à-ccchaos-engine)
+2. [Capítulo 2: Configuração do Ambiente de Desenvolvimento](#capítulo-2-configuração-do-ambiente-de-desenvolvimento)
+3. [Capítulo 3: Estrutura do Projeto e Organização do Código](#capítulo-3-estrutura-do-projeto-e-organização-do-código)
+4. [Capítulo 4: Ciclo de Vida da Aplicação e Loop de Jogo](#capítulo-4-ciclo-de-vida-da-aplicação-e-loop-de-jogo)
+5. [Capítulo 5: Primeiros Passos: Criando Seu Primeiro Jogo](#capítulo-5-primeiros-passos-criando-seu-primeiro-jogo)
+6. [Capítulo 6: Sistema de Renderização 2D](#capítulo-6-sistema-de-renderização-2d)
+7. [Capítulo 7: Mapas e Ambientes Baseados em Tiles](#capítulo-7-mapas-e-ambientes-baseados-em-tiles)
+8. [Capítulo 8: Sistema de Entidades e Personagens](#capítulo-8-sistema-de-entidades-e-personagens)
+9. [Capítulo 9: Sistema de Entrada e Controles](#capítulo-9-sistema-de-entrada-e-controles)
+10. [Capítulo 10: Colisão e Movimentação no Mundo](#capítulo-10-colisão-e-movimentação-no-mundo)
+11. [Capítulo 11: Gerenciamento de Cenas e Estado do Mundo](#capítulo-11-gerenciamento-de-cenas-e-estado-do-mundo)
+12. [Capítulo 12: Gerenciamento de Conteúdo e Assets](#capítulo-12-gerenciamento-de-conteúdo-e-assets)
+13. [Capítulo 13: Interface de Usuário e Diálogos](#capítulo-13-interface-de-usuário-e-diálogos)
+14. [Capítulo 14: Sistema de Áudio](#capítulo-14-sistema-de-áudio)
+15. [Capítulo 15: Persistência: Sistema de Save e Load](#capítulo-15-persistência-sistema-de-save-e-load)
+16. [Capítulo 16: Construindo Gameplay: Mecânicas no Estilo Stardew Valley](#capítulo-16-construindo-gameplay-mecânicas-no-estilo-stardew-valley)
+17. [Capítulo 17: Testes, Perfil e Diagnóstico](#capítulo-17-testes-perfil-e-diagnóstico)
+18. [Capítulo 18: Boas Práticas, Padrões e Armadilhas Comuns](#capítulo-18-boas-práticas-padrões-e-armadilhas-comuns)
+19. [Capítulo 19: Limitações Atuais e Roadmap de Desenvolvimento](#capítulo-19-limitações-atuais-e-roadmap-de-desenvolvimento)
+20. [Capítulo 20: Fluxo de Trabalho Prático de Desenvolvimento](#capítulo-20-fluxo-de-trabalho-prático-de-desenvolvimento)
+
+---
+
+## Capítulo 1: Introdução à CCChaos Engine
+
+### 1.1 O Que É a CCChaos Engine
+A **CCChaos Engine** é uma engine de jogos 2D sob medida, desenvolvida sobre o framework **MonoGame 3.8.6 DesktopGL** e runtime **.NET 10** (C# 14). Seu propósito fundamental é fornecer a infraestrutura arquitetural e técnica especializada necessária para suportar jogos 2D ricos em simulação, com mundos persistentes, mapas baseados em tiles, ordenação de profundidade visual determinística, colisão com resposta contínua, diálogo linear baseado em dados e gerenciamento robusto de estado.
+
+A CCChaos Engine **não é um framework genérico** nem um toolkit utilitário solto. Trata-se de uma engine coesa com fronteiras estritas de arquitetura, cujas decisões são orientadas por evidências e testes automatizados.
+
+### 1.2 Relação com o MonoGame
+A engine adota uma política mandatória **MonoGame-First**:
+- O MonoGame fornece as abstrações fundamentais de plataforma: acesso ao subsistema gráfico via OpenGL (`GraphicsDevice`), entrada de teclado e mouse, gerenciamento de áudio com OpenAL (`SoundEffect`, `SoundEffectInstance`), e pipeline de conteúdo clássico (`ContentManager` via MGCB).
+- A CCChaos Engine **não substitui** o MonoGame onde ele já fornece soluções sólidas. Em vez disso, a engine constrói os subsistemas de alto nível que faltam ao MonoGame para jogos top-down:
+  1. Renderizador 2D com resolução interna virtual fixa e suporte a letterboxing exato (`Integer` e `Fit`).
+  2. Ordenação de profundidade por Y dos pés (`DepthSortKey` e `DepthSort`) determinística e livre de alocações.
+  3. Leitor e renderizador nativo de mapas Tiled JSON (`.tmj`) com subset validado.
+  4. Resolução analítica de colisões em grade (`TileCollision`) com deslizamento suave e prevenção de tunneling.
+  5. Camada de mutabilidade espacial em tempo de execução (`DynamicObstacleGrid` e `WorldState`).
+  6. Gerenciamento formal de ciclo de vida de cenas (`SceneManager`, `IScene`).
+  7. Persistência atômica versionada em JSON (`JsonSaveStore<T>`).
+  8. Sistema de entrada desacoplado por ações semânticas (`ActionInput<TAction>`).
+
+### 1.3 Inspiração em Stardew Valley
+A principal referência de projeto da CCChaos Engine são os requisitos técnicos observados em jogos de simulação de fazenda e aventura como *Stardew Valley*. Esse estilo de jogo impõe demandas computacionais específicas:
+- **Mundo em grade com mutabilidade dinâmica:** árvores que podem ser cortadas, pedras quebradas, sementes plantadas, cercas erguidas e baús posicionados.
+- **Persistência espacial entre áreas:** sair de uma fazenda para uma mina ou cidade e retornar deve preservar exatamente o estado modificado daquele local.
+- **Ordenação visual determinística por Y:** entidades e elementos de cenário altos (como árvores e construções) precisam ser renderizados corretamente: personagens desenhados atrás de uma copa de árvore quando acima de sua raiz, e desenhados à frente do tronco quando abaixo dele.
+- **Interações de proximidade:** NPCs que patrulham, respondem ao jogador quando abordados e travam a simulação do mundo durante caixas de diálogo modais.
+- **Estabilidade extrema de cadência:** taxa estável de 60 FPS/UPS, sem micro-engasgos causados por coletas periódicas do Garbage Collector (GC).
+
+### 1.4 Separação Arquitetural: Engine vs Jogo
+O ecossistema é estritamente particionado em duas camadas fundamentais:
+
+```mermaid
+flowchart TD
+    subgraph App["Camada do Consumidor / Jogo"]
+        Game["CCChaos.Game (Executável)"]
+        Scenes["Cenas Concretas (DemoScene)"]
+        GameplayEntities["Entidades de Gameplay (DemoCharacter, DemoNpc)"]
+        GameData["Configurações & Assets (settings.json, dialogue.json)"]
+    end
+
+    subgraph Core["Camada da Engine (CCChaos.Engine)"]
+        ScenesMgr["SceneManager / IScene"]
+        Render["SpriteRenderer / Camera2D / DepthSort"]
+        CollisionSystem["TileCollision / DynamicObstacleGrid / ICollisionSource"]
+        WorldPersist["WorldState / AreaWorldState"]
+        InputSystem["ActionInput / GameplayInputGate"]
+        MapSystem["TileMap / TiledMapReader / TileMapRenderer"]
+        SaveSystem["JsonSaveStore / IStorageLocation"]
+    end
+
+    subgraph Base["Camada Base"]
+        MG["MonoGame 3.8.6 DesktopGL"]
+        NET[".NET 10 Runtime"]
+    end
+
+    Game --> Scenes
+    Scenes --> GameplayEntities
+    Game --> GameData
+    Game --> Core
+    Core --> Base
+```
+
+- **`CCChaos.Engine` (Biblioteca de Classes):** Não contém nenhuma referência ao projeto do jogo (`CCChaos.Game`). Não sabe o que é um "fazendeiro", "machado", "árvore" ou "portal de teste". Fornece apenas primitivas formais (`Entity`, `TileMap`, `DynamicObstacleGrid`, `PlacedObjectState`, etc.).
+- **`CCChaos.Game` (Executável):** Consome a engine, implementa as regras de jogo, carrega assets específicos, define as ações concretas do jogador (`DemoAction`), monta as cenas (`DemoScene`) e orquestra a experiência interativa.
+
+### 1.5 Filosofia e Ordem de Prioridades
+Toda linha de código e projeto na engine obedece à seguinte hierarquia de valores:
+1. **Corretude e integridade de dados:** O jogo não pode corromper saves, transpassar paredes nem dessincronizar índices.
+2. **Manutenibilidade:** Código legível, fortemente tipado e livre de construções obscuras.
+3. **Simplicidade:** Não criar abstrações para requisitos hipotéticos futuros.
+4. **Desempenho estável em runtime:** Zero alocações gerenciadas no loop principal (`Update` e `Draw`).
+5. **Eficiência de memória:** Reutilização de buffers e ausência de retenção inadvertida de assets em cenas descarregadas.
+6. **Extensibilidade prática:** Composição simples e contratos enxutos via interfaces onde comprovadamente necessário (`ICollisionSource`, `IScene`, `IStorageLocation`).
+7. **Portabilidade:** Linux x64 verificado; Windows apenas build/cross-publish; preparação arquitetural para Android.
+
+### 1.6 Resumo do Que Já Existe
+
+A tabela abaixo resume a infraestrutura verificada automaticamente até a Fase 12. O aceite manual da Fase 12 continua pendente; consulte o [PROGRESS.md](PROGRESS.md) para evidências e checklist. A tabela não substitui esse registro.
+
+| Área | Status | O que existe |
+|---|---|---|
+| Ciclo de vida e cenas | **Implementado e verificado** | `SceneManager`, `IScene`, transições deferidas e ownership de cenas. |
+| Renderização 2D | **Implementado e verificado** | `SpriteRenderer`, resolução interna, `ScalingMode.Integer`/`Fit`, câmera, passes Background/World/Foreground. |
+| Profundidade e sprites altos | **Implementado e verificado** | `DepthSortKey`, `DepthSort`, props com área visual separada do footprint e sobreposição pelo passe `Foreground`. |
+| Mapas Tiled | **Parcial** | Subset estrito de `.tmj` ortogonal finito; sem grupos, base64, tilesets externos, polígonos ou templates. |
+| Colisão | **Implementado e verificado** | `TileCollision` com sweep por eixo e `DynamicObstacleGrid` para obstáculos de runtime. |
+| Entidades e interação | **Implementado e verificado** | Primitivas `Entity`, `EntityCollection`, `EntityState`, `InteractionQuery`; não há ECS nem física de entidades. |
+| Input | **Implementado e verificado automaticamente** | Ações digitais, composição teclado/mouse, bordas, supressão até liberação e `GameplayInputGate`; gamepad/touch são planejados. |
+| Targeting espacial | **Implementado e verificado automaticamente** | `TargetResolver` para direção/cursor, tiles, entidades e objetos runtime; feedback da demo no rodapé. Aceite manual pendente. |
+| Animação | **Implementado e verificado** | `SpriteSheet`, `AnimationClip`, `AnimationPlayer`; a escolha de poses pertence ao jogo. |
+| UI e diálogo | **Parcial** | `DialogueSession`, `TextWrapper`, diálogo linear, supressão modal e consumo de cliques do HUD; não há sistema de widgets ou escolhas. |
+| Áudio | **Implementado e verificado** | `AudioChannel` sobre `SoundEffectInstance`; música/efeito da demo e fallback para ausência de hardware. |
+| Persistência | **Implementado e verificado** | `JsonSaveStore<T>` versionado, envelope estrito e publicação atômica no filesystem local. |
+| Estado de mundo | **Implementado e verificado** | `WorldState`, `AreaWorldState` e `PlacedObjectState` para objetos colocados em runtime. |
+| Gameplay de gênero | **Planejado** | Farming, mining, combate, inventário, crafting, agenda de NPCs e progressão de mundo não são APIs atuais. |
+| Plataformas | **Parcial** | Linux executado; Windows apenas build/cross-publish; Android planejado. |
+
+O ponto mais importante para um novo desenvolvedor é a fronteira: a engine fornece **primitivas espaciais, de renderização, input, cenas e persistência**; as **regras de fazenda, combate, inventário e progressão pertencem ao jogo**. Os capítulos seguintes mostram como usar as primeiras sem inventar as segundas.
+
+---
+
+## Capítulo 2: Configuração do Ambiente de Desenvolvimento
+
+### 2.1 SDK e Ferramentas Fixadas
+A CCChaos Engine utiliza o ecossistema .NET 10 estritamente travado para garantir compilações reprodutíveis e comportamento idêntico entre desenvolvedores.
+
+O arquivo `global.json` na raiz do repositório define a versão exata do SDK:
+```json
+{
+  "sdk": {
+    "version": "10.0.403",
+    "rollForward": "disable",
+    "allowPrerelease": false
+  },
+  "test": {
+    "runner": "Microsoft.Testing.Platform"
+  }
+}
+```
+
+O arquivo `Directory.Build.props` unifica as diretrizes de compilação da solução:
+```xml
+<Project>
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Deterministic>true</Deterministic>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+</Project>
+```
+> [!IMPORTANT]
+> `TreatWarningsAsErrors` está ativado como `true`. Qualquer warning gerado pelo compilador C# interromperá a compilação como um erro fatal.
+
+### 2.2 Ambiente Linux (Manjaro)
+O ambiente de referência verificado é o Manjaro Linux x64. Pode haver divergência entre o runtime glibc do host e SDKs distribuídos via gerenciadores de pacotes de terceiros. Para isolamento completo, uma instalação oficial e autocontida do SDK .NET 10.0.403 é mantida no diretório do usuário:
+`~/.local/share/ccchaos/dotnet`
+
+Em cada terminal de desenvolvimento antes de executar comandos `dotnet`:
+```bash
+export DOTNET_ROOT="$HOME/.local/share/ccchaos/dotnet"
+export PATH="$DOTNET_ROOT:$PATH"
+dotnet --version
+```
+A saída esperada deve ser estritamente `10.0.403`.
+
+Caso seja necessário reproduzir a instalação do SDK oficial sem alterar o sistema operacional:
+```bash
+curl --fail --location --output /tmp/ccchaos-dotnet-install.sh https://dot.net/v1/dotnet-install.sh
+bash /tmp/ccchaos-dotnet-install.sh --version 10.0.403 --install-dir "$HOME/.local/share/ccchaos/dotnet" --no-path
+```
+
+### 2.3 Ambiente Windows (x64)
+O repositório possui build/cross-publish para `win-x64`, mas **a execução de runtime no Windows não foi verificada nesta máquina**. Não trate o pacote Windows como compatibilidade de runtime comprovada.
+
+Para um ambiente Windows com o SDK 10.0.403 instalado, os comandos esperados são:
+```powershell
+dotnet build CCChaos.sln -c Debug
+dotnet run --project src/CCChaos.Game
+```
+Esses comandos são a continuação natural do mesmo projeto `net10.0`/DesktopGL; a validação efetiva de janela, DPI, driver OpenGL, áudio, saves e descarte ainda precisa ser feita por um desenvolvedor no Windows. O pacote publicado é autocontido e inclui o runtime, mas não inclui driver OpenGL nem bibliotecas do sistema operacional.
+
+A referência de publicação está em `scripts/publish.sh`, que produz `linux-x64` e `win-x64`; o script foi executado no Linux e o conteúdo PE foi inspecionado, não executado.
+
+### 2.4 Editor Recomendado: Visual Studio Code
+O repositório inclui configurações prontas na pasta `.vscode/`:
+- `.vscode/tasks.json`: tarefas `restore-tools`, `build` (Debug), `test` (Debug) e `run`. Não há tarefa de build Release configurada; para Release, use o comando de terminal documentado em 2.5.
+- `.vscode/launch.json`: depuração via `coreclr` para `CCChaos.Game`, com perfil de execução contínua ou encerramento após 120 frames (`--frames 120`).
+- A tarefa `build` depende de `dotnet tool restore`; o debug usa o binário `src/CCChaos.Game/bin/Debug/net10.0/CCChaos.Game.dll`.
+
+O depurador interativo do VS Code ainda depende de conferência local do proprietário; a existência dos arquivos não prova que o debug foi executado.
+
+### 2.5 Comandos de Linha de Comando Essenciais
+Todos os comandos devem ser executados a partir da raiz do repositório:
+
+1. **Restaurar ferramentas locais e dependências NuGet:**
+   ```bash
+   dotnet tool restore
+   dotnet restore CCChaos.sln
+   ```
+
+2. **Compilar a solução inteira (Debug e Release):**
+   ```bash
+   dotnet build CCChaos.sln -c Debug --no-restore -m:1
+   dotnet build CCChaos.sln -c Release --no-restore -m:1
+   ```
+
+3. **Executar a suíte completa de testes automatizados (244 testes):**
+   ```bash
+   dotnet test --solution CCChaos.sln -c Debug --no-build
+   ```
+
+4. **Executar o jogo interativo normalmente:**
+   ```bash
+   dotnet run --project src/CCChaos.Game --no-build
+   ```
+
+5. **Executar testes automatizados com encerramento por frames (Smoke Test):**
+   ```bash
+   dotnet run --project src/CCChaos.Game --no-build -- --frames 180 --save-directory /tmp/ccchaos-guide-smoke
+   ```
+
+6. **Executar validação intensiva de transição de cenas (1000 ciclos):**
+   ```bash
+   dotnet run --project src/CCChaos.Game -c Release --no-build -- --scene-cycles 1000 --save-directory /tmp/ccchaos-guide-cycles
+   ```
+
+7. **Executar rotina automatizada de perfil e alocações de memória (Release):**
+   ```bash
+   dotnet run --project src/CCChaos.Game -c Release --no-build -- --profile 3600 --save-directory /tmp/ccchaos-guide-profile
+   ```
+
+8. **Isolar o slot de save durante uma sessão de teste:**
+   ```bash
+   dotnet run --project src/CCChaos.Game --no-build -- --frames 180 --save-directory /tmp/ccchaos-guide-save
+   ```
+   O diretório precisa ser absoluto. `--save-directory` pode ser combinado com `--frames`, `--scene-cycles` ou `--profile`.
+
+**Verificação automatizada da Fase 12 (10/11/2026):** build Debug e Release com **0 warnings e 0 erros**; **244 testes aprovados** em cada configuração; smoke `--frames 180` e `--scene-cycles 1000` terminaram com descarte 0/0/0. `--profile 1800` registrou zero bytes em update/draw nas quatro janelas estáveis. O aceite manual, incluindo clique real e F5/F9, permanece pendente e está listado em [PROGRESS.md](PROGRESS.md).
+
+---
+
+## Capítulo 3: Estrutura do Projeto e Organização do Código
+
+### 3.1 Visão Geral dos Projetos na Solução
+A solução `CCChaos.sln` possui três projetos bem definidos:
+
+| Projeto | Caminho | Tipo | Propósito |
+|---|---|---|---|
+| `CCChaos.Engine` | `src/CCChaos.Engine/` | Biblioteca de Classes (`net10.0`) | Infraestrutura técnica reutilizável e agnóstica de gameplay |
+| `CCChaos.Game` | `src/CCChaos.Game/` | Executável (`net10.0`, DesktopGL) | Implementação concreta do jogo, cenas, assets e regras |
+| `CCChaos.Engine.Tests` | `tests/CCChaos.Engine.Tests/` | Projeto de Testes xUnit v3 | 244 testes unitários cobrindo os subsistemas e targeting espacial |
+
+### 3.2 O Projeto `CCChaos.Engine`
+A engine está dividida nos seguintes namespaces:
+
+- `CCChaos.Engine`: Definições globais de inicialização da janela (`WindowSettings`).
+- `CCChaos.Engine.Animation`: Controle de animações 2D (`AnimationClip`, `AnimationPlayer`).
+- `CCChaos.Engine.Audio`: Gerenciamento de canais de reprodução com `SoundEffectInstance` (`AudioChannel`).
+- `CCChaos.Engine.Collision`: Consultas AABB contra a grade e colisão dinâmica (`ICollisionSource`, `TileCollision`, `DynamicObstacleGrid`).
+- `CCChaos.Engine.Diagnostics`: Acúmulo de estatísticas de CPU, taxa de quadros e alocações (`FrameDiagnostics`, `DiagnosticsSnapshot`).
+- `CCChaos.Engine.Entities`: Identidades espaciais, coleções ativas e consultas de interação (`Entity`, `EntityCollection`, `EntityState`, `InteractionQuery`).
+- `CCChaos.Engine.Input`: Entrada desacoplada por ações, teclado e controle de modais (`IInputSource<TAction>`, `ActionInput<TAction>`, `KeyboardInputSource<TAction>`, `GameplayInputGate`).
+- `CCChaos.Engine.Maps`: Carregamento e renderização de mapas Tiled JSON (`TileMap`, `TileSet`, `TileLayer`, `MapObject`, `TiledMapReader`, `TileMapRenderer`).
+- `CCChaos.Engine.Persistence`: Armazenamento síncrono versionado com publicação atômica (`IStorageLocation`, `JsonSaveStore<T>`, `SaveLoadResult<T>`, `SaveWriteResult`).
+- `CCChaos.Engine.Rendering`: Renderizador de sprites 2D com resolução interna, câmera, ordenação por pés e layout (`SpriteRenderer`, `Camera2D`, `DepthSortKey`, `DepthSort`, `PresentationLayout`, `DisplayMetrics`, `RenderingSettings`, `RenderLayer`, `ScalingMode`, `SpriteSheet`).
+- `CCChaos.Engine.Scenes`: Ciclo de vida e orquestração de cenas (`IScene`, `SceneManager`).
+- `CCChaos.Engine.UI`: Sessão de texto imutável e quebra de linha por métrica visual (`DialogueSession`, `TextWrapper`).
+- `CCChaos.Engine.World`: Estado autoritativo de modificações espaciais do mundo (`PlacedObjectState`, `AreaWorldState`, `WorldState`).
+
+### 3.3 O Projeto `CCChaos.Game`
+O jogo consumidor organiza suas classes de forma orientada a composição:
+- `Program.cs`: Ponto de entrada CLI, análise de argumentos (`--frames`, `--profile`, etc.) e inicialização.
+- `DemoGame.cs`: Subclasse de `Microsoft.Xna.Framework.Game`, dona do ciclo de vida, content e instâncias principais.
+- `DemoScene.cs`: Implementação de `IScene` com a lógica interativa da área atual (movimento, colocação/remoção de objetos, colisão e diálogo).
+- `DemoCharacter.cs` e `DemoNpc.cs`: Composição de `Entity`, poses visuais, patrulha e resposta.
+- `DesktopStorageLocation.cs`: implementação do jogo para `IStorageLocation`, usando `LocalApplicationData/CCChaos/Demo` ou um diretório absoluto informado por `--save-directory`.
+- `SceneResourceCounts.cs`, `SceneStressCheck.cs` e `DemoPerformanceRun.cs`: contadores de recursos, validação de ciclos de cena e roteiro de perfil; são infraestrutura da demo, não APIs da engine.
+- `Data/`: Dados brutos em formato JSON copiados para o diretório de saída:
+  - `settings.json`: Configurações de janela, renderização, velocidades, bindings e textos.
+  - `dialogue.json`: Conversas de NPCs estruturadas por falas e páginas.
+  - `props.json`: Metadados visuais e footprints de obstáculos/árvores.
+  - `player-animation.json`: Clips e temporizações da animação do personagem.
+  - `Maps/`: Mapas ortogonais Tiled JSON (`Courtyard.tmj`, `Room.tmj`).
+- `Content/`: Pipeline MGCB contendo texturas originais (`Player.png`, `Terrain.png`, `Props.png`), áudios (`Music.wav`, `Interact.wav`) e fontes TrueType (`DejaVuSans.ttf`).
+
+### 3.4 O Pipeline de Conteúdo (MGCB)
+Os assets binários (.xnb) são compilados utilizando a ferramenta oficial `MonoGame.Content.Builder.Task 3.8.6`, invocada automaticamente no momento do build:
+- Texturas são importadas como `TextureImporter` e processadas como `TextureProcessor` com `Color` premultiplicado e sem mipmaps.
+- Efeitos sonoros utilizam `WavImporter` e `SoundEffectProcessor`.
+- A fonte utiliza `FontDescriptionImporter` e `FontDescriptionProcessor`, gerando `SpriteFont` binária a partir de `Fonts/Diagnostics.spritefont` e `Fonts/DejaVuSans.ttf`.
+
+---
+
+## Capítulo 4: Ciclo de Vida da Aplicação e Loop de Jogo
+
+### 4.1 Ponto de Entrada: `Program.Main`
+A execução tem início no método estático `Program.Main`:
+1. Analisa flags opcionais de linha de comando (`--frames N`, `--profile N`, `--scene-cycles N`, `--save-directory PATH`).
+2. Carrega e valida as configurações de inicialização a partir de `Data/settings.json` via `DemoConfiguration.Load()`.
+3. Instancia `DesktopStorageLocation` para resolução do diretório de saves do usuário.
+4. Cria e executa a instância do jogo `DemoGame` dentro de um bloco `using` para assegurar o descarte correto de todos os recursos de vídeo e áudio ao sair.
+
+### 4.2 Arquitetura de `DemoGame` e MonoGame
+`DemoGame` estende `Microsoft.Xna.Framework.Game`. Suas principais responsabilidades são:
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor OS as Sistema Operacional
+    participant Game as DemoGame (MonoGame)
+    participant SM as SceneManager
+    participant Scene as DemoScene (IScene)
+    participant Rend as SpriteRenderer
+
+    OS->>Game: Inicialização do Executável
+    Game->>Game: Construtor [Lê WindowSettings e configura GraphicsDeviceManager]
+    Game->>Game: Initialize() [Assina eventos e aplica o tamanho mínimo]
+    Game->>Game: LoadContent() [Carrega Texturas, Fontes, Mapas e Áudio]
+    Game->>SM: RequestChange(CreateScene())
+
+    loop Cada Frame (Fixed Timestep 60Hz)
+        OS->>Game: Tick de Atualização
+        Game->>Game: Update(gameTime)
+        Game->>SM: Update(elapsed)
+        opt Transição Pendente
+            SM->>Scene: Exit()
+            SM->>Scene: Dispose()
+            SM->>Scene: Enter() (Nova Cena)
+        end
+        SM->>Scene: Update(elapsed)
+
+        OS->>Game: Tick de Desenho
+        Game->>Game: Draw(gameTime)
+        Game->>Rend: BeginFrame(displayMetrics)
+        Game->>SM: Draw()
+        SM->>Scene: Draw()
+        Scene->>Rend: Passes World (Background, World, Foreground)
+        Scene->>Rend: Passe UI
+        Game->>Rend: EndFrame() [Letterbox para o Backbuffer]
+    end
+
+    OS->>Game: Fechamento da Aplicação
+    Game->>SM: Dispose() [Descarta Cena Ativa]
+    Game->>Rend: Dispose() [Descarta RenderTargets e Texturas Internas]
+    Game->>Game: UnloadContent()
+```
+
+### 4.3 Timestep Fixo (Fixed Timestep)
+Por padrão, `DemoGame` habilita `IsFixedTimeStep = true` e configura `TargetElapsedTime = TimeSpan.FromSeconds(1.0 / 60.0)` (aproximadamente 16,666 milissegundos por atualização).
+- A movimentação, a colisão, a animação e as transições ocorrem em intervalos de tempo consistentes.
+- Se a taxa de quadros de desenho cair abaixo de 60 FPS, o MonoGame pode executar chamadas sucessivas a `Update` para recuperar o atraso (*catch-up*); o comportamento efetivo depende do tempo real e do limite de atualizações do framework.
+- O encerramento seguro é disparado chamando `Exit()` no `DemoGame`.
+- `--frames N` conta chamadas de `Draw`, não de `Update`; por isso os relatórios podem mostrar mais updates do que frames (especialmente após o aquecimento e durante transições).
+
+---
+
+## Capítulo 5: Primeiros Passos: Criando Seu Primeiro Jogo
+
+### 5.1 O Passo a Passo Mínimo
+Para construir um jogo novo utilizando a CCChaos Engine, siga o roteiro estruturado abaixo:
+
+1. **Crie um projeto executável .NET 10:**
+   ```bash
+   dotnet new console -n MyGame -f net10.0
+   ```
+2. **Adicione as referências ao MonoGame DesktopGL e à CCChaos.Engine no `.csproj`:**
+   ```xml
+   <Project Sdk="Microsoft.NET.Sdk">
+     <PropertyGroup>
+       <OutputType>Exe</OutputType>
+       <MonoGamePlatform>DesktopGL</MonoGamePlatform>
+       <TargetFramework>net10.0</TargetFramework>
+       <Nullable>enable</Nullable>
+       <ImplicitUsings>enable</ImplicitUsings>
+     </PropertyGroup>
+     <ItemGroup>
+       <ProjectReference Include="../CCChaos.Engine/CCChaos.Engine.csproj" />
+       <PackageReference Include="MonoGame.Framework.DesktopGL" Version="3.8.6" />
+       <PackageReference Include="MonoGame.Content.Builder.Task" Version="3.8.6" />
+     </ItemGroup>
+   </Project>
+   ```
+   > **Status do exemplo:** o projeto da demo herda `TargetFramework`, `Nullable`, `ImplicitUsings`, `Deterministic` e `TreatWarningsAsErrors` de `Directory.Build.props`. Um projeto novo fora do repositório precisa declarar essas propriedades no próprio `.csproj` (ou em um `Directory.Build.props` equivalente). Este bloco foi inspecionado, não compilado como projeto separado.
+
+3. **Crie a subclasse de `Microsoft.Xna.Framework.Game`:**
+   Configure a janela com `WindowSettings` e inicialize o renderizador com `RenderingSettings`.
+
+### 5.2 Exemplo Mínimo Funcional de uma Cena Customizada
+
+```csharp
+using System;
+using System.IO;
+using CCChaos.Engine;
+using CCChaos.Engine.Rendering;
+using CCChaos.Engine.Scenes;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+
+namespace MyGame;
+
+// 1. Implemente sua primeira cena estendendo IScene
+public sealed class MyFirstScene : IScene
+{
+    private readonly SpriteRenderer _renderer;
+    private readonly Camera2D _camera = new();
+    private float _elapsedSeconds;
+
+    public MyFirstScene(SpriteRenderer renderer)
+    {
+        _renderer = renderer ?? throw new ArgumentNullException(nameof(renderer));
+    }
+
+    public void Enter()
+    {
+        // Preparar estado ao entrar na cena
+        _camera.Position = Vector2.Zero;
+        _elapsedSeconds = 0f;
+    }
+
+    public void Update(TimeSpan elapsed)
+    {
+        _elapsedSeconds += (float)elapsed.TotalSeconds;
+    }
+
+    public void Draw()
+    {
+        // 1. Iniciar passe do Mundo
+        _renderer.BeginWorld(_camera, RenderLayer.World);
+
+        // Desenhar retângulo colorido no mundo (usando o pixel branco interno do renderer)
+        var worldBounds = new Rectangle(100, 80, 64, 64);
+        _renderer.DrawRectangle(worldBounds, Color.CornflowerBlue);
+
+        _renderer.EndPass();
+
+        // 2. Iniciar passe da UI (em coordenadas virtuais de tela, sem translação da câmera)
+        _renderer.BeginUi();
+        var uiBounds = new Rectangle(10, 10, 120, 24);
+        _renderer.DrawRectangle(uiBounds, Color.Black * 0.75f);
+        _renderer.EndPass();
+    }
+
+    public void Exit()
+    {
+        // Encerrar a ativação da cena
+    }
+
+    public void Dispose()
+    {
+        // Liberar recursos próprios exclusivos desta cena (se houver)
+    }
+}
+
+// 2. Configure a classe principal do jogo
+public sealed class GameApp : Microsoft.Xna.Framework.Game
+{
+    private readonly GraphicsDeviceManager _graphics;
+    private readonly SceneManager _sceneManager = new();
+    private SpriteRenderer? _renderer;
+
+    public GameApp()
+    {
+        _graphics = new GraphicsDeviceManager(this);
+        // A demo usa o diretório de saída como raiz para funcionar a partir da raiz do repositório.
+        Content.RootDirectory = Path.Combine(AppContext.BaseDirectory, "Content");
+        IsMouseVisible = true;
+        IsFixedTimeStep = true;
+        TargetElapsedTime = TimeSpan.FromSeconds(1.0 / 60.0);
+
+        // Configuração da Janela com validação da Engine
+        var windowSettings = new WindowSettings
+        {
+            Width = 960,
+            Height = 540,
+            Title = "Meu Primeiro Jogo — CCChaos Engine",
+            Resizable = true,
+            VSync = true
+        };
+        windowSettings.Validate();
+
+        _graphics.PreferredBackBufferWidth = windowSettings.Width;
+        _graphics.PreferredBackBufferHeight = windowSettings.Height;
+        _graphics.SynchronizeWithVerticalRetrace = windowSettings.VSync;
+        Window.AllowUserResizing = windowSettings.Resizable;
+        Window.Title = windowSettings.Title;
+    }
+
+    protected override void LoadContent()
+    {
+        // Configuração de Renderização com Resolução Interna Virtual Fixa
+        var renderingSettings = new RenderingSettings
+        {
+            InternalWidth = 480,
+            InternalHeight = 270,
+            ScalingMode = ScalingMode.Integer
+        };
+        renderingSettings.Validate();
+
+        _renderer = new SpriteRenderer(GraphicsDevice, renderingSettings);
+
+        // Transição inicial para a primeira cena
+        _sceneManager.RequestChange(new MyFirstScene(_renderer));
+    }
+
+    protected override void Update(GameTime gameTime)
+    {
+        _sceneManager.Update(gameTime.ElapsedGameTime);
+        base.Update(gameTime);
+    }
+
+    protected override void Draw(GameTime gameTime)
+    {
+        if (_renderer == null) return;
+
+        var display = new DisplayMetrics(GraphicsDevice.PresentationParameters.BackBufferWidth,
+                                         GraphicsDevice.PresentationParameters.BackBufferHeight);
+
+        // BeginFrame prepara a tela virtual e limpa o fundo com letterbox preto
+        if (_renderer.BeginFrame(display, Color.DarkSlateGray, Color.Black))
+        {
+            _sceneManager.Draw();
+            _renderer.EndFrame(); // Projeta a tela virtual sobre o backbuffer real
+        }
+
+        base.Draw(gameTime);
+    }
+
+    protected override void UnloadContent()
+    {
+        _sceneManager.Dispose();
+        _renderer?.Dispose();
+        base.UnloadContent();
+    }
+}
+```
+
+> [!NOTE]
+> **Status do exemplo:** as APIs usadas acima foram conferidas contra `IScene`, `SceneManager`, `SpriteRenderer`, `WindowSettings`, `Camera2D`, `RenderingSettings` e `ScalingMode` no commit `cbbed21`. O exemplo não foi compilado como um projeto separado nesta revisão; ele assume que o projeto novo referencia `CCChaos.Engine` e tem o pacote DesktopGL.
+>
+> Ainda **não existe um template oficial nem um pacote NuGet de jogo** para a CCChaos Engine. Um projeto separado funciona pela referência de projeto mostrada em 5.1, mas o fluxo de cópia de `Content/` e `Data/` precisa ser configurado pelo desenvolvedor. Se o caminho `../CCChaos.Engine/CCChaos.Engine.csproj` não corresponder ao seu layout, ajuste-o.
+>
+> `RequestChange` apenas registra a cena; `Enter()` é chamado no início do próximo `Update` do `SceneManager`. Por isso o exemplo não deve tentar desenhar a cena antes do primeiro update.
+
+---
+
+## Capítulo 6: Sistema de Renderização 2D
+
+### 6.1 Arquitetura do `SpriteRenderer`
+O subsistema de renderização da CCChaos Engine foi projetado para jogos 2D pixel-art com resolução virtual fixa. O componente central é `CCChaos.Engine.Rendering.SpriteRenderer`.
+
+Diferente de abordagens ingênuas que renderizam diretamente para o backbuffer da janela com escalas fracionárias, o `SpriteRenderer` gerencia uma superfície intermediária off-screen (`RenderTarget2D`) cuja resolução é estritamente definida pelas configurações de inicialização (`RenderingSettings`).
+
+```mermaid
+flowchart LR
+    subgraph Passes["Passes de Renderização"]
+        WorldPass["BeginWorld()<br/>• Camera2D ViewMatrix<br/>• SamplerState.PointClamp<br/>• Background / World / Foreground"]
+        UiPass["BeginUi()<br/>• Matriz Identidade<br/>• SamplerState.PointClamp<br/>• Coordenadas Virtuais"]
+    end
+
+    Target["RenderTarget2D<br/>(Resolução Interna Fixa<br/>Ex: 480×270)"]
+    Screen["Backbuffer da Janela<br/>(Resolução Física<br/>Ex: 960×540 / 1920×1080)"]
+
+    WorldPass --> Target
+    UiPass --> Target
+    Target -->|"EndFrame()<br/>Escala Inteira ou Fit<br/>+ Letterboxing"| Screen
+```
+
+#### Ciclo de Vida dos Passes
+O renderizador possui uma máquina de estados estrita que impede o uso incorreto de passes:
+`Idle` $\to$ `BeginFrame` $\to$ `BeginWorld` $\to$ `EndPass` $\to$ `BeginUi` $\to$ `EndPass` $\to$ `EndFrame` $\to$ `Idle`.
+
+- `BeginFrame(DisplayMetrics display, Color clearColor, Color letterboxColor)`: Prepara o render target interno e limpa o fundo da tela. Retorna `false` se a janela estiver minimizada ou com dimensão zero, suspendendo o trabalho de GPU.
+- `BeginWorld(Camera2D camera, RenderLayer layer)`: Abre o lote de sprites no espaço do mundo, aplicando a matriz de visualização da câmera e amostragem `SamplerState.PointClamp`. As camadas devem ser executadas em ordem crescente.
+- `BeginUi()`: Abre o lote de sprites no espaço da interface de usuário, com matriz de visualização identidade.
+- `EndPass()`: Fecha o lote de sprites do passe ativo.
+- `EndFrame()`: Projeta o render target sobre o backbuffer físico da janela, aplicando as barras de letterbox necessárias com fidelidade de pixel art.
+
+### 6.2 Resolução Interna vs Resolução Física
+A resolução interna (virtual) define a densidade de pixels da jogabilidade e permanece absolutamente invariável durante a execução:
+- `RenderingSettings.InternalWidth` (ex: `480`)
+- `RenderingSettings.InternalHeight` (ex: `270`)
+
+A resolução física é reportada por `DisplayMetrics(BackBufferWidth, BackBufferHeight)` e reflete o tamanho real da janela do sistema operacional.
+
+### 6.3 Modos de Escala (`ScalingMode`)
+A engine oferece dois modos formais de projeção:
+1. **`ScalingMode.Integer` (Recomendado para Pixel Art Estrito):**
+   - Calcula o maior fator multiplicador inteiro ($1\times, 2\times, 3\times, 4\times, \dots$) que cabe completamente dentro do backbuffer.
+   - Centraliza o retângulo resultante na janela, preenchendo as bordas restantes com barras pretas perfeitas (*pillarboxing* ou *letterboxing*).
+   - Garante que cada pixel virtual seja desenhado por blocos físicos idênticos (ex: blocos de $2\times 2$ ou $3\times 3$ pixels), eliminando distorções de escala ou cintilações (*shimmering*).
+2. **`ScalingMode.Fit`:**
+   - Dimensiona a imagem para ocupar a maior área possível da tela preservando a razão de aspecto (*aspect ratio*).
+   - Arredonda a dimensão dependente para baixo até o pixel físico mais próximo.
+   - Pode gerar pixels de larguras ou alturas ligeiramente desiguais quando a razão de aspecto da janela não for múltiplo exato da resolução interna.
+
+### 6.4 `PresentationLayout` e Mapeamento de Coordenadas
+A estrutura `PresentationLayout` calcula a geometria de apresentação sobre o backbuffer:
+- `Destination`: Retângulo físico ocupado pela imagem renderizada.
+- `IsDrawable`: Indica se há área visível positiva.
+- `TryScreenToInternal(Vector2 screenPosition, out Vector2 internalPosition)`: Converte coordenadas físicas do mouse/toque no backbuffer para o sistema de coordenadas virtuais da UI/mundo. Posições sobre as barras de letterbox são descartadas retornando `false`.
+- `InternalToScreen(Vector2 internalPosition)`: Converte posições virtuais para coordenadas físicas de tela.
+
+### 6.5 Câmera 2D (`Camera2D`)
+A classe `CCChaos.Engine.Rendering.Camera2D` gerencia o ponto de visão do jogador no espaço do mundo:
+- `Position`: Vetor de ponto flutuante contínuo representando o canto superior esquerdo da visualização. Permite integração física suave e sem perdas de precisão subpixel.
+- `DrawPosition`: Vetor arredondado para inteiros via `MathF.Round(coord, MidpointRounding.AwayFromZero)`. Utilizado exclusivamente no momento do desenho e nas conversões de coordenadas.
+  > [!TIP]
+  > O arredondamento inteiro no momento do desenho é crucial em jogos de pixel art: impede que sprites sofram oscilações visuais de um pixel (*subpixel jitter*) ao caminhar pelo cenário.
+- `GetViewMatrix()`: Produz a matriz `Matrix.CreateTranslation(-DrawPosition.X, -DrawPosition.Y, 0)`.
+- `WorldToInternal(Vector2 worldPosition)` e `InternalToWorld(Vector2 internalPosition)`: Conversões diretas e eficientes entre os espaços de coordenadas.
+
+### 6.6 Camadas de Renderização (`RenderLayer`)
+O enum `RenderLayer` estabelece a ordem determinística de composição do mundo:
+1. `RenderLayer.Background`: Terreno base, água, grama, pisos e detalhes rasteiros desenhados abaixo de todas as entidades.
+2. `RenderLayer.World`: Personagens, NPCs, objetos colocados, árvores e estruturas verticais sujeitas à ordenação de profundidade Y.
+3. `RenderLayer.Foreground`: Copas de construções, telhados, detalhes aéreos e elementos desenhados depois do passe `World`, por cima das entidades. Não há máscara de oclusão: a sobreposição é apenas a ordem dos passes; a demo não usa esse passe para esconder personagens.
+
+### 6.7 Ordenação Determinística de Profundidade por Y (`DepthSortKey` e `DepthSort`)
+Um dos problemas clássicos em jogos top-down no estilo *Stardew Valley* é o ordenamento de sprites no passe `RenderLayer.World`. Um personagem caminhando ao redor de uma árvore de 48 pixels de altura deve ser desenhado atrás da folhagem quando estiver acima de sua base, e à frente da árvore quando estiver abaixo de suas raízes.
+
+A CCChaos Engine resolve isso através da estrutura imutável `DepthSortKey`:
+
+```csharp
+public readonly struct DepthSortKey : IComparable<DepthSortKey>, IEquatable<DepthSortKey>
+{
+    public float FeetY { get; }
+    public string Id { get; }
+    public int PartIndex { get; }
+    public int Sequence { get; }
+}
+```
+
+A comparação é formalizada em `DepthSort.Compare`:
+1. **`FeetY`:** Coordenada vertical do "pé" da entidade ou objeto. A menor coordenada Y é desenhada primeiro (mais ao fundo).
+2. **`Id` (Desempate 1):** Comparação ordinal estável por identificador de string (`string.CompareOrdinal`).
+3. **`PartIndex` (Desempate 2):** Índice de sub-partes para entidades complexas desenhadas em múltiplas passadas.
+4. **`Sequence` (Desempate 3):** Ordem sequencial de registro.
+
+```mermaid
+flowchart TD
+    subgraph SortingLogic["Critérios de Ordenação DepthSort.Compare"]
+        C1["1. FeetY (Posição Y dos Pés no Mundo)<br/>Menor Y desenha primeiro"] -->|Empate| C2["2. Id (Ordinal string.CompareOrdinal)<br/>Garante determinismo entre entidades na mesma linha"]
+        C2 -->|Empate| C3["3. PartIndex (Índice de partes do mesmo objeto)"]
+        C3 -->|Empate| C4["4. Sequence (Ordem de emissão no buffer)"]
+    end
+```
+
+#### Uso Eficiente com Zero Alocações
+> [!IMPORTANT]
+> **Exemplo conceitual (pseudocódigo).** `DepthItem` **não** é uma API da engine. A demo usa um `DrawItem` privado, interno a `DemoScene`, que implementa `IComparable<DrawItem>` e guarda a chave, a referência ao personagem ou o prop. O objetivo abaixo é mostrar o padrão de buffer reutilizável; ele não deve ser copiado como se fosse um tipo público.
+
+Para ordenar centenas de objetos a 60 quadros por segundo sem acionar o Garbage Collector, a cena do jogo deve manter um array pré-alocado reutilizável:
+
+```csharp
+// Exemplo conceitual: DepthItem representa um item de desenho do jogo.
+private DepthItem[] _drawBuffer = new DepthItem[256];
+private int _drawCount;
+
+// No método Draw da cena:
+_drawCount = 0;
+
+// Registrar o jogador
+_drawBuffer[_drawCount++] = new DepthItem(
+    new DepthSortKey(player.Position.Y + player.Size.Y, "player"),
+    playerTexture, playerSourceRect, playerPosition);
+
+// Registrar props de cenário
+foreach (var prop in props)
+{
+    _drawBuffer[_drawCount++] = new DepthItem(
+        new DepthSortKey(prop.FeetY, prop.Id),
+        propTexture, propSourceRect, propPosition);
+}
+
+// Ordenar somente a fatia populada, in-place, sem LINQ
+Array.Sort(_drawBuffer, 0, _drawCount);
+
+// Desenhar em ordem
+for (int i = 0; i < _drawCount; i++)
+{
+    ref readonly DepthItem item = ref _drawBuffer[i];
+    renderer.DrawSprite(item.Texture, item.Position, Color.White, item.SourceRectangle);
+}
+```
+
+A versão real da demo está em `DemoScene.Draw`: `_drawOrder` é preenchido com jogador, NPCs, props autorados e props colocados; cada item recalcula sua `DepthSortKey` com `FeetY`, `Id` e `Sequence`, e a fatia é ordenada com `Array.Sort(_drawOrder, 0, _drawCount)`. O `Sequence` é o índice atual no buffer e serve apenas como desempate estável.
+
+### 6.8 Prevenção Contra Sangramento de Pixels (Pixel Bleeding)
+O sangramento de pixels ocorre quando bordas de sprites vizinhos em um atlas gráfico vazam durante a renderização. A demo combina três proteções:
+1. **`SamplerState.PointClamp`:** amostragem nearest-neighbor estrita que trava as coordenadas de textura nas bordas da célula. É aplicada pelo `SpriteRenderer` nos passes de mundo e UI.
+2. **Posições Inteiras no Draw:** a câmera arredonda sua posição para pixels inteiros antes de desenhar; a demo também arredonda a posição visual dos props. Isso evita interpolações de subpixel.
+3. **Margens e Espaçamento no Atlas:** os dados de `Player.png` e dos tilesets declaram margem de 1 pixel e espaçamento de 2 pixels; o README registra que cada célula tem 1 pixel de extrusão por borda. O pipeline MGCB mantém o tamanho, usa `Color` premultiplicado e não gera mipmaps.
+
+O `SpriteRenderer` não altera automaticamente os assets: margens, espaçamento e extrusão são responsabilidade do conteúdo. Se você usar um atlas sem margem, o `PointClamp` ainda evita filtragem linear, mas não corrige coordenadas de recorte erradas.
+
+---
+
+## Capítulo 7: Mapas e Ambientes Baseados em Tiles
+
+### 7.1 Formato Tiled JSON Suportado (`.tmj`)
+A engine integra nativamente suporte a mapas criados no editor [Tiled Map Editor](https://www.mapeditor.org/), utilizando a extensão oficial JSON (`.tmj`).
+
+Para garantir estabilidade, segurança e ausência de alocações desnecessárias, a engine suporta um **subset estrito e validado** do formato:
+- **Mapas:** Orientação ortogonal (`orthogonal`), ordem de desenho `right-down`, dimensões positivas e mapas finitos (mapas infinitos são explicitamente rejeitados).
+- **Tilesets:** Atlas embutidos regulares, com `tilewidth` e `tileheight` idênticos aos do mapa. O primeiro `firstgid` deve ser 1; as faixas de GIDs de múltiplos tilesets não podem se sobrepor, mas podem ter lacunas. Tilesets externos (`.tsx`) não são suportados.
+- **Camadas de Tiles (`TileLayer`):** Array simples de inteiros com Global IDs (GIDs), onde 0 indica célula vazia. Suporte a `visible` e `opacity` (0.0 a 1.0). Propriedade customizada string `renderLayer` aceitando `"background"`, `"world"` ou `"foreground"`.
+- **Colisão nos Tiles:** Propriedade booleana `solid` definida nos tilesets. Células sólidas formam uma grade unificada de colisão estática.
+- **Camadas de Objetos (`MapObject`):** Pontos e retângulos sem rotação, com IDs positivos, nomes, tipos e propriedades customizadas (`string`, `bool`, `int`, `float`).
+
+### 7.2 Leitura com `TiledMapReader`
+A classe estática `CCChaos.Engine.Maps.TiledMapReader` analisa arquivos `.tmj` utilizando o leitor de alta performance `System.Text.Json`:
+```csharp
+// Caminho de runtime usado pela demo: Data é copiado para o diretório de saída.
+TileMap map = TiledMapReader.Load(
+    Path.Combine(AppContext.BaseDirectory, "Data", "Maps", "Courtyard.tmj"));
+```
+O caminho do repositório é `src/CCChaos.Game/Data/Maps/Courtyard.tmj`; em runtime, o arquivo é copiado para `AppContext.BaseDirectory/Data/Maps/`. O leitor valida exaustivamente os dados. Campos desconhecidos ou incompatíveis com o subset geram exceções detalhadas (`InvalidDataException`) indicando o arquivo e a discrepância encontrada.
+
+### 7.3 A Estrutura do `TileMap`
+Um mapa carregado (`TileMap`) é um objeto imutável em memória que implementa `ICollisionSource`:
+- `Width` e `Height`: Dimensões em número de tiles.
+- `TileSize`: Largura e altura de cada tile em pixels (ex: 16×16).
+- `PixelSize`: Tamanho total do mapa em pixels do mundo (`Width * TileSize.X`, `Height * TileSize.Y`).
+- `TileSets`: Coleção imutável de tilesets associados.
+- `Layers`: Camadas de tiles configuradas no mapa.
+- `Objects`: Lista de objetos vetoriais de cenário.
+- `Properties`: Propriedades do mapa, preservadas como `JsonElement` para interpretação do jogo; a demo usa `mapId`.
+- `IsSolid(int column, int row)`: Consulta rápida à grade estática consolidada. Células fora dos limites do mapa retornam `true` automaticamente, impedindo que entidades escapem do mundo.
+
+### 7.4 Frustum Culling e `TileMapRenderer`
+A classe `CCChaos.Engine.Maps.TileMapRenderer` gerencia a exibição gráfica do mapa. Ela recebe as texturas correspondentes do `ContentManager` e realiza o recorte de visão (*frustum culling*) através do método `GetVisibleTileBounds`:
+
+```csharp
+Rectangle bounds = map.GetVisibleTileBounds(camera.DrawPosition, viewportSize);
+```
+- Apenas as células de tiles contidas dentro do campo de visão da câmera são iteradas e enviadas para desenho.
+- O método inclui tiles parcialmente visíveis nas bordas da tela.
+- O retorno do método `DrawLayer` informa exatamente a quantidade de tiles desenhados naquele passe.
+
+### 7.5 Portais, Transições e Spawns
+A engine fornece apenas os objetos Tiled (`MapObject`); a interpretação de spawn, portal e NPC é uma convenção do jogo. Na demo:
+- **Identidade da área:** a propriedade string `mapId` na raiz do mapa funciona como identificador lógico (ex.: `"courtyard"` e `"room"`). Ela **não** é o nome do arquivo.
+- **Pontos de Spawn:** Objetos com `Type = "spawn"`. O nome (`Name`) define o identificador do ponto de entrada (ex.: `"start"`). O jogo valida que o ponto é um ponto Tiled, que o nome é único e que a posição não está obstruída.
+- **Gatilhos de Transição:** Retângulos com `Type = "transition"`. A demo lê duas propriedades string:
+  - `targetMap`: o **`mapId`** de uma área registrada (ex.: `"room"`), não o nome do arquivo `.tmj`.
+  - `targetSpawn`: o nome do ponto de spawn no mapa de destino.
+- **NPCs e props:** a demo também interpreta `Type = "npc"` e `Type = "prop"`, com propriedades próprias. A engine não conhece esses tipos.
+
+O jogo valida os vínculos antes da primeira cena: o destino precisa estar registrado, o spawn precisa existir, e o spawn não pode nascer sobre um portal. A classe `MapObject` expõe `Intersects(Vector2 position, Vector2 size)`, que verifica sobreposição de área estritamente positiva, evitando disparos falsos por mero contato tangencial de bordas. O portal é aplicado no próximo `Update` pelo `SceneManager`; a engine não implementa a transição.
+
+### 7.6 Limites do Subset Tiled
+
+| Recurso | Status | Observação |
+|---|---|---|
+| Mapa finito, `orthogonal`, `right-down` | **Suportado** | `infinite: true`, outras orientações e `renderorder` são rejeitados. |
+| Tilesets embutidos, atlas regular | **Suportado** | Mesmo `tilewidth`/`tileheight` do mapa; `firstgid` inicial 1 e faixas sem sobreposição. |
+| Tilesets externos (`.tsx`), coleções de imagens | **Não suportado** | O leitor exige o objeto do tileset embutido. |
+| Base64, compressão, chunks | **Não suportado** | `data` precisa ser um array numérico com todas as células. |
+| Grupos, image layers, parallax, offsets | **Não suportado** | Camadas com offsets, parallax ou blend diferente de `normal` falham. |
+| Polígonos, polilinhas, elipses, templates | **Não suportado** | Objetos são pontos ou retângulos sem rotação. |
+| Flags de transformação de GID | **Não suportado** | As quatro flags superiores são rejeitadas. |
+| Propriedades `string`, `bool`, `int`, `float` | **Suportado** | Valores ficam disponíveis como `JsonElement`; `solid` precisa ser `bool`. |
+| Camada lógica `renderLayer` | **Suportado** | `background` (padrão), `world` ou `foreground`. |
+
+Para o processo de criação: edite o mapa no Tiled, exporte como JSON (`.tmj`), mantenha o tileset embutido, marque os tiles sólidos com a propriedade `solid`, adicione `mapId` na raiz e registre o arquivo em `mapFiles` no `settings.json`. O jogo copia `Data/**` para a saída; não é necessário passar `.tmj` pelo MGCB. A engine não instala nem executa o Tiled: a conformidade é validada pelo leitor e pelos testes.
+
+---
+
+## Capítulo 8: Sistema de Entidades e Personagens
+
+### 8.1 A Primitiva `Entity` da Engine
+A classe `CCChaos.Engine.Entities.Entity` fornece a identidade espacial fundamental para qualquer ator do mundo:
+```csharp
+public sealed class Entity
+{
+    public string Id { get; }
+    public Vector2 Size { get; }
+    public Vector2 Position { get; set; }
+    public bool IsActive => Owner is not null;
+
+    public Entity(string id, Vector2 position, Vector2 size);
+    public EntityState CaptureState();
+    public void RestoreState(EntityState state);
+}
+```
+- `Id`: Identificador único ordinal imutável (ex: `"player"`, `"courtyard.greeter"`).
+- `Size`: Caixa delimitadora (AABB) em pixels. Pertence à definição do ator e não muda durante restaurações normais de posição.
+- `Position`: Canto superior esquerdo no mundo em pixels. Não aplica física ou colisão por conta própria.
+- `CaptureState()`: Cria um DTO `EntityState(Id, X, Y)` adequado para serialização ou snapshots de save.
+- `RestoreState()`: Restaura a posição da entidade a partir de um snapshot, validando correspondência de ID.
+
+### 8.2 Gerenciamento com `EntityCollection`
+A classe `EntityCollection` é um contêiner ordenado com indexação rápida por ID:
+- IDs duplicados são rejeitados na inserção (`Add`).
+- Uma entidade não pode estar associada a duas coleções simultaneamente.
+- Descarte ou remoção (`Remove`, `Clear`) desativa a entidade e limpa referências sem destruir texturas ou dados do jogo.
+
+### 8.3 Composição de Personagens no Jogo
+A engine favorece composição sobre herança. No projeto do jogo:
+- `DemoCharacter`: Combina uma `Entity` com um `AnimationPlayer`, mantendo `FacingDirection` como um `Point` unitário — por exemplo `(0, 1)` para baixo, `(0, -1)` para cima, `(-1, 0)` para esquerda e `(1, 0)` para direita — e alternando entre poses de repouso (`Idle`) e caminhada (`Walk`).
+- `DemoNpc`: Compõe um `DemoCharacter` com lógica de patrulha horizontal, detecção de alcance de interação e contadores persistentes de diálogos.
+- `DemoCharacter.Move(ICollisionSource, Vector2)` aplica `TileCollision.Move` à `Entity`; a orientação não é um enum da engine, mas um estado do jogo derivado da direção do movimento.
+
+`FacingDirection` é usado pela demo para calcular a célula à frente do jogador ao colocar/remover props: parte do centro da AABB e soma o vetor unitário. Esse é um padrão do jogo, não uma API de direção da engine.
+
+### 8.4 Consultas de Proximidade e Interação (`InteractionQuery`)
+A classe utilitária estática `InteractionQuery` localiza entidades próximas:
+```csharp
+Entity? target = InteractionQuery.FindNearest(player.Entity, entities.Items, range: 24f);
+```
+- Mede a distância quadrática entre as bordas das AABBs, com limite inclusivo.
+- Desempata candidatos equidistantes comparando seus IDs ordinais de forma determinística.
+- Ignora automaticamente a própria entidade consultante, entidades inativas e entidades pertencentes a outras coleções.
+- Não impõe direção, linha de visão ou regra de gênero; o jogo decide se o alvo é válido e o que fazer com ele.
+
+### 8.5 Sistema de Animação 2D
+O subsistema `CCChaos.Engine.Animation` é desacoplado de gráficos e opera exclusivamente sobre temporização e índices de frames:
+
+```mermaid
+classDiagram
+    class SpriteSheet {
+        +Point TextureSize
+        +Point FrameSize
+        +int Margin
+        +int Spacing
+        +int Columns
+        +int Rows
+        +int FrameCount
+        +GetFrameRectangle(int frameIndex) Rectangle
+    }
+
+    class AnimationClip {
+        +int FrameCount
+        +TimeSpan FrameDuration
+        +TimeSpan Duration
+        +bool Loop
+        +GetFrame(int sequenceIndex) int
+    }
+
+    class AnimationPlayer {
+        +AnimationClip Clip
+        +int FrameIndex
+        +bool IsCompleted
+        +Play(AnimationClip clip, bool restart = false)
+        +Update(TimeSpan elapsed)
+    }
+
+    AnimationPlayer --> AnimationClip : Reproduz
+    SpriteSheet ..> AnimationPlayer : Fornece retângulos via FrameIndex
+```
+
+1. **`SpriteSheet`:** Descreve a geometria de um atlas regular (tamanho da textura, tamanho do frame, margem externa e espaçamento). Mapeia índices numéricos de 0 a $N-1$ para retângulos de recorte (`Rectangle`) com o método `GetFrameRectangle`.
+2. **`AnimationClip`:** Sequência imutável de índices inteiros apontando para o spritesheet, com duração fixa por frame e sinalizador de repetição (`Loop`).
+3. **`AnimationPlayer`:** Mantém o estado de reprodução de uma instância individual (tempo decorrido acumulado).
+   - O método `Play(clip)` troca a animação quando o clip é diferente e zera o tempo; se receber o mesmo clip já em execução com `restart: false` (padrão), preserva a reprodução. `Play(clip, restart: true)` reinicia explicitamente.
+   - O método `Update(elapsed)` avança o tempo analítico calculando o frame correto através de divisões de inteiros, sem iterar por frames intermediários.
+   - A propriedade `FrameIndex` retorna o índice exato do atlas a ser desenhado no frame atual.
+
+### 8.6 Tutorial: Um Personagem Animado Mínimo
+
+O exemplo abaixo é **conceitual** e usa apenas APIs verificadas. Ele mostra o fluxo que a demo segue em `DemoCharacter` e `PlayerAssets`; os nomes de classes do seu jogo podem ser diferentes.
+
+```csharp
+// No jogo, não na engine.
+var sheet = new SpriteSheet(
+    textureSize: new Point(54, 72),
+    frameSize: new Point(16, 16),
+    margin: 1,
+    spacing: 2);
+
+var walkDown = new AnimationClip(
+    frames: new[] { 0, 1, 0, 2 },
+    frameDuration: TimeSpan.FromMilliseconds(100),
+    loop: true);
+
+var entity = new Entity("player", new Vector2(120, 80), new Vector2(16, 16));
+var animation = new AnimationPlayer(walkDown);
+var entities = new EntityCollection();
+entities.Add(entity);
+
+// Update: a textura pertence ao Content; o clip é dado compartilhado.
+animation.Update(elapsed);
+
+// Draw: dentro de um passe BeginWorld já aberto.
+Rectangle source = sheet.GetFrameRectangle(animation.FrameIndex);
+renderer.DrawSprite(texture, entity.Position, Color.White, source);
+```
+
+**Pré-requisitos:** a textura precisa estar carregada por `Game.Content` e o recorte precisa corresponder ao atlas real. O `SpriteSheet` valida células completas; o `AnimationClip` valida índices não negativos, mas **não** conhece o atlas. Cabe ao jogo garantir que os índices existam e que a pose escolhida corresponda à direção. O player não desenha sozinho: a cena escolhe o passe e a ordem de profundidade.
+
+**Limitação atual:** não há uma classe pública de personagem, uma fábrica de entidades ou um ECS na engine. `DemoCharacter` e `DemoNpc` são classes internas da demo; para reutilizá-las, copie o padrão de composição para o seu jogo, não trate a demo como uma API estável.
+
+---
+
+## Capítulo 9: Sistema de Entrada e Controles
+
+### 9.1 Desacoplamento de Entrada: `IInputSource<TAction>`
+Para evitar que a física e as mecânicas de gameplay fiquem acopladas diretamente ao hardware do teclado ou gamepad, a engine utiliza uma interface genérica de entrada baseada em enums semânticos:
+
+```csharp
+public interface IInputSource<TAction> where TAction : struct, Enum
+{
+    void Poll();
+    bool IsDown(TAction action);
+}
+```
+
+O jogo consumidor define suas ações através de um enum próprio. Exemplo:
+```csharp
+public enum MyGameAction
+{
+    MoveLeft,
+    MoveRight,
+    MoveUp,
+    MoveDown,
+    Interact,
+    UseTool,
+    OpenInventory,
+    Pause
+}
+```
+
+### 9.2 O Processador de Ações `ActionInput<TAction>`
+A classe `ActionInput<TAction>` processa os estados de borda de subida e descida para cada ação:
+- `IsHeld(action)`: Ação mantida pressionada no frame atual.
+- `WasHeld(action)`: Ação estava pressionada no frame anterior.
+- `IsPressed(action)`: Pressionada exatamente neste frame (borda de subida). Ideal para ações que disparam uma única vez por clique, como interagir, abrir menu ou golpear.
+- `IsReleased(action)`: Solta exatamente neste frame (borda de descida).
+- `GetMovement(left, right, up, down)`: Retorna um `Vector2` de direção com comprimento máximo 1. Ações opostas (como pressionar Esquerda e Direita simultaneamente) cancelam-se mutuamente, resultando em zero. O deslocamento diagonal é normalizado, impedindo que o personagem se mova mais rápido na diagonal. Velocidade, aceleração e integração temporal pertencem ao jogo.
+
+### 9.3 Implementação de Teclado com `KeyboardInputSource<TAction>`
+A classe `KeyboardInputSource<TAction>` mapeia uma ou mais teclas físicas (`Microsoft.Xna.Framework.Input.Keys`) para cada ação lógica configurada. Na demo, `CompositeInputSource<TAction>` também combina a fonte `MouseInputSource<TAction>` antes que `ActionInput<TAction>` calcule as bordas; a cena não mantém rastreadores independentes por dispositivo.
+
+Os bindings são tipicamente lidos a partir de um arquivo JSON de configuração (como `Data/settings.json`). O trecho abaixo é um recorte do arquivo real; as chaves são os nomes camelCase dos membros do enum, e a demo exige um binding para **cada** ação declarada:
+```json
+"bindings": {
+  "moveLeft": ["a", "left"],
+  "moveRight": ["d", "right"],
+  "moveUp": ["w", "up"],
+  "moveDown": ["s", "down"],
+  "interact": ["e", "enter"],
+  "advanceDialogue": ["e", "enter"]
+}
+```
+A classe clona e valida os bindings na inicialização. Ações não definidas no enum, arrays vazios, `Keys.None` e valores de tecla inválidos são rejeitados com exceção explicativa. A propriedade `Enabled` permite desativar a captura; quando desabilitada, `Poll` usa um estado vazio e todas as ações ficam soltas. A demo ajusta `Enabled` a cada update conforme `Game.IsActive` e usa `SuppressUntilAllReleased` após ativação/resize, evitando ações presas de teclado ou mouse ao retomar.
+
+### 9.4 Controle de Foco Modal com `GameplayInputGate`
+Em jogos complexos, abrir uma janela de diálogo ou inventário pausa a simulação. Um problema recorrente em engines simplistas é o *vazamento de input*: se o jogador segurar a barra de espaço para avançar o texto do diálogo e a janela fechar, o personagem imediatamente executa um ataque ou salto indesejado no primeiro frame de retorno.
+
+A engine resolve essa armadilha com o componente `CCChaos.Engine.Input.GameplayInputGate`:
+
+```csharp
+bool gameplayEnabled = gate.Update(
+    modalActive: dialogue.IsOpen,
+    anyGameplayActionHeld: AnyGameplayActionHeld());
+```
+
+- O jogo chama `Update` **uma vez por update**, no início do frame e antes de processar as ações da UI.
+- Enquanto `modalActive` for verdadeiro, `WaitingForRelease` fica verdadeiro e o gate retorna `false`.
+- Quando o modal fecha, o gate continua retornando `false` até que `anyGameplayActionHeld` seja falso. O frame em que a última ação é liberada ainda pertence à barreira; a jogabilidade só retorna no update seguinte.
+- `anyGameplayActionHeld` é responsabilidade do jogo: a demo verifica as ações de movimento, interação, avanço de diálogo, troca de cena, câmera, seleção por mouse, colocação/remoção e save/load. Teclas/botões sem ação de gameplay não precisam entrar na lista.
+
+O gate não conhece teclas, não lê input e não abre exceções: é apenas uma pequena máquina de estados testável. Ele é complementado pela checagem de foco e pela barreira geral até a liberação de todas as ações físicas.
+
+### 9.5 Mouse e targeting contextual — Fase 12
+
+`MouseInputSource<TAction>` traduz botões físicos e mantém a posição do cursor em coordenadas da janela; o binding atual associa clique esquerdo à ação `SelectTarget`. `ActionInput<TAction>` continua calculando pressed/held/released uma única vez para o composto teclado/mouse, portanto botão mantido não repete a inspeção.
+
+`TargetResolver` pertence à cena/área ativa e oferece alvos direcionais e por cursor. O fluxo de cursor usa tamanho cliente, escala janela/backbuffer, rejeição de barras, resolução interna e a posição arredondada da câmera para obter coordenadas do mundo. Tile, entidade e objeto runtime são candidatos independentes; `TileTarget` é transitório e não autoriza mutações.
+
+A demo usa P/X no alvo cardinal e clique esquerdo para inspecionar entidade/objeto dentro do alcance. P/X conservam as validações e `AreaWorldState`; authored props em Tiled continuam não removíveis. O status de inspeção mostra tile e IDs, é formatado apenas ao selecionar e some ao perder validade/sair da cena. O jogo filtra cliques no diálogo, HUD e rodapé sem acrescentar um framework de UI. A implementação não adiciona ferramentas genéricas nem gameplay de gênero.
+
+---
+
+## Capítulo 10: Colisão e Movimentação no Mundo
+
+### 10.1 O Contrato `ICollisionSource`
+O subsistema de colisão opera sobre uma abstração pura de grade bidimensional:
+```csharp
+public interface ICollisionSource
+{
+    Point TileSize { get; }
+    Point PixelSize { get; }
+    bool IsSolid(int column, int row);
+}
+```
+Tanto o mapa estático (`TileMap`) quanto a grade dinâmica de obstáculos (`DynamicObstacleGrid`) implementam esse contrato, permitindo que as rotinas de movimentação tratem ambos com desempenho máximo e zero alocações.
+
+### 10.2 Consultas e Resolução de Movimento com `TileCollision`
+A classe estática `CCChaos.Engine.Collision.TileCollision` implementa o motor analítico de física da engine:
+
+#### 1. Verificação de Bloqueio (`IsBlocked`)
+```csharp
+bool blocked = TileCollision.IsBlocked(collisionSource, position, size);
+```
+Determina instantaneamente se o retângulo da entidade sobrepõe alguma célula sólida ou ultrapassa os limites do mundo. A posição e o tamanho precisam ser finitos e o tamanho estritamente positivo; violações lançam `ArgumentOutOfRangeException`.
+
+#### 2. Movimentação Contínua com Deslizamento (`Move`)
+```csharp
+Vector2 newPosition = TileCollision.Move(collisionSource, currentPosition, size, displacement);
+```
+O método `Move` aplica um algoritmo em três estágios:
+1. **Separação de Eixos:** Resolve o eixo horizontal ($X$) antes do eixo vertical ($Y$). Isso permite que entidades deslizem suavemente ao longo de paredes e cercas sem ficarem presas nas quinas dos obstáculos.
+2. **Prevenção de Efeito Túnel (*Tunneling Sweep*):** Em vez de apenas testar a posição final da AABB, o método varre as células atravessadas pelo deslocamento no eixo. Mesmo em velocidades elevadas, é impossível atravessar paredes sólidas.
+3. **Aritmética Segura com Arredondamento Conservador:** Todos os cálculos internos de borda são realizados em precisão `double`. Ao converter o resultado de volta para `float`, as funções utilitárias `MathF.BitDecrement` e `MathF.BitIncrement` garantem que erros de arredondamento de ponto flutuante nunca posicionem a AABB uma fração de milionésimo para dentro de uma célula sólida.
+
+A posição inicial **precisa estar desobstruída**; caso contrário, `Move` lança `ArgumentException`. O deslocamento precisa ser finito. O contato com a borda de uma célula é permitido: a AABB pode encostar na parede, mas não invadir a célula.
+
+### 10.3 Grade Dinâmica de Obstáculos (`DynamicObstacleGrid`)
+O mundo estático de um mapa Tiled não deve ser alterado em tempo de execução. Para suportar objetos construídos, árvores plantadas ou pedras que podem ser quebradas, a engine introduz `DynamicObstacleGrid`:
+
+```mermaid
+flowchart TD
+    subgraph GridLayer["Consulta IsSolid(col, row)"]
+        BaseMap["TileMap Estático (Tiled)<br/>Colisão de Terreno Original"]
+        DynGrid["DynamicObstacleGrid<br/>Contador de Bloqueadores por Célula"]
+        Result{"Célula é Sólida?"}
+    end
+
+    DynGrid -->|Consulta| Result
+    BaseMap -->|Consulta| Result
+    Result -->|Se base sólida OU contador > 0| RetTrue["Retorna TRUE (Sólido)"]
+    Result -->|Se fora dos limites do mapa| RetTrue
+    Result -->|Caso contrário| RetFalse["Retorna FALSE (Livre)"]
+```
+
+- **Padrão Decorator:** `DynamicObstacleGrid` decora qualquer `ICollisionSource` subjacente. O construtor exige `TileSize` e `PixelSize` estritamente positivos e deriva `Width`/`Height` por divisão inteira; o mapa da demo sempre tem dimensões múltiplas do tile.
+- **Rastreamento por Célula:** Mantém um array interno de inteiros (`int[] _dynamicBlockers`) registrando a quantidade de bloqueadores em cada coordenada de tile.
+- **`AddObstacle(Point origin, Point sizeInTiles)`:** Adiciona um obstáculo retangular ocupando uma pegada de tiles, incrementando os contadores das células. Rejeita pegadas não positivas ou que ultrapassem os limites com `ArgumentOutOfRangeException`.
+- **`RemoveObstacle(Point origin, Point sizeInTiles)`:** Remove a contribuição do obstáculo, decrementando os contadores sem permitir valores negativos. Retorna `true` somente se **todas** as células da pegada possuíam bloqueador dinâmico; se alguma não possuía, essa célula é ignorada e o retorno é `false`. Uma célula só volta a ser transitável quando todos os bloqueadores que a ocupam forem removidos **e** o terreno base for transitável.
+- **`IsOccupied(int column, int row)`:** Informa se existe bloqueador dinâmico na célula, sem considerar o terreno base. Fora dos limites retorna `true`.
+- **`CanPlace(Point origin, Point sizeInTiles)`:** Valida previamente se uma área em tiles pode receber um novo objeto: certifica-se de que a pegada está dentro dos limites da grade e de que nenhuma célula intermediária é sólida na base ou já ocupada por outro obstáculo dinâmico. Diferente de `AddObstacle`, retorna `false` para pegadas inválidas em vez de lançar.
+- **`ClearDynamicObstacles()`:** Limpa todos os bloqueadores dinâmicos instantaneamente, restaurando a colisão base original.
+
+Vários objetos podem ocupar a mesma célula logicamente: os contadores são independentes, e remover um não libera a célula enquanto outro bloqueador permanecer. A grade não guarda IDs, definições ou sprites; quem mantém essa associação é o jogo (`AreaWorldState`, no caso da demo).
+
+### 10.4 Separação Entre Pegada de Colisão e Sprite Visual
+Em jogos 2D com perspectiva top-down, a área de colisão de uma entidade quase nunca coincide com a área total de seu sprite gráfico.
+
+Considere uma árvore alta de 16×48 pixels:
+- **Tamanho Visual:** 16 pixels de largura por 48 pixels de altura.
+- **Pegada de Colisão (*Footprint*):** Apenas 16×16 pixels na base do tronco.
+- **Deslocamento Visual (*VisualOffset*):** `Vector2(0, -32)`.
+
+```text
+       ┌──────────────┐
+       │   Folhagem   │  <-- Sprite Visual (16x48)
+       │  (Transitável│      Desenha acima da cabeça do jogador
+       │   visualmente│      através de DepthSort deterministicamente
+       ├──────────────┤
+       │Tronco/Pegada │  <-- Pegada de Colisão Footprint (16x16)
+       └──────────────┘      Bloqueia fisicamente a célula do mapa
+```
+
+Ao registrar o obstáculo na `DynamicObstacleGrid`, passa-se estritamente a coordenada e o tamanho da pegada, ambos em tiles:
+```csharp
+// Game-side: deriva a pegada em tiles a partir da definição do prop.
+Point footprintTiles = new Point(
+    (int)(definition.FootprintSize.X / tileSize),
+    (int)(definition.FootprintSize.Y / tileSize));
+
+collisionGrid.AddObstacle(new Point(tileX, tileY), footprintTiles);
+```
+Ao desenhar, a posição de renderização aplica o deslocamento visual. Na demo, `PropAssets.PropDefinition.VisualOffset` é uma propriedade calculada:
+```csharp
+// Engine não conhece props; isto pertence ao jogo.
+public Vector2 VisualOffset => new((FootprintSize.X - Size.X) * 0.5f, FootprintSize.Y - Size.Y);
+```
+```csharp
+Vector2 drawPosition = prop.Position + prop.Definition.VisualOffset;
+drawPosition = new Vector2(
+    MathF.Round(drawPosition.X, MidpointRounding.AwayFromZero),
+    MathF.Round(drawPosition.Y, MidpointRounding.AwayFromZero));
+renderer.DrawSprite(propTexture, drawPosition, Color.White, prop.Definition.SourceRectangle);
+```
+Para a árvore de 16×48 com pegada 16×16, o resultado é `(0, -32)`. O recorte visual é centralizado horizontalmente sobre a pegada e sobe acima dela. Esse desacoplamento assegura uma navegação natural: o jogador caminha por trás da copa sem esbarrar em paredes invisíveis no topo do sprite.
+
+A engine **não** calcula `VisualOffset`, não lê `props.json` e não sabe que um obstáculo dinâmico tem sprite. A associação entre definição visual, pegada e estado persistente é responsabilidade do jogo.
+
+### 10.5 O Que a Colisão Não Faz
+A colisão atual é deliberadamente pequena:
+
+- **Sem física de entidades:** não há gravidade, velocidade, aceleração, atrito, impulso, massa ou resposta a colisão. O jogo calcula o deslocamento e chama `Move`.
+- **Sem plataformas móveis, rampas, escadas ou colisão one-way:** a grade é binária por célula.
+- **Sem camadas de colisão:** todo sólido é sólido para todos.
+- **Sem consultas espaciais gerais:** não há raycast, overlap circle, quadtree ou pathfinding. `IsBlocked` e `Move` consultam a grade.
+- **Sem colisão entre entidades:** a demo evita colocar props sobre o jogador/NPCs com validações próprias; a engine não resolve sobreposição entre AABBs de entidades.
+- **Sem triggers:** portais e interação são interpretados pelo jogo a partir de objetos Tiled e `InteractionQuery`.
+
+Se o seu jogo precisar de física, colisão entre corpos ou navegação, isso deve ser construído no jogo ou em uma fase futura da engine — não presuma que `TileCollision` oferece essas APIs.
+
+
+---
+
+## Capítulo 11: Gerenciamento de Cenas e Estado do Mundo
+
+### 11.1 O Ciclo de Vida Formal de `IScene`
+O gerenciamento de telas, fases e áreas na engine é estruturado através da interface `CCChaos.Engine.Scenes.IScene`:
+
+```csharp
+public interface IScene : IDisposable
+{
+    void Enter();
+    void Exit();
+    void Update(TimeSpan elapsed);
+    void Draw();
+}
+```
+
+Cada método possui um contrato semântico rigoroso:
+- **`Enter()`:** Invocado quando a cena se torna ativa, depois que a cena anterior foi encerrada e descartada. Prepara a ativação: registra entidades, cria recursos próprios e conecta eventos. Se `Enter` falhar, o `SceneManager` descarta a cena e propaga a exceção; não há rollback para a cena anterior.
+- **`Exit()`:** Invocado ao encerrar uma ativação bem-sucedida, antes de `Dispose`. Deve ser tolerante a chamadas repetidas ou a uma ativação parcial, se o seu jogo precisar desse padrão.
+- **`Update(TimeSpan elapsed)`:** Executa a simulação contínua do mundo para o intervalo informado. O `SceneManager` rejeita tempo negativo antes de chamar a cena.
+- **`Draw()`:** Realiza as emissões gráficas para o `SpriteRenderer` nos passes `World` e `Ui`.
+- **`Dispose()`:** Liberação definitiva de recursos exclusivos da cena. **Deve ser seguro para invocação mesmo se `Enter()` tiver falhado parcialmente.** Recursos compartilhados emprestados (como texturas carregadas pelo jogo) **nunca** são descartados aqui.
+
+A cena não recebe o `GameTime` nem o `GraphicsDevice` por contrato; o host decide como construir cada implementação. Na demo, `DemoScene` recebe `GraphicsDevice`, `SpriteRenderer`, configuração, input, assets e estado da área pelo construtor.
+
+### 11.2 Orquestração Segura com `SceneManager`
+A classe `CCChaos.Engine.Scenes.SceneManager` é dona da cena ativa e de, no máximo, uma cena pendente. Ela **não** oferece garantia transacional: a troca é ordenada e determinística, mas uma falha em `Enter` deixa o gerenciador sem cena ativa e a nova cena é descartada.
+
+```mermaid
+flowchart TD
+    A["Cena atual ativa"] -->|"RequestChange(next)"| B["next fica pendente até o próximo Update"]
+    B --> C["Início de SceneManager.Update"]
+    C --> D["Current.Exit()"]
+    D --> E["Current.Dispose()"]
+    E --> F["Next.Enter()"]
+    F --> G["Next se torna Current"]
+    G --> A
+    F -.->|"Enter lança"| H["Next é descartada; a exceção sobe"]
+```
+
+- **Transições no Início de `Update`:** Chamadas a `RequestChange(next)` feitas durante callbacks de jogabilidade não trocam a cena no meio do frame. A transição é registrada e aplicada no início da chamada subsequente de `SceneManager.Update`, antes do `Update` da nova cena.
+- **Apenas uma pendente:** um segundo `RequestChange` enquanto há transição pendente lança `InvalidOperationException`. Também são rejeitadas a cena atual, a cena reservada durante a troca e a cena em `Exit`/`Dispose`.
+- **Prevenção de Reentrância:** `Update`, `Draw` e `Dispose` do gerenciador lançam `InvalidOperationException` se chamados de dentro de callbacks da própria cena. `RequestChange` é permitido dentro de callbacks e apenas registra o pedido.
+- **Ownership:** o gerenciador passa a possuir a instância assim que `RequestChange` aceita o pedido, não quando a transição é aplicada. Se o gerenciador for descartado antes disso, a cena pendente também é descartada.
+- **Ordem de descarte:** `Exit()` e `Dispose()` da cena anterior são chamados antes de `Enter()` da próxima. Se `Exit()` lançar, `Dispose()` ainda é chamado; se `Enter()` lançar, a próxima cena é descartada e a exceção sobe.
+- **Rastreamento de Transições:** `TransitionCount` só é incrementado após um `Enter()` bem-sucedido, fornecendo métrica para testes de estresse de memória.
+
+O host deve usar uma instância de `SceneManager` em um único thread. Não há fila de cenas, registro por reflection nem criação automática de tipos.
+
+### 11.3 Persistência do Mundo Mutável com `WorldState`
+Em jogos inspirados por *Stardew Valley*, quando o jogador planta uma lavoura ou remove uma pedra no pátio e entra em uma casa, a cena do pátio é destruída da memória. Ao sair da casa, a cena do pátio é reconstruída do zero, mas **todas as alterações do jogador devem permanecer idênticas**.
+
+A CCChaos Engine introduz na Fase 11 um subsistema de estado de mundo desacoplado do ciclo de vida das cenas gráficas:
+
+```mermaid
+classDiagram
+    class WorldState {
+        +IReadOnlyDictionary~string, AreaWorldState~ Areas
+        +AreaWorldState GetOrCreate(string areaId)
+        +bool TryGet(string areaId, out AreaWorldState areaState)
+        +Clear()
+    }
+
+    class AreaWorldState {
+        +string AreaId
+        +int Count
+        +IReadOnlyCollection~PlacedObjectState~ GetAll()
+        +bool TryGetAt(Point tilePosition, out PlacedObjectState state)
+        +bool ContainsAt(Point tilePosition)
+        +bool TryAdd(string definitionId, Point tilePosition, out PlacedObjectState created)
+        +bool TryRemoveAt(Point tilePosition, out PlacedObjectState removed)
+        +Restore(IEnumerable~PlacedObjectState~ objects)
+    }
+
+    class PlacedObjectState {
+        +string Id
+        +string DefinitionId
+        +int TileX
+        +int TileY
+    }
+
+    WorldState *-- AreaWorldState : Possui por AreaId
+    AreaWorldState *-- PlacedObjectState : Indexa por Id e Posicao
+```
+
+1. **`PlacedObjectState`:** DTO imutável e seguro para persistência contendo apenas identificadores e coordenadas de tile: `Id`, `DefinitionId`, `TileX`, `TileY`.
+2. **`AreaWorldState`:** Armazena e indexa as modificações de uma área específica do mapa. Mantém dicionários por ID de objeto e por coordenada de tile (`Point`).
+   - O método `TryAdd` gera um ID no formato `placed.{areaId}.{x}.{y}.{sequencia}` e registra o objeto. A sequência começa em 1 e é incrementada a cada adição bem-sucedida; o ID não é reciclado ao remover.
+   - O método `TryRemoveAt` desfaz o registro caso haja um objeto na coordenada informada.
+   - O método `Restore` limpa o estado atual e reconstrói os índices a partir de uma coleção de `PlacedObjectState`, recalculando a sequência pelo sufixo numérico do ID. A validação de unicidade e consistência dos dados é responsabilidade de quem chama (no caso da demo, `DemoSaveData.Validate`).
+3. **`WorldState`:** Mantém o dicionário global de todas as áreas do mundo durante a sessão da aplicação. `GetOrCreate` cria a área sob demanda; `TryGet` não cria; `Clear` remove todas as áreas.
+
+#### Padrão de Sincronização na Construção da Cena
+> [!IMPORTANT]
+> O código abaixo é um **padrão conceitual**. Na demo real, a hidratação da colisão acontece no **construtor de `DemoScene`**, antes de `Enter()`; `Enter()` apenas registra entidades, cria a textura de marcador e assina `DeviceReset`.
+
+Ao carregar ou reentrar em uma área, a cena sincroniza a `DynamicObstacleGrid` com os dados do `AreaWorldState`:
+
+```csharp
+// Construtor da cena, não Enter(): o grid nasce já consistente com o estado persistente.
+AreaWorldState areaState = worldState.GetOrCreate(map.Id); // estado é emprestado, não criado pela cena
+var obstacleGrid = new DynamicObstacleGrid(map);
+
+foreach (PlacedObjectState placed in areaState.GetAll())
+{
+    PropAssets.PropDefinition definition = propAssets.Get(placed.DefinitionId);
+    Point origin = new Point(placed.TileX, placed.TileY);
+    Point sizeInTiles = new Point(
+        (int)(definition.FootprintSize.X / map.TileSize.X),
+        (int)(definition.FootprintSize.Y / map.TileSize.Y));
+
+    obstacleGrid.AddObstacle(origin, sizeInTiles);
+}
+```
+
+#### O Que Sobrevive a uma Transição de Cena
+| Item | Sobrevive? | Por quê |
+|---|---|---|
+| Texturas, fonte, sons carregados por `Game.Content` | **Sim** | Pertencem ao `ContentManager` do jogo, não à cena. |
+| `WorldState` e `AreaWorldState` | **Sim** | Pertencem ao `DemoGame`; a nova cena recebe a área correspondente. |
+| Input, configuração, `SpriteRenderer`, assets de mapa | **Sim** | São campos do host e são emprestados às cenas. |
+| Objetos colocados em runtime | **Sim** | Ficam no `AreaWorldState` e são recriados visualmente/fisicamente na nova cena. |
+| Posição exata do jogador | **Não** | A nova cena nasce no spawn de destino; só o save/load restaura a posição capturada. |
+| Contadores de interação dos NPCs, timers e animação | **Não** | São estado interno de `DemoNpc`/`DemoCharacter`; uma nova cena cria novos NPCs. O save/load restaura o contador persistido. |
+| Textura procedural do marcador | **Não** | É recurso próprio da cena e é descartada em `Dispose`. |
+
+Se o seu jogo precisar que posição, inventário ou progresso de NPC sobrevivam a uma transição sem save, coloque esses dados em um estado de sessão ownership do host — não em campos da cena descartável.
+
+---
+
+## Capítulo 12: Gerenciamento de Conteúdo e Assets
+
+### 12.1 Estrutura de Conteúdo: MGCB vs Dados Dinâmicos
+A engine estabelece uma divisão nítida entre dados brutos de configuração e assets binários multimídia:
+
+| Categoria | Formato | Caminho no Repositório | Processamento | Ciclo de Atualização |
+|---|---|---|---|---|
+| **Configurações Gerais** | JSON UTF-8 | `src/CCChaos.Game/Data/settings.json` | `System.Text.Json` | Copiado na compilação |
+| **Definições de Props** | JSON UTF-8 | `src/CCChaos.Game/Data/props.json` | `System.Text.Json` | Copiado na compilação |
+| **Animações de Personagem** | JSON UTF-8 | `src/CCChaos.Game/Data/player-animation.json` | `System.Text.Json` | Copiado na compilação |
+| **Catálogo de Diálogos** | JSON UTF-8 | `src/CCChaos.Game/Data/dialogue.json` | `System.Text.Json` | Copiado na compilação |
+| **Mapas Tiled** | JSON TMJ | `src/CCChaos.Game/Data/Maps/*.tmj` | `TiledMapReader` | Copiado na compilação |
+| **Texturas 2D** | PNG | `src/CCChaos.Game/Content/Textures/*.png` | MGCB $\to$ `.xnb` | Compilado via pipeline |
+| **Áudios e Efeitos** | WAV | `src/CCChaos.Game/Content/Audio/*.wav` | MGCB $\to$ `.xnb` | Compilado via pipeline |
+| **Fontes Tipográficas** | TTF | `src/CCChaos.Game/Content/Fonts/*.ttf` | MGCB $\to$ `.xnb` | Compilado via pipeline |
+
+### 12.2 Política Mandatória de Propriedade de Assets (Ownership)
+Para evitar vazamentos de memória de GPU (*memory leaks*) ou exceções por acesso a texturas já descartadas, a CCChaos Engine impõe regras rígidas de propriedade:
+1. **O `ContentManager` do jogo é o dono:** na demo, `DemoGame.LoadContent()` carrega textura do jogador, atlas de props, fonte e efeitos sonoros. O `ContentManager` global da aplicação descarrega esses recursos quando o `Game` é descartado.
+2. **Cenas apenas emprestam referências:** `IScene` recebe referências emprestadas por `PlayerAssets`, `MapAssets` e `PropAssets`. `TileMapRenderer` também empresta o mapa e as texturas; ele não possui nem descarta nada.
+3. **Proibição de `Dispose` em assets emprestados:** `IScene.Dispose()` não pode descartar texturas, fontes ou sons recebidos de fora. A demo descarta apenas a textura procedural do marcador, que ela própria criou.
+4. **Sem `ContentManager` duplicado:** não crie instâncias locais de `ContentManager` por cena. Reutilizar a instância do jogo evita duplicação de texturas idênticas no driver gráfico e mantém o ciclo de vida previsível.
+5. **Sem descarte duplo:** se um objeto recebeu uma referência emprestada, quem a emprestou continua responsável pelo `Dispose`. O `AudioChannel`, por exemplo, possui apenas sua `SoundEffectInstance`; o `SoundEffect` original continua sob o `ContentManager`.
+6. **Erro de carregamento é erro de inicialização:** `PlayerAssets`, `PropAssets`, `MapAssets` e `DialogueCatalog` encapsulam falhas de arquivo/JSON em `InvalidDataException` com o caminho e a causa. A demo deixa a exceção propagar por `Game.Run()`; o `Program` a captura no bloco externo e encerra com **código 1**. Apenas falhas de `DemoConfiguration.Load` ou dos argumentos da CLI retornam **código 2**.
+
+Na demo, a divisão concreta é:
+
+| Objeto | Dono | Empresta para |
+|---|---|---|
+| `Texture2D` do jogador, props e tilesets | `Game.Content` | `PlayerAssets`, `PropAssets`, `MapAssets`, `TileMapRenderer`, cenas |
+| `SpriteFont` | `Game.Content` | `DemoDialogue`, `DialogueCatalog` |
+| `SoundEffect` de música/efeito | `Game.Content` | `DemoAudio` |
+| `SoundEffectInstance` | `AudioChannel` | ninguém |
+| `TileMap` e `TileMapRenderer` | `MapAssets` | `DemoScene` |
+| Textura procedural do marcador | `DemoScene` | ninguém |
+
+O caminho de conteúdo da demo é `AppContext.BaseDirectory/Content`, definido em `Content.RootDirectory`; os JSONs de `Data/` são copiados para `AppContext.BaseDirectory/Data` e lidos diretamente, fora do MGCB.
+
+### 12.3 Checklist para Adicionar um Asset
+1. Coloque binários que o MGCB processa em `Content/` e declare-os em `Content.mgcb`; o caminho lógico é relativo a `Content.RootDirectory`, sem extensão.
+2. Coloque dados editáveis (`.json`, `.tmj`) em `Data/` e garanta a cópia para o diretório de saída no `.csproj`.
+3. Carregue uma única vez em `LoadContent`, valide dimensões/campos e guarde o asset em um agregador ownership do jogo.
+4. Passe referências emprestadas às cenas; nunca chame `Dispose` em textura/fonte/som emprestado.
+5. Se a cena criar um recurso próprio (render target, textura procedural), libere-o em `Dispose` e torne a operação idempotente.
+
+---
+
+## Capítulo 13: Interface de Usuário e Diálogos
+
+### 13.1 Filosofia de UI: Leve, Estável e Livre de Widgets Complexos
+A engine rejeita middlewares pesados de interface gráfica (baseados em nós de DOM ou árvores complexas de eventos orientadas a objetos com boxing de valores). Para jogos de pixel art, a interface de usuário deve ser tratada como um passe direto de desenho na resolução virtual fixa, com zero alocações por frame em repouso.
+
+### 13.2 Sessão de Diálogo (`DialogueSession`)
+O componente `CCChaos.Engine.UI.DialogueSession` controla o avanço de páginas em conversas sem conhecer nada sobre fontes ou renderização:
+```csharp
+public sealed class DialogueSession
+{
+    public bool IsOpen { get; }
+    public int PageIndex { get; }
+    public int PageCount { get; }
+    public string? CurrentText { get; }
+
+    public void Open(IReadOnlyList<string> pages);
+    public bool Advance();
+    public void Close();
+}
+```
+- A conversa recebe uma lista imutável de páginas pré-formatadas.
+- O método `Advance()` avança o índice da página atual; ao confirmar a última página, encerra a sessão retornando `false`.
+- A substituição inadvertida de um diálogo já aberto é explicitamente rejeitada para manter a coerência da experiência do jogador.
+
+### 13.3 Quebra Analítica de Texto com `TextWrapper`
+O maior desafio ao exibir texto em português do Brasil é quebrar as falas corretamente respeitando larguras visuais em pixels e caracteres acentuados especiais (como `ã`, `ç`, `é`, `ô`).
+
+A classe utilitária `CCChaos.Engine.UI.TextWrapper` fornece quebra de texto precisa:
+```csharp
+IReadOnlyList<string> lines = TextWrapper.Wrap(
+    originalText,
+    maxWidthInPixels,
+    text => font.MeasureString(text).X);
+```
+
+#### Recursos de Destaque do `TextWrapper`:
+- **Medição Real com a Fonte:** utiliza o delegado de medição (`SpriteFont.MeasureString`) para avaliar palavras inteiras e candidatos compostos, respeitando o avanço e o espaçamento de cada glifo reportados pela fonte. O `SpriteFont` não aplica kerning entre pares; a medição usa apenas os avanços da fonte. O delegado precisa medir a string inteira com a mesma fonte usada no desenho.
+- **Normalização de Espaços e Quebras:** converte CR/LF em `\n`, separa parágrafos e colapsa espaços entre palavras. Uma largura máxima não finita ou não positiva é rejeitada.
+- **Quebra por Elementos de Texto:** ao quebrar palavras longas que ultrapassam a largura máxima, o wrapper usa `StringInfo.ParseCombiningCharacters`. Isso garante que caracteres acentuados formados por múltiplos pontos de código (marcas combinantes) e pares substitutos (*surrogate pairs*) não sejam fatiados ao meio. Se nem um elemento completo couber na largura, o método lança `ArgumentException`.
+- **Sem Normalização NFC:** o `TextWrapper` **não** normaliza Unicode. Quem precisa comparar ou validar texto em forma canônica deve normalizar antes; na demo, `DialogueCatalog.ValidateText` chama `text.Normalize(NormalizationForm.FormC)` antes de medir e quebrar.
+- **Alocação Fora do Frame:** a quebra de texto aloca listas e strings e deve rodar no carregamento ou ao preparar conteúdo, nunca a cada frame. Na demo, `DialogueCatalog.Load` quebra as falas uma vez e monta as páginas; `DemoDialogue.Draw` apenas desenha as strings prontas.
+- **Limite de Página:** o catálogo da demo agrupa as linhas em páginas conforme `LinesPerPage` e `TextHeight`, e valida que cada página cabe na caixa. O `TextWrapper` sozinho não conhece altura de linha nem páginas.
+
+### 13.4 Renderização da Caixa de Diálogo (`DemoDialogue`)
+No projeto do jogo, a classe `DemoDialogue` orquestra a renderização visual da caixa no passe `BeginUi()` do `SpriteRenderer`:
+1. Desenha o fundo preenchido da caixa via `renderer.DrawRectangle(bounds, new Color(20, 27, 39))`.
+2. Desenha uma moldura de 2 pixels nas bordas superior/inferior e esquerda/direita com `Color.Wheat`; não há textura de moldura.
+3. Imprime o nome do interlocutor (*Speaker*) em `Color.Gold` no canto superior esquerdo.
+4. Imprime o número da página no canto superior direito (ex.: `"1/3"`), usando `string.Format` com a cultura invariante.
+5. Renderiza as linhas de texto da fala atual já preparadas pelo catálogo, em `Color.White`.
+6. Apresenta no rodapé a instrução de avanço ou encerramento (ex.: `"[E/Enter] Avançar"` ou `"[E/Enter] Fechar"`), em `Color.LightGray`.
+
+A caixa é calculada a partir da resolução interna e da `LineSpacing` da fonte; o construtor rejeita uma configuração em que a caixa não comporte texto. `ValidateEntry` também rejeita cabeçalhos que não caibam em uma linha ou caracteres ausentes na fonte. O desenho não mede nem quebra o corpo do texto; ao avançar de página, o rótulo `"n/total"` é reformatado e pode alocar uma string pequena. O caminho estável de desenho não aloca.
+
+### 13.5 Limitações Atuais da UI
+- Não há sistema de widgets, layout flexível, botões clicáveis do HUD, foco por teclado ou árvore de elementos.
+- Não há escolhas de diálogo, retratos, efeitos de texto ou histórico.
+- `DialogueSession` é linear: páginas prontas, avanço e fechamento.
+- A caixa da demo é específica do jogo e não uma API reutilizável da engine.
+- Texto é desenhado com `SpriteFont`; não há rich text, markup ou ajuste de kerning entre glifos/linhas.
+- O diálogo não possui controles por mouse; a seleção de alvos do mundo usa a conversão explícita descrita no Capítulo 9.5.
+
+---
+
+## Capítulo 14: Sistema de Áudio
+
+### 14.1 Gerenciamento de Voz com `AudioChannel`
+O MonoGame gerencia áudio através de instâncias de som. A engine encapsula esse controle na classe `CCChaos.Engine.Audio.AudioChannel`, que implementa `IDisposable`:
+
+```csharp
+public sealed class AudioChannel : IDisposable
+{
+    public SoundState State { get; }
+    public float Volume { get; set; }
+    public bool IsDisposed { get; }
+
+    public AudioChannel(SoundEffect sound, bool looped, float volume);
+    public void Play();
+    public void Pause();
+    public void Resume();
+    public void Stop();
+    public void Dispose();
+}
+```
+- **Controle de Ciclo de Vida Próprio:** cria e gerencia uma única `SoundEffectInstance`. O asset original `SoundEffect` permanece sob propriedade do chamador/`ContentManager`.
+- **Validação de Volume:** exige valores finitos entre `0.0f` (silêncio) e `1.0f` (volume máximo), tanto no construtor quanto no setter.
+- **Reprodução:** `Play()` para e reinicia a instância; `Pause()` só pausa se estiver tocando; `Resume()` só retoma se estiver pausada; `Stop()` para. Após `Dispose`, `IsDisposed` continua acessível; `State`, `Volume`, `Play`, `Pause`, `Resume` e `Stop` lançam `ObjectDisposedException`.
+- **Sem Pooling Implícito:** cada canal representa uma voz clara; a sobreposição de múltiplos efeitos exige canais dedicados ou gerenciadores no nível do jogo.
+
+### 14.2 Orquestração no Jogo: `DemoAudio`
+No projeto consumidor, a classe `DemoAudio` agrupa a trilha sonora principal em loop e o efeito de interação:
+- `DemoAudio.Load` carrega `Audio/Music` e `Audio/Interact` via `ContentManager` e cria dois `AudioChannel`.
+- `SetActive(bool)` pausa a música e para o efeito quando a janela perde foco; ao voltar, retoma a música ou a inicia se estava parada.
+- `PlayInteraction()` só toca o efeito se o áudio estiver ativo.
+- `Apply(DemoAudioSettings)` valida e aplica volumes/mute; é usado após carregar um save para evitar um som breve com o volume antigo.
+- As teclas `F6` (música), `F7` (efeitos) e `F8` (mudo) alteram o estado; os volumes sobem em passos de 0,1 e voltam a zero depois de 1,0.
+- O estado encapsulado é `DemoAudioSettings(MusicVolume, EffectsVolume, Muted)`; o modo mudo zera o volume dos canais, mas preserva os valores armazenados.
+
+### 14.3 Tolerância a Falhas de Hardware de Áudio
+Um dos erros comuns em plataformas Linux e contêineres de CI/CD é a ausência de drivers de som (servidores ALSA ou PipeWire ausentes ou desconectados).
+
+`DemoAudio.Load` implementa resiliência específica para ausência de hardware:
+```csharp
+catch (Exception exception) when (IsMissingHardware(exception))
+{
+    interaction?.Dispose();
+    music?.Dispose();
+    Console.Error.WriteLine($"Áudio indisponível; execução silenciosa: {exception.Message}");
+    return new DemoAudio(settings, music: null, interaction: null);
+}
+```
+`IsMissingHardware` percorre a árvore de exceções procurando `Microsoft.Xna.Framework.Audio.NoAudioHardwareException`. Se o hardware estiver ausente, o jogo inicializa em modo silencioso e `IsAvailable` retorna `false`; a UI mostra o estado indisponível. Outras falhas — arquivo ausente, conteúdo inválido, erro de driver não reconhecido — são propagadas e tratadas como erro de inicialização. O fallback não transforma qualquer exceção em silêncio.
+
+### 14.4 Pausa Automática por Foco
+Quando a janela do jogo perde o foco (`Game.IsActive == false`), `DemoGame.Update` chama `DemoAudio.SetActive(false)`:
+- A música de fundo é pausada.
+- O efeito de interação em reprodução é interrompido.
+- Ao recuperar o foco, `SetActive(true)` retoma a música pausada ou inicia a música se ela estava parada; o efeito não é religado automaticamente.
+
+### 14.5 Limitações Atuais do Áudio
+- Apenas dois canais nomeados na demo; não há mixer, buses, categorias, atenuação por distância ou áudio posicional.
+- Não há pool de efeitos nem limite de vozes; cada `AudioChannel` é uma instância dedicada.
+- O volume é linear por canal; não há normalização de loudness.
+- O fallback cobre apenas `NoAudioHardwareException`; não há troca de backend.
+- O áudio é síncrono do ponto de vista do jogo (`SoundEffectInstance`); não há streaming de música longa.
+
+---
+
+## Capítulo 15: Persistência: Sistema de Save e Load
+
+### 15.1 Resolução de Caminhos com `IStorageLocation`
+Para manter a engine independente de plataforma, `JsonSaveStore<T>` não escolhe diretórios: ele recebe um `IStorageLocation` com um caminho **absoluto**.
+```csharp
+public interface IStorageLocation
+{
+    string DirectoryPath { get; }
+}
+```
+`DesktopStorageLocation` **não faz parte da engine**: é uma classe interna do jogo (`src/CCChaos.Game/DesktopStorageLocation.cs`). Ela resolve o diretório padrão a partir de `Environment.SpecialFolder.LocalApplicationData`:
+- **Linux:** `~/.local/share/CCChaos/Demo/`
+- **Windows:** `%LOCALAPPDATA%\CCChaos\Demo\`
+
+O construtor aceita um diretório explícito, usado pela opção `--save-directory`. Nesse caso, `Program` exige um caminho absoluto; `JsonSaveStore` repete a validação e lança `ArgumentException` se o caminho não for absoluto. Um caminho relativo não é aceito.
+
+O `JsonSaveStore` cria o diretório do slot no momento de salvar, mas **não** cria diretórios ao carregar. Carregar um slot ausente retorna `SaveLoadStatus.Missing` sem alterar o disco.
+
+### 15.2 Publicação Atômica com `JsonSaveStore<T>`
+A persistência de progresso utiliza `CCChaos.Engine.Persistence.JsonSaveStore<T>`:
+
+```csharp
+var store = new JsonSaveStore<DemoSaveData>(
+    storageLocation,
+    fileName: "save.json",
+    version: 1,
+    maxFileBytes: 1024 * 1024); // limite de 1 MiB
+```
+
+O construtor rejeita diretório relativo, nome de arquivo com diretórios/caracteres inválidos, versão não positiva e limite não positivo.
+
+#### Invariantes de Persistência:
+1. **Envelope Versionado Estrito:** o arquivo gravado tem a estrutura `{"version": 1, "data": { ... }}`. A leitura exige exatamente um campo `version` inteiro e exatamente um campo `data`; qualquer outro campo no envelope é rejeitado.
+2. **Rejeição de Campos Desconhecidos:** a desserialização de `data` usa `JsonUnmappedMemberHandling.Disallow` e `AllowDuplicateProperties = false`. Campos espúrios, duplicados ou de tipo errado invalidam o save em vez de carregar dados parciais.
+3. **Publicação Atômica no Filesystem Local:**
+   ```mermaid
+   sequenceDiagram
+       participant Store as JsonSaveStore
+       participant Tmp as Arquivo temporário (.save.json.guid.tmp)
+       participant Disk as Arquivo publicado (save.json)
+
+       Store->>Tmp: 1. Criar arquivo temporário exclusivo no mesmo diretório
+       Store->>Tmp: 2. Serializar JSON UTF-8
+       Store->>Tmp: 3. Verificar o limite de tamanho
+       Store->>Tmp: 4. Flush síncrono (flushToDisk: true)
+       Store->>Tmp: 5. Fechar o descritor
+       Store->>Disk: 6. File.Move(overwrite: true)
+       Note over Disk: O arquivo anterior só é substituído depois<br/>que o novo conteúdo foi fechado
+   ```
+   Se a gravação falhar antes da publicação, o temporário é removido no `finally` e o `save.json` anterior permanece intacto. Se a falha ocorrer no próprio `File.Move`, o comportamento é o do sistema de arquivos.
+   **Limite da garantia:** a operação é atômica para o filesystem local, mas **não garante durabilidade contra queda de energia ou desligamento abrupto**, pois o diretório não é sincronizado. Também não há limpeza de temporários órfãos deixados por outras execuções.
+4. **Limite Físico de Tamanho:** leituras e gravações acima de `maxFileBytes` falham (`Invalid` na leitura; `SaveWriteResult(false, ...)` na gravação) antes de publicar o arquivo.
+5. **Leitura sem Efeitos Colaterais:** `Load` não cria diretórios nem altera arquivos. Ele distingue `Loaded`, `Missing`, `Invalid`, `UnsupportedVersion` e `IoError`.
+6. **Falha Esperada Não Derruba a Sessão:** a demo valida o conteúdo e mostra a notificação correspondente; um save inválido não substitui a cena atual.
+
+### 15.3 Estrutura de Save do Jogo (`DemoSaveData`)
+O snapshot de save consolidado do jogo contempla tanto a entidade do jogador quanto o estado mutável de todas as áreas:
+
+```csharp
+internal sealed record DemoSaveData
+{
+    public required string AreaId { get; init; }
+    public required EntityState Player { get; init; }
+    public required DemoNpc.State[] Npcs { get; init; }
+    public required DemoAudioSettings Audio { get; init; }
+    public AreaSaveData[]? Areas { get; init; } = [];
+}
+
+internal sealed record AreaSaveData
+{
+    public required string AreaId { get; init; }
+    public required PlacedObjectState[] PlacedObjects { get; init; }
+}
+```
+
+O método `DemoSaveData.Validate` executa uma bateria de verificações antes de autorizar a restauração:
+- A área ativa precisa existir nos mapas registrados.
+- O jogador precisa ter o ID `"player"`, posição finita e AABB não bloqueada pelo mapa estático; também não pode estar sobre um portal.
+- A quantidade e os IDs dos NPCs precisam corresponder exatamente aos NPCs autorados da área; cada posição precisa estar desbloqueada e o contador de interações não pode ser negativo.
+- Cada área em `Areas` precisa ter ID único e existente; cada objeto precisa ter ID único, definição conhecida, coordenadas dentro do mapa e pegada sem sobreposição com terreno sólido ou com outro objeto salvo.
+- Objetos da área ativa não podem sobrepor a posição salva do jogador.
+- Se qualquer inconsistência for detectada, `LoadSavedScene` mostra a notificação de save inválido e mantém a sessão atual; a exceção não escapa para derrubar o jogo.
+
+`EntityState` contém apenas `Id`, `X` e `Y` — não guarda definição, textura, animação ou direção. Ao restaurar, `DemoCharacter` volta à pose `idleDown` e `FacingDirection = (0, 1)`; timers e progresso de animação são transitórios.
+
+### 15.4 Fluxo de Save e Load na Demo
+- **Salvar (`F5`):** só é permitido quando não há diálogo aberto, transição de área pendente ou stress check em andamento. A cena captura jogador, NPCs, áudio e todas as áreas com objetos; `Validate` roda antes de `Save`; o resultado aparece na notificação.
+- **Carregar (`F9`):** lê o slot; se `Loaded` e `Validate` passar, limpa o `WorldState`, restaura as áreas, seleciona o mapa da área salva, pede uma nova cena com o estado capturado, aplica o áudio e notifica. Se o save estiver ausente, inválido, de versão incompatível ou com erro de I/O, a cena atual continua ativa.
+- **Inicialização:** fora dos modos de stress/perfil, `LoadContent` tenta carregar o save automaticamente; se não existir, começa uma nova partida. Um save inválido no início gera notificação, mas o jogo abre com a cena inicial.
+- **Isolamento de testes:** `--save-directory <absoluto>` troca o slot; é assim que o smoke e os ciclos de cena evitam tocar no save do usuário.
+- **Formato:** JSON UTF-8 indentado, com nomes de propriedades em camelCase e envelope `version`/`data`.
+
+### 15.5 Versionamento e Compatibilidade
+- A versão do envelope é **1**. A Fase 11 adicionou `Areas` como campo opcional, mantendo a versão 1; saves anteriores sem `Areas` continuam carregando e são tratados como mundo sem objetos colocados.
+- Não há migração automática entre versões. Se o schema mudar de forma incompatível, incremente `version`; saves antigos retornarão `UnsupportedVersion` e serão preservados no disco.
+- O schema do jogo é estrito: renomear ou remover um campo obrigatório invalida saves antigos. Campos novos precisam ser opcionais ou acompanhados de migração manual.
+- A ordem dos objetos no array não é um contrato; a restauração usa IDs e coordenadas.
+
+### 15.6 Limitações Atuais da Persistência
+- **Um slot por diretório**, com nome fixo `save.json` na demo; não há seleção de slots, backups rotativos ou histórico.
+- **Síncrona:** `Save` e `Load` bloqueiam a thread; são adequados a um save pequeno fora do caminho por frame, não a arquivos grandes ou rede.
+- **Sem checksum, assinatura ou criptografia:** o envelope e o schema detectam muitos erros, mas não adulteração maliciosa.
+- **Sem garantia contra queda de energia:** a publicação é atômica no filesystem local, mas a durabilidade depende do sistema operacional e do hardware.
+- **Limite padrão de 1 MiB** por slot na demo.
+- **Somente estado explicitamente capturado:** a engine não serializa cenas, texturas, animações, input ou estado de UI. O jogo define o que entra no DTO.
+- **Sem autosave:** a demo salva apenas por `F5` (ou pelo fluxo que o jogo implementar).
+
+---
+
+## Capítulo 16: Construindo Gameplay: Mecânicas no Estilo Stardew Valley
+
+> **Status:** **planejado no nível de gênero**. A engine oferece as primitivas descritas nos capítulos anteriores, mas **não** existe uma API de farming, mineração, combate, inventário, crafting ou agenda de NPCs. Os exemplos deste capítulo são **conceituais** e mostram como o jogo pode construir essas mecânicas sobre as primitivas reais.
+
+### 16.1 A Fronteira do Gameplay
+A regra prática é: se o conceito precisa de regras de jogo para existir, ele pertence ao jogo; se é uma primitiva espacial, de renderização, input, cena ou persistência, pode pertencer à engine.
+
+| Necessidade | A engine fornece | O jogo implementa |
+|---|---|---|
+| Plantar e colher | `AreaWorldState`, `DynamicObstacleGrid`, mapas, sprites, save | Tipos de cultura, estágios, tempo de crescimento, regras de solo/estação, inventário |
+| Minerar | Colisão, objetos persistentes, profundidade | Dureza, ferramentas, drops, energia, geração de minas |
+| Combater | `Entity`, `InteractionQuery`, animação, colisão de cenário | Vida, dano, invulnerabilidade, IA, hitboxes de ataque, morte |
+| Inventário | Nada específico | Slots, pilhas, capacidade, transferência, UI |
+| Crafting | Nada específico | Receitas, estações, validação de ingredientes |
+| NPCs com rotina | `Entity`, mapas, diálogo, `WorldState` | Horários, agenda, pathfinding, relações, condições |
+| Progressão de mundo | `WorldState` | Flags, desbloqueios, reputação, economia |
+
+A engine não deve aprender nomes como `Crop`, `Sword` ou `Quest`. Se uma primitiva nova for necessária (por exemplo, um relógio de simulação ou navegação), ela deve ser proposta como fase da engine, com contrato e testes próprios — não escondida dentro de uma classe de gameplay.
+
+### 16.2 Três Camadas de Estado
+Um erro comum é colocar tudo na cena. A cena é descartável; o progresso não é. A demo já separa três camadas:
+
+1. **Dados autorados e imutáveis:** `.tmj`, `props.json`, `dialogue.json`, `player-animation.json`. Não mudam em runtime e não entram no save.
+2. **Estado de sessão ownership do host:** `WorldState`, configuração, assets, input e, no seu jogo, inventário, relógio, flags e progressão.
+3. **Estado visual/transitório da cena:** posição interpolada, animação atual, seleção, timers de resposta, textura procedural. É recriado ao entrar na área.
+
+```text
+GameSession (host, sobrevive a transições)
+├── WorldState              // engine: objetos persistentes por área
+├── PlayerProgress          // jogo: inventário, energia, dinheiro, flags
+├── SimulationClock         // jogo (ou fase futura da engine)
+└── CurrentScene            // descartável: visuais, animação, seleção
+```
+
+Se um dado precisa sobreviver a uma transição de área sem save, ele não pode morar em um campo de `DemoScene`/sua cena. Coloque-o no host e passe uma referência ou um snapshot para a cena.
+
+### 16.3 Ordem de Atualização Recomendada
+A demo segue uma ordem explícita que evita ações residuais e transições no meio do frame:
+
+```text
+1. Poll do input (uma vez)
+2. Foco/janela/áudio global
+3. Gate modal (GameplayInputGate)
+4. UI modal (diálogo) — se aberta
+5. Ações de gameplay (mover, interagir, colocar/remover)
+6. SceneManager.Update (aplica transição pendente e atualiza a cena ativa)
+7. Save/load e notificações
+8. Draw (passes Background → World → Foreground → UI)
+```
+
+Adapte a ordem ao seu jogo, mas mantenha estas invariantes:
+- O input é amostrado **uma vez** por update; não chame `Poll` no meio da lógica.
+- A UI modal é processada antes do mundo e o gate bloqueia o frame de fechamento.
+- `RequestChange` só registra a troca; ela acontece no próximo `SceneManager.Update`.
+- Save/load não roda no meio de uma transição pendente.
+- O desenho não altera estado de gameplay.
+
+### 16.4 Padrão de Ação sobre o Mundo
+Colocar/remover um objeto é o exemplo mais completo de ação de gameplay já implementado na demo. O padrão é: **validar tudo → mutar o estado autoritativo → atualizar colisão → atualizar visual → notificar**.
+
+```csharp
+// Exemplo conceitual baseado no fluxo real de DemoScene.TryPlaceObject.
+// `player`, `grid`, `areaState` e `propAssets` são dependências do jogo.
+Point targetTile = GetTileInFront(player);
+PropAssets.PropDefinition definition = propAssets.Get("tree");
+Point footprint = new Point(
+    (int)(definition.FootprintSize.X / tileSize),
+    (int)(definition.FootprintSize.Y / tileSize));
+
+// 1. Limites, terreno base e ocupação dinâmica.
+if (!grid.CanPlace(targetTile, footprint)) return false;
+
+// 2. Regras do jogo: não prender o jogador, NPCs, portais ou spawns.
+if (OverlapsPlayerOrNpc(targetTile, footprint)) return false;
+if (OverlapsTransitionOrSpawn(targetTile, footprint)) return false;
+
+// 3. Estado autoritativo primeiro.
+if (!areaState.TryAdd("tree", targetTile, out PlacedObjectState? placed)) return false;
+
+// 4. Colisão e visual imediatamente depois.
+grid.AddObstacle(targetTile, footprint);
+AddToDrawBuffer(placed!);
+return true;
+```
+
+A ordem importa: se você atualizar o visual antes do estado e a validação falhar no meio, o jogador vê um objeto que não existe. Se atualizar a colisão antes do estado, pode bloquear uma célula sem registro persistente. A demo valida **antes** de qualquer mutação e usa o retorno de `TryAdd` como confirmação.
+
+Para remover:
+
+```csharp
+// Exemplo conceitual: apenas objetos de runtime são removíveis.
+if (!areaState.TryRemoveAt(targetTile, out PlacedObjectState? removed)) return false;
+
+PropAssets.PropDefinition definition = propAssets.Get(removed!.DefinitionId);
+Point footprint = GetFootprintInTiles(definition);
+grid.RemoveObstacle(targetTile, footprint);
+RemoveFromDrawBuffer(removed.Id);
+```
+
+Props autorados no `.tmj` **não** são removíveis na Fase 11: o footprint deles está na camada estática `Obstacles`, indistinguível de uma parede. A remoção deferida é uma decisão de arquitetura (D037), não uma falha acidental. Se o seu jogo precisar derrubar árvores autoradas, será necessário um modelo de autoria/propriedade de camada — planejado, não existente.
+
+### 16.5 Exemplo Conceitual: Cultivo
+O código abaixo é **pseudocódigo conceitual**. Ele não usa nenhuma API de farming da engine; mostra como o jogo poderia organizar o estado.
+
+```csharp
+// Jogo, não engine.
+internal sealed record CropDefinition(
+    string Id,
+    string SeedItemId,
+    string HarvestItemId,
+    TimeSpan GrowthTime);
+
+internal sealed record CropState(
+    string Id,
+    string DefinitionId,
+    Point Tile,
+    TimeSpan PlantedAt);
+
+internal sealed class FarmingSystem
+{
+    private readonly AreaWorldState _world;
+    private readonly IReadOnlyDictionary<string, CropDefinition> _definitions;
+    private readonly List<CropState> _crops = new();
+
+    public bool TryPlant(Point tile, string seedItemId, TimeSpan now)
+    {
+        // O jogo decide solo, estação, ferramenta e posse da semente.
+        if (!_world.ContainsAt(tile)) return false; // exemplo: exige um "soil" colocado
+        if (!_definitions.TryGetValue(seedItemId, out CropDefinition? definition)) return false;
+
+        _crops.Add(new CropState($"crop.{tile.X}.{tile.Y}", definition.Id, tile, now));
+        return true;
+    }
+
+    public IReadOnlyList<CropState> GetReady(TimeSpan now) =>
+        _crops.FindAll(crop => now - crop.PlantedAt >= _definitions[crop.DefinitionId].GrowthTime);
+}
+```
+
+O que o jogo ainda precisa implementar: definições em JSON, validação de solo/região, estágios visuais, colisão (se a cultura bloqueia), save das culturas, ferramenta de colheita, drops e UI. Nada disso é fornecido pela engine.
+
+### 16.6 Inventário, Combate e Crafting
+Padrões que costumam funcionar:
+- **Inventário como dados puros:** `ItemStack { ItemId, Quantity }` e uma lista de slots; valide IDs contra um catálogo carregado no startup. Não guarde `Texture2D` no inventário.
+- **Combate como regra do jogo:** use `Entity` para identidade/posição, `InteractionQuery` para alcance e a animação para telegrafar o ataque. A engine não tem hitbox de ataque, dano, invulnerabilidade ou knockback.
+- **Crafting como função pura:** `CanCraft(recipe, inventory)` e `Craft(recipe, inventory)`; mantenha a transação no jogo e valide antes de remover ingredientes.
+- **Relógio e agenda:** se o seu jogo precisa de tempo de simulação, mantenha um `TimeSpan`/contador no host. Não use `DateTime.Now` para lógica de gameplay: quebra determinismo e saves.
+- **Eventos:** não há event bus na engine. Prefira chamadas explícitas e uma ordem de update documentada; se adicionar eventos, eles pertencem ao jogo.
+
+### 16.7 Persistência de Gameplay
+Para salvar uma mecânica nova:
+1. Adicione um DTO serializável ao save do jogo (nunca `Entity`, `Texture2D`, `Scene` ou delegate).
+2. Mantenha o campo novo **opcional** ou incremente a versão do envelope.
+3. Valide IDs, limites, referências e invariantes antes de aplicar.
+4. Restaure o estado no host antes de construir a cena.
+5. Adicione um teste de round-trip e um caso de save inválido.
+6. Não confie na ordem de arrays/dicionários; use IDs estáveis.
+
+A engine fornece o envelope e a publicação atômica, mas não sabe o que é uma cultura ou um baú. A validação semântica é sempre do jogo.
+
+### 16.8 Checklist de uma Nova Mecânica
+- [ ] O estado é do host, não de uma cena descartável?
+- [ ] As definições são dados imutáveis carregados e validados no startup?
+- [ ] A ação valida tudo antes de mutar estado, colisão ou visual?
+- [ ] A ordem de update está documentada e não depende de ordem de dicionário?
+- [ ] O save guarda apenas IDs, números e flags — não recursos gráficos?
+- [ ] A mecânica tem teste puro (sem `Game`/device) para as regras principais?
+- [ ] A UI mostra feedback claro de sucesso/falha?
+- [ ] O comportamento foi exercitado com smoke/perfil quando altera o caminho por frame?
+
+---
+
+## Capítulo 17: Testes, Perfil e Diagnóstico
+
+> **Status:** **implementado e verificado** para a suíte atual, builds, smoke, ciclos e perfil da demo. **Parcial** para CI remoto e validação headless de gráficos, que não existem.
+
+### 17.1 Estratégia de Testes
+A suíte atual tem **201 casos** em **20 arquivos** do projeto `tests/CCChaos.Engine.Tests`, usando xUnit v3 4.0.2 sobre Microsoft Testing Platform. Os testes cobrem lógica pura da engine e não instanciam `Game`, `GraphicsDevice`, `SpriteBatch` ou áudio — por isso rodam em qualquer terminal, inclusive sem display.
+
+| Área | Arquivo(s) representativos | O que é verificado |
+|---|---|---|
+| Input | `ActionInputTests`, `GameplayInputGateTests` | bordas, aliases, direção, barreira modal |
+| Câmera e apresentação | `Camera2DTests`, `PresentationLayoutTests` | coordenadas, escala inteira/fit, barras |
+| Colisão | `TileCollisionTests`, `DynamicObstacleGridTests` | sweep, tunneling, contato, contagem de bloqueadores |
+| Mapas | `TiledMapTests` | subset, erros, propriedades, GIDs |
+| Entidades | `EntityTests`, `InteractionQueryTests` | identidade, coleção, alcance, desempate |
+| Cenas | `SceneManagerTests` | ordem de transição, ownership, reentrância |
+| Renderização/ordenação | `DepthSortTests`, `SpriteSheetTests` | chave determinística, geometria do atlas |
+| Diálogo/UI | `DialogueSessionTests`, `TextWrapperTests` | páginas, Unicode, largura |
+| Persistência | `JsonSaveStoreTests`, `WorldStateTests` | envelope, versão, atomicidade, restauração |
+| Diagnósticos | `FrameDiagnosticsTests` | contadores e janelas |
+
+### 17.2 Comandos de Validação
+Sempre configure o SDK fixado neste ambiente:
+
+```sh
+export DOTNET_ROOT="$HOME/.local/share/ccchaos/dotnet"
+export PATH="$DOTNET_ROOT:$PATH"
+
+dotnet --version                 # 10.0.403
+dotnet build CCChaos.sln -c Debug
+dotnet build CCChaos.sln -c Release
+dotnet test --solution CCChaos.sln -c Debug
+```
+
+O build usa `TreatWarningsAsErrors`: um warning quebra a compilação. A verificação automatizada da Fase 12 em 10/11/2026 teve **0 warnings e 0 erros** em Debug e Release, e **244 testes aprovados em cada configuração**, 0 falhas, 0 skips.
+
+### 17.3 Como Adicionar um Teste
+1. Prefira testar a menor unidade pura: uma função de colisão, uma transição de estado, um parsing.
+2. Não crie `Game`/`GraphicsDevice` no teste. Para dependências, use fakes pequenos que implementem `IInputSource<TAction>` ou `ICollisionSource`.
+3. Para tempo, passe `TimeSpan` explicitamente; não dependa de relógio real.
+4. Para persistência, use um diretório temporário absoluto e limpe no `Dispose`; verifique também os casos `Missing`, `Invalid`, `UnsupportedVersion` e `IoError`.
+5. Para ordenação, teste empates com IDs e sequências diferentes; não confie na ordem de entrada.
+6. Nomeie o teste pelo comportamento, não pela implementação (`Move_StopsAtWall_WhenDisplacementIsLarge`).
+7. Rode Debug e Release; um teste que só passa em Debug pode esconder otimização/ordem.
+
+### 17.4 Smoke Gráfico
+O smoke abre a janela real, executa um número fixo de draws e encerra. Use um diretório de save isolado:
+
+```sh
+dotnet run --project src/CCChaos.Game --no-build -- \
+  --frames 180 --save-directory /tmp/ccchaos-guide-smoke-save
+```
+
+Referência observada em 10/11/2026: código 0, **238 updates / 180 draws**, 0 bytes em update/draw após o aquecimento, recursos de cena 0/0/0 no descarte. `--frames` conta `Draw`, não `Update`; os números podem diferir por catch-up, foco e transições.
+
+O smoke não prova qualidade visual. Ele prova que o host inicializa, desenha, atualiza, encerra e descarta sem falhar. Para o visual, use a conferência manual (Capítulo 3/README).
+
+### 17.5 Ciclos de Cena
+Para detectar vazamento de cenas/texturas e validar o caminho real de transição:
+
+```sh
+dotnet run --project src/CCChaos.Game -c Release --no-build -- \
+  --scene-cycles 1000 --save-directory /tmp/ccchaos-guide-cycles-save
+```
+
+O modo faz 64 transições de aquecimento e mede 1000, verificando uma cena ativa, uma textura de cena e as entidades esperadas após cada update. Referência: 1000 transições concluídas, código 0, recursos 0/0/0 no descarte, heap observado de 2.324.440 a 2.329.800 bytes. O heap não é um benchmark de FPS; coletas forçadas e cache alteram o timing.
+
+### 17.6 Perfil de Desempenho
+O perfil é um roteiro determinístico de input, não um benchmark genérico:
+
+```sh
+dotnet run --project src/CCChaos.Game -c Release --no-build -- \
+  --profile 1800 --save-directory /tmp/ccchaos-guide-profile-save
+```
+
+Aceita 1800–36000 frames. Ele percorre diálogo, caminhada, colisão e câmera, separa janelas estáveis de aquecimento/eventos e reporta média, p95 (nearest-rank) e máximo de intervalo, CPU de update/draw e bytes alocados. Referência da Fase 11: **1816 updates / 1800 draws**, código 0, **zero bytes** em update/draw nos quatro cenários, GC 0/0/0 e recursos 0/0/0.
+
+Limites da medição:
+- CPU de callback não é tempo de GPU; não há contador de GPU.
+- O roteiro é específico dos mapas e defaults da demo. Alterar spawn, obstáculos, velocidades ou bindings pode invalidá-lo.
+- Não rode outra prova gráfica em paralelo; a Fase 9 documentou um bloqueio inicial atribuído a provas simultâneas.
+- Não prometa jitter zero nem desempenho de mundos maiores a partir deste número.
+
+### 17.7 Diagnóstico em Runtime
+- `F2` alterna escala inteira/ajustada.
+- `F3` mostra/oculta o painel de diagnósticos.
+- `F4` alterna câmera seguindo/livre.
+- `F5` salva; `F9` carrega.
+- O painel mostra FPS/UPS, intervalo entre frames, CPU de update/draw, bytes alocados no intervalo, GC por geração, câmera, escala, cena, cenas/texturas, entidades e trocas.
+
+O texto é atualizado aproximadamente uma vez por segundo e fica **fora** dos trechos medidos. Alocações do próprio painel, logs e apresentação não entram nos bytes de update/draw; leia o número como “o caminho do jogo”, não como “o processo inteiro”.
+
+### 17.8 Lacunas de Validação
+- Não há pipeline de CI remoto configurado; os comandos são executados localmente.
+- Não há teste automatizado de pixels, áudio ou interação visual; a conferência é manual.
+- `dotnet test` não cria dispositivo gráfico; um smoke separado é necessário para o host.
+- Windows foi compilado/publicado, mas não executado; não há evidência de runtime Windows.
+- Android não tem build nem runtime.
+
+---
+
+## Capítulo 18: Boas Práticas, Padrões e Armadilhas Comuns
+
+> **Status:** recomendações derivadas da implementação verificada; não são APIs novas.
+
+### 18.1 Preserve a Fronteira Engine → Jogo
+- `CCChaos.Engine` não referencia `CCChaos.Game`. Mantenha essa direção.
+- Não coloque regras de fazenda/combate/inventário na engine para “reutilizar depois”.
+- O jogo consome apenas API pública; se precisar de algo interno, a abstração está errada.
+- Cenas do jogo implementam `IScene`; a engine não registra tipos por reflection nem conhece cenas concretas.
+
+### 18.2 Dados Estritos, Falha Cedo
+- Carregue JSON no startup com `UnmappedMemberHandling.Disallow` e valide campos obrigatórios.
+- Inclua o caminho do arquivo e o campo inválido na mensagem.
+- Rejeite IDs duplicados, dimensões não positivas, recortes fora da textura e referências desconhecidas.
+- Não faça “fallback silencioso” para um valor padrão quando o dado é obrigatório; isso esconde erros de conteúdo.
+- Trate arquivos de jogo como dados imutáveis; mudanças do jogador vão para o estado/save.
+
+### 18.3 Ownership e Descarte
+- `ContentManager` é o dono de texturas, fontes e sons; cenas apenas emprestam.
+- Quem cria um recurso (`Texture2D`, `AudioChannel`, `RenderTarget2D`) é quem o descarta.
+- `Dispose` deve ser idempotente e seguro após falha parcial.
+- Não descarte assets emprestados; não guarde `Texture2D` em DTO de save.
+- Ao trocar uma textura procedural em `DeviceReset`, crie a nova antes de descartar a antiga e trate falha.
+
+### 18.4 Zero Alocação no Frame Estável
+O objetivo é “zero alocações no caminho medido quando nada muda”, não “zero alocações em qualquer situação”. Para chegar lá:
+- Pré-aloque buffers de desenho e reutilize um contador de fatia.
+- Ordene apenas a fatia ativa com `Array.Sort(buffer, 0, count)`.
+- Evite LINQ, `foreach` sobre interfaces que boxeiam, closures, `string.Format`/interpolação e `ToString()` no draw.
+- Reutilize `StringBuilder` para diagnósticos.
+- Não meça texto/quebre linha a cada frame; prepare no carregamento.
+- Cuidado com `foreach` sobre `Dictionary`/`List` em caminhos quentes: prefira arrays e índices.
+- Meça com `--profile` e o painel; não confie só em inspeção.
+
+### 18.5 Determinismo
+- Use IDs estáveis e comparação ordinal (`StringComparer.Ordinal`).
+- Ordene por uma chave completa: `FeetY`, `Id`, `PartIndex`, `Sequence`. Nunca dependa da ordem de um `Dictionary`.
+- Atualize comportamentos na ordem dos dados autorados, não na ordem do buffer de desenho.
+- Use `TimeSpan`/ticks e um clock de simulação; evite `DateTime.Now` para regras.
+- Teste empates e reinicializações.
+
+### 18.6 Tempo e Input
+- O loop é fixed timestep de 60 UPS; use `elapsed.TotalSeconds` para movimento.
+- `SceneManager.Update` rejeita tempo negativo.
+- Amostre input uma vez por update; use `IsPressed` para ações de borda e `IsHeld` para movimento.
+- Respeite o `GameplayInputGate` em qualquer modal; solte as ações antes de retomar.
+- Desabilite a fonte de teclado quando a janela perde foco.
+- Não assuma que todo frame terá exatamente 16,67 ms; catch-up pode executar mais de um update por draw.
+
+### 18.7 Save e Load
+- Versione o envelope; campos novos devem ser opcionais ou ter migração.
+- Valide tudo antes de aplicar; um save inválido não pode destruir a sessão.
+- Use `JsonSaveStore` em vez de `File.WriteAllText` para ter envelope, limite e publicação atômica.
+- Lembre que a publicação atômica local não garante durabilidade contra queda de energia.
+- Não coloque segredos, caminhos absolutos de máquina ou recursos gráficos no save.
+- Use um diretório absoluto e isolado em testes (`--save-directory`).
+
+### 18.8 Mapas e Conteúdo
+- Edite no Tiled, exporte `.tmj` e mantenha o subset: finito, ortogonal, `right-down`, tilesets embutidos, arrays de GIDs.
+- O primeiro `firstgid` é 1; faixas não podem se sobrepor.
+- `targetMap` é o `mapId`, não o nome do arquivo.
+- Marque `solid` nos tiles corretos; o footprint de um prop precisa estar sólido no mapa.
+- Não passe `.tmj` pelo MGCB; copie `Data/**` para a saída.
+- Valide spawns, portais e NPCs no startup, antes da primeira cena.
+
+### 18.9 Estilo e Manutenção
+- Identificadores, APIs, campos JSON e nomes de arquivos em inglês; comentários e documentação em pt-BR.
+- Mantenha nullable e `TreatWarningsAsErrors`; não suprima warning sem justificativa.
+- Prefira tipos pequenos e explícitos a “helpers” genéricos.
+- Comente decisões e invariantes, não o óbvio.
+- Atualize os documentos autoritativos quando o comportamento mudar; o guia não substitui PROGRESS/ARCHITECTURE/DECISIONS.
+
+### 18.10 Armadilhas Comuns
+
+| Sintoma | Causa provável | Correção |
+|---|---|---|
+| `ArgumentException: A área inicial está obstruída` | `TileCollision.Move` recebeu posição dentro de parede | Corrija o spawn/save; valide antes de mover |
+| Personagem atravessa parede | Deslocamento aplicado sem `Move` ou comportamento próprio | Use `TileCollision.Move` com a AABB correta |
+| Objeto colocado sem colisão | Atualizou o visual mas não `DynamicObstacleGrid` | `TryAdd` → `AddObstacle` na mesma ação |
+| Objeto removido, colisão permanece | Não chamou `RemoveObstacle` ou footprint errado | Remova com a mesma pegada usada na adição |
+| Objeto “ressuscita” ao trocar de área | Estado salvo apenas no campo da cena | Guarde em `AreaWorldState`/host |
+| Save carrega versão antiga e falha | Campo obrigatório novo ou versão incrementada | Torne opcional ou migre; teste compatibilidade |
+| Save “some” após fechar | Diretório diferente/relativo | Use caminho absoluto e `--save-directory` consistente |
+| Diálogo fecha e o personagem anda | Ação residual após modal | Use `GameplayInputGate` e solte as ações |
+| Muitas alocações no draw | `string.Format`, LINQ, `foreach` boxeado | Pré-aloque, reutilize buffers, meça |
+| Texto com acento quebrado | Fonte sem glifo ou normalização ausente | Valide cobertura; normalize NFC no catálogo |
+| Áudio não toca em CI | Sem hardware/ALSA | Fallback só para `NoAudioHardwareException`; teste local |
+| Cena não troca imediatamente | `RequestChange` é deferido | Espere o próximo `Update`; não desenhe a nova antes |
+| `InvalidDataException` no mapa | Recurso fora do subset | Exporte no formato suportado; leia a mensagem |
+| `ContentLoadException` | Asset não declarado no `.mgcb`/caminho errado | Confira `Content.mgcb` e `Content.RootDirectory` |
+
+---
+
+## Capítulo 19: Limitações Atuais e Roadmap de Desenvolvimento
+
+> **Status:** a tag `phase-11` (`cbbed21`) permanece a linha de base versionada. A Fase 12 foi verificada automaticamente no worktree, mas aguarda aceite manual do proprietário. Limitações são explícitas; roadmap é **planejado**, sem data ou promessa de API.
+
+### 19.1 Matriz de Estado
+| Área | Status | Limite principal |
+|---|---|---|
+| Cenas e lifecycle | **Implementado e verificado** | Uma cena ativa, uma pendente; sem stack, transição animada ou carregamento assíncrono |
+| Renderização 2D | **Implementado e verificado** | Sem shaders, luzes, partículas, pós-processamento ou sorting global |
+| Profundidade/oclusão | **Implementado e verificado** | Ordenação é responsabilidade do jogo; a engine fornece `DepthSortKey`/`DepthSort` |
+| Mapas Tiled | **Parcial** | Subset estrito; sem grupos, base64, `.tsx`, polígonos, templates, offsets ou parallax |
+| Colisão | **Implementado e verificado** | Grade binária; sem física, rampas, one-way, camadas ou colisão entre entidades |
+| Entidades | **Implementado e verificado** | Identidade/posição/coleção; sem ECS, hierarquia, componentes genéricos ou IA |
+| Input | **Implementado e verificado automaticamente** | Composição teclado/mouse e ações digitais; gamepad/touch não implementados |
+| Targeting espacial | **Implementado e verificado automaticamente** | Direção/cursor, tiles, entidades e objetos runtime; inspeção manual pendente |
+| Animação | **Implementado e verificado** | Frames uniformes por clip; sem eventos, blending ou duração por frame |
+| UI/diálogo | **Parcial** | Caixa linear da demo; sem widgets, escolhas por mouse ou rich text |
+| Áudio | **Implementado e verificado** | Dois canais na demo; sem mixer, pooling, posicional ou streaming |
+| Persistência | **Implementado e verificado** | Um slot, síncrona, sem checksum/criptografia ou garantia contra queda de energia |
+| Mundo mutável | **Implementado e verificado** | Apenas objetos de runtime; props autorados não são removíveis |
+| Gameplay de gênero | **Planejado** | Farming, mining, combate, inventário, crafting, agenda e progressão não existem |
+| Simulação/relógio | **Planejado** | Não há clock de mundo, estações, clima ou calendário |
+| Navegação/pathfinding | **Planejado** | NPCs da demo patrulham em linha; não há A* ou navmesh |
+| Pipeline genérico de ações/ferramentas | **Planejado** | Ações são específicas da demo; não há framework de ferramentas |
+| UI de slots de save | **Planejado** | Save é um único `save.json` |
+| Validação headless | **Parcial** | Testes puros existem; não há teste gráfico/CI remoto |
+
+### 19.2 Plataformas
+| Plataforma | Status | Evidência |
+|---|---|---|
+| Linux x64 (Manjaro) | **Executado** | Build, testes, smoke, perfil, ciclos e publicação |
+| Windows x64 | **Parcial** | Build/cross-publish `win-x64`; runtime não executado |
+| Android | **Planejado** | Arquitetura/seams documentadas; sem projeto, build ou runtime |
+| macOS | **Não verificado** | Não há build/teste registrado; não presuma suporte |
+
+O pacote publicado é autocontido em relação ao .NET, mas ainda depende de driver OpenGL, bibliotecas do sistema e hardware de áudio. “Publicou” não é “rodou”.
+
+### 19.3 Limitações Técnicas Detalhadas
+- **Sem física:** não há gravidade, massa, impulso, plataformas móveis ou resposta entre corpos. `TileCollision` resolve uma AABB contra uma grade.
+- **Sem ECS:** `Entity` é uma identidade com posição/tamanho; comportamento é composição no jogo. Não há sistemas, queries genéricas ou componentes.
+- **Sem navegação:** `InteractionQuery` mede distância entre AABBs; não calcula caminho.
+- **Sem relógio de simulação:** o tempo vem do `GameTime` do MonoGame; o jogo decide como acumular.
+- **Sem pipeline genérico de ferramentas/ações:** `TargetResolver` fornece somente targeting espacial; elegibilidade, mutações e regras continuam no jogo. Não há stamina, cooldowns, farming, mineração ou combate.
+- **Sem UI framework:** `SpriteRenderer` desenha sprites/retângulos/texto; widgets e layout são do jogo.
+- **Sem hot reload:** mapas, JSON e conteúdo são carregados no startup; alterações exigem reiniciar (ou implementar recarga no jogo).
+- **Sem streaming:** todos os mapas da demo são carregados no início; não há carregamento sob demanda.
+- **Sem threading:** `SceneManager` e a demo são single-thread; não há job system.
+- **Sem save assíncrono:** `JsonSaveStore` é síncrono e não deve rodar no caminho por frame.
+- **Sem criptografia/checksum:** o save é JSON legível; não use para dados sensíveis.
+- **Sem garantia de durabilidade:** a publicação é atômica localmente, mas uma queda de energia pode perder o último save.
+- **Sem validação visual automatizada:** a suíte não compara pixels nem áudio.
+
+### 19.4 Roadmap Registrado
+O Plano 3.0 continua autoritativo. A Fase 12 estabeleceu targeting espacial e integração mínima na demo, mas não um pipeline genérico de ferramentas/ações. Builds, 244 testes, smoke, perfil e transições foram verificados; **o aceite manual ainda não foi dado**, portanto não há tag `phase-12`. A lista de capacidades explicitamente adiadas permanece fora do escopo.
+
+Possíveis direções, **planejadas e não implementadas**:
+1. **Relógio de simulação:** tempo de mundo determinístico, pausa, escala e persistência.
+2. **Pipeline de ações/ferramentas:** validação, custo, cooldown, alvo e efeitos desacoplados do input.
+3. **Navegação:** pathfinding em grade para NPCs, com custo e ocupação.
+4. **UI de slots:** seleção de save, confirmação e metadados.
+5. **Validação headless:** testes de host sem device ou com backend substituto, integráveis a CI.
+6. **Plataformas:** execução Windows verificada e, depois, Android com projeto próprio.
+
+### 19.5 Divergência Documental Conhecida
+O README e este guia agora registram os **244 testes** e a implementação da Fase 12 com aceite manual pendente; os detalhes do perfil e a checklist de aceitação ficam em `docs/PROGRESS.md`. O commit/tag `cbbed21`/`phase-11` permanece apenas a referência versionada da linha de base anterior; as alterações da Fase 12 ainda não foram commitadas nem tagueadas.
+
+### 19.6 O Que Não Prometer
+- Não prometa “zero alocações” em qualquer jogo/cenário; a demo comprova o caminho estável dela.
+- Não prometa 60 FPS em qualquer hardware; o perfil mede a máquina de referência.
+- Não prometa compatibilidade Windows/Android sem execução real.
+- Não prometa mapas Tiled completos; o subset é estrito.
+- Não prometa física, ECS, navegação ou gameplay de gênero como se existissem.
+
+---
+
+## Capítulo 20: Fluxo de Trabalho Prático de Desenvolvimento
+
+> **Status:** fluxo baseado nos comandos e na estrutura reais do repositório. Não há template oficial de jogo; as etapas de “novo projeto” são manuais.
+
+### 20.1 Preparar o Ambiente
+```sh
+git clone <url-do-repositorio> ProjectCCChaos
+cd ProjectCCChaos
+
+export DOTNET_ROOT="$HOME/.local/share/ccchaos/dotnet"
+export PATH="$DOTNET_ROOT:$PATH"
+
+dotnet --version   # 10.0.403
+dotnet tool restore
+```
+
+Requisitos: Linux x64 (Manjaro verificado), driver OpenGL funcional, SDK 10.0.403 e as dependências do MonoGame DesktopGL. Windows é build/cross-publish, não runtime verificado.
+
+### 20.2 Validar o Repositório
+```sh
+dotnet build CCChaos.sln -c Debug
+dotnet test --solution CCChaos.sln -c Debug
+dotnet run --project src/CCChaos.Game --no-build -- \
+  --frames 180 --save-directory /tmp/ccchaos-guide-smoke
+```
+
+Se o smoke não abrir janela, verifique display/Wayland/XWayland, driver OpenGL e `DOTNET_ROOT`. Se o build falhar por SDK, confira `global.json` e o `PATH`.
+
+### 20.3 Criar um Projeto de Jogo
+Não existe `dotnet new ccchaos-game`. O caminho manual:
+1. Crie um projeto `net10.0` (exe) e adicione `MonoGame.Framework.DesktopGL` 3.8.6 e `MonoGame.Content.Builder.Task` 3.8.6.
+2. Adicione uma `ProjectReference` para `src/CCChaos.Engine/CCChaos.Engine.csproj` (ajuste o caminho relativo).
+3. Copie o padrão de `Content/` e `Data/` da demo; declare os assets no `Content.mgcb` e copie `Data/**` para a saída.
+4. Crie uma classe `Game` com `GraphicsDeviceManager`, `Content.RootDirectory = Path.Combine(AppContext.BaseDirectory, "Content")`, `IsFixedTimeStep = true` e `TargetElapsedTime = 1/60 s`.
+5. No `LoadContent`, carregue assets uma vez e crie `SpriteRenderer`, `SceneManager` e a primeira cena.
+6. No `Update`, amostre input uma vez, aplique o gate modal e chame `_scenes.Update`.
+7. No `Draw`, use `BeginFrame`/`BeginWorld`/`EndPass`/`BeginUi`/`EndFrame`; se `BeginFrame` retornar `false`, não inicie passes.
+8. No `UnloadContent`/`Dispose`, descarte o `SceneManager` e o `SpriteRenderer`; não descarte assets do `Content`.
+9. Adicione um smoke `--frames N` desde o início para provar o ciclo de vida.
+
+O Capítulo 5 tem o esqueleto comentado; ele foi inspecionado, não compilado como projeto separado.
+
+### 20.4 Adicionar um Asset/Objeto de Cenário
+Exemplo: uma nova árvore.
+1. Crie/edite o PNG em `Content/Textures/` e declare no `.mgcb` (Color, sem mipmaps, premultiplicado).
+2. Adicione a definição em `Data/props.json` com `sourceX`, `sourceY`, `width`, `height`, `footprintWidth`, `footprintHeight`.
+3. Valide dimensões e recorte no `PropAssets.Load`; o footprint não pode exceder a área visual.
+4. Coloque o objeto no `.tmj` como `type: "prop"`, retângulo alinhado à grade, e marque o footprint como sólido na camada de colisão.
+5. Confira `MapAssets`/seu loader: o objeto precisa estar contido no mapa, o footprint precisa ser sólido e o recorte válido.
+6. Adicione ao buffer de desenho com `DepthSortKey` de `FeetY` e desenhe com `VisualOffset` arredondado.
+7. Teste: colisão no footprint, passagem atrás/na frente, save/load e troca de área.
+8. Se o objeto for colocável em runtime, adicione a definição ao catálogo de props e valide `CanPlace` + AABB do jogador/NPCs/portais/spawns.
+
+### 20.5 Adicionar uma Cena/Área
+1. Crie o `.tmj` no Tiled com `mapId`, camadas de tiles, `spawn` e `transition`.
+2. Registre o arquivo em `mapFiles` e o nome em `text.sceneNames` na mesma ordem.
+3. Garanta que cada `targetMap` seja um `mapId` registrado e cada `targetSpawn` exista e esteja livre.
+4. Carregue o mapa no startup, valide links e crie o `TileMapRenderer` com as texturas na ordem dos tilesets.
+5. Ao entrar, crie a cena com o `AreaWorldState` da área e hidrate a colisão no construtor.
+6. Teste transições nos dois sentidos, spawns, colisão, profundidade e persistência de objetos.
+
+### 20.6 Adicionar uma Mecânica de Gameplay
+Siga o checklist do Capítulo 16:
+- Defina o estado no host, não na cena.
+- Valide entrada e referências antes de mutar.
+- Atualize estado autoritativo, colisão e visual nessa ordem.
+- Adicione ao save com campo opcional/versão.
+- Escreva testes puros para as regras.
+- Rode smoke/perfil se a mecânica entrar no caminho por frame.
+
+### 20.7 Depurar Problemas Comuns
+| Problema | Verificação |
+|---|---|
+| Janela não abre | `DISPLAY`/`WAYLAND_DISPLAY`, driver OpenGL, `DOTNET_ROOT`, execute a partir da raiz ou do publish |
+| Tela preta | `BeginFrame` retornou `false`? Há cena ativa? O primeiro `Update` já rodou? |
+| `ContentLoadException` | Asset no `.mgcb`? Caminho relativo a `Content.RootDirectory`? Build gerou `.xnb`? |
+| `InvalidDataException` de mapa | Subset Tiled, `firstgid`, camadas completas, propriedades, `mapId` |
+| Personagem preso | Spawn dentro de parede; save inválido; AABB maior que o corredor |
+| Não coloca objeto | `CanPlace` falso, AABB do jogador/NPC, portal/spawn, footprint errado |
+| Não remove prop autorado | Comportamento esperado: apenas objetos de runtime são removíveis |
+| Diálogo não abre | Alcance, `InteractionQuery`, portal pendente, cena em stress check |
+| Tecla não responde | Binding ausente, janela sem foco, `Enabled=false`, gate modal |
+| Save inválido | Versão, campos obrigatórios, área/NPC/objeto desconhecido, colisão |
+| Save não persiste | `--save-directory` diferente, diretório sem permissão, falha de I/O |
+| Alocações no frame | Strings/LINQ/foreach/closure no update/draw; meça com `--profile` |
+| Transição não acontece | `RequestChange` é deferido; veja o próximo `SceneManager.Update` |
+| Vazamento de cena/textura | `Dispose` da cena, textura procedural, evento `DeviceReset` |
+
+### 20.8 Checklist Antes de um Commit/Release
+- [ ] `dotnet build CCChaos.sln -c Debug` e `-c Release` com 0 warnings/erros.
+- [ ] `dotnet test --solution CCChaos.sln -c Debug` (e Release, se aplicável) sem falhas/skips.
+- [ ] Smoke `--frames 180` com código 0 e recursos 0/0/0 no descarte.
+- [ ] `--scene-cycles 1000` se o mudou lifecycle/cenas/assets.
+- [ ] `--profile` em Release se alterou o caminho por frame; compare com a referência e explique diferenças.
+- [ ] Save/load round-trip, save antigo e save inválido testados.
+- [ ] Conferência manual de controles, colisão, profundidade, diálogo, áudio e foco.
+- [ ] `scripts/publish.sh` em saída nova; inspecionar manifestos e conteúdo.
+- [ ] Documentos autoritativos atualizados (PROGRESS/ARCHITECTURE/DECISIONS/README) quando o comportamento mudar.
+- [ ] Nenhum asset/dado temporário, save de teste ou artefato de build versionado por engano.
+
+### 20.9 Próximos Passos
+Para um desenvolvedor novo, a sequência mais segura é:
+1. Rodar a demo e reproduzir os controles do README.
+2. Ler `docs/ARCHITECTURE.md` e `docs/DECISIONS.md` para entender os limites.
+3. Escolher **uma** primitiva (mapa, colisão, cena, save) e escrever um teste pequeno.
+4. Construir uma área mínima e um personagem que se move com `TileCollision`.
+5. Adicionar um objeto colocável com `AreaWorldState` + `DynamicObstacleGrid`.
+6. Adicionar save/load e validar compatibilidade.
+7. Só então partir para gameplay de gênero — mantendo o estado no host e as regras no jogo.
+
+O guia termina aqui. Para o estado exato do projeto, consulte sempre [PROGRESS.md](PROGRESS.md); para decisões e limites, [ARCHITECTURE.md](ARCHITECTURE.md) e [DECISIONS.md](DECISIONS.md); para comandos e controles, [README.md](../README.md).

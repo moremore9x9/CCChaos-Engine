@@ -344,3 +344,11 @@ Na Fase 2, o projeto de testes passou a referenciar diretamente o pacote MonoGam
 **Decisão:** registrar o aceite formal da Fase 11, criar a tag `phase-11` e aguardar a entrega do prompt específico da próxima fase pelo proprietário, preservando o modelo acordado de desenvolvimento fase a fase com prompts revisados individualmente.
 
 **Consequências:** a Fase 11 está formalmente aceita e tagueada como `phase-11`. O repositório permanece em estado íntegro, limpo, com 201 testes unitários aprovados em Debug e Release, e zero alocações por frame em estado estável. Nenhuma fase subsequente será implementada sem o prompt específico fornecido pelo proprietário.
+
+## D039 — Ações contextuais e targeting na Fase 12
+
+**Contexto:** o prompt revisado da Fase 12 exige converter ações de teclado/mouse em alvos espaciais reutilizáveis sem implementar farming, mining, combate ou um pipeline genérico de ferramentas. A fase deve preservar as mutações, a persistência, a colisão e a propriedade de recursos da Fase 11.
+
+**Decisão:** combinar fontes físicas antes de `ActionInput`, que permanece o único rastreador de bordas; resolver tiles, entidades e objetos colocados com `TargetResolver` escopado à cena/área ativa; manter elegibilidade, mutações e feedback de demo no jogo. Coordenadas de cursor passam pela apresentação e pela câmera já existentes. A seleção transitória não altera o save e é revalidada antes de uso. Autoria Tiled permanece imutável e seus props não se tornam removíveis.
+
+**Consequências:** P/X mantêm o fluxo direcional e validações existentes; clique esquerdo inspeciona alvos dentro do alcance e exibe seus IDs no rodapé. Builds Debug/Release foram aprovados sem warnings; 244 testes passaram em ambas as configurações. Smoke, perfil Release de 1800 draws e 1000 trocas de cena passaram; o perfil mediu zero bytes em update/draw nas quatro janelas estáveis e o descarte terminou em 0/0/0. O aceite manual e a tag `phase-12` permanecem pendentes; esta decisão não registra validação visual ou interação manual.

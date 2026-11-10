@@ -20,4 +20,5 @@ internal enum DemoAction
     CycleMusicVolume,
     CycleEffectsVolume,
     ToggleMute,
+    SelectTarget,
 }

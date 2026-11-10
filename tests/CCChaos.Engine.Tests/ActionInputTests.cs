@@ -49,6 +49,48 @@ public sealed class ActionInputTests
     }
 
     [Fact]
+    public void CompositeSourcePollsEveryDeviceAndCombinesActions()
+    {
+        var keyboard = new FakeSource<TestAction>();
+        var mouse = new FakeSource<TestAction>();
+        var input = new ActionInput<TestAction>(new CompositeInputSource<TestAction>(keyboard, mouse));
+        keyboard.Held.Add(TestAction.Left);
+        mouse.Held.Add(TestAction.Right);
+
+        input.Update();
+
+        Assert.True(input.IsPressed(TestAction.Left));
+        Assert.True(input.IsPressed(TestAction.Right));
+        Assert.Equal(1, keyboard.PollCount);
+        Assert.Equal(1, mouse.PollCount);
+    }
+
+    [Fact]
+    public void SuppressionBlocksHeldActionsUntilAllDevicesAreReleased()
+    {
+        var source = new FakeSource<TestAction>();
+        var input = new ActionInput<TestAction>(source);
+        source.Held.Add(TestAction.Left);
+        input.Update();
+        Assert.True(input.IsPressed(TestAction.Left));
+
+        input.SuppressUntilAllReleased();
+        input.Update();
+        Assert.False(input.IsHeld(TestAction.Left));
+        Assert.False(input.IsPressed(TestAction.Left));
+        source.Held.Add(TestAction.Right);
+        input.Update();
+        Assert.False(input.IsHeld(TestAction.Right));
+
+        source.Held.Clear();
+        input.Update();
+        Assert.False(input.IsReleased(TestAction.Left));
+        source.Held.Add(TestAction.Right);
+        input.Update();
+        Assert.True(input.IsPressed(TestAction.Right));
+    }
+
+    [Fact]
     public void RejectsUnknownActionsAndEnumAliases()
     {
         var input = new ActionInput<TestAction>(new FakeSource<TestAction>());

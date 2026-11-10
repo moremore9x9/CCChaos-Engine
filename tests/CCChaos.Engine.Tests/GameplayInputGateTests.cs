@@ -37,4 +37,15 @@ public sealed class GameplayInputGateTests
         Assert.False(gate.Update(false, false));
         Assert.True(gate.Update(false, false));
     }
+
+    [Fact]
+    public void MouseActionIsConsumedByModalUiUntilTheButtonIsReleased()
+    {
+        var gate = new GameplayInputGate();
+
+        Assert.False(gate.Update(modalActive: true, anyGameplayActionHeld: true));
+        Assert.False(gate.Update(modalActive: false, anyGameplayActionHeld: true));
+        Assert.False(gate.Update(modalActive: false, anyGameplayActionHeld: false));
+        Assert.True(gate.Update(modalActive: false, anyGameplayActionHeld: false));
+    }
 }

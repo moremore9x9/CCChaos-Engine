@@ -1,5 +1,39 @@
 # Progresso
 
+## Fase 12 implementada e verificação automatizada — 10/11/2026
+
+As etapas 12A–12E implementam e verificam a infraestrutura de ações contextuais, targeting espacial e integração mínima na demo. **O aceite manual do proprietário permanece pendente**; este registro não afirma observação visual da seleção por mouse nem cria a tag `phase-12`.
+
+### Implementado
+
+- `PresentationLayout` e `Camera2D` convertem coordenadas de cursor da janela para o mundo sem divergência com o desenho, rejeitando letterboxing, bordas e posições fora do mapa.
+- `TargetResolver` resolve alvos por direção ou cursor na área ativa; tile, entidade e objeto colocado mantêm candidatos separados. Alcance, direção cardinal e desempates são determinísticos. A identidade retornada pelos caminhos direcional e cursor é coberta por teste.
+- `CompositeInputSource` une teclado e mouse antes do rastreamento de bordas. Entrada é bloqueada até a liberação completa após foco/resize; diálogo e regiões de UI consomem ações de gameplay.
+- P/X conservam suas validações e mutações autoritativas existentes. A inspeção pelo clique esquerdo é não mutável, mostra tile/IDs no rodapé e não mantém referências após troca de cena. O texto de inspeção é cacheado no clique, evitando formatação por frame.
+- Save continua sem migração; `WorldState`/`AreaWorldState` permanecem autoritativos. Props Tiled e seus bloqueadores estáticos continuam não removíveis. Nenhum sistema de farming, mining, combate ou inventário foi adicionado.
+
+### Evidências automatizadas
+
+- Solução Debug e Release: **0 warnings e 0 erros**, com `TreatWarningsAsErrors`.
+- xUnit Debug e Release: **244 aprovados**, zero falhas/skips. A cobertura inclui limites/escala/câmera, letterboxing, range inválido, resolução determinística, identidade direcional/cursor, bordas de input, supressão modal, estado de mundo, colisão, round-trip de `PlacedObjectState` e contratos genéricos de save.
+- Smoke Debug de 180 frames: saída normal e descarte 0/0/0.
+- Perfil Release de 1800 draws: 1826 updates/1800 draws; **0 bytes em update/draw nas quatro janelas estáveis**, GC 0/0/0 e recursos descartados 0/0/0.
+- `--scene-cycles 1000`: 1000 transições concluídas; heap observado de 2.541.600 a 2.546.512 bytes, sem crescimento contínuo; recursos 0/0/0 no encerramento.
+- Os testes e perfil não simulam cliques reais nem executam `DemoSaveData` por F5/F9 interativamente. O schema de save não mudou; a regressão manual de save/load ainda faz parte do aceite abaixo.
+
+### Checklist manual para aceite do proprietário
+
+Execute a demo com um diretório de save isolado (`--save-directory /tmp/ccchaos-phase12-manual-save`) e confira:
+
+1. **Alvo direcional:** mover o personagem, observar a prioridade cardinal em movimento diagonal e pressionar P/X uma vez; alvo válido coloca/remove o objeto esperado sem repetição por tecla mantida.
+2. **Seleção por mouse:** clicar em NPC e objeto runtime dentro do alcance; conferir no rodapé tile, entidade e ID persistente. Clicar em tile sem alvo ou fora do alcance não deve identificar outro objeto.
+3. **Coordenadas mundo/tela:** mover a câmera com F4 e selecionar alvos conhecidos; o tile/ID deve acompanhar a posição desenhada, sem deslocamento de câmera.
+4. **Resize/letterboxing:** redimensionar a janela (por exemplo, 803×487), alternar F2 entre escala inteira e `fit`, e confirmar que barras/cliques fora da viewport não selecionam.
+5. **P/X e integridade:** confirmar colocação inválida bloqueada, remoção somente de objeto runtime, colisão/renderização imediatas e que prop autorado no Tiled permanece intacto.
+6. **Diálogo e UI:** clicar/segurar ações durante diálogo e sobre HUD/rodapé; nada deve interagir com o mundo. Após fechar modal, gameplay só retorna depois de soltar as ações mantidas.
+7. **Transições:** selecionar alvo, atravessar portal ou usar Tab, e confirmar que a seleção antiga não aparece e que a área nova resolve seus próprios alvos.
+8. **Save/load:** com o diretório isolado, criar objetos nas duas áreas, salvar com F5, alterar estado, carregar com F9 e conferir restauração, colisão e renderização; também confirmar que a versão do save permanece compatível.
+
 ## Aceite da Fase 11 — 08/11/2026
 
 Sessão de 08/11/2026. Modo: decisão do proprietário e registro documental. O proprietário **confirmou que a Fase 11 está testada e funcionando** ("Tudo testado e funcionando. Continue"). A decisão está registrada em D038.
@@ -12,7 +46,7 @@ Sessão de 08/11/2026. Modo: decisão do proprietário e registro documental. O 
   - Persistência multi-área isolada através de `WorldState` e `AreaWorldState` com IDs estáveis e determinação da sequência.
   - Persistência em disco via `DemoSaveData` (versão 1 estendida com `Areas`), validação estrita de integridade e compatibilidade retroativa total com saves de fases anteriores.
   - Zero alocações por frame em estado estável (`Array.Sort` em fatia com `IComparable<DrawItem>`), verificado em benchmarks de 1800 frames e 1000 transições de cenas.
-- Conforme alinhado com o proprietário, a próxima fase aguarda a entrega de seu prompt revisado individualmente.
+- Na data deste registro, a próxima fase aguardava um prompt revisado individualmente; a Fase 12 posterior está documentada no topo deste arquivo.
 
 ## Fase 11 implementada (Mundos Mutáveis e Objetos Persistentes) — 08/11/2026
 

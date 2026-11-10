@@ -1,8 +1,10 @@
+using System.Globalization;
 using CCChaos.Engine.Collision;
 using CCChaos.Engine.Entities;
 using CCChaos.Engine.Input;
 using CCChaos.Engine.Rendering;
 using CCChaos.Engine.Scenes;
+using CCChaos.Engine.Targeting;
 using CCChaos.Engine.World;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -15,6 +17,9 @@ internal sealed class DemoScene : IScene
     private readonly SpriteRenderer _renderer;
     private readonly DemoConfiguration _configuration;
     private readonly ActionInput<DemoAction> _input;
+    private readonly IMouseInputState _mouseInput;
+    private readonly Func<Point> _getWindowSize;
+    private readonly Func<Vector2, Point, bool> _isMouseInputConsumed;
     private readonly SceneResourceCounts _resources;
     private readonly MapAssets _area;
     private readonly Action<MapAssets.Transition> _requestTransition;
@@ -26,10 +31,13 @@ internal sealed class DemoScene : IScene
     private readonly PropAssets _propAssets;
     private readonly AreaWorldState _areaState;
     private readonly DynamicObstacleGrid _collisionGrid;
+    private readonly TargetResolver _targetResolver;
     private DrawItem[] _drawOrder;
     private int _drawCount;
     private DemoNpc? _interactionTarget;
     private DemoNpc? _respondingNpc;
+    private TileTarget? _selectedTarget;
+    private string? _selectedTargetStatusText;
     private Texture2D? _markerTexture;
     private bool _markerInvalid;
     private bool _entered;
@@ -40,11 +48,22 @@ internal sealed class DemoScene : IScene
     public bool FreeCamera { get; private set; }
     public Vector2 PlayerPosition => _player.Entity.Position;
     public int EntityCount => _npcs.Length + 1;
-    public string StatusText => _respondingNpc is { ResponseVisible: true } ? _respondingNpc.ResponseText
-        : _interactionTarget is not null ? _configuration.Text.InteractionHint : _configuration.Text.NoInteractionHint;
+    public TileTarget? SelectedTarget => _selectedTarget;
+    public string StatusText
+    {
+        get
+        {
+            if (_selectedTargetStatusText is string selectionText) return selectionText;
+
+            return _respondingNpc is { ResponseVisible: true } ? _respondingNpc.ResponseText
+                : _interactionTarget is not null ? _configuration.Text.InteractionHint : _configuration.Text.NoInteractionHint;
+        }
+    }
 
     public DemoScene(GraphicsDevice graphicsDevice, SpriteRenderer renderer, DemoConfiguration configuration,
-        ActionInput<DemoAction> input, SceneResourceCounts resources, PlayerAssets playerAssets, PropAssets propAssets,
+        ActionInput<DemoAction> input, IMouseInputState mouseInput, Func<Point> getWindowSize,
+        Func<Vector2, Point, bool> isMouseInputConsumed,
+        SceneResourceCounts resources, PlayerAssets playerAssets, PropAssets propAssets,
         MapAssets area, string spawn, Action<MapAssets.Transition> requestTransition, Func<DemoNpc, bool> tryOpenDialogue,
         AreaWorldState areaState, DemoSaveData? state = null)
     {
@@ -52,6 +71,9 @@ internal sealed class DemoScene : IScene
         _renderer = renderer;
         _configuration = configuration;
         _input = input;
+        _mouseInput = mouseInput;
+        _getWindowSize = getWindowSize;
+        _isMouseInputConsumed = isMouseInputConsumed;
         _resources = resources;
         _area = area;
         _propAssets = propAssets;
@@ -59,6 +81,8 @@ internal sealed class DemoScene : IScene
         _tryOpenDialogue = tryOpenDialogue;
         _areaState = areaState;
         _collisionGrid = new DynamicObstacleGrid(_area.Map);
+        _targetResolver = new TargetResolver(_collisionGrid, _areaState, _entities.Items,
+            _configuration.TileSize, _configuration.InteractionRange);
 
         foreach (PlacedObjectState placed in _areaState.GetAll())
         {
@@ -158,6 +182,8 @@ internal sealed class DemoScene : IScene
         _entities.Clear();
         _interactionTarget = null;
         _respondingNpc = null;
+        _selectedTarget = null;
+        _selectedTargetStatusText = null;
         _entered = false;
         _resources.SceneExited();
     }
@@ -191,12 +217,29 @@ internal sealed class DemoScene : IScene
                 }
             }
         }
+
+        _player.UpdateAnimation(FreeCamera ? Vector2.Zero : direction, !FreeCamera && direction != Vector2.Zero, elapsed);
         if (!FreeCamera)
         {
-            if (_input.IsPressed(DemoAction.PlaceObject)) TryPlaceObject();
-            else if (_input.IsPressed(DemoAction.RemoveObject)) TryRemoveObject();
+            if (_input.IsPressed(DemoAction.PlaceObject) || _input.IsPressed(DemoAction.RemoveObject))
+            {
+                TileTarget? directionalTarget = _targetResolver.GetDirectionalTarget(_player.Entity, _player.FacingDirection);
+                if (directionalTarget is TileTarget resolved)
+                {
+                    if (_input.IsPressed(DemoAction.PlaceObject)) TryPlaceObject(resolved.TilePosition);
+                    else if (resolved.PlacedObject is not null) TryRemoveObject(resolved);
+                }
+            }
         }
-        _player.UpdateAnimation(FreeCamera ? Vector2.Zero : direction, !FreeCamera && direction != Vector2.Zero, elapsed);
+        if (_input.IsPressed(DemoAction.SelectTarget)
+            && !_isMouseInputConsumed(_mouseInput.Position, _getWindowSize()))
+        {
+            TileTarget? cursorTarget = _targetResolver.GetCursorTarget(_mouseInput.Position, _getWindowSize(),
+                Camera, _renderer.Layout, _player.Entity);
+            _selectedTarget = cursorTarget is TileTarget candidate && candidate.HasInteractable ? candidate : null;
+            _selectedTargetStatusText = _selectedTarget is TileTarget selected ? FormatTargetStatus(selected) : null;
+        }
+
         // Update segue a ordem dos dados; ordenar o draw não muda a ordem dos comportamentos.
         for (int i = 0; i < _npcs.Length; i++) _npcs[i].Update(elapsed, _player);
         Entity? target = FreeCamera ? null : InteractionQuery.FindNearest(_player.Entity, _npcEntities, _configuration.InteractionRange);
@@ -209,6 +252,7 @@ internal sealed class DemoScene : IScene
             _respondingNpc = _interactionTarget;
         }
         for (int i = 0; i < _npcs.Length; i++) _npcs[i].SetTarget(ReferenceEquals(_npcs[i], _interactionTarget));
+        RevalidateSelectedTarget();
     }
 
     public void Draw()
@@ -235,13 +279,9 @@ internal sealed class DemoScene : IScene
         _renderer.EndPass();
     }
 
-    private bool TryPlaceObject()
+    private bool TryPlaceObject(Point targetTile)
     {
         int tileSize = _configuration.TileSize;
-        int playerTileX = (int)MathF.Floor((_player.Entity.Position.X + _player.Entity.Size.X * 0.5f) / tileSize);
-        int playerTileY = (int)MathF.Floor((_player.Entity.Position.Y + _player.Entity.Size.Y * 0.5f) / tileSize);
-        Point targetTile = new Point(playerTileX + _player.FacingDirection.X, playerTileY + _player.FacingDirection.Y);
-
         const string definitionId = "tree";
         PropAssets.PropDefinition def = _propAssets.Get(definitionId);
         int tilesX = (int)(def.FootprintSize.X / tileSize);
@@ -306,21 +346,24 @@ internal sealed class DemoScene : IScene
         return true;
     }
 
-    private bool TryRemoveObject()
+    private bool TryRemoveObject(TileTarget target)
     {
         int tileSize = _configuration.TileSize;
-        int playerTileX = (int)MathF.Floor((_player.Entity.Position.X + _player.Entity.Size.X * 0.5f) / tileSize);
-        int playerTileY = (int)MathF.Floor((_player.Entity.Position.Y + _player.Entity.Size.Y * 0.5f) / tileSize);
-        Point targetTile = new Point(playerTileX + _player.FacingDirection.X, playerTileY + _player.FacingDirection.Y);
+        if (target.PlacedObject is not PlacedObjectState expected
+            || !_areaState.TryGetAt(target.TilePosition, out PlacedObjectState? current)
+            || current is null || !string.Equals(current.Id, expected.Id, StringComparison.Ordinal))
+        {
+            return false;
+        }
 
-        if (!_areaState.TryRemoveAt(targetTile, out PlacedObjectState? removed)) return false;
+        if (!_areaState.TryRemoveAt(target.TilePosition, out PlacedObjectState? removed)) return false;
 
         PropAssets.PropDefinition def = _propAssets.Get(removed!.DefinitionId);
         int tilesX = (int)(def.FootprintSize.X / tileSize);
         int tilesY = (int)(def.FootprintSize.Y / tileSize);
         Point footprintTiles = new Point(tilesX, tilesY);
 
-        _collisionGrid.RemoveObstacle(targetTile, footprintTiles);
+        _collisionGrid.RemoveObstacle(target.TilePosition, footprintTiles);
 
         for (int i = 0; i < _drawCount; i++)
         {
@@ -337,6 +380,34 @@ internal sealed class DemoScene : IScene
         }
 
         return true;
+    }
+
+    private void RevalidateSelectedTarget()
+    {
+        if (_selectedTarget is not TileTarget selected) return;
+
+        TileTarget? current = _targetResolver.GetWorldTarget(selected.WorldCenter, _player.Entity);
+        if (current is not TileTarget resolved
+            || !ReferenceEquals(selected.Entity, resolved.Entity)
+            || selected.PlacedObject?.Id != resolved.PlacedObject?.Id)
+        {
+            _selectedTarget = null;
+            _selectedTargetStatusText = null;
+            return;
+        }
+
+        _selectedTarget = resolved;
+    }
+
+    private string FormatTargetStatus(TileTarget target)
+    {
+        string entityId = target.Entity?.Id ?? _configuration.Text.NoTargetLabel;
+        string objectId = target.PlacedObject is PlacedObjectState placed
+            ? string.Format(CultureInfo.InvariantCulture, _configuration.Text.PlacedObjectIdentityFormat,
+                placed.DefinitionId, placed.Id)
+            : _configuration.Text.NoTargetLabel;
+        return string.Format(CultureInfo.InvariantCulture, _configuration.Text.TargetInspectionFormat,
+            target.TilePosition.X, target.TilePosition.Y, entityId, objectId);
     }
 
     private struct DrawItem : IComparable<DrawItem>

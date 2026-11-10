@@ -20,6 +20,7 @@ internal sealed class DemoConfiguration
     public required string[] MapFiles { get; init; }
     public required string InitialSpawn { get; init; }
     public required Dictionary<DemoAction, Keys[]> Bindings { get; init; }
+    public required Dictionary<DemoAction, MouseButton> MouseBindings { get; init; }
     public required DemoText Text { get; init; }
     public required DemoAudioSettings Audio { get; init; }
     public bool DiagnosticsVisible { get; init; } = true;
@@ -37,6 +38,7 @@ internal sealed class DemoConfiguration
         options.Converters.Add(new JsonStringEnumConverter<ScalingMode>(JsonNamingPolicy.CamelCase, allowIntegerValues: false));
         options.Converters.Add(new JsonStringEnumConverter<DemoAction>(JsonNamingPolicy.CamelCase, allowIntegerValues: false));
         options.Converters.Add(new JsonStringEnumConverter<Keys>(JsonNamingPolicy.CamelCase, allowIntegerValues: false));
+        options.Converters.Add(new JsonStringEnumConverter<MouseButton>(JsonNamingPolicy.CamelCase, allowIntegerValues: false));
         DemoConfiguration configuration = JsonSerializer.Deserialize<DemoConfiguration>(stream, options)
             ?? throw new JsonException("O arquivo de configuração está vazio.");
         ArgumentNullException.ThrowIfNull(configuration.Window);
@@ -65,6 +67,7 @@ internal sealed class DemoConfiguration
             throw new JsonException("A velocidade do personagem deve ser finita e positiva.");
         }
         KeyboardInputSource<DemoAction>.ValidateBindings(configuration.Bindings);
+        MouseInputSource<DemoAction>.ValidateBindings(configuration.MouseBindings);
         if (!float.IsFinite(configuration.InteractionRange) || configuration.InteractionRange < 0
             || !float.IsFinite(configuration.InteractionResponseSeconds) || configuration.InteractionResponseSeconds <= 0)
             throw new JsonException("interactionRange deve ser finito/não negativo e interactionResponseSeconds finito/positivo.");
@@ -79,7 +82,7 @@ internal sealed class DemoConfiguration
         }
         foreach (DemoAction action in Enum.GetValues<DemoAction>())
         {
-            if (!configuration.Bindings.ContainsKey(action))
+            if (!configuration.Bindings.ContainsKey(action) && !configuration.MouseBindings.ContainsKey(action))
                 throw new JsonException($"Falta o binding da ação {action}.");
         }
         configuration.Text.Validate();
@@ -105,6 +108,9 @@ internal sealed class DemoText
     public required string[] SceneNames { get; init; }
     public required string InteractionHint { get; init; }
     public required string NoInteractionHint { get; init; }
+    public required string TargetInspectionFormat { get; init; }
+    public required string PlacedObjectIdentityFormat { get; init; }
+    public required string NoTargetLabel { get; init; }
     public required string DialogueAdvanceHint { get; init; }
     public required string DialogueCloseHint { get; init; }
     public required string DialoguePageFormat { get; init; }
@@ -124,7 +130,8 @@ internal sealed class DemoText
     public void Validate()
     {
         foreach (string value in new[] { Heading, Instructions, WarmingUp, DiagnosticsFormat, IntegerScaleLabel, FitScaleLabel,
-            FollowCameraLabel, FreeCameraLabel, InteractionHint, NoInteractionHint,
+            FollowCameraLabel, FreeCameraLabel, InteractionHint, NoInteractionHint, TargetInspectionFormat,
+            PlacedObjectIdentityFormat, NoTargetLabel,
             DialogueAdvanceHint, DialogueCloseHint, DialoguePageFormat, DialogueReleaseHint,
             AudioFormat, AudioActive, AudioMuted, AudioUnavailable, SaveSucceeded, SaveFailed,
             LoadSucceeded, SaveMissing, SaveInvalid, SaveUnsupported, SaveReadFailed })
@@ -140,6 +147,8 @@ internal sealed class DemoText
         // Rejeita placeholders inválidos antes de abrir uma janela.
         _ = string.Format(CultureInfo.InvariantCulture, DiagnosticsFormat,
             0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "", "", 0, 0, 0, "", 0);
+        _ = string.Format(CultureInfo.InvariantCulture, TargetInspectionFormat, 0, 0, "", "", "");
+        _ = string.Format(CultureInfo.InvariantCulture, PlacedObjectIdentityFormat, "", "");
         _ = string.Format(CultureInfo.InvariantCulture, DialoguePageFormat, 1, 1);
         _ = string.Format(CultureInfo.InvariantCulture, AudioFormat, 0f, 0f, AudioActive);
     }

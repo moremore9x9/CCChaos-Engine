@@ -13,6 +13,7 @@ public sealed class ActionInput<TAction> where TAction : struct, Enum
     private readonly Dictionary<TAction, int> _indices = new();
     private readonly bool[] _current;
     private readonly bool[] _previous;
+    private bool _suppressUntilAllReleased;
 
     public ActionInput(IInputSource<TAction> source)
     {
@@ -32,12 +33,24 @@ public sealed class ActionInput<TAction> where TAction : struct, Enum
     public void Update()
     {
         _source.Poll();
+        bool anyHeld = false;
         for (int index = 0; index < _actions.Length; index++)
         {
             _previous[index] = _current[index];
             _current[index] = _source.IsDown(_actions[index]);
+            anyHeld |= _current[index];
+        }
+
+        if (_suppressUntilAllReleased)
+        {
+            Array.Clear(_current);
+            Array.Clear(_previous);
+            if (!anyHeld) _suppressUntilAllReleased = false;
         }
     }
+
+    /// <summary>Ignora bordas de todas as ações até que todas as fontes físicas sejam soltas.</summary>
+    public void SuppressUntilAllReleased() => _suppressUntilAllReleased = true;
 
     public bool IsHeld(TAction action) => _current[GetIndex(action)];
     public bool WasHeld(TAction action) => _previous[GetIndex(action)];

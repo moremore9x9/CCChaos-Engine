@@ -10,12 +10,14 @@ public readonly record struct PresentationLayout
 {
     public Rectangle Destination { get; }
     public Point InternalSize { get; }
+    public Point DisplaySize { get; }
     public bool IsDrawable => Destination.Width > 0 && Destination.Height > 0;
 
-    private PresentationLayout(Rectangle destination, Point internalSize)
+    private PresentationLayout(Rectangle destination, Point internalSize, Point displaySize)
     {
         Destination = destination;
         InternalSize = internalSize;
+        DisplaySize = displaySize;
     }
 
     public static PresentationLayout Calculate(Point internalSize, DisplayMetrics display, ScalingMode mode)
@@ -39,7 +41,7 @@ public readonly record struct PresentationLayout
         int height = display.BackBufferHeight;
         if (width == 0 || height == 0)
         {
-            return new PresentationLayout(Rectangle.Empty, internalSize);
+            return new PresentationLayout(Rectangle.Empty, internalSize, new Point(width, height));
         }
 
         int destinationWidth;
@@ -64,7 +66,7 @@ public readonly record struct PresentationLayout
         // A divisão inteira evita oscilações de um pixel causadas por precisão de ponto flutuante.
         var destination = new Rectangle((width - destinationWidth) / 2, (height - destinationHeight) / 2,
             destinationWidth, destinationHeight);
-        return new PresentationLayout(destination, internalSize);
+        return new PresentationLayout(destination, internalSize, new Point(width, height));
     }
 
     /// <summary>
@@ -84,6 +86,28 @@ public readonly record struct PresentationLayout
             (screenPosition.X - Destination.X) * InternalSize.X / Destination.Width,
             (screenPosition.Y - Destination.Y) * InternalSize.Y / Destination.Height);
         return true;
+    }
+
+    /// <summary>
+    /// Converte coordenadas relativas à área cliente da janela para coordenadas internas.
+    /// O tamanho recebido deve usar a mesma unidade de pixels que a posição do cursor.
+    /// </summary>
+    public bool TryWindowToInternal(Vector2 windowPosition, Point windowSize, out Vector2 internalPosition)
+    {
+        internalPosition = default;
+        if (windowSize.X <= 0 || windowSize.Y <= 0
+            || !float.IsFinite(windowPosition.X) || !float.IsFinite(windowPosition.Y)
+            || windowPosition.X < 0 || windowPosition.X >= windowSize.X
+            || windowPosition.Y < 0 || windowPosition.Y >= windowSize.Y
+            || DisplaySize.X <= 0 || DisplaySize.Y <= 0)
+        {
+            return false;
+        }
+
+        var screenPosition = new Vector2(
+            (float)((double)windowPosition.X * DisplaySize.X / windowSize.X),
+            (float)((double)windowPosition.Y * DisplaySize.Y / windowSize.Y));
+        return TryScreenToInternal(screenPosition, out internalPosition);
     }
 
     /// <summary>

@@ -48,7 +48,7 @@ dotnet run --project src/CCChaos.Game --no-build -- --frames 120
 dotnet run --project src/CCChaos.Game --no-build -- --scene-cycles 1000
 ```
 
-Builds Debug e Release verificados com zero warnings e erros; **176 testes xUnit passaram**, incluindo ordenação determinística de profundidade por Y dos pés, sistemas anteriores, diálogo/foco, persistência em filesystem temporário e ownership de cenas em callbacks de lifecycle. `TreatWarningsAsErrors` permanece habilitado. Smoke normal de 180 draws e validação de 1000 transições após aquecimento encerraram com código 0 e nenhum recurso de cena vivo ao final. Os testes xUnit não criam objetos gráficos; as transições gráficas são exercitadas pela própria demo.
+Builds da solução Debug e Release verificados com zero warnings e erros; **244 testes xUnit passaram em cada configuração**, incluindo targeting direcional e por cursor, conversão de coordenadas, barreiras de input e identidade compartilhada dos alvos. `TreatWarningsAsErrors` permanece habilitado. A verificação automatizada da Fase 12 também concluiu smoke de 180 frames, perfil Release de 1800 frames com zero bytes em update/draw nas quatro janelas estáveis e 1000 transições com recursos de cena descartados. O aceite manual da Fase 12 permanece pendente; veja a checklist em [PROGRESS.md](docs/PROGRESS.md). Os testes xUnit não criam objetos gráficos; as transições gráficas são exercitadas pela própria demo.
 
 O manifesto local fixa ferramentas MGCB em 3.8.6 e permite roll-forward delas para o runtime 10. Nenhum runtime 8 ou Wine foi necessário. O SDK e as referências dos projetos não usam versões flutuantes. Os templates foram instalados com `dotnet new install MonoGame.Templates.CSharp@3.8.6`; não são necessários para compilar um checkout existente.
 
@@ -58,6 +58,8 @@ Edite [settings.json](src/CCChaos.Game/Data/settings.json) e execute novamente c
 
 - Setas ou `WASD`: mover o personagem; a direção diagonal é normalizada.
 - `E` ou `Enter`: iniciar conversa com o NPC destacado, uma vez por pressionamento.
+- `P`: colocar uma árvore em uma célula válida à frente; `X`: remover somente objetos colocados em runtime na direção atual. Props autorados no Tiled continuam não removíveis.
+- Clique esquerdo: selecionar e inspecionar um NPC ou objeto colocado dentro do alcance. O rodapé identifica tile, entidade e objeto; cliques fora do mundo, no HUD/rodapé ou durante diálogo não selecionam.
 - Durante a conversa, `E`, `Enter` ou `Espaço`: avançar/encerrar; `Esc`: fechar a caixa. Gameplay aguarda todas essas teclas e as ações de movimento/área serem liberadas antes de retomar.
 - Portais azuis: caminhar sobre eles troca entre Pátio e Sala de teste; o destino/spawn vem do mapa.
 - `Tab`: preservar a troca direta entre essas cenas, uma vez por pressionamento.
@@ -75,6 +77,8 @@ Edite [settings.json](src/CCChaos.Game/Data/settings.json) e execute novamente c
 - `--profile N`: roteiro automatizado com 1800–36000 draws (3600 recomendado), ignorando teclado e save existente. Não combinar `--frames`, `--scene-cycles` e `--profile`.
 
 `bindings` mapeia ações do jogo para arrays de nomes de `Keys`, por exemplo `"moveLeft": ["a", "left"]`. Uma ação permanece mantida enquanto qualquer tecla associada estiver pressionada; pressed/released representam as bordas da ação agregada. Bindings são copiados ao iniciar e não há hot reload. Todos os comandos da demo têm binding obrigatório; valores desconhecidos/vazios são rejeitados. Ao mudar as teclas, ajuste também o texto de instruções no mesmo JSON.
+
+`mouseBindings` associa ações a botões do mouse; por padrão, `selectTarget` usa `left`. Teclado e mouse são compostos antes do rastreamento de bordas de `ActionInput`, evitando repetição por botão mantido. A seleção converte coordenadas da janela para a resolução interna e depois para o mundo usando a mesma câmera arredondada do desenho; a regra de elegibilidade permanece no jogo.
 
 `playerSpeed` define a velocidade em pixels/s (90 por padrão); `cameraSpeed` continua definindo a velocidade da câmera livre (60). O personagem usa spritesheet original 16×16, com poses idle/walk nas quatro direções; a escolha das poses pertence ao jogo. A colisão usa a AABB do frame completo (16×16 por padrão), e a câmera o mantém abaixo do painel de diagnóstico. Tab/portais começam na posição inicial e no modo de acompanhamento; carregar um save restaura o snapshot da área salva. As demais áreas continuam reiniciando ao entrar.
 
