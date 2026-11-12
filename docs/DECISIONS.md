@@ -410,3 +410,13 @@ Na Fase 2, o projeto de testes passou a referenciar diretamente o pacote MonoGam
 Somente a pegada de 1×1 tile é suportada nesta etapa; outras dimensões são rejeitadas explicitamente. A 14B não altera `DynamicObstacleGrid`, `TileCollision`, `DemoNpc`, `DemoScene`, o save ou os assets. Seguimento de rota, integração com NPCs e invalidação por mudanças dinâmicas pertencem às etapas seguintes.
 
 **Consequências:** as rotas são mínimas em passos, determinísticas e reproduzíveis para a mesma entrada e o mesmo estado de colisão. O custo de uma busca é O(células) e a memória transitória também é O(células); a API foi desenhada para execução sob demanda, não por frame. A API permanece uma dependência pura da engine, coberta por testes sem `Game`, device ou `SpriteBatch`. Nenhuma alegação de zero alocação por busca ou de integração de gameplay é feita nesta etapa.
+
+## D047 — Seguimento de rota em grade da Fase 14C
+
+**Contexto:** a 14B entregou waypoints determinísticos, mas ainda não existe um consumidor de rota. A próxima etapa precisa avançar uma posição em pixels ao longo desses waypoints sem introduzir movimento diagonal, sem duplicar a semântica de colisão e sem antecipar a integração com NPCs.
+
+**Decisão:** adicionar `CCChaos.Engine.Navigation.GridPathFollower`, que copia uma sequência de waypoints ortogonalmente adjacentes e a converte para pixels pelo tamanho de tile. A posição representa o canto superior esquerdo de uma pegada de 1×1 tile. `Advance(position, maxDistance)` percorre um eixo por segmento, consome waypoints somente ao alcançá-los exatamente e não ultrapassa o destino. O resultado contém posição, movimento total, direção do último eixo, se houve waypoint alcançado e se a rota terminou. Rotas vazias são completas; diagonais, repetições, saltos, posição fora ou além do segmento e entradas não finitas são recusados explicitamente.
+
+O seguidor não consulta `ICollisionSource`, não altera o mundo e não replaneja. A validação da próxima célula e a substituição da rota por mudanças P/X pertencem à integração da 14D, que deve limitar o avanço ao segmento atual antes de aplicar o movimento.
+
+**Consequências:** o seguimento é determinístico e puro, com waypoints imutáveis em relação ao array de entrada. O consumo pode atravessar mais de um waypoint quando a distância recebida é suficiente; nesse caso, `Movement` pode combinar eixos, enquanto `Facing` registra o último eixo. Não há alegação de movimento com colisão, integração de NPCs ou zero alocação universal nesta etapa.

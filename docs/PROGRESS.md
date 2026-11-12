@@ -1,5 +1,22 @@
 # Progresso
 
+## Fase 14C implementada — 12/11/2026
+
+A 14C adiciona somente o seguimento puro de rotas na engine. A integração com `DemoNpc`/`DemoScene`, a validação de colisão durante o movimento e a invalidação por mudanças P/X continuam fora desta etapa.
+
+- `CCChaos.Engine.Navigation.GridPathFollower` copia waypoints ortogonalmente adjacentes e os converte para pixels usando o tamanho de tile configurado. A posição é interpretada como canto superior esquerdo de uma pegada de 1×1 tile.
+- `Advance(position, maxDistance)` percorre a rota em um eixo por segmento, consome waypoints ao alcançá-los exatamente e nunca ultrapassa o destino final. O resultado informa posição, movimento total, direção do último eixo, se algum waypoint foi alcançado e se a rota terminou.
+- A rota é copiada na construção, então mutações no array original não alteram o seguidor. Waypoints diagonais, repetidos ou com saltos são rejeitados. Posição fora ou além do segmento cardinal atual gera `InvalidOperationException`; distância ou posição não finita/negativa é rejeitada.
+- O seguidor não consulta colisão e não decide replanejamento. O chamador deve validar a fonte de colisão e limitar o avanço ao segmento atual antes de aplicar o movimento.
+
+### Verificação da 14C
+
+- Builds da solução Debug e Release: **0 warnings e 0 erros**, com `TreatWarningsAsErrors` preservado.
+- xUnit Debug e Release: **321 aprovados** em cada configuração, zero falhas e zero skips. Os 23 casos novos cobrem rota vazia, avanço parcial, consumo de múltiplos waypoints, curvas, tamanho de tile configurado, quatro direções, entrada inválida, posição fora ou além do segmento, cópia defensiva e estado restante.
+- Os testes são puros e não criam `Game`, `GraphicsDevice` ou `SpriteBatch`. Smoke gráfico, perfil, F5/F9 e conferência manual não foram executados nesta etapa porque o seguidor ainda não está integrado ao loop do jogo; não há alegação de zero alocações universais.
+
+**Encerramento:** a 14C está implementada e verificada automaticamente. A integração com NPCs, a validação de colisão no movimento e o replanejamento por P/X pertencem à 14D e não foram iniciados.
+
 ## Fase 14B implementada — 12/11/2026
 
 A auditoria 14A foi concluída e aprovada sem alterações de código. A 14B adiciona somente a busca de caminho determinística na engine; não inicia a 14C e não cria a tag `phase-14`.
