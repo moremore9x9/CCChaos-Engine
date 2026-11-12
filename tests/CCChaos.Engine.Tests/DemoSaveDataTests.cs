@@ -1,0 +1,193 @@
+using System.Text.Json;
+using CCChaos.Engine.Entities;
+using CCChaos.Engine.Persistence;
+using CCChaos.Engine.Simulation;
+using CCChaos.Engine.World;
+using CCChaos.Game;
+using Xunit;
+
+namespace CCChaos.Engine.Tests;
+
+public sealed class DemoSaveDataTests : IDisposable
+{
+    private readonly string _directory = Path.Combine(Path.GetTempPath(), "ccchaos-demo-save-tests-" + Guid.NewGuid().ToString("N"));
+    private JsonSaveStore<DemoSaveData> Store() => new(new TestLocation(_directory), "save.json", version: 1);
+
+    [Fact]
+    public void VersionOneSaveWithoutTemporalFieldsLoadsWithZeroDefaults()
+    {
+        JsonSaveStore<DemoSaveData> store = Store();
+        Directory.CreateDirectory(_directory);
+        File.WriteAllText(store.FilePath,
+            """{"version":1,"data":{"areaId":"courtyard","player":{"id":"player","x":32,"y":32},"npcs":[],"audio":{"musicVolume":0.1,"effectsVolume":0.35,"muted":false}}}""");
+
+        SaveLoadResult<DemoSaveData> result = store.Load();
+
+        Assert.Equal(SaveLoadStatus.Loaded, result.Status);
+        Assert.Equal(new SimulationClockState(0, 0,
+            DemoSaveData.SimulationRateNumerator, DemoSaveData.SimulationRateDenominator), result.Value!.WorldTime);
+        Assert.Empty(result.Value.Areas!);
+        result.Value.ValidateTemporalState(new SimulationClock(
+            DemoSaveData.SimulationRateNumerator, DemoSaveData.SimulationRateDenominator));
+        (SimulationClock restoredClock, WorldState restoredWorld) = result.Value.CreateRestoredState(new SimulationClock(
+            DemoSaveData.SimulationRateNumerator, DemoSaveData.SimulationRateDenominator));
+        Assert.Equal(0, restoredClock.WorldTicks);
+        Assert.Empty(restoredWorld.Areas);
+    }
+
+    [Fact]
+    public void VersionOneAreaSaveWithoutProgressMarkerDefaultsToZero()
+    {
+        JsonSaveStore<DemoSaveData> store = Store();
+        Directory.CreateDirectory(_directory);
+        File.WriteAllText(store.FilePath,
+            """{"version":1,"data":{"areaId":"courtyard","player":{"id":"player","x":32,"y":32},"npcs":[],"audio":{"musicVolume":0.1,"effectsVolume":0.35,"muted":false},"areas":[{"areaId":"courtyard","placedObjects":[]}]}}""");
+
+        SaveLoadResult<DemoSaveData> result = store.Load();
+
+        Assert.Equal(SaveLoadStatus.Loaded, result.Status);
+        Assert.Equal(0, result.Value!.Areas![0].LastProcessedWorldTicks);
+        Assert.Equal(0, result.Value.CreateWorldState().GetOrCreate("courtyard").LastProcessedWorldTicks);
+    }
+
+    [Fact]
+    public void SaveRoundTripPreservesWorldTimeAndInactiveAreaProgress()
+    {
+        JsonSaveStore<DemoSaveData> store = Store();
+        var data = CreateData(
+            new SimulationClockState(3 * TimeSpan.TicksPerHour, 5,
+                DemoSaveData.SimulationRateNumerator, DemoSaveData.SimulationRateDenominator),
+            [
+                new AreaSaveData
+                {
+                    AreaId = "courtyard",
+                    PlacedObjects = [],
+                    LastProcessedWorldTicks = 2 * TimeSpan.TicksPerHour,
+                },
+                new AreaSaveData
+                {
+                    AreaId = "room",
+                    PlacedObjects =
+                    [
+                        new PlacedObjectState
+                        {
+                            Id = "placed.room.3.4.1",
+                            DefinitionId = "tree",
+                            TileX = 3,
+                            TileY = 4,
+                        },
+                    ],
+                },
+            ]);
+
+        Assert.True(store.Save(data).Succeeded);
+        SaveLoadResult<DemoSaveData> loaded = Store().Load();
+
+        Assert.Equal(SaveLoadStatus.Loaded, loaded.Status);
+        Assert.Equal(data.WorldTime, loaded.Value!.WorldTime);
+        var clockTemplate = new SimulationClock(
+            DemoSaveData.SimulationRateNumerator, DemoSaveData.SimulationRateDenominator);
+        clockTemplate.Advance(TimeSpan.FromSeconds(7));
+        loaded.Value.ValidateTemporalState(clockTemplate);
+        SimulationClockState templateState = clockTemplate.CaptureState();
+        (SimulationClock restoredClock, WorldState restored) = loaded.Value.CreateRestoredState(clockTemplate);
+        Assert.Equal(data.WorldTime, restoredClock.CaptureState());
+        Assert.Equal(templateState, clockTemplate.CaptureState());
+        Assert.True(restored.TryGet("courtyard", out AreaWorldState? courtyard));
+        Assert.Equal(2 * TimeSpan.TicksPerHour, courtyard!.LastProcessedWorldTicks);
+        Assert.True(restored.TryGet("room", out AreaWorldState? room));
+        Assert.True(room!.TryGetAt(new Microsoft.Xna.Framework.Point(3, 4), out PlacedObjectState? placed));
+        Assert.Equal("placed.room.3.4.1", placed!.Id);
+
+        using JsonDocument document = JsonDocument.Parse(File.ReadAllBytes(store.FilePath));
+        Assert.Equal(1, document.RootElement.GetProperty("version").GetInt32());
+    }
+
+    [Fact]
+    public void InvalidSavedWorldTimeDoesNotChangeCurrentClockOrWorld()
+    {
+        JsonSaveStore<DemoSaveData> store = Store();
+        var invalid = CreateData(new SimulationClockState(-1, 0,
+            DemoSaveData.SimulationRateNumerator, DemoSaveData.SimulationRateDenominator), []);
+        Assert.True(store.Save(invalid).Succeeded);
+        byte[] publishedBytes = File.ReadAllBytes(store.FilePath);
+
+        var currentClock = new SimulationClock(
+            DemoSaveData.SimulationRateNumerator, DemoSaveData.SimulationRateDenominator);
+        currentClock.Advance(TimeSpan.FromSeconds(7));
+        SimulationClockState currentClockState = currentClock.CaptureState();
+        var currentWorld = new WorldState();
+        AreaWorldState currentArea = currentWorld.GetOrCreate("room");
+        Assert.True(currentArea.TryAdd("tree", new Microsoft.Xna.Framework.Point(2, 2), out _));
+        int currentObjectCount = currentArea.Count;
+
+        SaveLoadResult<DemoSaveData> loaded = store.Load();
+        Assert.Equal(SaveLoadStatus.Loaded, loaded.Status);
+        Assert.Throws<ArgumentOutOfRangeException>(() => loaded.Value!.CreateRestoredState(currentClock));
+
+        Assert.Equal(currentClockState, currentClock.CaptureState());
+        Assert.Equal(currentObjectCount, currentArea.Count);
+        Assert.True(currentWorld.TryGet("room", out AreaWorldState? unchanged));
+        Assert.Same(currentArea, unchanged);
+        Assert.Equal(publishedBytes, File.ReadAllBytes(store.FilePath));
+    }
+
+    [Fact]
+    public void RejectsProgressMarkerAheadOfWorldTime()
+    {
+        var data = CreateData(
+            new SimulationClockState(10, 0,
+                DemoSaveData.SimulationRateNumerator, DemoSaveData.SimulationRateDenominator),
+            [
+                new AreaSaveData { AreaId = "courtyard", PlacedObjects = [], LastProcessedWorldTicks = 11 },
+            ]);
+
+        Assert.Throws<InvalidDataException>(() => data.ValidateTemporalState(new SimulationClock(
+            DemoSaveData.SimulationRateNumerator, DemoSaveData.SimulationRateDenominator)));
+    }
+
+    [Fact]
+    public void RejectsNegativeAreaProgressMarker()
+    {
+        var data = CreateData(
+            new SimulationClockState(10, 0,
+                DemoSaveData.SimulationRateNumerator, DemoSaveData.SimulationRateDenominator),
+            [
+                new AreaSaveData { AreaId = "courtyard", PlacedObjects = [], LastProcessedWorldTicks = -1 },
+            ]);
+
+        Assert.Throws<InvalidDataException>(() => data.ValidateTemporalState(new SimulationClock(
+            DemoSaveData.SimulationRateNumerator, DemoSaveData.SimulationRateDenominator)));
+    }
+
+    [Fact]
+    public void CorruptJsonIsRejectedWithoutReplacingTheSaveBytes()
+    {
+        JsonSaveStore<DemoSaveData> store = Store();
+        Directory.CreateDirectory(_directory);
+        const string corrupt = """{"version":1,"data":{"worldTime":{"worldTicks":""";
+        File.WriteAllText(store.FilePath, corrupt);
+
+        SaveLoadResult<DemoSaveData> result = store.Load();
+
+        Assert.Equal(SaveLoadStatus.Invalid, result.Status);
+        Assert.Equal(corrupt, File.ReadAllText(store.FilePath));
+    }
+
+    public void Dispose()
+    {
+        if (Directory.Exists(_directory)) Directory.Delete(_directory, recursive: true);
+    }
+
+    private static DemoSaveData CreateData(SimulationClockState worldTime, AreaSaveData[]? areas) => new()
+    {
+        AreaId = "courtyard",
+        Player = new EntityState("player", 32, 32),
+        Npcs = [],
+        Audio = new DemoAudioSettings { MusicVolume = 0.1f, EffectsVolume = 0.35f, Muted = false },
+        Areas = areas,
+        WorldTime = worldTime,
+    };
+
+    private sealed record TestLocation(string DirectoryPath) : IStorageLocation;
+}

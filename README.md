@@ -2,7 +2,7 @@
 
 Engine de jogos 2D customizada desenvolvida sobre MonoGame, inspirada pelos requisitos técnicos de mundos com sistemas interconectados como Stardew Valley. Fornece infraestrutura técnica modular, especializada e performática (ciclo de vida de cenas, renderização 2D ordenada, mapas baseados em tiles, colisão, entidades, diálogo e persistência), mantendo separação estrita em relação às mecânicas de gameplay do jogo consumidor (`CCChaos.Game`).
 
-**Estado:** Fases 0–10 concluídas e aceitas (`phase-0` a `phase-10`). A execução Windows da Fase 9 permanece como limitação documentada, sem bloquear o aceite. O Plano 3.0 consolidado é a referência ativa. Consulte [o progresso](docs/PROGRESS.md), [a arquitetura](docs/ARCHITECTURE.md) e [as decisões](docs/DECISIONS.md).
+**Estado:** Fases 0–13 concluídas e aceitas (`phase-0` a `phase-13`). A execução Windows da Fase 9 permanece como limitação documentada, sem bloquear o aceite. O Plano 3.0 consolidado é a referência ativa. Consulte [o progresso](docs/PROGRESS.md), [a arquitetura](docs/ARCHITECTURE.md) e [as decisões](docs/DECISIONS.md).
 
 ## SDK e editor nesta máquina
 
@@ -48,7 +48,7 @@ dotnet run --project src/CCChaos.Game --no-build -- --frames 120
 dotnet run --project src/CCChaos.Game --no-build -- --scene-cycles 1000
 ```
 
-Builds da solução Debug e Release verificados com zero warnings e erros; **244 testes xUnit passaram em cada configuração**, incluindo targeting direcional e por cursor, conversão de coordenadas, barreiras de input e identidade compartilhada dos alvos. `TreatWarningsAsErrors` permanece habilitado. A verificação automatizada da Fase 12 também concluiu smoke de 180 frames, perfil Release de 1800 frames com zero bytes em update/draw nas quatro janelas estáveis e 1000 transições com recursos de cena descartados. O aceite manual da Fase 12 permanece pendente; veja a checklist em [PROGRESS.md](docs/PROGRESS.md). Os testes xUnit não criam objetos gráficos; as transições gráficas são exercitadas pela própria demo.
+Builds da solução Debug e Release verificados com zero warnings e erros; **283 testes xUnit passaram em cada configuração**, incluindo targeting, clock, scheduler e persistência temporal. `TreatWarningsAsErrors` permanece habilitado. As Fases 12 e 13 estão aceitas e tagueadas como `phase-12` e `phase-13`; as etapas 13B–13D adicionam clock, marco diagnóstico e progresso por área no save v1, sem calendário ou autosave. Smoke, 1000 transições e perfil Release de 1800 frames passaram; o perfil mediu 0 bytes em update/draw nos quatro cenários. F5/F9 interativo e validação visual do marcador não foram executados pelo agente; a checklist está em [PROGRESS.md](docs/PROGRESS.md).
 
 O manifesto local fixa ferramentas MGCB em 3.8.6 e permite roll-forward delas para o runtime 10. Nenhum runtime 8 ou Wine foi necessário. O SDK e as referências dos projetos não usam versões flutuantes. Os templates foram instalados com `dotnet new install MonoGame.Templates.CSharp@3.8.6`; não são necessários para compilar um checkout existente.
 
@@ -80,7 +80,9 @@ Edite [settings.json](src/CCChaos.Game/Data/settings.json) e execute novamente c
 
 `mouseBindings` associa ações a botões do mouse; por padrão, `selectTarget` usa `left`. Teclado e mouse são compostos antes do rastreamento de bordas de `ActionInput`, evitando repetição por botão mantido. A seleção converte coordenadas da janela para a resolução interna e depois para o mundo usando a mesma câmera arredondada do desenho; a regra de elegibilidade permanece no jogo.
 
-`playerSpeed` define a velocidade em pixels/s (90 por padrão); `cameraSpeed` continua definindo a velocidade da câmera livre (60). O personagem usa spritesheet original 16×16, com poses idle/walk nas quatro direções; a escolha das poses pertence ao jogo. A colisão usa a AABB do frame completo (16×16 por padrão), e a câmera o mantém abaixo do painel de diagnóstico. Tab/portais começam na posição inicial e no modo de acompanhamento; carregar um save restaura o snapshot da área salva. As demais áreas continuam reiniciando ao entrar.
+O clock de simulação avança com updates de gameplay: dez minutos simulados por sete segundos decorridos. O diálogo pausa o mundo. Após uma hora simulada, a demo mostra uma notificação diagnóstica; após duas horas, o marcador do Pátio é atualizado quando a área ativa é reconciliada. F5/F9 preservam o clock e esse progresso no save v1; não há calendário ou autosave.
+
+`playerSpeed` define a velocidade em pixels/s (90 por padrão); `cameraSpeed` continua definindo a velocidade da câmera livre (60). O personagem usa spritesheet original 16×16, com poses idle/walk nas quatro direções; a escolha das poses pertence ao jogo. A colisão usa a AABB do frame completo (16×16 por padrão), e a câmera o mantém abaixo do painel de diagnóstico. Tab/portais começam na posição inicial e no modo de acompanhamento. A posição do jogador/NPCs fora do snapshot ativo continua transitória; objetos runtime e marcadores temporais por área são reconstruídos do mesmo save multiárea.
 
 ## Resolução virtual, câmera e escala
 

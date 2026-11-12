@@ -4,10 +4,11 @@
 Metadados do Documento:
 - Projeto: CCChaos Engine
 - Finalidade: Guia técnico oficial para desenvolvimento de jogos 2D sobre a CCChaos Engine
-- Última Fase Automatizada: Fase 12 (aceite manual pendente)
-- Revisão Git de Referência: cbbed21 (tag: phase-11)
+- Última Fase Automatizada: Fase 13E
+- Última Fase Aceita: Fase 13 (tag: phase-13)
+- Revisão Git de Referência: commit de aceite da tag `phase-13`
 - Data de Publicação: Novembro de 2026
-- Última Revisão: 10/11/2026
+- Última Revisão: 12/11/2026
 - Escopo: Guia completo para desenvolvedores de jogos (C#, .NET 10, MonoGame 3.8.6 DesktopGL), capítulos 1–20
 - Documento Mestre Normativo: CCChaos Engine Master Development Plan 3.0
 -->
@@ -130,7 +131,7 @@ Toda linha de código e projeto na engine obedece à seguinte hierarquia de valo
 
 ### 1.6 Resumo do Que Já Existe
 
-A tabela abaixo resume a infraestrutura verificada automaticamente até a Fase 12. O aceite manual da Fase 12 continua pendente; consulte o [PROGRESS.md](PROGRESS.md) para evidências e checklist. A tabela não substitui esse registro.
+A tabela abaixo resume a infraestrutura verificada automaticamente até a Fase 13E. As Fases 12 e 13 foram formalmente aceitas pelo proprietário; a conferência manual do agente não foi executada para F5/F9 nem para o marcador visual. Consulte o [PROGRESS.md](PROGRESS.md) para evidências e limites por etapa.
 
 | Área | Status | O que existe |
 |---|---|---|
@@ -141,7 +142,8 @@ A tabela abaixo resume a infraestrutura verificada automaticamente até a Fase 1
 | Colisão | **Implementado e verificado** | `TileCollision` com sweep por eixo e `DynamicObstacleGrid` para obstáculos de runtime. |
 | Entidades e interação | **Implementado e verificado** | Primitivas `Entity`, `EntityCollection`, `EntityState`, `InteractionQuery`; não há ECS nem física de entidades. |
 | Input | **Implementado e verificado automaticamente** | Ações digitais, composição teclado/mouse, bordas, supressão até liberação e `GameplayInputGate`; gamepad/touch são planejados. |
-| Targeting espacial | **Implementado e verificado automaticamente** | `TargetResolver` para direção/cursor, tiles, entidades e objetos runtime; o proprietário confirmou a ação básica de inspeção. A conferência manual restante está pendente. |
+| Targeting espacial | **Implementado e verificado automaticamente** | `TargetResolver` para direção/cursor, tiles, entidades e objetos runtime; o proprietário confirmou a inspeção por mouse. A auditoria não reproduziu individualmente todos os casos manuais. |
+| Tempo de simulação | **Implementado e verificado automaticamente (13D)** | Clock persistido, scheduler one-shot e cursor por área; sem calendário ou avanço em background. |
 | Animação | **Implementado e verificado** | `SpriteSheet`, `AnimationClip`, `AnimationPlayer`; a escolha de poses pertence ao jogo. |
 | UI e diálogo | **Parcial** | `DialogueSession`, `TextWrapper`, diálogo linear, supressão modal e consumo de cliques do HUD; não há sistema de widgets ou escolhas. |
 | Áudio | **Implementado e verificado** | `AudioChannel` sobre `SoundEffectInstance`; música/efeito da demo e fallback para ausência de hardware. |
@@ -241,7 +243,7 @@ Todos os comandos devem ser executados a partir da raiz do repositório:
    dotnet build CCChaos.sln -c Release --no-restore -m:1
    ```
 
-3. **Executar a suíte completa de testes automatizados (244 testes):**
+3. **Executar a suíte completa de testes automatizados (283 testes):**
    ```bash
    dotnet test --solution CCChaos.sln -c Debug --no-build
    ```
@@ -272,7 +274,9 @@ Todos os comandos devem ser executados a partir da raiz do repositório:
    ```
    O diretório precisa ser absoluto. `--save-directory` pode ser combinado com `--frames`, `--scene-cycles` ou `--profile`.
 
-**Verificação automatizada da Fase 12 (10/11/2026):** build Debug e Release com **0 warnings e 0 erros**; **244 testes aprovados** em cada configuração; smoke `--frames 180` e `--scene-cycles 1000` terminaram com descarte 0/0/0. `--profile 1800` registrou zero bytes em update/draw nas quatro janelas estáveis. O proprietário confirmou que a ação básica de inspeção por mouse funciona; as demais conferências manuais, inclusive F5/F9, permanecem pendentes e estão listadas em [PROGRESS.md](PROGRESS.md).
+**Aceite da Fase 12:** o proprietário aprovou a fase e autorizou a tag `phase-12`. A implementação e regressões automatizadas estão descritas em [PROGRESS.md](PROGRESS.md); a confirmação manual específica registrada foi a inspeção por mouse, sem alegar reprodução independente de cada item da checklist.
+
+**Verificação automatizada da Fase 13E (10/11/2026):** build Debug e Release com **0 warnings e 0 erros**; **283 testes aprovados** em cada configuração; smoke de 180 frames, 1000 transições e perfil Release de 1800 frames encerraram normalmente com recursos 0/0/0. O perfil mediu zero bytes em update/draw nos quatro cenários e GC 0/0/0. Os testes usam fixture v1 antigo e store temporário para clock/progresso multiárea. O proprietário aceitou a Fase 13 e autorizou a tag `phase-13`; F5/F9 interativo e validação visual do marcador não foram executados pelo agente.
 
 ---
 
@@ -285,7 +289,7 @@ A solução `CCChaos.sln` possui três projetos bem definidos:
 |---|---|---|---|
 | `CCChaos.Engine` | `src/CCChaos.Engine/` | Biblioteca de Classes (`net10.0`) | Infraestrutura técnica reutilizável e agnóstica de gameplay |
 | `CCChaos.Game` | `src/CCChaos.Game/` | Executável (`net10.0`, DesktopGL) | Implementação concreta do jogo, cenas, assets e regras |
-| `CCChaos.Engine.Tests` | `tests/CCChaos.Engine.Tests/` | Projeto de Testes xUnit v3 | 244 testes unitários cobrindo os subsistemas e targeting espacial |
+| `CCChaos.Engine.Tests` | `tests/CCChaos.Engine.Tests/` | Projeto de Testes xUnit v3 | 283 testes cobrindo subsistemas, targeting, clock, scheduler e persistência temporal |
 
 ### 3.2 O Projeto `CCChaos.Engine`
 A engine está dividida nos seguintes namespaces:
@@ -1471,7 +1475,7 @@ O construtor rejeita diretório relativo, nome de arquivo com diretórios/caract
    ```mermaid
    sequenceDiagram
        participant Store as JsonSaveStore
-       participant Tmp as Arquivo temporário (.save.json.guid.tmp)
+       participant Tmp as Arquivo temporário (.save.json.&lt;guid&gt;.tmp)
        participant Disk as Arquivo publicado (save.json)
 
        Store->>Tmp: 1. Criar arquivo temporário exclusivo no mesmo diretório
@@ -1559,7 +1563,7 @@ A regra prática é: se o conceito precisa de regras de jogo para existir, ele p
 | NPCs com rotina | `Entity`, mapas, diálogo, `WorldState` | Horários, agenda, pathfinding, relações, condições |
 | Progressão de mundo | `WorldState` | Flags, desbloqueios, reputação, economia |
 
-A engine não deve aprender nomes como `Crop`, `Sword` ou `Quest`. Se uma primitiva nova for necessária (por exemplo, um relógio de simulação ou navegação), ela deve ser proposta como fase da engine, com contrato e testes próprios — não escondida dentro de uma classe de gameplay.
+A engine não deve aprender nomes como `Crop`, `Sword` ou `Quest`. `SimulationClock` fornece tempo monotônico, mas calendário e regras de progressão continuam no jogo; recursos adicionais como navegação devem ser propostos com contrato e testes próprios, não escondidos dentro de uma classe de gameplay.
 
 ### 16.2 Três Camadas de Estado
 Um erro comum é colocar tudo na cena. A cena é descartável; o progresso não é. A demo já separa três camadas:
@@ -1572,11 +1576,13 @@ Um erro comum é colocar tudo na cena. A cena é descartável; o progresso não 
 GameSession (host, sobrevive a transições)
 ├── WorldState              // engine: objetos persistentes por área
 ├── PlayerProgress          // jogo: inventário, energia, dinheiro, flags
-├── SimulationClock         // jogo (ou fase futura da engine)
+├── SimulationClock         // engine: clock de sessão; o host controla avanço/pausa
 └── CurrentScene            // descartável: visuais, animação, seleção
 ```
 
 Se um dado precisa sobreviver a uma transição de área sem save, ele não pode morar em um campo de `DemoScene`/sua cena. Coloque-o no host e passe uma referência ou um snapshot para a cena.
+
+`SimulationClock` vive no host da sessão, mas sua primitiva fica em `CCChaos.Engine.Simulation`. Ele usa `long` ticks de 100 ns e razão inteira com resto acumulado; `DemoGame` avança o clock com o `ElapsedGameTime` do update que também atualiza a cena. O diálogo/modal pausa o mundo sem pausar UI ou desenho. `SimulationScheduler` oferece callbacks one-shot runtime com ordem determinística; callbacks não são salvos. O save v1 inclui o snapshot do clock e o último limite temporal processado por área, permitindo reconciliar o marcador do Pátio somente quando essa área fica ativa.
 
 ### 16.3 Ordem de Atualização Recomendada
 A demo segue uma ordem explícita que evita ações residuais e transições no meio do frame:
@@ -1586,17 +1592,19 @@ A demo segue uma ordem explícita que evita ações residuais e transições no 
 2. Foco/janela/áudio global
 3. Gate modal (GameplayInputGate)
 4. UI modal (diálogo) — se aberta
-5. Ações de gameplay (mover, interagir, colocar/remover)
-6. SceneManager.Update (aplica transição pendente e atualiza a cena ativa)
-7. Save/load e notificações
-8. Draw (passes Background → World → Foreground → UI)
+5. Load (F9), quando permitido
+6. Ações de gameplay e pedidos de troca de cena/área
+7. SceneManager.Update (aplica a transição pendente e atualiza a cena ativa)
+8. Save (F5), depois da atualização da cena
+9. Notificações e diagnóstico
+10. Draw (passes Background → World → Foreground → UI)
 ```
 
 Adapte a ordem ao seu jogo, mas mantenha estas invariantes:
 - O input é amostrado **uma vez** por update; não chame `Poll` no meio da lógica.
 - A UI modal é processada antes do mundo e o gate bloqueia o frame de fechamento.
-- `RequestChange` só registra a troca; ela acontece no próximo `SceneManager.Update`.
-- Save/load não roda no meio de uma transição pendente.
+- `RequestChange` só registra a troca; ela é aplicada no início do próximo `SceneManager.Update`, que pode ser o mesmo update do host.
+- O load é processado antes de `SceneManager.Update`; o save roda depois e é bloqueado quando há diálogo aberto ou transição de área pendente. Não presuma que o load esteja livre de uma transição pendente deixada por callback de cena.
 - O desenho não altera estado de gameplay.
 
 ### 16.4 Padrão de Ação sobre o Mundo
@@ -1731,7 +1739,7 @@ A suíte atual tem **201 casos** em **20 arquivos** do projeto `tests/CCChaos.En
 | Cenas | `SceneManagerTests` | ordem de transição, ownership, reentrância |
 | Renderização/ordenação | `DepthSortTests`, `SpriteSheetTests` | chave determinística, geometria do atlas |
 | Diálogo/UI | `DialogueSessionTests`, `TextWrapperTests` | páginas, Unicode, largura |
-| Persistência | `JsonSaveStoreTests`, `WorldStateTests` | envelope, versão, atomicidade, restauração |
+| Persistência | `JsonSaveStoreTests`, `WorldStateTests` | envelope, versão, limites, preservação do slot e restauração |
 | Diagnósticos | `FrameDiagnosticsTests` | contadores e janelas |
 
 ### 17.2 Comandos de Validação
@@ -1747,7 +1755,7 @@ dotnet build CCChaos.sln -c Release
 dotnet test --solution CCChaos.sln -c Debug
 ```
 
-O build usa `TreatWarningsAsErrors`: um warning quebra a compilação. A verificação automatizada da Fase 12 em 10/11/2026 teve **0 warnings e 0 erros** em Debug e Release, e **244 testes aprovados em cada configuração**, 0 falhas, 0 skips.
+O build usa `TreatWarningsAsErrors`: um warning quebra a compilação. A verificação automatizada da Fase 13E em 10/11/2026 teve **0 warnings e 0 erros** em Debug e Release, e **283 testes aprovados em cada configuração**, 0 falhas, 0 skips. Smoke e `--scene-cycles 1000` encerraram com recursos 0/0/0. `--profile 1800` registrou zero bytes em update/draw nos quatro cenários; os limites dessa medição estão em `docs/PROGRESS.md`.
 
 ### 17.3 Como Adicionar um Teste
 1. Prefira testar a menor unidade pura: uma função de colisão, uma transição de estado, um parsing.
@@ -1788,7 +1796,7 @@ dotnet run --project src/CCChaos.Game -c Release --no-build -- \
   --profile 1800 --save-directory /tmp/ccchaos-guide-profile-save
 ```
 
-Aceita 1800–36000 frames. Ele percorre diálogo, caminhada, colisão e câmera, separa janelas estáveis de aquecimento/eventos e reporta média, p95 (nearest-rank) e máximo de intervalo, CPU de update/draw e bytes alocados. Referência da Fase 11: **1816 updates / 1800 draws**, código 0, **zero bytes** em update/draw nos quatro cenários, GC 0/0/0 e recursos 0/0/0.
+Aceita 1800–36000 draws (o CLI chama o argumento de `frames`; `FrameLimit` conta desenhos). Ele percorre diálogo, caminhada, colisão e câmera, separa janelas estáveis de aquecimento/eventos e reporta média, p95 (nearest-rank) e máximo de intervalo, CPU de update/draw e bytes alocados. Referência da Fase 11: **1816 updates / 1800 draws**, código 0, **zero bytes** em update/draw nos quatro cenários, GC 0/0/0 e recursos 0/0/0.
 
 Limites da medição:
 - CPU de callback não é tempo de GPU; não há contador de GPU.
@@ -1890,7 +1898,7 @@ O objetivo é “zero alocações no caminho medido quando nada muda”, não �
 
 | Sintoma | Causa provável | Correção |
 |---|---|---|
-| `ArgumentException: A área inicial está obstruída` | `TileCollision.Move` recebeu posição dentro de parede | Corrija o spawn/save; valide antes de mover |
+| `ArgumentException: A área inicial está obstruída ou fora do mapa.` | `TileCollision.Move` recebeu posição dentro de parede ou fora dos limites | Corrija o spawn/save; valide antes de mover |
 | Personagem atravessa parede | Deslocamento aplicado sem `Move` ou comportamento próprio | Use `TileCollision.Move` com a AABB correta |
 | Objeto colocado sem colisão | Atualizou o visual mas não `DynamicObstacleGrid` | `TryAdd` → `AddObstacle` na mesma ação |
 | Objeto removido, colisão permanece | Não chamou `RemoveObstacle` ou footprint errado | Remova com a mesma pegada usada na adição |
@@ -1909,26 +1917,27 @@ O objetivo é “zero alocações no caminho medido quando nada muda”, não �
 
 ## Capítulo 19: Limitações Atuais e Roadmap de Desenvolvimento
 
-> **Status:** a tag `phase-11` (`cbbed21`) permanece a linha de base versionada. A Fase 12 foi verificada automaticamente no worktree, mas aguarda aceite manual do proprietário. Limitações são explícitas; roadmap é **planejado**, sem data ou promessa de API.
+> **Status:** `phase-13` é a última tag aceita. A verificação automatizada da Fase 13E passou; F5/F9 interativo e validação visual do marcador não foram executados pelo agente. A checklist manual permanece no [PROGRESS.md](PROGRESS.md).
 
 ### 19.1 Matriz de Estado
 | Área | Status | Limite principal |
 |---|---|---|
 | Cenas e lifecycle | **Implementado e verificado** | Uma cena ativa, uma pendente; sem stack, transição animada ou carregamento assíncrono |
 | Renderização 2D | **Implementado e verificado** | Sem shaders, luzes, partículas, pós-processamento ou sorting global |
-| Profundidade/oclusão | **Implementado e verificado** | Ordenação é responsabilidade do jogo; a engine fornece `DepthSortKey`/`DepthSort` |
+| Profundidade/ordenação | **Implementado e verificado** | Ordenação é responsabilidade do jogo; a engine fornece `DepthSortKey`/`DepthSort`. Não há máscara de oclusão; o passe `Foreground` apenas desenha por cima |
 | Mapas Tiled | **Parcial** | Subset estrito; sem grupos, base64, `.tsx`, polígonos, templates, offsets ou parallax |
 | Colisão | **Implementado e verificado** | Grade binária; sem física, rampas, one-way, camadas ou colisão entre entidades |
 | Entidades | **Implementado e verificado** | Identidade/posição/coleção; sem ECS, hierarquia, componentes genéricos ou IA |
 | Input | **Implementado e verificado automaticamente** | Composição teclado/mouse e ações digitais; gamepad/touch não implementados |
-| Targeting espacial | **Implementado e verificado automaticamente** | Direção/cursor, tiles, entidades e objetos runtime; inspeção manual pendente |
+| Targeting espacial | **Implementado e verificado automaticamente** | Direção/cursor, tiles, entidades e objetos runtime; Fase 12 formalmente aceita pelo proprietário |
 | Animação | **Implementado e verificado** | Frames uniformes por clip; sem eventos, blending ou duração por frame |
 | UI/diálogo | **Parcial** | Caixa linear da demo; sem widgets, escolhas por mouse ou rich text |
 | Áudio | **Implementado e verificado** | Dois canais na demo; sem mixer, pooling, posicional ou streaming |
 | Persistência | **Implementado e verificado** | Um slot, síncrona, sem checksum/criptografia ou garantia contra queda de energia |
 | Mundo mutável | **Implementado e verificado** | Apenas objetos de runtime; props autorados não são removíveis |
+| Relógio de simulação | **Implementado e verificado (13D)** | Clock e cursor temporal salvos; scheduler one-shot; sem calendário ou workers de áreas |
 | Gameplay de gênero | **Planejado** | Farming, mining, combate, inventário, crafting, agenda e progressão não existem |
-| Simulação/relógio | **Planejado** | Não há clock de mundo, estações, clima ou calendário |
+| Calendário/progressão temporal | **Parcial** | Um marcador de área é reconciliado ao ativar; sem estações, clima, rotina geral ou progresso offline |
 | Navegação/pathfinding | **Planejado** | NPCs da demo patrulham em linha; não há A* ou navmesh |
 | Pipeline genérico de ações/ferramentas | **Planejado** | Ações são específicas da demo; não há framework de ferramentas |
 | UI de slots de save | **Planejado** | Save é um único `save.json` |
@@ -1948,7 +1957,7 @@ O pacote publicado é autocontido em relação ao .NET, mas ainda depende de dri
 - **Sem física:** não há gravidade, massa, impulso, plataformas móveis ou resposta entre corpos. `TileCollision` resolve uma AABB contra uma grade.
 - **Sem ECS:** `Entity` é uma identidade com posição/tamanho; comportamento é composição no jogo. Não há sistemas, queries genéricas ou componentes.
 - **Sem navegação:** `InteractionQuery` mede distância entre AABBs; não calcula caminho.
-- **Sem relógio de simulação:** o tempo vem do `GameTime` do MonoGame; o jogo decide como acumular.
+- **Sem calendário ou scheduler geral:** `SimulationClock` e fila one-shot runtime existem; não há recorrência, cancelamento, callbacks persistentes, calendário ou avanço de áreas em background.
 - **Sem pipeline genérico de ferramentas/ações:** `TargetResolver` fornece somente targeting espacial; elegibilidade, mutações e regras continuam no jogo. Não há stamina, cooldowns, farming, mineração ou combate.
 - **Sem UI framework:** `SpriteRenderer` desenha sprites/retângulos/texto; widgets e layout são do jogo.
 - **Sem hot reload:** mapas, JSON e conteúdo são carregados no startup; alterações exigem reiniciar (ou implementar recarga no jogo).
@@ -1960,18 +1969,17 @@ O pacote publicado é autocontido em relação ao .NET, mas ainda depende de dri
 - **Sem validação visual automatizada:** a suíte não compara pixels nem áudio.
 
 ### 19.4 Roadmap Registrado
-O Plano 3.0 continua autoritativo. A Fase 12 estabeleceu targeting espacial e integração mínima na demo, mas não um pipeline genérico de ferramentas/ações. Builds, 244 testes, smoke, perfil e transições foram verificados; **o aceite manual ainda não foi dado**, portanto não há tag `phase-12`. A lista de capacidades explicitamente adiadas permanece fora do escopo.
+O Plano 3.0 continua autoritativo. As Fases 12 e 13 foram aceitas e tagueadas. As etapas 13B–13D implementam clock, scheduler one-shot e persistência/reconciliação de um marcador; a regressão automatizada da 13E passou. A conferência interativa F5/F9 e a validação visual do marcador não foram executadas pelo agente. Não foram adicionados calendário, farming, mineração ou combate.
 
-Possíveis direções, **planejadas e não implementadas**:
-1. **Relógio de simulação:** tempo de mundo determinístico, pausa, escala e persistência.
-2. **Pipeline de ações/ferramentas:** validação, custo, cooldown, alvo e efeitos desacoplados do input.
-3. **Navegação:** pathfinding em grade para NPCs, com custo e ocupação.
-4. **UI de slots:** seleção de save, confirmação e metadados.
-5. **Validação headless:** testes de host sem device ou com backend substituto, integráveis a CI.
-6. **Plataformas:** execução Windows verificada e, depois, Android com projeto próprio.
+Capacidades ainda **planejadas ou não implementadas**:
+1. **Pipeline genérico de ações/ferramentas:** validação, custo, cooldown, alvo e efeitos desacoplados do input.
+2. **Navegação:** pathfinding em grade para NPCs, com custo e ocupação.
+3. **UI de slots:** seleção de save, confirmação e metadados.
+4. **Validação headless:** testes de host sem device ou com backend substituto, integráveis a CI.
+5. **Plataformas:** execução Windows verificada e, depois, Android com projeto próprio.
 
-### 19.5 Divergência Documental Conhecida
-O README e este guia agora registram os **244 testes** e a implementação da Fase 12 com aceite manual pendente; os detalhes do perfil e a checklist de aceitação ficam em `docs/PROGRESS.md`. O commit/tag `cbbed21`/`phase-11` permanece apenas a referência versionada da linha de base anterior; as alterações da Fase 12 ainda não foram commitadas nem tagueadas.
+### 19.5 Estado Documental
+O README e este guia registram as Fases 12 e 13 aceitas, os **283 testes** e a tag `phase-13`. F5/F9 interativos e a validação visual do marcador não foram executados pelo agente; consulte `docs/PROGRESS.md` para o checklist e os resultados do perfil. `PROGRESS.md`, `ARCHITECTURE.md`, `DECISIONS.md` e o README continuam sendo as fontes autoritativas do estado do projeto.
 
 ### 19.6 O Que Não Prometer
 - Não prometa “zero alocações” em qualquer jogo/cenário; a demo comprova o caminho estável dela.
@@ -2029,7 +2037,7 @@ Exemplo: uma nova árvore.
 1. Crie/edite o PNG em `Content/Textures/` e declare no `.mgcb` (Color, sem mipmaps, premultiplicado).
 2. Adicione a definição em `Data/props.json` com `sourceX`, `sourceY`, `width`, `height`, `footprintWidth`, `footprintHeight`.
 3. Valide dimensões e recorte no `PropAssets.Load`; o footprint não pode exceder a área visual.
-4. Coloque o objeto no `.tmj` como `type: "prop"`, retângulo alinhado à grade, e marque o footprint como sólido na camada de colisão.
+4. Coloque o objeto no `.tmj` como `type: "prop"`, com um retângulo igual ao footprint e alinhado à grade, e as propriedades obrigatórias `entityId` (ID único e estável) e `propId` (chave em `props.json`). Marque o footprint como sólido na camada de colisão.
 5. Confira `MapAssets`/seu loader: o objeto precisa estar contido no mapa, o footprint precisa ser sólido e o recorte válido.
 6. Adicione ao buffer de desenho com `DepthSortKey` de `FeetY` e desenhe com `VisualOffset` arredondado.
 7. Teste: colisão no footprint, passagem atrás/na frente, save/load e troca de área.
@@ -2074,7 +2082,7 @@ Siga o checklist do Capítulo 16:
 - [ ] `dotnet build CCChaos.sln -c Debug` e `-c Release` com 0 warnings/erros.
 - [ ] `dotnet test --solution CCChaos.sln -c Debug` (e Release, se aplicável) sem falhas/skips.
 - [ ] Smoke `--frames 180` com código 0 e recursos 0/0/0 no descarte.
-- [ ] `--scene-cycles 1000` se o mudou lifecycle/cenas/assets.
+- [ ] `--scene-cycles 1000` se você mudou lifecycle/cenas/assets.
 - [ ] `--profile` em Release se alterou o caminho por frame; compare com a referência e explique diferenças.
 - [ ] Save/load round-trip, save antigo e save inválido testados.
 - [ ] Conferência manual de controles, colisão, profundidade, diálogo, áudio e foco.

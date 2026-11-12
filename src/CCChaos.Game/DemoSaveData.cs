@@ -1,5 +1,6 @@
 using CCChaos.Engine.Collision;
 using CCChaos.Engine.Entities;
+using CCChaos.Engine.Simulation;
 using CCChaos.Engine.World;
 using Microsoft.Xna.Framework;
 
@@ -8,19 +9,26 @@ namespace CCChaos.Game;
 // O slot captura a área ativa e o estado persistente das áreas modificadas.
 internal sealed record DemoSaveData
 {
+    public const long SimulationRateNumerator = 600;
+    public const long SimulationRateDenominator = 7;
+
     public required string AreaId { get; init; }
     public required EntityState Player { get; init; }
     public required DemoNpc.State[] Npcs { get; init; }
     public required DemoAudioSettings Audio { get; init; }
     public AreaSaveData[]? Areas { get; init; } = [];
+    public SimulationClockState WorldTime { get; init; } =
+        new(0, 0, SimulationRateNumerator, SimulationRateDenominator);
 
-    public int Validate(MapAssets[] maps, Vector2 playerSize, PropAssets propAssets)
+    public int Validate(MapAssets[] maps, Vector2 playerSize, PropAssets propAssets, SimulationClock clock)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(AreaId);
         ArgumentNullException.ThrowIfNull(Player);
         ArgumentNullException.ThrowIfNull(Npcs);
         ArgumentNullException.ThrowIfNull(Audio);
         ArgumentNullException.ThrowIfNull(propAssets);
+        ArgumentNullException.ThrowIfNull(clock);
+        ValidateTemporalState(clock);
         Audio.Validate();
         int index = Array.FindIndex(maps, map => map.Id == AreaId);
         if (index < 0) throw new InvalidDataException($"Área salva não existe: '{AreaId}'.");
@@ -104,10 +112,48 @@ internal sealed record DemoSaveData
 
         return index;
     }
+
+    internal void ValidateTemporalState(SimulationClock clock)
+    {
+        ArgumentNullException.ThrowIfNull(clock);
+        clock.ValidateState(WorldTime);
+        if (Areas is null) return;
+
+        foreach (AreaSaveData areaSave in Areas)
+        {
+            ArgumentNullException.ThrowIfNull(areaSave);
+            if (areaSave.LastProcessedWorldTicks < 0 || areaSave.LastProcessedWorldTicks > WorldTime.WorldTicks)
+                throw new InvalidDataException($"Progresso temporal inválido na área '{areaSave.AreaId}'.");
+        }
+    }
+
+    internal WorldState CreateWorldState()
+    {
+        var restored = new WorldState();
+        if (Areas is null) return restored;
+
+        foreach (AreaSaveData areaData in Areas)
+        {
+            ArgumentNullException.ThrowIfNull(areaData);
+            restored.GetOrCreate(areaData.AreaId)
+                .Restore(areaData.PlacedObjects, areaData.LastProcessedWorldTicks);
+        }
+
+        return restored;
+    }
+
+    internal (SimulationClock Clock, WorldState World) CreateRestoredState(SimulationClock clockTemplate)
+    {
+        ValidateTemporalState(clockTemplate);
+        var restoredClock = new SimulationClock(clockTemplate.RateNumerator, clockTemplate.RateDenominator);
+        restoredClock.RestoreState(WorldTime);
+        return (restoredClock, CreateWorldState());
+    }
 }
 
 internal sealed record AreaSaveData
 {
     public required string AreaId { get; init; }
     public required PlacedObjectState[] PlacedObjects { get; init; }
+    public long LastProcessedWorldTicks { get; init; }
 }

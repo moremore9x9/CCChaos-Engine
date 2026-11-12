@@ -6,6 +6,7 @@ using CCChaos.Engine.Input;
 using CCChaos.Engine.Persistence;
 using CCChaos.Engine.Rendering;
 using CCChaos.Engine.Scenes;
+using CCChaos.Engine.Simulation;
 using CCChaos.Engine.World;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -20,8 +21,12 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
     private readonly StringBuilder _diagnosticsText = new(512);
     private readonly GraphicsDeviceManager _graphics;
     private readonly SceneManager _scenes = new();
+    private SimulationScheduler _simulationScheduler = new();
     private readonly SceneResourceCounts _sceneResources = new();
-    private readonly WorldState _worldState = new();
+    private WorldState _worldState = new();
+    private SimulationClock _simulationClock = new(
+        rateNumerator: DemoSaveData.SimulationRateNumerator,
+        rateDenominator: DemoSaveData.SimulationRateDenominator);
     private readonly KeyboardInputSource<DemoAction> _keyboardSource;
     private readonly MouseInputSource<DemoAction> _mouseSource;
     private readonly ActionInput<DemoAction> _input;
@@ -33,6 +38,7 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
     private string _audioText = string.Empty;
     private string? _notification;
     private TimeSpan _notificationRemaining;
+    private bool _diagnosticBoundaryReached;
     private int _sceneIndex;
     private SpriteRenderer? _renderer;
     private bool _resizing;
@@ -49,6 +55,7 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
     private int _lastGen0;
     private int _lastGen1;
     private int _lastGen2;
+    private const long DiagnosticBoundaryTicks = TimeSpan.TicksPerHour;
 
     public long DrawCount { get; private set; }
     public long UpdateCount { get; private set; }
@@ -113,7 +120,9 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
         RefreshAudioText();
         Console.WriteLine($"Slot de save: {_saveStore.FilePath}");
         // Diagnósticos automatizados usam cenas originais, independente de saves do usuário.
-        if (_sceneCheck is not null || _performanceRun is not null || !LoadSavedScene(notifyMissing: false)) _scenes.RequestChange(CreateScene());
+        bool loadedSavedScene = _sceneCheck is null && _performanceRun is null && LoadSavedScene(notifyMissing: false);
+        if (!loadedSavedScene) _scenes.RequestChange(CreateScene());
+        if (!loadedSavedScene) ResetSimulationScheduler();
         _diagnosticsText.Append(_configuration.Text.WarmingUp);
         _lastGen0 = GC.CollectionCount(0);
         _lastGen1 = GC.CollectionCount(1);
@@ -149,6 +158,8 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
 
         bool modalActive = _dialogue!.IsOpen;
         bool gameplayEnabled = _gameplayInput.Update(modalActive, AnyGameplayActionHeld());
+        if (gameplayEnabled) _simulationClock.Resume();
+        else _simulationClock.Pause();
         if (modalActive)
         {
             if (_input.IsPressed(DemoAction.Exit)) _dialogue.Close();
@@ -174,12 +185,21 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
                 if (_sceneIndex == _maps.Length) throw new InvalidOperationException("O destino validado não está mais registrado.");
                 _scenes.RequestChange(CreateScene(transition.TargetSpawn));
             }
+            _simulationClock.Advance(gameTime.ElapsedGameTime);
+            SimulationDispatchResult dispatch = _simulationScheduler.ProcessDue(_simulationClock.WorldTicks);
+            if (dispatch.HasMoreDueEvents)
+                throw new InvalidOperationException("Há mais eventos temporais devidos que o limite por update permite processar.");
             _scenes.Update(gameTime.ElapsedGameTime);
+            if (_scenes.Current is DemoScene progressScene
+                && DemoTemporalProgression.Reconcile(progressScene.AreaState, _simulationClock.WorldTicks))
+            {
+                Notify(_configuration.Text.TemporalMarkerNotification);
+            }
             if (!loaded && _sceneCheck is null && !_pendingAreaTransition.HasValue && !_dialogue.IsOpen
                 && _input.IsPressed(DemoAction.SaveGame) && _scenes.Current is DemoScene scene)
             {
-                DemoSaveData state = scene.CaptureState(_audio.Settings, _worldState);
-                _ = state.Validate(_maps, _playerAssets!.Sheet.FrameSize.ToVector2(), _propAssets!);
+                DemoSaveData state = scene.CaptureState(_audio.Settings, _worldState, _simulationClock.CaptureState());
+                _ = state.Validate(_maps, _playerAssets!.Sheet.FrameSize.ToVector2(), _propAssets!, _simulationClock);
                 SaveWriteResult result = _saveStore.Save(state);
                 Notify(result.Succeeded ? _configuration.Text.SaveSucceeded : _configuration.Text.SaveFailed, result.Error);
             }
@@ -288,11 +308,16 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
         _intervalStarted = now;
     }
 
-    private DemoScene CreateScene(string? spawn = null, DemoSaveData? state = null) => new(GraphicsDevice, _renderer!,
-        _configuration, _input, _mouseSource, GetWindowClientSize, IsMouseInputConsumedByUi,
-        _sceneResources, _playerAssets!, _propAssets!, _maps[_sceneIndex],
-        spawn ?? _configuration.InitialSpawn, RequestAreaTransition, TryOpenDialogue,
-        _worldState.GetOrCreate(_maps[_sceneIndex].Id), state);
+    private DemoScene CreateScene(string? spawn = null, DemoSaveData? state = null,
+        WorldState? worldState = null, int? sceneIndex = null)
+    {
+        int index = sceneIndex ?? _sceneIndex;
+        WorldState owner = worldState ?? _worldState;
+        return new DemoScene(GraphicsDevice, _renderer!, _configuration, _input, _mouseSource,
+            GetWindowClientSize, IsMouseInputConsumedByUi, _sceneResources, _playerAssets!, _propAssets!,
+            _maps[index], spawn ?? _configuration.InitialSpawn, RequestAreaTransition, TryOpenDialogue,
+            owner.GetOrCreate(_maps[index].Id), state);
+    }
 
     private bool LoadSavedScene(bool notifyMissing = true)
     {
@@ -300,25 +325,24 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
         if (result.Status == SaveLoadStatus.Loaded)
         {
             int index;
-            try { index = result.Value!.Validate(_maps, _playerAssets!.Sheet.FrameSize.ToVector2(), _propAssets!); }
+            (SimulationClock Clock, WorldState World) restoredState;
+            try
+            {
+                index = result.Value!.Validate(_maps, _playerAssets!.Sheet.FrameSize.ToVector2(), _propAssets!, _simulationClock);
+                restoredState = result.Value.CreateRestoredState(_simulationClock);
+            }
             catch (Exception exception) when (exception is ArgumentException or InvalidDataException)
             {
                 Notify(_configuration.Text.SaveInvalid, $"Save inválido '{_saveStore.FilePath}': {exception.Message}");
                 return false;
             }
 
-            _worldState.Clear();
-            if (result.Value!.Areas is not null)
-            {
-                foreach (AreaSaveData areaData in result.Value.Areas)
-                {
-                    AreaWorldState areaState = _worldState.GetOrCreate(areaData.AreaId);
-                    areaState.Restore(areaData.PlacedObjects);
-                }
-            }
-
+            DemoScene nextScene = CreateScene(state: result.Value, worldState: restoredState.World, sceneIndex: index);
+            _scenes.RequestChange(nextScene);
             _sceneIndex = index;
-            _scenes.RequestChange(CreateScene(state: result.Value));
+            _worldState = restoredState.World;
+            _simulationClock = restoredState.Clock;
+            ResetSimulationScheduler();
             _pendingAreaTransition = null;
             _audio!.Apply(result.Value!.Audio);
             RefreshAudioText();
@@ -336,12 +360,29 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
         return false;
     }
 
+    private void ResetSimulationScheduler()
+    {
+        _simulationScheduler = new SimulationScheduler(_simulationClock.WorldTicks);
+        _diagnosticBoundaryReached = _simulationClock.WorldTicks >= DiagnosticBoundaryTicks;
+        if (!_diagnosticBoundaryReached)
+            _simulationScheduler.Schedule(DiagnosticBoundaryTicks, OnDiagnosticBoundaryReached);
+    }
+
     private void Notify(string text, string? error = null)
     {
         _notification = text;
         _notificationRemaining = TimeSpan.FromSeconds(3);
         if (error is not null) Console.Error.WriteLine(error);
         else Console.WriteLine(text);
+    }
+
+    private void OnDiagnosticBoundaryReached(long dueTimeTicks)
+    {
+        if (dueTimeTicks != DiagnosticBoundaryTicks || _diagnosticBoundaryReached)
+            throw new InvalidOperationException("O limite temporal de diagnóstico foi processado em estado inválido.");
+
+        _diagnosticBoundaryReached = true;
+        Notify(_configuration.Text.SimulationBoundaryReached);
     }
 
     private void RefreshAudioText() => _audioText = string.Format(CultureInfo.InvariantCulture, _configuration.Text.AudioFormat,

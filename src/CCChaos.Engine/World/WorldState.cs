@@ -25,6 +25,8 @@ public sealed class AreaWorldState
     private int _nextSequence;
 
     public string AreaId { get; }
+    /// <summary>Último limite temporal que o jogo processou para esta área.</summary>
+    public long LastProcessedWorldTicks { get; private set; }
 
     public AreaWorldState(string areaId)
     {
@@ -77,23 +79,50 @@ public sealed class AreaWorldState
     }
 
     public void Restore(IEnumerable<PlacedObjectState> objects)
+        => Restore(objects, lastProcessedWorldTicks: 0);
+
+    /// <summary>Restaura objetos e o último tick temporal processado, validando antes de substituir o estado atual.</summary>
+    public void Restore(IEnumerable<PlacedObjectState> objects, long lastProcessedWorldTicks)
     {
         ArgumentNullException.ThrowIfNull(objects);
-        _objectsById.Clear();
-        _objectsByPosition.Clear();
-        _nextSequence = 0;
+        if (lastProcessedWorldTicks < 0)
+            throw new ArgumentOutOfRangeException(nameof(lastProcessedWorldTicks));
+
+        var restoredById = new Dictionary<string, PlacedObjectState>(StringComparer.Ordinal);
+        var restoredByPosition = new Dictionary<Point, PlacedObjectState>();
+        int nextSequence = 0;
         foreach (PlacedObjectState item in objects)
         {
             ArgumentNullException.ThrowIfNull(item);
-            _objectsById[item.Id] = item;
-            _objectsByPosition[new Point(item.TileX, item.TileY)] = item;
+            if (!restoredById.TryAdd(item.Id, item)
+                || !restoredByPosition.TryAdd(new Point(item.TileX, item.TileY), item))
+            {
+                throw new InvalidDataException("A restauração contém IDs ou posições de objetos repetidos.");
+            }
 
             int lastDot = item.Id.LastIndexOf('.');
-            if (lastDot >= 0 && int.TryParse(item.Id.AsSpan(lastDot + 1), out int seq) && seq > _nextSequence)
+            if (lastDot >= 0 && int.TryParse(item.Id.AsSpan(lastDot + 1), out int seq) && seq > nextSequence)
             {
-                _nextSequence = seq;
+                nextSequence = seq;
             }
         }
+
+        _objectsById.Clear();
+        _objectsByPosition.Clear();
+        foreach (KeyValuePair<string, PlacedObjectState> entry in restoredById)
+            _objectsById.Add(entry.Key, entry.Value);
+        foreach (KeyValuePair<Point, PlacedObjectState> entry in restoredByPosition)
+            _objectsByPosition.Add(entry.Key, entry.Value);
+        _nextSequence = nextSequence;
+        LastProcessedWorldTicks = lastProcessedWorldTicks;
+    }
+
+    /// <summary>Avança monotonicamente o marcador temporal persistente da área.</summary>
+    public void RecordTemporalProgress(long worldTicks)
+    {
+        if (worldTicks < LastProcessedWorldTicks)
+            throw new ArgumentOutOfRangeException(nameof(worldTicks), "O progresso temporal da área não pode retroceder.");
+        LastProcessedWorldTicks = worldTicks;
     }
 }
 

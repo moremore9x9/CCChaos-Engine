@@ -1,8 +1,108 @@
 # Progresso
 
-## Fase 12 implementada e verificação automatizada — 10/11/2026
+## Fase 13 aceita e tagueada — 12/11/2026
 
-As etapas 12A–12E implementam e verificam a infraestrutura de ações contextuais, targeting espacial e integração mínima na demo. O proprietário confirmou que a ação de inspeção por mouse funciona; **o restante do aceite manual permanece pendente**, e esta confirmação parcial não cria a tag `phase-12`.
+O proprietário declarou a Fase 13 concluída e autorizou explicitamente a criação da tag anotada `phase-13`. A autorização é do proprietário e não equivale a afirmar que o agente executou a checklist manual: F5/F9 interativos e a validação visual do marcador continuam sem execução registrada pelo agente.
+
+- O commit de aceite contém as etapas 13B–13D, a regressão 13E e os documentos atualizados; a tag `phase-13` aponta para esse commit.
+- Builds Debug/Release revalidados em 12/11/2026: 0 warnings e 0 erros; **283 testes aprovados** em cada configuração, 0 falhas e 0 skips.
+- Smoke `--frames 180` revalidado em 12/11/2026: 217 updates/180 draws, encerramento normal e recursos de cena 0/0/0.
+- O perfil Release de 1800 draws, os ciclos de cena e o round-trip temporal estão registrados na seção 13E abaixo e nos testes automatizados.
+- A checklist manual permanece em `docs/PROGRESS.md` como regressão recomendada; ela não foi usada como evidência automatizada.
+
+## Fase 13E — Regressão automatizada — 10/11/2026
+
+Os componentes das etapas 13B–13D foram revalidados como solução. A validação manual interativa não foi realizada pelo agente neste registro; o aceite do proprietário e a tag estão documentados na seção superior de 12/11/2026.
+
+- Solução Debug/Release: builds sem warnings/erros; **283 testes aprovados** em cada configuração.
+- Smoke Debug de 180 frames: encerramento normal e recursos de cena 0/0/0. Os intervalos mostraram uma alocação isolada de 40 bytes em update e zeros nos demais intervalos pós-aquecimento observados; não alegar zero alocações universal.
+- `--scene-cycles 1000` Release: 1000 transições concluídas, encerramento com recursos 0/0/0. O heap oscilou entre checkpoints com coletas; não há conclusão de ganho ou estabilidade baseada somente nessas leituras.
+- `--profile 1800` Release: 1822 updates/1800 draws; quatro cenários com **0 bytes** em update/draw, GC 0/0/0, `inactiveUpdates=0` e recursos 0/0/0. FPS observado 58,39–59,81; o maior frame registrado foi 35,34 ms. É uma amostra desta máquina, não uma garantia de cadence.
+
+| Cenário | Updates/draws | FPS | p95 frame (ms) | Máximo (ms) | Bytes update/draw |
+|---|---:|---:|---:|---:|---:|
+| Diálogo | 182/182 | 59,80 | 17,03 | 20,81 | 0/0 |
+| Movimento | 324/323 | 59,62 | 17,43 | 31,76 | 0/0 |
+| Colisão | 82/81 | 59,81 | 17,04 | 18,08 | 0/0 |
+| Câmera | 81/79 | 58,39 | 19,41 | 35,34 | 0/0 |
+
+O pico de 35,34 ms não teve causa isolada; não foi observado aumento de alocações estáveis ou GC nos trechos medidos.
+
+- Save v1 foi exercitado com fixtures antigos, round-trip do `SimulationClockState` e `LastProcessedWorldTicks`, estado multiárea, rejeição de tempo/cursor inválidos e JSON corrompido, em diretórios temporários. O caminho F5/F9 da janela não foi executado interativamente.
+- A fronteira diagnóstica e o marcador por área foram verificados por testes e smoke; a exibição visual do rodapé e a sequência completa de navegação/save/restart permanecem como conferência manual recomendada, sem execução registrada pelo agente.
+
+### Checklist manual para o aceite da Fase 13
+
+1. **Clock:** iniciar a demo e observar a notificação após uma hora simulada; o ritmo configurado é dez minutos simulados por sete segundos reais.
+2. **Pausa:** abrir/avançar diálogo antes de uma fronteira; o mundo/clock deve pausar enquanto UI e diálogo continuam. Após fechar, a barreira de liberação deve impedir avanço até soltar as ações.
+3. **Transições:** alternar Courtyard/Room antes e depois do marco; o tempo global não reinicia na troca de cena.
+4. **Progressão inativa:** sair do Courtyard antes de duas horas simuladas, deixar o tempo avançar no Room e voltar. O status do Pátio deve mostrar o marcador avançado; sair e voltar sem novo tempo não deve repetir a mudança.
+5. **Save/load:** no diretório isolado (`--save-directory /tmp/ccchaos-phase13-manual-save`), avançar tempo e estado, F5, alterar a área/estado, então F9 ou reiniciar. Conferir relógio, objetos e marcador por área. Também testar uma save v1 antiga sem campos temporais, que deve começar em zero.
+6. **Regressão visual/gameplay:** conferir movimento/animação, P/X, NPC/diálogo, targeting do mouse, UI, resize/câmera, colisão e transições; nenhum recurso de cena deve sobreviver ao encerramento.
+
+O perfil Release de 1800 frames foi concluído com os resultados acima. O proprietário autorizou o aceite e a tag `phase-13` em 12/11/2026; a checklist acima permanece como regressão manual recomendada, sem alegar que o agente a executou.
+
+## Fase 13D implementada — 10/11/2026
+
+Stage 13C foi implementada e verificada. A 13D acrescenta persistência temporal mínima e reconciliação sob demanda de uma área, sem autosave, calendário ou simulação de áreas descarregadas.
+
+- `SimulationClockState` é gravado em `DemoSaveData.WorldTime`, incluindo ticks, taxa e resto de conversão. O envelope permanece na versão 1; saves antigos sem `worldTime` recebem zero e taxa atual por inicialização compatível.
+- `AreaWorldState.LastProcessedWorldTicks` guarda o limite temporal já processado pela área, dentro do `WorldState` existente. `AreaSaveData` persiste o cursor e inclui áreas com objetos ou progresso temporal.
+- `DemoTemporalProgression` contém a regra de demonstração: o marcador do Pátio muda uma vez após duas horas simuladas. Só a área ativa é reconciliada; ao voltar para ela, o estado é atualizado e mostrado no rodapé. Entradas repetidas sem avanço não repetem o efeito.
+- F5 salva tempo e estado multiárea no mesmo slot existente; F9/startup valida o DTO inteiro, prepara `WorldState` e clock candidatos e só então solicita a transição e troca o estado da sessão. O scheduler é recriado a partir do clock; callbacks não são salvos.
+- Saves v1 antigos sem `worldTime` e sem `lastProcessedWorldTicks` carregam com valores zero. Dados temporais negativos, taxa/remainder incompatíveis e cursor de área à frente do clock são rejeitados antes de substituir a sessão.
+
+### Verificação da 13D
+
+- Builds da solução Debug e Release: **0 warnings e 0 erros**.
+- xUnit Debug e Release: **283 aprovados**, zero falhas/skips. Testes novos cobrem fixture legado da `DemoSaveData`, round-trip através de `JsonSaveStore`, restauração do clock/áreas, tempo inválido, JSON corrompido, reconciliação de área inativa e idempotência.
+- Smoke Debug de 180 frames: encerramento normal e recursos de cena 0/0/0. As amostras incluíram um intervalo com 40 bytes em update e os demais intervalos pós-aquecimento observados registraram zero; não se afirma zero alocações em todo o smoke.
+- Os testes salvaram e reconstruíram DTOs em store temporário, sem tocar o save pessoal. Não executei a sequência F5/F9 interativamente nem conferi visualmente o rodapé.
+- `--scene-cycles 1000`: mil transições concluídas após aquecimento; encerramento com recursos 0/0/0. O heap reportado variou durante o processo e não é usado aqui como alegação de tendência ou ganho.
+- O perfil Release de 1800 frames continua inconclusivo, conforme registrado na 13B.
+
+**Encerramento:** 13D está implementada e verificada automaticamente; não iniciei 13E. O round-trip foi exercitado com o DTO/store real e reconstrução de um novo estado, mas não executei F5/F9 interativamente nem reiniciei a aplicação gráfica. A validação manual e a regressão integrada final permanecem para a etapa 13E.
+
+## Fase 13C implementada — 10/11/2026
+
+Stage 13B estava implementada e aprovada antes desta etapa. A 13C acrescenta somente observabilidade de fronteiras e agendamento one-shot; não iniciei a 13D.
+
+- `SimulationScheduler` agenda callbacks runtime com vencimento futuro, ordena por tick e sequência de registro, e processa o intervalo `(anterior, atual]`, inclusive quando o update aterrissa exatamente no vencimento.
+- O scheduler processa no máximo 256 eventos por chamada e limita a 4096 eventos pendentes. O retorno sinaliza backlog sem descartar eventos. Callbacks são removidos antes de executar; exceções propagam e eventos posteriores permanecem na fila.
+- `DemoGame` agenda uma única fronteira após uma hora simulada (aproximadamente 42 segundos reais na taxa 600/7). Ao cruzá-la, muda um flag transitório e chama a notificação do jogo. O código e o smoke produziram a mensagem uma vez; não observei manualmente a apresentação visual no rodapé.
+- Não há calendário/dia, recorrência, cancelamento, serialização de callbacks, save temporal, evento de sono ou progressão em área inativa. O estado do marcador não é persistido.
+
+### Verificação da 13C
+
+- Builds da solução Debug e Release: **0 warnings e 0 erros**.
+- xUnit Debug e Release: **270 aprovados**, zero falhas/skips (9 novos testes do scheduler).
+- Smoke Debug de 180 frames: encerramento normal e recursos 0/0/0.
+- Execução de 2700 draws: evento diagnóstico apareceu uma vez no log; encerramento normal com recursos 0/0/0. MonoGame executou 7297 updates fixos, demonstrando que o clock acompanha updates, não draws.
+- Os testes cobrem limite exato, eventos múltiplos e simultâneos, reconsulta sem repetição, salto grande, backlog limitado, ordem estável, entrada inválida, pausa e propagação de exceções.
+
+**Encerramento:** 13C está implementada e verificada; não iniciei 13D. O perfil Release de 1800 frames segue inconclusivo conforme registrado na 13B.
+
+## Fase 13B implementada — 10/11/2026
+
+Stage 13A foi read-only e concluiu que não havia bloqueio crítico da Fase 12. O proprietário autorizou a 13B. A implementação fica restrita ao clock autoritativo; não inclui scheduler, calendário, persistência de save ou progressão inativa.
+
+- `SimulationClock` guarda ticks inteiros de `TimeSpan`, usa razão racional configurável, preserva o resto e rejeita tempo negativo, taxas inválidas, snapshots incompatíveis e overflow sem mutação parcial.
+- `DemoGame` possui o clock pela duração da sessão e o avança uma vez junto do `SceneManager.Update`. A taxa usada na demo é 600/7 (dez minutos simulados por sete segundos); não há dependência de `Draw` nem reset em transições de cena.
+- O gate de diálogo pausa o clock durante o bloqueio de gameplay sem interromper UI/renderização. A política de foco não mudou: como antes, quando MonoGame atualiza a janela inativa, o mundo também pode receber updates.
+- Snapshot serializável contém ticks, taxa e resto fracionário. Não foi integrado ao save nesta etapa; `DemoSaveData` e a versão do slot permanecem inalterados.
+
+### Verificação da 13B
+
+- Builds da solução Debug e Release: **0 warnings e 0 erros**.
+- xUnit Debug e Release: **261 aprovados**, zero falhas/skips (17 novos casos/instâncias do clock).
+- Smoke Debug de 180 frames: encerramento normal, recursos de cena 0/0/0 e 0 bytes nos trechos estáveis de update/draw.
+- `git diff --check` e status conferidos; nenhum dado de save pessoal foi acessado ou modificado.
+
+**Encerramento:** 13B está implementada e verificada; não iniciei 13C. Uma tentativa do perfil Release de 1800 frames não terminou nem gerou relatório após mais de quatro minutos; o processo foi encerrado, portanto o perfil do clock permanece inconclusivo.
+
+## Fase 12 implementada e aceita — 10/11/2026
+
+As etapas 12A–12E implementam a infraestrutura de ações contextuais, targeting espacial e integração mínima na demo. O proprietário confirmou a Fase 12 e autorizou sua tag anotada `phase-12`, atualmente em `005fa43`. A confirmação explícita registrada sobre interação manual foi a inspeção básica por mouse; isso não afirma que cada item da checklist tenha sido reproduzido independentemente nesta auditoria.
 
 ### Implementado
 
@@ -19,14 +119,14 @@ As etapas 12A–12E implementam e verificam a infraestrutura de ações contextu
 - Smoke Debug de 180 frames: saída normal e descarte 0/0/0.
 - Perfil Release de 1800 draws: 1826 updates/1800 draws; **0 bytes em update/draw nas quatro janelas estáveis**, GC 0/0/0 e recursos descartados 0/0/0.
 - `--scene-cycles 1000`: 1000 transições concluídas; heap observado de 2.541.600 a 2.546.512 bytes, sem crescimento contínuo; recursos 0/0/0 no encerramento.
-- A suíte e o perfil não simulam cliques reais nem executam `DemoSaveData` por F5/F9 interativamente. O proprietário confirmou a inspeção por mouse; alcance, viewport, diálogos, transições e save/load ainda precisam ser conferidos manualmente. O schema de save não mudou.
+- A suíte e o perfil não simulam cliques reais nem executam `DemoSaveData` por F5/F9 interativamente. A checklist abaixo serve como regressão manual recomendada; não foi usada como evidência automatizada. O schema de save não mudou.
 
-### Checklist manual para aceite do proprietário
+### Checklist manual de regressão
 
 Execute a demo com um diretório de save isolado (`--save-directory /tmp/ccchaos-phase12-manual-save`) e confira:
 
 1. **Alvo direcional:** mover o personagem, observar a prioridade cardinal em movimento diagonal e pressionar P/X uma vez; alvo válido coloca/remove o objeto esperado sem repetição por tecla mantida.
-2. **Seleção por mouse (confirmada parcialmente pelo proprietário):** a ação básica de inspecionar foi testada e funciona. Completar a conferência clicando em NPC e objeto runtime dentro do alcance, verificando tile/IDs e que tiles vazios ou fora do alcance não selecionam outro objeto.
+2. **Seleção por mouse:** o proprietário confirmou que a ação básica de inspecionar funciona. Para ampliar a regressão, clicar em NPC e objeto runtime dentro do alcance, verificando tile/IDs e que tiles vazios ou fora do alcance não selecionam outro objeto.
 3. **Coordenadas mundo/tela:** mover a câmera com F4 e selecionar alvos conhecidos; o tile/ID deve acompanhar a posição desenhada, sem deslocamento de câmera.
 4. **Resize/letterboxing:** redimensionar a janela (por exemplo, 803×487), alternar F2 entre escala inteira e `fit`, e confirmar que barras/cliques fora da viewport não selecionam.
 5. **P/X e integridade:** confirmar colocação inválida bloqueada, remoção somente de objeto runtime, colisão/renderização imediatas e que prop autorado no Tiled permanece intacto.

@@ -126,6 +126,10 @@ internal sealed class DemoText
     public required string SaveInvalid { get; init; }
     public required string SaveUnsupported { get; init; }
     public required string SaveReadFailed { get; init; }
+    public required string SimulationBoundaryReached { get; init; }
+    public required string TemporalMarkerPending { get; init; }
+    public required string TemporalMarkerReached { get; init; }
+    public required string TemporalMarkerNotification { get; init; }
 
     public void Validate()
     {
@@ -134,7 +138,8 @@ internal sealed class DemoText
             PlacedObjectIdentityFormat, NoTargetLabel,
             DialogueAdvanceHint, DialogueCloseHint, DialoguePageFormat, DialogueReleaseHint,
             AudioFormat, AudioActive, AudioMuted, AudioUnavailable, SaveSucceeded, SaveFailed,
-            LoadSucceeded, SaveMissing, SaveInvalid, SaveUnsupported, SaveReadFailed })
+            LoadSucceeded, SaveMissing, SaveInvalid, SaveUnsupported, SaveReadFailed, SimulationBoundaryReached,
+            TemporalMarkerPending, TemporalMarkerReached, TemporalMarkerNotification })
         {
             if (string.IsNullOrWhiteSpace(value))
             {

@@ -271,3 +271,29 @@ A Fase 11 implementa a infraestrutura para modificação do mundo em tempo de ex
 P/X consultam o tile cardinal à frente do personagem e reaproveitam as validações já existentes. O cursor percorre a conversão janela→backbuffer→resolução interna→mundo, rejeita barras e tiles fora do mapa e aplica alcance configurado. Ambos consultam o mesmo resolver e retornam a mesma identidade quando apontam para o mesmo objeto. A seleção é revalidada em cada update e descartada ao sair da cena; props autorados no Tiled continuam fora da remoção runtime.
 
 A demo exibe no rodapé o tile e os IDs dos candidatos selecionados. O texto é formatado uma vez no clique e cacheado, não recriado por frame. O host consome cliques nas regiões desenhadas pelo HUD/rodapé e durante diálogo; o `GameplayInputGate` e a barreira de liberação permanecem responsáveis por bloquear gameplay modal.
+
+## Relógio de simulação — Fase 13B
+
+`SimulationClock` em `CCChaos.Engine.Simulation` guarda tempo monotônico em `long` ticks de 100 ns (`TimeSpan.Ticks`), sem calendário ou horário formatado. A taxa é uma razão inteira configurada na criação; o resto da divisão é preservado em cada avanço. `CaptureState`/`RestoreState` usam `SimulationClockState`, um DTO serializável que inclui ticks, taxa e resto, valida valores e rejeita taxas incompatíveis. A pausa é transitória e não pertence ao snapshot.
+
+`DemoGame` é dono de uma instância por sessão e a avança com `GameTime.ElapsedGameTime` uma vez no ramo em que também chama `SceneManager.Update`. A taxa da demonstração é 600/7, correspondente a dez minutos simulados por sete segundos decorridos. O tempo não depende de `Draw`, não reinicia na troca de cena e preserva o passo fixo de 60 Hz do MonoGame. O gate modal pausa o clock junto do mundo; input e renderização da UI continuam. Perda de foco mantém o comportamento anterior: fontes físicas são desabilitadas e áudio é pausado, mas não há condição adicional que pare o update do mundo.
+
+Nesta etapa o estado do clock ainda não integra `DemoSaveData`; a serialização do snapshot prepara a integração de persistência posterior. Não há scheduler, calendário, eventos de dia, progressão em áreas inativas ou regras de gameplay nesta etapa.
+
+## Fronteiras temporais e agendamento — Fase 13C
+
+`SimulationScheduler` mantém callbacks one-shot somente em memória, ordenados por tick devido e sequência monotônica de registro. `Schedule` aceita apenas vencimentos futuros ao cursor atual. `ProcessDue(currentTicks)` executa vencimentos no intervalo `(tempo anterior, currentTicks]`, inclusive no limite superior; saltos processam todos os eventos em ordem. Cada chamada despacha no máximo 256 eventos e a fila aceita até 4096 pendentes. Se houver backlog, o resultado informa que ele permanece; o chamador pode continuar em outro update, sem descarte silencioso.
+
+O evento é retirado da fila antes de chamar o callback. Exceções propagam e não repetem esse evento; os posteriores permanecem pendentes. Callbacks são runtime e não são serializados. O scheduler não oferece cancelamento, recorrência ou callbacks persistentes.
+
+`DemoGame` agenda uma única fronteira diagnóstica para uma hora simulada. Ao cruzá-la, o jogo altera um flag transitório e mostra uma notificação; a interpretação e o texto pertencem ao jogo. Isso não cria calendário/dia, não salva estado, e não representa progressão em áreas inativas. A pausa modal não avança o clock nem despacha o callback.
+
+## Persistência temporal e reconciliação de áreas — Fase 13D
+
+`DemoSaveData` persiste `SimulationClockState` em `WorldTime` e mantém a versão 1 do envelope. Como os campos são opcionais com defaults validados, saves v1 antigos sem tempo inicializam o clock em zero com a taxa da demo; `AreaSaveData.LastProcessedWorldTicks` ausente também vale zero. O resto racional é salvo para que a conversão continue idêntica após carregar.
+
+O cursor temporal pertence a `AreaWorldState`, dentro do `WorldState` já existente, e é serializado junto de `PlacedObjects` no mesmo `AreaSaveData`. A demo mantém um único estado game-owned: o marcador do Pátio muda após duas horas simuladas. `DemoTemporalProgression` roda somente para a área ativa após seu update; área inativa não recebe ticks nem atualizações, e sua progressão é reconciliada na próxima entrada. O cursor gravado evita repetir a mudança sem novo avanço.
+
+F5 captura clock e dados multiárea no `DemoSaveData` existente. F9/startup validam o tempo e os cursores por área antes de montar um `WorldState` e um clock candidatos; apenas um candidato validado é instalado na sessão. Saves inválidos não substituem o estado corrente. O scheduler continua runtime-only: depois de carregar, callbacks são reconstruídos a partir do tempo atual e não são serializados. O versionamento permanece estrito para versões/campos incompatíveis; o teste de compatibilidade cobre o formato v1 antigo.
+
+O marcador é mantido pelo `LastProcessedWorldTicks` do `AreaWorldState` correspondente, não por uma segunda coleção global de áreas. O jogo só o reconcilia para a cena ativa após o update; retornar a uma área inativa consulta o clock atual e registra o limite uma única vez. Áreas não são mantidas atualizando em background.

@@ -4,6 +4,7 @@ using CCChaos.Engine.Entities;
 using CCChaos.Engine.Input;
 using CCChaos.Engine.Rendering;
 using CCChaos.Engine.Scenes;
+using CCChaos.Engine.Simulation;
 using CCChaos.Engine.Targeting;
 using CCChaos.Engine.World;
 using Microsoft.Xna.Framework;
@@ -49,14 +50,20 @@ internal sealed class DemoScene : IScene
     public Vector2 PlayerPosition => _player.Entity.Position;
     public int EntityCount => _npcs.Length + 1;
     public TileTarget? SelectedTarget => _selectedTarget;
+    internal AreaWorldState AreaState => _areaState;
     public string StatusText
     {
         get
         {
             if (_selectedTargetStatusText is string selectionText) return selectionText;
 
-            return _respondingNpc is { ResponseVisible: true } ? _respondingNpc.ResponseText
-                : _interactionTarget is not null ? _configuration.Text.InteractionHint : _configuration.Text.NoInteractionHint;
+            if (_respondingNpc is { ResponseVisible: true }) return _respondingNpc.ResponseText;
+            if (_interactionTarget is not null) return _configuration.Text.InteractionHint;
+            if (string.Equals(_areaState.AreaId, DemoTemporalProgression.MarkerAreaId, StringComparison.Ordinal))
+                return DemoTemporalProgression.IsMarkerReached(_areaState)
+                    ? _configuration.Text.TemporalMarkerReached
+                    : _configuration.Text.TemporalMarkerPending;
+            return _configuration.Text.NoInteractionHint;
         }
     }
 
@@ -128,17 +135,18 @@ internal sealed class DemoScene : IScene
         }
     }
 
-    public DemoSaveData CaptureState(DemoAudioSettings audio, WorldState worldState)
+    public DemoSaveData CaptureState(DemoAudioSettings audio, WorldState worldState, SimulationClockState worldTime)
     {
         var areas = new List<AreaSaveData>();
         foreach (AreaWorldState areaState in worldState.Areas.Values)
         {
-            if (areaState.Count > 0)
+            if (areaState.Count > 0 || areaState.LastProcessedWorldTicks > 0)
             {
                 areas.Add(new AreaSaveData
                 {
                     AreaId = areaState.AreaId,
                     PlacedObjects = areaState.GetAll().ToArray(),
+                    LastProcessedWorldTicks = areaState.LastProcessedWorldTicks,
                 });
             }
         }
@@ -150,6 +158,7 @@ internal sealed class DemoScene : IScene
             Npcs = Array.ConvertAll(_npcs, npc => npc.CaptureState()),
             Audio = audio,
             Areas = areas.ToArray(),
+            WorldTime = worldTime,
         };
     }
 

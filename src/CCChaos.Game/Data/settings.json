@@ -48,7 +48,11 @@
     "saveMissing": "Nenhum jogo salvo. F5: salvar.",
     "saveInvalid": "Save inválido. A sessão continua preservada.",
     "saveUnsupported": "Versão do save incompatível. Arquivo preservado.",
-    "saveReadFailed": "Não foi possível ler o save. Consulte o log."
+    "saveReadFailed": "Não foi possível ler o save. Consulte o log.",
+    "simulationBoundaryReached": "Uma hora simulada passou.",
+    "temporalMarkerPending": "Pátio: marcador aguarda duas horas simuladas.",
+    "temporalMarkerReached": "Pátio: marcador temporal avançou.",
+    "temporalMarkerNotification": "O marcador temporal do Pátio avançou."
   },
   "playerSpeed": 90,
   "bindings": {

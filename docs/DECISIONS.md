@@ -351,12 +351,52 @@ Na Fase 2, o projeto de testes passou a referenciar diretamente o pacote MonoGam
 
 **Decisão:** combinar fontes físicas antes de `ActionInput`, que permanece o único rastreador de bordas; resolver tiles, entidades e objetos colocados com `TargetResolver` escopado à cena/área ativa; manter elegibilidade, mutações e feedback de demo no jogo. Coordenadas de cursor passam pela apresentação e pela câmera já existentes. A seleção transitória não altera o save e é revalidada antes de uso. Autoria Tiled permanece imutável e seus props não se tornam removíveis.
 
-**Consequências:** P/X mantêm o fluxo direcional e validações existentes; clique esquerdo inspeciona alvos dentro do alcance e exibe seus IDs no rodapé. Builds Debug/Release foram aprovados sem warnings; 244 testes passaram em ambas as configurações. Smoke, perfil Release de 1800 draws e 1000 trocas de cena passaram; o perfil mediu zero bytes em update/draw nas quatro janelas estáveis e o descarte terminou em 0/0/0. O aceite manual e a tag `phase-12` permanecem pendentes; esta decisão não registra validação visual ou interação manual.
+**Consequências:** P/X mantêm o fluxo direcional e validações existentes; clique esquerdo inspeciona alvos dentro do alcance e exibe seus IDs no rodapé. Builds Debug/Release foram aprovados sem warnings; 244 testes passaram em ambas as configurações. Smoke, perfil Release de 1800 draws e 1000 trocas de cena passaram; o perfil mediu zero bytes em update/draw nas quatro janelas estáveis e o descarte terminou em 0/0/0. O aceite manual e a tag `phase-12` foram registrados posteriormente em D040; esta decisão não registra validação visual ou interação manual.
 
-## D040 — Confirmação parcial da inspeção por mouse
+## D040 — Aceite formal da Fase 12
 
-**Contexto:** após o commit `d30ff5c`, o proprietário informou que testou a ação de inspecionar e confirmou que está funcionando.
+**Contexto:** após o commit `d30ff5c`, o proprietário confirmou que a inspeção por mouse funciona. Em seguida declarou a Fase 12 confirmada e autorizou explicitamente a criação da tag `phase-12`.
 
-**Decisão:** registrar somente a confirmação do fluxo básico de inspeção por mouse. Não inferir que alcance, letterboxing/resize, bloqueio de UI/diálogo, transições, P/X ou save/load foram validados manualmente.
+**Decisão:** registrar o aceite formal da Fase 12 e a tag anotada `phase-12`, sem transformar a confirmação específica da inspeção em evidência independente dos demais testes manuais.
 
-**Consequências:** a etapa manual de seleção por mouse tem confirmação do proprietário; os demais itens da checklist em `docs/PROGRESS.md` continuam pendentes. Não criar a tag `phase-12` até a conclusão e aprovação dos critérios restantes.
+**Consequências:** `phase-12` aponta para `005fa43`, o commit de documentação da fase; a implementação está em `d30ff5c`. O aceite formal foi registrado posteriormente neste documento, no commit de aceite da Fase 13. O aceite é do proprietário; os testes automatizados e observações manuais documentados continuam delimitados às evidências disponíveis.
+
+## D041 — Clock autoritativo da Fase 13B
+
+**Contexto:** a auditoria 13A confirmou que MonoGame já fornece atualizações fixas de 60 Hz e `GameTime.ElapsedGameTime`, mas não há clock autoritativo. `DemoGame` já possui a sessão e o gate existente suspende updates de mundo durante diálogo.
+
+**Decisão:** adicionar `SimulationClock` na engine, com tempo inteiro em ticks de 100 ns, avanço por razão racional e resto preservado, pausa/retomada e snapshot serializável validado. `DemoGame` possui o clock por sessão e avança uma vez por update de gameplay com taxa 600/7. A condição de avanço coincide com `SceneManager.Update`; nenhuma mudança é feita no timestep, loop MonoGame, save ou comportamento de foco. Calendário, scheduler, persistência do clock e progressão inativa ficam fora desta etapa.
+
+**Consequências:** testes puros cobrem conversão, particionamento equivalente, pausa, tempo zero/negativo, overflow, restauração e independência de desenho/transições. Builds Debug/Release e smoke são registrados em `docs/PROGRESS.md`. A taxa de demonstração e o estado transitório de pausa são decisões do jogo/sessão; `SimulationClockState` registra taxa e resto, mas ainda não integra o save.
+
+## D042 — Fronteiras temporais e scheduler one-shot da Fase 13C
+
+**Contexto:** a especificação da Fase 13 exige suporte de agendamento no Master Plan, mas rejeita um scheduler generalizado. O clock da 13B já oferece ticks monotônicos; a demo precisa provar uma interpretação de fronteira sem introduzir calendário ou gameplay.
+
+**Decisão:** adicionar `SimulationScheduler` como fila runtime one-shot, com ordenação por vencimento e sequência de registro, intervalo `(anterior, atual]`, callback transitório e propagação explícita de erros. Limitar despacho a 256 por chamada e pendências a 4096; backlog permanece observável e é processado em chamadas seguintes. A demo agenda uma única fronteira diagnóstica em uma hora simulada e produz uma notificação/flag do jogo.
+
+**Consequências:** não há cancelamento, recorrência, persistência de callbacks, event bus ou regras de calendário. Saves e estado temporal por área permanecem inalterados; isso fica para 13D.
+
+## D043 — Persistência temporal e progresso inativo da Fase 13D
+
+**Contexto:** a demonstração precisa comprovar tempo de sessão persistido, reconciliação de uma área descarregada e idempotência, preservando `WorldState`, o único `JsonSaveStore` e a compatibilidade das saves v1 existentes.
+
+**Decisão:** adicionar `WorldTime` à `DemoSaveData` v1 com default zero compatível e `LastProcessedWorldTicks` ao estado da área existente, serializado em `AreaSaveData`. O jogo reconcilia somente o marcador game-owned do Pátio quando essa área está ativa. A leitura valida clock e cursores temporais, constrói clock/`WorldState` candidatos e troca a sessão somente após validação completa; callbacks do scheduler continuam não persistidos e são reconstruídos.
+
+**Consequências:** nenhum segundo repositório, simulação de áreas inativas por frame, autosave ou migração destrutiva foi introduzido. Saves v1 sem os novos campos carregam com zero; tempo inválido, cursor futuro e dados corrompidos são recusados sem substituir o slot ou a sessão. A verificação automatizada e os limites de evidência estão em `docs/PROGRESS.md`; a conferência interativa F5/F9 permanece para 13E.
+
+## D044 — Regressão automatizada da Fase 13E
+
+**Contexto:** a regressão final da Fase 13 reexecutou os builds, testes, smoke, transições e perfil em diretórios temporários, preservando a governança de não taguear antes do aceite.
+
+**Decisão:** registrar os resultados automatizados e manter a Fase 13 sem tag até a conferência manual e aprovação do proprietário. A aprovação e a tag foram registradas em D045. Não considerar o perfil como prova de aceitação visual ou dos fluxos interativos de save/load.
+
+**Consequências:** builds Debug/Release com zero warnings/erros, 283 testes aprovados em cada configuração, smoke de 180 frames e 1000 transições com recursos de cena 0/0/0. O perfil Release de 1800 draws completou com zero bytes em update/draw nos quatro cenários, GC 0/0/0 e recursos descartados. F5/F9 interativos e o aceite visual permaneceram pendentes na regressão; a autorização do proprietário está em D045.
+
+## D045 — Aceite formal da Fase 13
+
+**Contexto:** após a regressão automatizada da 13E, o proprietário declarou a Fase 13 concluída e autorizou explicitamente a criação da tag `phase-13`. A conferência interativa F5/F9 e a validação visual do marcador não foram executadas pelo agente; a checklist permanece em `docs/PROGRESS.md`.
+
+**Decisão:** registrar o aceite formal da Fase 13 e criar a tag anotada `phase-13` no commit de aceite, sem converter a autorização do proprietário em evidência de que cada item manual foi reproduzido pelo agente.
+
+**Consequências:** a Fase 13 está formalmente aceita e tagueada. Builds Debug/Release passaram com zero warnings/erros e 283 testes em cada configuração; smoke e 1000 transições terminaram com recursos 0/0/0; o perfil Release de 1800 draws registrou zero bytes em update/draw nos quatro cenários. A validação interativa de save/load e a conferência visual continuam como itens manuais recomendados, não como resultados automatizados.
