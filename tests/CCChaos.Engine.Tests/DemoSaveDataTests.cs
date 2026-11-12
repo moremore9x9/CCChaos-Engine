@@ -174,6 +174,27 @@ public sealed class DemoSaveDataTests : IDisposable
         Assert.Equal(corrupt, File.ReadAllText(store.FilePath));
     }
 
+    [Fact]
+    public void NpcStateSchemaKeepsNavigationOutOfTheSave()
+    {
+        var state = new DemoNpc.State(new EntityState("courtyard.greeter", 272, 208), 4);
+        var options = new JsonSerializerOptions
+        {
+            PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        };
+
+        string json = JsonSerializer.Serialize(state, options);
+        using JsonDocument document = JsonDocument.Parse(json);
+
+        string[] fields = document.RootElement.EnumerateObject()
+            .Select(property => property.Name).OrderBy(name => name, StringComparer.Ordinal).ToArray();
+        string[] entityFields = document.RootElement.GetProperty("entity").EnumerateObject()
+            .Select(property => property.Name).OrderBy(name => name, StringComparer.Ordinal).ToArray();
+
+        Assert.Equal(["entity", "interactionCount"], fields);
+        Assert.Equal(["id", "x", "y"], entityFields);
+    }
+
     public void Dispose()
     {
         if (Directory.Exists(_directory)) Directory.Delete(_directory, recursive: true);

@@ -77,8 +77,11 @@ internal sealed class MapAssets
                     float distance = RequiredNumber(item.Properties, "patrolDistance");
                     float speed = RequiredNumber(item.Properties, "patrolSpeed");
                     if (!item.IsPoint || distance < 0 || speed <= 0
+                        || !IsTileAligned(item.Position.X, expectedTileSize)
+                        || !IsTileAligned(item.Position.Y, expectedTileSize)
+                        || !IsTileAligned(distance, expectedTileSize)
                         || TileCollision.IsBlocked(map, item.Position, new Vector2(playerSize.X + distance, playerSize.Y)))
-                        throw new InvalidDataException($"NPC '{id}' precisa de ponto e corredor de patrulha livre, distância não negativa e velocidade positiva.");
+                        throw new InvalidDataException($"NPC '{id}' precisa de ponto alinhado à grade, corredor de patrulha livre, distância não negativa múltipla do tile e velocidade positiva.");
                     npcs.Add(new NpcDefinition(id, item.Position, distance, speed, RequiredText(item.Properties, "responseText"),
                         RequiredText(item.Properties, "dialogueId")));
                 }
@@ -159,6 +162,9 @@ internal sealed class MapAssets
             throw new InvalidDataException($"Propriedade numérica finita obrigatória: '{name}'.");
         return number;
     }
+
+    private static bool IsTileAligned(float value, int tileSize) =>
+        value == MathF.Floor(value / tileSize) * tileSize;
 
     internal readonly record struct Transition(MapObject Region, string TargetMap, string TargetSpawn);
     internal sealed record NpcDefinition(string Id, Vector2 Position, float PatrolDistance, float PatrolSpeed, string ResponseText, string DialogueId);

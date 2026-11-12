@@ -1,5 +1,27 @@
 # Progresso
 
+## Fase 14D implementada — 12/11/2026
+
+A 14D integra a navegação em grade ao patrulhamento dos NPCs. A cena passa a fornecer o `DynamicObstacleGrid`, valida o próximo waypoint antes do movimento e invalida as rotas após P/X. A tag `phase-14` não foi criada e a 14E não foi iniciada.
+
+### Implementado na 14D
+
+- `NpcPatrolNavigator` (jogo): compõe `GridPathfinder`, `GridPathFollower`, `TileCollision` e a fonte de colisão recebida. Planeja sob demanda para o extremo atual da patrulha, valida a célula do próximo waypoint antes de mover e aplica no máximo um segmento cardinal por atualização. Não mantém mapa de colisão paralelo nem altera `DynamicObstacleGrid`.
+- `DemoNpc`: substitui o avanço horizontal direto pelo navegador, mantém a pausa para interação/resposta e expõe `InvalidateNavigation`. O snapshot continua sendo somente `EntityState` + `InteractionCount`; rota, orientação e temporizadores são transitórios.
+- `DemoScene`: passa `_collisionGrid` aos NPCs e invalida todas as rotas após colocação (P) ou remoção (X) bem-sucedida. A validação de colocação continua rejeitando interseção com a AABB atual do NPC e com o corredor reto de patrulha.
+- `NpcPlacementProtection`: extrai a checagem da Fase 11 para uma função pura, preservando exatamente a área protegida e permitindo regressão sem instanciar `Game`/`GraphicsDevice`.
+- `MapAssets`: exige origem e `patrolDistance` alinhadas à grade de tiles para que os extremos da patrulha sejam células exatas. Os mapas atuais já satisfazem a condição.
+- Save: nenhum campo ou versão foi alterado. Um teste verifica que o JSON de `DemoNpc.State` continua expondo apenas `entity` e `interactionCount`, e que `EntityState` continua com `id`, `x` e `y`.
+
+### Verificação da 14D
+
+- Builds da solução Debug e Release: **0 warnings e 0 erros**, com `TreatWarningsAsErrors` preservado.
+- xUnit Debug e Release: **359 aprovados** em cada configuração, zero falhas e zero skips. Os **38 casos novos** cobrem patrulha reta e reversão, desvio BFS sem diagonais, limite de um segmento por atualização, validação do próximo waypoint, invalidação P/X com adição e remoção, destinos inalcançável/sólido, alinhamento a partir de posição fora do canto do tile, AABB atual bloqueada, determinismo, tamanho de tile configurado, proteção do corredor e schema do save.
+- Smoke automatizado `--frames 180` com diretório de save isolado: encerramento normal, **213 updates / 180 frames**, recursos de cena descartados 0/0/0. O intervalo final registrou 0/0 bytes em update/draw, mas o BFS aloca arrays transitórios ao replanejar; não há alegação de zero alocação universal.
+- Não foram executados F5/F9 interativos, conferência visual de desvios ou validação manual. Os greeters atuais têm corredor reto de um tile e a proteção da Fase 11 impede P/X dentro dele; por isso o caminho visível da demo continua reto. O replanejamento é exercitado pelos testes com mudanças diretas na grade, sem enfraquecer a proteção.
+
+**Encerramento:** a 14D está implementada e verificada automaticamente. A 14E (regressão completa e documentação final da fase) não foi iniciada; nenhuma tag `phase-14` foi criada e nada foi enviado ao remoto.
+
 ## Fase 14C implementada — 12/11/2026
 
 A 14C adiciona somente o seguimento puro de rotas na engine. A integração com `DemoNpc`/`DemoScene`, a validação de colisão durante o movimento e a invalidação por mudanças P/X continuam fora desta etapa.

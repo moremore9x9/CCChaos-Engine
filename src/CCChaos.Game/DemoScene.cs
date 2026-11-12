@@ -110,7 +110,8 @@ internal sealed class DemoScene : IScene
         TimeSpan responseDuration = TimeSpan.FromSeconds(configuration.InteractionResponseSeconds);
         for (int i = 0; i < _npcs.Length; i++)
         {
-            _npcs[i] = new DemoNpc(area, area.Npcs[i], playerAssets, configuration.InteractionRange, responseDuration);
+            _npcs[i] = new DemoNpc(area, area.Npcs[i], playerAssets, configuration.InteractionRange,
+                responseDuration, _collisionGrid);
             _npcEntities[i] = _npcs[i].Character.Entity;
             _drawOrder[i + 1] = new DrawItem(_npcs[i].Character, null);
         }
@@ -311,14 +312,9 @@ internal sealed class DemoScene : IScene
         for (int i = 0; i < _npcs.Length; i++)
         {
             DemoNpc npc = _npcs[i];
-            var npcPixelRect = new Rectangle((int)npc.Character.Entity.Position.X, (int)npc.Character.Entity.Position.Y,
-                (int)npc.Character.Entity.Size.X, (int)npc.Character.Entity.Size.Y);
-            if (targetPixelRect.Intersects(npcPixelRect)) return false;
-
-            MapAssets.NpcDefinition npcDef = _area.Npcs[i];
-            var patrolRect = new Rectangle((int)npcDef.Position.X, (int)npcDef.Position.Y,
-                (int)(npc.Character.Entity.Size.X + npcDef.PatrolDistance), (int)npc.Character.Entity.Size.Y);
-            if (targetPixelRect.Intersects(patrolRect)) return false;
+            if (NpcPlacementProtection.IntersectsProtectedArea(_area.Npcs[i], npc.Character.Entity.Position,
+                npc.Character.Entity.Size, targetPixelRect))
+                return false;
         }
 
         // 4. Validar contra transições de área (portais)
@@ -342,6 +338,7 @@ internal sealed class DemoScene : IScene
 
         // 7. Atualizar colisão imediata
         _collisionGrid.AddObstacle(targetTile, footprintTiles);
+        InvalidateNpcNavigation();
 
         // 8. Atualizar lista de renderização com capacidade controlada
         if (_drawCount == _drawOrder.Length)
@@ -373,6 +370,7 @@ internal sealed class DemoScene : IScene
         Point footprintTiles = new Point(tilesX, tilesY);
 
         _collisionGrid.RemoveObstacle(target.TilePosition, footprintTiles);
+        InvalidateNpcNavigation();
 
         for (int i = 0; i < _drawCount; i++)
         {
@@ -389,6 +387,11 @@ internal sealed class DemoScene : IScene
         }
 
         return true;
+    }
+
+    private void InvalidateNpcNavigation()
+    {
+        for (int i = 0; i < _npcs.Length; i++) _npcs[i].InvalidateNavigation();
     }
 
     private void RevalidateSelectedTarget()
