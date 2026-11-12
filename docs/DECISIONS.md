@@ -400,3 +400,13 @@ Na Fase 2, o projeto de testes passou a referenciar diretamente o pacote MonoGam
 **Decisão:** registrar o aceite formal da Fase 13 e criar a tag anotada `phase-13` no commit de aceite, sem converter a autorização do proprietário em evidência de que cada item manual foi reproduzido pelo agente.
 
 **Consequências:** a Fase 13 está formalmente aceita e tagueada. Builds Debug/Release passaram com zero warnings/erros e 283 testes em cada configuração; smoke e 1000 transições terminaram com recursos 0/0/0; o perfil Release de 1800 draws registrou zero bytes em update/draw nos quatro cenários. A validação interativa de save/load e a conferência visual continuam como itens manuais recomendados, não como resultados automatizados.
+
+## D046 — Pathfinding BFS em grade da Fase 14B
+
+**Contexto:** a Fase 14 autoriza navegação para NPCs. A auditoria 14A confirmou que `ICollisionSource` já concentra a semântica de terreno estático e obstáculos dinâmicos, que o mapa medido tem 96×64 células (5.803 livres) e que a busca será orientada a eventos, não executada por frame. A complexidade adicional de A* não se justifica por essa carga medida.
+
+**Decisão:** adicionar `CCChaos.Engine.Navigation.GridPathfinder` com BFS determinística em quatro direções sobre `ICollisionSource`, sem construir um mapa de colisão paralelo e sem manter cache de traversabilidade. A ordem fixa dos vizinhos é norte, leste, sul e oeste. O resultado usa `GridPathStatus` e `Point[]`; `Found` retorna waypoints do primeiro passo até o destino, `AlreadyAtDestination` retorna vazio e falhas (`Unreachable`, `InvalidStart`, `InvalidDestination`) nunca retornam rota parcial. A origem/destino são inválidos quando estão fora dos limites ou sólidos. A busca é limitada pelo número de células e usa arrays transitórios de visitados, pais e fila por chamada.
+
+Somente a pegada de 1×1 tile é suportada nesta etapa; outras dimensões são rejeitadas explicitamente. A 14B não altera `DynamicObstacleGrid`, `TileCollision`, `DemoNpc`, `DemoScene`, o save ou os assets. Seguimento de rota, integração com NPCs e invalidação por mudanças dinâmicas pertencem às etapas seguintes.
+
+**Consequências:** as rotas são mínimas em passos, determinísticas e reproduzíveis para a mesma entrada e o mesmo estado de colisão. O custo de uma busca é O(células) e a memória transitória também é O(células); a API foi desenhada para execução sob demanda, não por frame. A API permanece uma dependência pura da engine, coberta por testes sem `Game`, device ou `SpriteBatch`. Nenhuma alegação de zero alocação por busca ou de integração de gameplay é feita nesta etapa.

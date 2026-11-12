@@ -1,5 +1,23 @@
 # Progresso
 
+## Fase 14B implementada — 12/11/2026
+
+A auditoria 14A foi concluída e aprovada sem alterações de código. A 14B adiciona somente a busca de caminho determinística na engine; não inicia a 14C e não cria a tag `phase-14`.
+
+- `CCChaos.Engine.Navigation.GridPathfinder` executa BFS em quatro direções sobre `ICollisionSource`, com ordem fixa de vizinhos: norte, leste, sul e oeste. Não há diagonais nem cache de traversabilidade entre buscas.
+- O resultado usa `GridPathStatus` (`Found`, `AlreadyAtDestination`, `Unreachable`, `InvalidStart`, `InvalidDestination`) e `Point[]` de waypoints. Em `Found`, os pontos começam no primeiro passo após a origem e terminam no destino; falhas retornam waypoints vazios, sem rota parcial.
+- A expansão é limitada pelo número de células da grade. Arrays de visitados, pais e fila são transitórios e pertencem a cada busca; obstruções são consultadas na fonte no momento da busca.
+- A sobrecarga com pegada aceita somente 1×1 tile; dimensões diferentes são rejeitadas com `NotSupportedException`, e dimensões não positivas com `ArgumentOutOfRangeException`.
+- Nenhuma alteração foi feita em `DemoNpc`, `DemoScene`, `DynamicObstacleGrid`, `TileCollision`, `DemoSaveData`, assets ou schema de save. O estado de navegação continua transitório e não foi integrado ao jogo.
+
+### Verificação da 14B
+
+- Builds da solução Debug e Release: **0 warnings e 0 erros**, com `TreatWarningsAsErrors` preservado.
+- xUnit Debug e Release: **298 aprovados** em cada configuração, zero falhas e zero skips. Os 15 testes novos cobrem caminhos retos, desvio de parede, rotas equivalentes com ordem fixa, origem/destino bloqueados ou fora dos limites, destino inalcançável sem rota parcial, corredor de um tile, inserção/remoção dinâmica, bloqueadores independentes, pegada não suportada, determinismo e preservação do estado de colisão.
+- Os testes são puros e não criam `Game`, `GraphicsDevice` ou `SpriteBatch`. Smoke gráfico, perfil, F5/F9 e conferência manual não foram executados nesta etapa porque a pathfinding ainda não está integrada ao loop do jogo; não há alegação de zero alocações universais.
+
+**Encerramento:** a 14B está implementada e verificada automaticamente. A integração com NPCs, o seguimento de rota e a invalidação dinâmica pertencem às etapas seguintes e não foram iniciados.
+
 ## Fase 13 aceita e tagueada — 12/11/2026
 
 O proprietário declarou a Fase 13 concluída e autorizou explicitamente a criação da tag anotada `phase-13`. A autorização é do proprietário e não equivale a afirmar que o agente executou a checklist manual: F5/F9 interativos e a validação visual do marcador continuam sem execução registrada pelo agente.
