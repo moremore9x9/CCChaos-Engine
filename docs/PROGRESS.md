@@ -1,5 +1,15 @@
 # Progresso
 
+## Fase 14 aceita e tagueada — 13/11/2026
+
+O proprietário declarou a Fase 14 concluída e autorizou explicitamente a criação da tag anotada `phase-14`. A autorização é do proprietário e não equivale a afirmar que o agente executou a checklist manual: F5/F9 interativos, a inspeção visual de desvios e a validação visual do marcador continuam sem execução registrada pelo agente.
+
+- O histórico até este commit contém as etapas 14B–14D, a regressão 14E e os documentos atualizados; a tag `phase-14` aponta para o commit de aceite.
+- Builds Debug/Release: 0 warnings e 0 erros; **359 testes aprovados** em cada configuração, 0 falhas e 0 skips.
+- Smoke `--frames 180`: 186 updates/180 frames, encerramento normal e recursos de cena 0/0/0.
+- Os 1000 ciclos de cena e o perfil Release de 1800 frames estão registrados na seção 14E abaixo e nos testes automatizados.
+- A checklist manual permanece em `docs/PROGRESS.md` como regressão recomendada; ela não foi usada como evidência automatizada.
+
 ## Fase 14E — Regressão automatizada e documentação final — 12/11/2026
 
 A 14E revalidou a solução completa com a navegação da Fase 14 ativa e encerrou a documentação da fase. Nenhum código de produção, asset, configuração de build ou schema de save foi alterado nesta etapa. A Fase 14 permanece implementada e verificada automaticamente, sem aceite formal, sem tag `phase-14` e sem envio ao remoto.

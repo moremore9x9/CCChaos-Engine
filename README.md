@@ -2,7 +2,7 @@
 
 Engine de jogos 2D customizada desenvolvida sobre MonoGame, inspirada pelos requisitos técnicos de mundos com sistemas interconectados como Stardew Valley. Fornece infraestrutura técnica modular, especializada e performática (ciclo de vida de cenas, renderização 2D ordenada, mapas baseados em tiles, colisão, entidades, navegação em grade, diálogo e persistência), mantendo separação estrita em relação às mecânicas de gameplay do jogo consumidor (`CCChaos.Game`).
 
-**Estado:** Fases 0–13 concluídas e aceitas (`phase-0` a `phase-13`). A Fase 14 está implementada e verificada automaticamente, aguardando aceite formal e tag. A execução Windows da Fase 9 permanece como limitação documentada, sem bloquear o aceite. O Plano 3.0 consolidado é a referência ativa. Consulte [o progresso](docs/PROGRESS.md), [a arquitetura](docs/ARCHITECTURE.md) e [as decisões](docs/DECISIONS.md).
+**Estado:** Fases 0–14 concluídas e aceitas (`phase-0` a `phase-14`). A execução Windows da Fase 9 permanece como limitação documentada, sem bloquear o aceite. O Plano 3.0 consolidado é a referência ativa. Consulte [o progresso](docs/PROGRESS.md), [a arquitetura](docs/ARCHITECTURE.md) e [as decisões](docs/DECISIONS.md).
 
 ## SDK e editor nesta máquina
 
@@ -48,7 +48,7 @@ dotnet run --project src/CCChaos.Game --no-build -- --frames 120
 dotnet run --project src/CCChaos.Game --no-build -- --scene-cycles 1000
 ```
 
-Builds da solução Debug e Release verificados com zero warnings e erros; **359 testes xUnit passaram em cada configuração**, incluindo targeting, clock, scheduler, persistência temporal e navegação em grade. `TreatWarningsAsErrors` permanece habilitado. As Fases 12 e 13 estão aceitas e tagueadas como `phase-12` e `phase-13`; a Fase 14 adiciona BFS determinística para NPCs de 1×1 tile, valida o próximo waypoint antes de mover e invalida rotas após P/X, sem alterar o schema de save. Smoke, 1000 transições e perfil Release de 1800 frames passaram; o perfil registrou **0 bytes no draw** e alocações transitórias no update quando o BFS replaneja, sem alegação de zero alocação universal. F5/F9 interativo, inspeção visual de desvios e validação manual não foram executados pelo agente; a checklist está em [PROGRESS.md](docs/PROGRESS.md).
+Builds da solução Debug e Release verificados com zero warnings e erros; **359 testes xUnit passaram em cada configuração**, incluindo targeting, clock, scheduler, persistência temporal e navegação em grade. `TreatWarningsAsErrors` permanece habilitado. As Fases 12, 13 e 14 estão aceitas e tagueadas como `phase-12`, `phase-13` e `phase-14`; a Fase 14 adiciona BFS determinística para NPCs de 1×1 tile, valida o próximo waypoint antes de mover e invalida rotas após P/X, sem alterar o schema de save. Smoke, 1000 transições e perfil Release de 1800 frames passaram; o perfil registrou **0 bytes no draw** e alocações transitórias no update quando o BFS replaneja, sem alegação de zero alocação universal. F5/F9 interativo, inspeção visual de desvios e validação manual não foram executados pelo agente; a checklist está em [PROGRESS.md](docs/PROGRESS.md).
 
 O manifesto local fixa ferramentas MGCB em 3.8.6 e permite roll-forward delas para o runtime 10. Nenhum runtime 8 ou Wine foi necessário. O SDK e as referências dos projetos não usam versões flutuantes. Os templates foram instalados com `dotnet new install MonoGame.Templates.CSharp@3.8.6`; não são necessários para compilar um checkout existente.
 

@@ -5,10 +5,10 @@ Metadados do Documento:
 - Projeto: CCChaos Engine
 - Finalidade: Guia técnico oficial para desenvolvimento de jogos 2D sobre a CCChaos Engine
 - Última Fase Automatizada: Fase 14E
-- Última Fase Aceita: Fase 13 (tag: phase-13)
-- Revisão Git de Referência: commit de aceite da tag `phase-13`
+- Última Fase Aceita: Fase 14 (tag: phase-14)
+- Revisão Git de Referência: commit de aceite da tag `phase-14`
 - Data de Publicação: Novembro de 2026
-- Última Revisão: 12/11/2026
+- Última Revisão: 13/11/2026
 - Escopo: Guia completo para desenvolvedores de jogos (C#, .NET 10, MonoGame 3.8.6 DesktopGL), capítulos 1–20
 - Documento Mestre Normativo: CCChaos Engine Master Development Plan 3.0
 -->
@@ -131,7 +131,7 @@ Toda linha de código e projeto na engine obedece à seguinte hierarquia de valo
 
 ### 1.6 Resumo do Que Já Existe
 
-A tabela abaixo resume a infraestrutura verificada automaticamente até a Fase 14E. A Fase 14 está implementada e verificada automaticamente, aguardando aceite formal e tag; as Fases 12 e 13 foram formalmente aceitas pelo proprietário. A conferência manual do agente não foi executada para F5/F9, marcador visual ou desvios de navegação. Consulte o [PROGRESS.md](PROGRESS.md) para evidências e limites por etapa.
+A tabela abaixo resume a infraestrutura verificada automaticamente até a Fase 14E. A Fase 14 está aceita e tagueada como `phase-14`; as Fases 12 e 13 também foram formalmente aceitas pelo proprietário. A conferência manual do agente não foi executada para F5/F9, marcador visual ou desvios de navegação. Consulte o [PROGRESS.md](PROGRESS.md) para evidências e limites por etapa.
 
 | Área | Status | O que existe |
 |---|---|---|
@@ -1843,7 +1843,7 @@ O texto é atualizado aproximadamente uma vez por segundo e fica **fora** dos tr
 - `dotnet test` não cria dispositivo gráfico; um smoke separado é necessário para o host.
 - Windows foi compilado/publicado, mas não executado; não há evidência de runtime Windows.
 - Android não tem build nem runtime.
-- F5/F9 interativos, a inspeção visual de desvios de navegação e o aceite manual da Fase 14 não foram executados pelo agente; a cobertura de navegação é automatizada, inclusive com grades alteradas diretamente nos testes.
+- F5/F9 interativos, a inspeção visual de desvios de navegação e a checklist manual da Fase 14 não foram executados pelo agente; a cobertura de navegação é automatizada, inclusive com grades alteradas diretamente nos testes.
 
 ---
 
@@ -1943,7 +1943,7 @@ O objetivo é “zero alocações no caminho medido quando nada muda”, não �
 
 ## Capítulo 19: Limitações Atuais e Roadmap de Desenvolvimento
 
-> **Status:** `phase-13` é a última tag aceita. A Fase 14 está implementada e verificada automaticamente pela regressão 14E, mas ainda não foi aceita nem tagueada. F5/F9 interativo, a validação visual do marcador e a inspeção visual de desvios de navegação não foram executados pelo agente. As checklists manuais permanecem no [PROGRESS.md](PROGRESS.md).
+> **Status:** `phase-14` é a última tag aceita. A Fase 14 está implementada, verificada automaticamente pela regressão 14E e formalmente aceita pelo proprietário. F5/F9 interativo, a validação visual do marcador e a inspeção visual de desvios de navegação não foram executados pelo agente. As checklists manuais permanecem no [PROGRESS.md](PROGRESS.md).
 
 ### 19.1 Matriz de Estado
 | Área | Status | Limite principal |
@@ -1995,7 +1995,7 @@ O pacote publicado é autocontido em relação ao .NET, mas ainda depende de dri
 - **Sem validação visual automatizada:** a suíte não compara pixels nem áudio.
 
 ### 19.4 Roadmap Registrado
-O Plano 3.0 continua autoritativo. As Fases 12 e 13 foram aceitas e tagueadas. A Fase 14 adiciona navegação em grade para NPCs de 1×1 tile e foi verificada automaticamente pela regressão 14E; o aceite formal e a tag `phase-14` ainda dependem de autorização do proprietário. A conferência interativa F5/F9, a validação visual do marcador e a inspeção visual de desvios não foram executadas pelo agente. Não foram adicionados calendário, farming, mineração ou combate.
+O Plano 3.0 continua autoritativo. As Fases 12 e 13 foram aceitas e tagueadas. A Fase 14 adiciona navegação em grade para NPCs de 1×1 tile, foi verificada automaticamente pela regressão 14E e foi aceita e tagueada como `phase-14` em 13/11/2026. A conferência interativa F5/F9, a validação visual do marcador e a inspeção visual de desvios não foram executadas pelo agente. Não foram adicionados calendário, farming, mineração ou combate.
 
 Capacidades ainda **planejadas ou não implementadas**:
 1. **Pipeline genérico de ações/ferramentas:** validação, custo, cooldown, alvo e efeitos desacoplados do input.
@@ -2005,7 +2005,7 @@ Capacidades ainda **planejadas ou não implementadas**:
 5. **Plataformas:** execução Windows verificada e, depois, Android com projeto próprio.
 
 ### 19.5 Estado Documental
-O README e este guia registram as Fases 12 e 13 aceitas, a Fase 14 implementada e verificada automaticamente pela 14E (aguardando aceite e tag), os **359 testes** e a tag `phase-13`. F5/F9 interativos, a validação visual do marcador e a inspeção visual de desvios de navegação não foram executados pelo agente; consulte `docs/PROGRESS.md` para as checklists e os resultados da regressão. `PROGRESS.md`, `ARCHITECTURE.md`, `DECISIONS.md` e o README continuam sendo as fontes autoritativas do estado do projeto.
+O README e este guia registram as Fases 12, 13 e 14 aceitas, os **359 testes** e a tag `phase-14`. F5/F9 interativos, a validação visual do marcador e a inspeção visual de desvios de navegação não foram executados pelo agente; consulte `docs/PROGRESS.md` para as checklists e os resultados da regressão. `PROGRESS.md`, `ARCHITECTURE.md`, `DECISIONS.md` e o README continuam sendo as fontes autoritativas do estado do projeto.
 
 ### 19.6 O Que Não Prometer
 - Não prometa “zero alocações” em qualquer jogo/cenário; a demo comprova o caminho estável dela.
