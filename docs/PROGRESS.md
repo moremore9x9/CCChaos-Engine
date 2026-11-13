@@ -1,5 +1,47 @@
 # Progresso
 
+## Fase 14E — Regressão automatizada e documentação final — 12/11/2026
+
+A 14E revalidou a solução completa com a navegação da Fase 14 ativa e encerrou a documentação da fase. Nenhum código de produção, asset, configuração de build ou schema de save foi alterado nesta etapa. A Fase 14 permanece implementada e verificada automaticamente, sem aceite formal, sem tag `phase-14` e sem envio ao remoto.
+
+### Verificação da 14E
+
+- Builds da solução Debug e Release: **0 warnings e 0 erros**, com `TreatWarningsAsErrors` preservado.
+- xUnit Debug e Release: **359 aprovados** em cada configuração, zero falhas e zero skips.
+- Smoke Debug `--frames 180` com diretório isolado: encerramento normal, **186 updates / 180 frames**, recursos de cena descartados 0/0/0. O primeiro intervalo mediu 1.160/154.776 bytes em update/draw; os intervalos posteriores observados registraram 0/0.
+- `--scene-cycles 1000` Release: **1000 transições**, encerramento normal com **1.065 updates / 1.049 frames**, recursos 0/0/0 e heap observado de 2.081.784 a 2.561.752 bytes.
+- `--profile 1800` Release: encerramento normal com **2.880 updates / 1.800 frames** e recursos 0/0/0. O draw mediu **0 bytes nos quatro cenários**; o update alocou arrays transitórios do BFS ao replanejar. `inactiveUpdates=342`; GC 1/0/0; `managedBytes=3.563.728`; `workingSetBytes=136.290.304`.
+
+| Cenário | Updates/draws | Bytes update/draw | p95 frame (ms) | Máximo (ms) |
+|---|---:|---:|---:|---:|
+| Diálogo | 273/214 | 40/0 | 16,96 | 1.023,50 |
+| Caminhada | 486/328 | 166.472/0 | 17,02 | 1.011,72 |
+| Colisão | 82/42 | 0/0 | 33,53 | 1.001,45 |
+| Câmera | 162/81 | 110.944/0 | 17,07 | 1.000,66 |
+
+- A primeira tentativa de `--profile 1800` foi descartada: a janela ficou limitada a 1 FPS e o roteiro falhou com `O roteiro do perfil não produziu movimento livre.` A segunda execução completou, mas registrou stalls de cerca de 1 s nos máximos de frame. Os números acima são uma amostra desta máquina e não uma garantia de cadence.
+- Não há alegação de zero alocação universal: a referência de 0 bytes vale para o draw e para o caminho estável; o replanejamento BFS aloca arrays transitórios no update.
+
+### Documentação encerrada na 14E
+
+- `README.md`: estado da Fase 14, 359 testes, navegação transitória, invalidação P/X e ressalva de alocações do perfil.
+- `docs/ARCHITECTURE.md`: seção de navegação da Fase 14, semântica de restauração e limites de alocação.
+- `docs/GAME_DEVELOPMENT_GUIDE.md`: status 14E, API de navegação, comandos e referências de smoke/ciclos/perfil, matriz de limitações e não-promessas.
+- `docs/PROGRESS.md` e `docs/DECISIONS.md`: este registro e a decisão D049.
+
+### Checklist manual recomendada para o aceite da Fase 14
+
+Esta checklist não foi executada pelo agente; ela permanece como regressão manual recomendada antes do aceite formal.
+
+1. **Patrulha:** iniciar a demo e observar os greeters do Pátio e do Quarto entre os extremos autorados, com parada perto do jogador e retomada após a resposta. Os corredores atuais são retos por proteção da Fase 11; não espere desvios visuais no conteúdo existente.
+2. **P/X:** colocar e remover props fora do corredor protegido; a cena não deve falhar nem deixar NPCs presos. Desvios e replanejamento são exercitados por testes que alteram a grade diretamente, sem enfraquecer a proteção.
+3. **Diálogo e pausa:** abordar um NPC, abrir/fechar o diálogo e confirmar que ele não se move durante a resposta e que a barreira de input evita movimento residual.
+4. **Save/load e transições:** executar F5/F9 e Tab/portal; a posição do NPC e a rota são transitórias, o save continua na versão 1 e nenhum campo de navegação deve aparecer no JSON.
+5. **Regressão visual:** conferir F2/F3/F4, resize, colisão do jogador, targeting do mouse, props/ordenação, áudio, HUD e encerramento com recursos 0/0/0.
+6. **Diagnóstico:** esperar alocações transitórias no update quando o BFS replanejar; zero bytes no draw não implica zero no update.
+
+**Encerramento:** a 14E está concluída como regressão e documentação final da fase. A Fase 14 está implementada e verificada automaticamente, mas não foi aceita nem tagueada; a tag `phase-14` não foi criada e nada foi enviado ao remoto. O aceite e a tag dependem de autorização explícita do proprietário.
+
 ## Fase 14D implementada — 12/11/2026
 
 A 14D integra a navegação em grade ao patrulhamento dos NPCs. A cena passa a fornecer o `DynamicObstacleGrid`, valida o próximo waypoint antes do movimento e invalida as rotas após P/X. A tag `phase-14` não foi criada e a 14E não foi iniciada.
