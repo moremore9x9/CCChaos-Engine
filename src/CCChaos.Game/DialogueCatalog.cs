@@ -23,22 +23,12 @@ internal sealed class DialogueCatalog
         try
         {
             using FileStream stream = File.OpenRead(path);
-            var options = new JsonSerializerOptions
-            {
-                PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-                UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
-            };
-            Document document = JsonSerializer.Deserialize<Document>(stream, options) ?? throw new JsonException("Documento vazio.");
-            ArgumentNullException.ThrowIfNull(document.Dialogues);
-            if (document.Dialogues.Length == 0) throw new JsonException("O catálogo precisa conter diálogos.");
+            Document document = ReadDocument(stream);
             var entries = new Dictionary<string, Entry>(StringComparer.Ordinal);
             foreach (Definition definition in document.Dialogues)
             {
-                ArgumentNullException.ThrowIfNull(definition);
-                ArgumentException.ThrowIfNullOrWhiteSpace(definition.Id);
+                ValidateShape(definition);
                 string speaker = ValidateText(definition.Speaker, font).Trim();
-                ArgumentNullException.ThrowIfNull(definition.Lines);
-                if (definition.Lines.Length == 0) throw new JsonException($"Diálogo '{definition.Id}' sem falas.");
                 var pages = new List<string>();
                 foreach (string line in definition.Lines)
                 {
@@ -76,6 +66,31 @@ internal sealed class DialogueCatalog
         }
     }
 
+    /// <summary>Lê e valida a forma do documento sem exigir SpriteFont.</summary>
+    internal static Document ReadDocument(Stream stream)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        var options = new JsonSerializerOptions
+        {
+            PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+            UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
+        };
+        Document document = JsonSerializer.Deserialize<Document>(stream, options) ?? throw new JsonException("Documento vazio.");
+        ArgumentNullException.ThrowIfNull(document.Dialogues);
+        if (document.Dialogues.Length == 0) throw new JsonException("O catálogo precisa conter diálogos.");
+        return document;
+    }
+
+    /// <summary>Valida os campos obrigatórios de uma entrada; textos e paginação continuam sob a fonte.</summary>
+    internal static void ValidateShape(Definition definition)
+    {
+        ArgumentNullException.ThrowIfNull(definition);
+        ArgumentException.ThrowIfNullOrWhiteSpace(definition.Id);
+        ArgumentException.ThrowIfNullOrWhiteSpace(definition.Speaker);
+        ArgumentNullException.ThrowIfNull(definition.Lines);
+        if (definition.Lines.Length == 0) throw new JsonException($"Diálogo '{definition.Id}' sem falas.");
+    }
+
     private static string ValidateText(string text, SpriteFont font)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(text);
@@ -93,8 +108,8 @@ internal sealed class DialogueCatalog
     }
 
     internal sealed record Entry(string Id, string Speaker, IReadOnlyList<string> Pages);
-    private sealed class Document { public required Definition[] Dialogues { get; init; } }
-    private sealed class Definition
+    internal sealed class Document { public required Definition[] Dialogues { get; init; } }
+    internal sealed class Definition
     {
         public required string Id { get; init; }
         public required string Speaker { get; init; }

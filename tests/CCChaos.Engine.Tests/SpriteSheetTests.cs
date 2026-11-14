@@ -46,6 +46,18 @@ public sealed class SpriteSheetTests
     }
 
     [Fact]
+    public void ValidatesFrameGeometryWithoutTexture()
+    {
+        SpriteSheet.ValidateFrameGeometry(new Point(16, 16), 0, 0);
+        SpriteSheet.ValidateFrameGeometry(new Point(1, 1), int.MaxValue, int.MaxValue);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => SpriteSheet.ValidateFrameGeometry(new Point(0, 16), 0, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => SpriteSheet.ValidateFrameGeometry(new Point(16, 0), 0, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => SpriteSheet.ValidateFrameGeometry(new Point(16, 16), -1, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => SpriteSheet.ValidateFrameGeometry(new Point(16, 16), 0, -1));
+    }
+
+    [Fact]
     public void RejectsFrameCountOverflowButAllowsLargeValidCoordinates()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => new SpriteSheet(new Point(int.MaxValue), new Point(1)));

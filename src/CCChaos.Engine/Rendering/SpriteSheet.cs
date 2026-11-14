@@ -17,9 +17,7 @@ public sealed class SpriteSheet
     public SpriteSheet(Point textureSize, Point frameSize, int margin = 0, int spacing = 0)
     {
         if (textureSize.X <= 0 || textureSize.Y <= 0) throw new ArgumentOutOfRangeException(nameof(textureSize));
-        if (frameSize.X <= 0 || frameSize.Y <= 0) throw new ArgumentOutOfRangeException(nameof(frameSize));
-        ArgumentOutOfRangeException.ThrowIfNegative(margin);
-        ArgumentOutOfRangeException.ThrowIfNegative(spacing);
+        ValidateFrameGeometry(frameSize, margin, spacing);
         Columns = CountCells(textureSize.X, frameSize.X, margin, spacing);
         Rows = CountCells(textureSize.Y, frameSize.Y, margin, spacing);
         if ((long)Columns * Rows > int.MaxValue) throw new ArgumentOutOfRangeException(nameof(textureSize));
@@ -28,6 +26,14 @@ public sealed class SpriteSheet
         Margin = margin;
         Spacing = spacing;
         FrameCount = Columns * Rows;
+    }
+
+    /// <summary>Valida quadro, margem e espaçamento sem exigir textura; reutilizável em validação headless.</summary>
+    public static void ValidateFrameGeometry(Point frameSize, int margin, int spacing)
+    {
+        if (frameSize.X <= 0 || frameSize.Y <= 0) throw new ArgumentOutOfRangeException(nameof(frameSize));
+        ArgumentOutOfRangeException.ThrowIfNegative(margin);
+        ArgumentOutOfRangeException.ThrowIfNegative(spacing);
     }
 
     /// <summary>Índice em ordem de linhas, da esquerda para a direita e de cima para baixo.</summary>

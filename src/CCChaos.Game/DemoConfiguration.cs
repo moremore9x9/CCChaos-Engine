@@ -30,6 +30,13 @@ internal sealed class DemoConfiguration
     {
         string path = Path.Combine(AppContext.BaseDirectory, "Data", "settings.json");
         using FileStream stream = File.OpenRead(path);
+        return Read(stream);
+    }
+
+    /// <summary>Consome JSON sem exigir gráficos; reutilizável pela validação headless.</summary>
+    internal static DemoConfiguration Read(Stream stream)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
         var options = new JsonSerializerOptions
         {
             PropertyNamingPolicy = JsonNamingPolicy.CamelCase,

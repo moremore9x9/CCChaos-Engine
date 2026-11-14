@@ -1,5 +1,37 @@
 # Progresso
 
+## Fase 15B — Núcleo de validação estrutural headless — 14/11/2026
+
+A 15B implementa o núcleo de diagnóstico e a validação estrutural de conteúdo sem criar `Game`, `GraphicsDevice`, `ContentManager` ou `SpriteFont`. A CLI `--validate-content`, o mapeamento de códigos de saída e as referências cruzadas semânticas continuam fora desta etapa. O runtime preserva os mesmos carregadores e o mesmo comportamento; as partes puras foram extraídas para que a validação e o carregamento compartilhem uma única semântica.
+
+### Implementado na 15B
+
+- `CCChaos.Game.ContentValidation` contém `ContentDiagnostic`, `ContentValidationReport` e `ContentValidator`. O relatório separa `erro` e `aviso`, expõe `HasErrors` e ordena os diagnósticos por caminho, localização, nome, mensagem e requisito em ordem ordinal determinística.
+- `ContentValidator.Validate(contentRoot)` valida `Data/settings.json`, `Data/props.json`, `Data/player-animation.json`, `Data/dialogue.json` e somente os mapas listados em `mapFiles`. Um `settings.json` inválido não dispara validação de mapas, evitando cascatas; os demais JSON são validados independentemente.
+- Caminhos de mapa precisam ser relativos, sem `.`/`..` e contidos em `Data/`; violações são diagnosticadas sem abrir o arquivo. Mapas não listados são ignorados, como no runtime. A leitura de mapas reutiliza `TiledMapReader.Read(Stream, sourceName)`, sem um segundo parser Tiled.
+- Diagnósticos usam caminhos relativos com `/`, localização opcional `linha N, byte M` (1-based a partir de `JsonException`) e mensagens em pt-BR com o detalhe da exceção quando aplicável. O conteúdo atual passa sem erros nem avisos.
+- `SpriteSheet.ValidateFrameGeometry` foi extraído como helper público da engine e é usado pelo construtor de `SpriteSheet` e por `PlayerAssets.BuildClips`.
+- `DemoConfiguration.Read(Stream)`, `PropAssets.ReadDocument(Stream)`/`BuildDefinitions(Definition, Point?)`, `PlayerAssets.ReadDocument(Stream)`/`BuildClips(Definition, int?)` e `DialogueCatalog.ReadDocument(Stream)`/`ValidateShape(Definition)` foram extraídos dos carregadores. `Load`/`LoadContent` continuam chamando esses mesmos caminhos.
+- `BuildDefinitions` com `textureSize: null` valida dimensões, footprint e recortes não negativos, mas adia o limite real da textura. `BuildClips` com `frameCount: null` rejeita frames negativos, mas adia o limite do atlas. O runtime passa as dimensões reais da textura e `sheet.FrameCount`.
+- `ValidateShape` valida id, falante e lista de falas sem medir glifos ou paginar; cobertura de fonte, quebra de linha e páginas continuam dependentes de `SpriteFont` no runtime.
+- Nenhuma dependência, entrada do MGCB, asset, schema de save ou API pública existente foi alterada; o único acréscimo público é `SpriteSheet.ValidateFrameGeometry`.
+
+### Verificação da 15B
+
+- Builds da solução Debug e Release: **0 warnings e 0 erros**, com `TreatWarningsAsErrors` preservado.
+- xUnit Debug e Release: **416 aprovados** em cada configuração, zero falhas e zero skips. Os **57 casos novos** cobrem a validação do conteúdo atual, ausência de `Data`/`settings.json`, JSON malformado com localização, erros independentes, determinismo, travessia de caminho, recursos Tiled não suportados, flags de GID, quantidade de GIDs, mapas não listados, campos opcionais, id de diálogo repetido, leitura sem alterar arquivos, ordenação do relatório e as extrações puras de props, animação, diálogo, configuração e geometria de `SpriteSheet`.
+- Smoke Debug `--frames 180 --save-directory /tmp/ccchaos-phase15-15b-save`: encerramento normal com **189 updates / 180 frames**, saída 0 e recursos de cena descartados 0/0/0. O primeiro intervalo mediu 1.160/154.776 bytes em update/draw; os intervalos posteriores observados registraram 0/0. Não há alegação de zero alocação universal.
+- Os testes são puros e não instanciam `Game`, `GraphicsDevice` ou `SpriteBatch`; o smoke confirma que o carregamento de runtime continua funcionando após as extrações. F5/F9 interativos, inspeção visual e a CLI de validação não foram executados nesta etapa.
+
+### Limites da 15B
+
+- Não há CLI, código de saída dedicado, integração de build ou relatório de validação para consumidores externos. O núcleo expõe `HasErrors`, `ErrorCount`, `WarningCount` e a coleção de diagnósticos, sem um contrato público de linha de comando.
+- Validações semânticas e de existência cruzada ficam para a 15C: por exemplo, `contentAsset` de tileset, `targetMap`/`targetSpawn`, spawns, NPCs, props, ids de diálogo referenciados e alinhamento/colisão de objetos do mapa.
+- O limite de recorte dos props e o limite de frames da animação só são verificados quando a textura real está disponível. Cobertura de glifos e paginação de diálogo continuam no runtime.
+- Não foram alterados o schema de save, o clock, o scheduler, a navegação, a colisão, o MGCB ou os assets. As etapas 15C–15E não foram iniciadas e nenhuma tag `phase-15` foi criada.
+
+**Encerramento:** a 15B está implementada e verificada automaticamente. A 15C depende de autorização separada do proprietário; nada foi enviado ao remoto.
+
 ## Fase 14 aceita e tagueada — 13/11/2026
 
 O proprietário declarou a Fase 14 concluída e autorizou explicitamente a criação da tag anotada `phase-14`. A autorização é do proprietário e não equivale a afirmar que o agente executou a checklist manual: F5/F9 interativos, a inspeção visual de desvios e a validação visual do marcador continuam sem execução registrada pelo agente.

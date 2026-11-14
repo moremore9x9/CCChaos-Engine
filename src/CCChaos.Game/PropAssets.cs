@@ -28,34 +28,10 @@ internal sealed class PropAssets
         try
         {
             using FileStream stream = File.OpenRead(path);
-            var options = new JsonSerializerOptions
-            {
-                PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-                UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
-            };
-            Definition definition = JsonSerializer.Deserialize<Definition>(stream, options)
-                ?? throw new JsonException("A definição está vazia.");
-            ArgumentException.ThrowIfNullOrWhiteSpace(definition.TextureAsset);
-            ArgumentNullException.ThrowIfNull(definition.Props);
-            if (definition.Props.Count == 0) throw new JsonException("Nenhum prop foi definido.");
+            Definition definition = ReadDocument(stream);
             Texture2D texture = content.Load<Texture2D>(definition.TextureAsset);
-            var props = new Dictionary<string, PropDefinition>(StringComparer.Ordinal);
-            foreach ((string id, PropDefinitionJson item) in definition.Props)
-            {
-                ArgumentException.ThrowIfNullOrWhiteSpace(id);
-                ArgumentNullException.ThrowIfNull(item);
-                if (item.Width <= 0 || item.Height <= 0 || item.FootprintWidth <= 0 || item.FootprintHeight <= 0)
-                    throw new JsonException($"Dimensões inválidas no prop '{id}'.");
-                if (item.FootprintWidth > item.Width || item.FootprintHeight > item.Height)
-                    throw new JsonException($"O footprint do prop '{id}' excede a área visual.");
-                if (item.SourceX < 0 || item.SourceY < 0
-                    || (long)item.SourceX + item.Width > texture.Width
-                    || (long)item.SourceY + item.Height > texture.Height)
-                    throw new JsonException($"O recorte do prop '{id}' está fora da textura.");
-                var source = new Rectangle(item.SourceX, item.SourceY, item.Width, item.Height);
-                props.Add(id, new PropDefinition(source, new Vector2(item.Width, item.Height),
-                    new Vector2(item.FootprintWidth, item.FootprintHeight)));
-            }
+            Dictionary<string, PropDefinition> props = BuildDefinitions(definition,
+                new Point(texture.Width, texture.Height));
             return new PropAssets(texture, props);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException
@@ -65,13 +41,55 @@ internal sealed class PropAssets
         }
     }
 
-    private sealed class Definition
+    /// <summary>Lê e valida a forma do JSON sem carregar textura.</summary>
+    internal static Definition ReadDocument(Stream stream)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        var options = new JsonSerializerOptions
+        {
+            PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+            UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
+        };
+        Definition definition = JsonSerializer.Deserialize<Definition>(stream, options)
+            ?? throw new JsonException("A definição está vazia.");
+        ArgumentException.ThrowIfNullOrWhiteSpace(definition.TextureAsset);
+        ArgumentNullException.ThrowIfNull(definition.Props);
+        if (definition.Props.Count == 0) throw new JsonException("Nenhum prop foi definido.");
+        return definition;
+    }
+
+    /// <summary>Valida definições; com textura conhecida também confere o recorte real.</summary>
+    internal static Dictionary<string, PropDefinition> BuildDefinitions(Definition definition, Point? textureSize)
+    {
+        ArgumentNullException.ThrowIfNull(definition);
+        ArgumentNullException.ThrowIfNull(definition.Props);
+        var props = new Dictionary<string, PropDefinition>(StringComparer.Ordinal);
+        foreach ((string id, PropDefinitionJson item) in definition.Props)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(id);
+            ArgumentNullException.ThrowIfNull(item);
+            if (item.Width <= 0 || item.Height <= 0 || item.FootprintWidth <= 0 || item.FootprintHeight <= 0)
+                throw new JsonException($"Dimensões inválidas no prop '{id}'.");
+            if (item.FootprintWidth > item.Width || item.FootprintHeight > item.Height)
+                throw new JsonException($"O footprint do prop '{id}' excede a área visual.");
+            if (item.SourceX < 0 || item.SourceY < 0
+                || (textureSize is Point size
+                    && ((long)item.SourceX + item.Width > size.X || (long)item.SourceY + item.Height > size.Y)))
+                throw new JsonException($"O recorte do prop '{id}' está fora da textura.");
+            var source = new Rectangle(item.SourceX, item.SourceY, item.Width, item.Height);
+            props.Add(id, new PropDefinition(source, new Vector2(item.Width, item.Height),
+                new Vector2(item.FootprintWidth, item.FootprintHeight)));
+        }
+        return props;
+    }
+
+    internal sealed class Definition
     {
         public required string TextureAsset { get; init; }
         public required Dictionary<string, PropDefinitionJson> Props { get; init; }
     }
 
-    private sealed class PropDefinitionJson
+    internal sealed class PropDefinitionJson
     {
         public required int SourceX { get; init; }
         public required int SourceY { get; init; }

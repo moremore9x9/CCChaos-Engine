@@ -29,37 +29,11 @@ internal sealed class PlayerAssets
         try
         {
             using FileStream stream = File.OpenRead(path);
-            var options = new JsonSerializerOptions
-            {
-                PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-                UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
-            };
-            Definition definition = JsonSerializer.Deserialize<Definition>(stream, options)
-                ?? throw new JsonException("A definição está vazia.");
-            ArgumentException.ThrowIfNullOrWhiteSpace(definition.TextureAsset);
-            ArgumentNullException.ThrowIfNull(definition.Clips);
+            Definition definition = ReadDocument(stream);
             Texture2D texture = content.Load<Texture2D>(definition.TextureAsset);
             var sheet = new SpriteSheet(new Point(texture.Width, texture.Height),
                 new Point(definition.FrameWidth, definition.FrameHeight), definition.Margin, definition.Spacing);
-            var clips = new Dictionary<string, AnimationClip>(StringComparer.Ordinal);
-            foreach ((string name, ClipDefinition clip) in definition.Clips)
-            {
-                ArgumentException.ThrowIfNullOrWhiteSpace(name);
-                ArgumentNullException.ThrowIfNull(clip);
-                ArgumentNullException.ThrowIfNull(clip.Frames);
-                if (clip.FrameDurationMilliseconds <= 0)
-                    throw new JsonException($"Duração inválida no clip '{name}'.");
-                foreach (int frame in clip.Frames)
-                    if ((uint)frame >= (uint)sheet.FrameCount)
-                        throw new JsonException($"Frame {frame} fora do atlas no clip '{name}'.");
-                clips.Add(name, new AnimationClip(clip.Frames,
-                    TimeSpan.FromTicks(clip.FrameDurationMilliseconds * (long)TimeSpan.TicksPerMillisecond), clip.Loop));
-            }
-
-            // Estes nomes são contrato do personagem da demo, não convenções impostas pela engine.
-            string[] required = ["idleDown", "idleUp", "idleLeft", "idleRight", "walkDown", "walkUp", "walkLeft", "walkRight"];
-            foreach (string name in required)
-                if (!clips.ContainsKey(name)) throw new JsonException($"Falta o clip obrigatório '{name}'.");
+            Dictionary<string, AnimationClip> clips = BuildClips(definition, sheet.FrameCount);
             return new PlayerAssets(texture, sheet, clips);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException
@@ -69,7 +43,52 @@ internal sealed class PlayerAssets
         }
     }
 
-    private sealed class Definition
+    /// <summary>Lê e valida a forma do JSON sem carregar textura.</summary>
+    internal static Definition ReadDocument(Stream stream)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        var options = new JsonSerializerOptions
+        {
+            PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+            UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
+        };
+        Definition definition = JsonSerializer.Deserialize<Definition>(stream, options)
+            ?? throw new JsonException("A definição está vazia.");
+        ArgumentException.ThrowIfNullOrWhiteSpace(definition.TextureAsset);
+        ArgumentNullException.ThrowIfNull(definition.Clips);
+        return definition;
+    }
+
+    /// <summary>Valida clipes e clipes obrigatórios; os limites de quadro dependem do atlas quando conhecido.</summary>
+    internal static Dictionary<string, AnimationClip> BuildClips(Definition definition, int? frameCount)
+    {
+        ArgumentNullException.ThrowIfNull(definition);
+        ArgumentNullException.ThrowIfNull(definition.Clips);
+        SpriteSheet.ValidateFrameGeometry(new Point(definition.FrameWidth, definition.FrameHeight),
+            definition.Margin, definition.Spacing);
+        var clips = new Dictionary<string, AnimationClip>(StringComparer.Ordinal);
+        foreach ((string name, ClipDefinition clip) in definition.Clips)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(name);
+            ArgumentNullException.ThrowIfNull(clip);
+            ArgumentNullException.ThrowIfNull(clip.Frames);
+            if (clip.FrameDurationMilliseconds <= 0)
+                throw new JsonException($"Duração inválida no clip '{name}'.");
+            foreach (int frame in clip.Frames)
+                if (frame < 0 || (frameCount is int count && (uint)frame >= (uint)count))
+                    throw new JsonException($"Frame {frame} fora do atlas no clip '{name}'.");
+            clips.Add(name, new AnimationClip(clip.Frames,
+                TimeSpan.FromTicks(clip.FrameDurationMilliseconds * (long)TimeSpan.TicksPerMillisecond), clip.Loop));
+        }
+
+        // Estes nomes são contrato do personagem da demo, não convenções impostas pela engine.
+        string[] required = ["idleDown", "idleUp", "idleLeft", "idleRight", "walkDown", "walkUp", "walkLeft", "walkRight"];
+        foreach (string name in required)
+            if (!clips.ContainsKey(name)) throw new JsonException($"Falta o clip obrigatório '{name}'.");
+        return clips;
+    }
+
+    internal sealed class Definition
     {
         public required string TextureAsset { get; init; }
         public required int FrameWidth { get; init; }
@@ -79,7 +98,7 @@ internal sealed class PlayerAssets
         public required Dictionary<string, ClipDefinition> Clips { get; init; }
     }
 
-    private sealed class ClipDefinition
+    internal sealed class ClipDefinition
     {
         public required int[] Frames { get; init; }
         public required int FrameDurationMilliseconds { get; init; }
