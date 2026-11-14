@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using CCChaos.Engine.Animation;
+using CCChaos.Engine.Maps;
 using CCChaos.Game;
 using CCChaos.Game.ContentValidation;
 using Microsoft.Xna.Framework;
@@ -407,6 +408,36 @@ public sealed class ContentStructureTests
 
         Assert.True(configuration.DiagnosticsVisible);
         Assert.True(configuration.LogDiagnostics);
+    }
+
+    [Fact]
+    public void MapDefinitionReadsCurrentMapsWithoutGraphics()
+    {
+        string root = Path.Combine(RepositoryRoot(), "src", "CCChaos.Game");
+        PropAssets.Definition propsDefinition;
+        using (FileStream stream = File.OpenRead(Path.Combine(root, "Data", "props.json")))
+            propsDefinition = PropAssets.ReadDocument(stream);
+        Dictionary<string, PropAssets.PropDefinition> props =
+            PropAssets.BuildDefinitions(propsDefinition, textureSize: null);
+
+        TileMap courtyardMap = TiledMapReader.Load(Path.Combine(root, "Data", "Maps", "Courtyard.tmj"));
+        TileMap roomMap = TiledMapReader.Load(Path.Combine(root, "Data", "Maps", "Room.tmj"));
+        MapAssets.Definition courtyard = MapAssets.Definition.Read(courtyardMap, "Data/Maps/Courtyard.tmj",
+            16, new Vector2(16, 16), id => props[id]);
+        MapAssets.Definition room = MapAssets.Definition.Read(roomMap, "Data/Maps/Room.tmj",
+            16, new Vector2(16, 16), id => props[id]);
+
+        Assert.Equal("courtyard", courtyard.Id);
+        Assert.Equal(new Vector2(240, 208), courtyard.GetSpawn("start"));
+        MapAssets.Transition transition = Assert.Single(courtyard.Transitions);
+        Assert.Equal("room", transition.TargetMap);
+        Assert.Equal("start", transition.TargetSpawn);
+        MapAssets.NpcDefinition npc = Assert.Single(courtyard.Npcs);
+        Assert.Equal("courtyard.greeter", npc.Id);
+        Assert.Equal("courtyard.greeting", npc.DialogueId);
+        MapAssets.PropPlacement prop = Assert.Single(courtyard.Props);
+        Assert.Equal("tree.courtyard", prop.Id);
+        Assert.Empty(MapAssets.Definition.FindLinkErrors([courtyard, room], "start"));
     }
 
     [Fact]

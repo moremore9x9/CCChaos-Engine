@@ -1,5 +1,37 @@
 # Progresso
 
+## Fase 15C — Referências semânticas e existência de assets — 14/11/2026
+
+A 15C estende a validação headless da 15B com referências cruzadas entre mapas, diálogos e assets, sem CLI e sem código de saída. A interpretação semântica dos objetos de mapa foi extraída de `MapAssets` para que validação e runtime compartilhem a mesma fonte. Nenhuma dependência, entrada do MGCB, asset, schema de save ou API pública existente foi alterada.
+
+### Implementado na 15C
+
+- `MapAssets.Definition.Read` concentra a leitura e a validação dos objetos visíveis do mapa: spawns, transições, NPCs e props. `MapAssets.Load` passou a chamar essa definição depois de carregar as texturas, preservando a ordem de erro do runtime, e `MapAssets.ValidateLinks` usa a mesma semântica de vínculos.
+- `MapAssets.Definition.FindLinkErrors` reúne os vínculos entre mapas: `mapId` único, `initialSpawn` presente em todos os mapas, `entityId` globalmente único e diferente de `player`, `targetMap` registrado em `mapFiles` e `targetSpawn` existente no destino. O runtime continua lançando o primeiro erro formatado; a validação acumula todos.
+- A validação semântica reutiliza as regras reais de spawn obstruído ou sobreposto a gatilho, retângulo de transição, alinhamento e corredor de patrulha de NPC, footprint sólido e área visual de prop, além da correspondência entre `tileSize` do mapa e `settings.json`.
+- Referências de textura declaradas em dados são verificadas em `Content/`: `textureAsset` de `props.json`, `textureAsset` de `player-animation.json` e `contentAsset` de cada tileset. O asset pode existir como fonte (`.png`, `.jpg`, `.jpeg`, `.bmp`, `.tga`, `.dds`) ou como `.xnb`. Caminhos absolutos ou com travessia são rejeitados. Se `Content/` não existir e houver referências, um único erro `Content` é emitido em vez de repetir o problema por asset.
+- Para PNGs de origem, as dimensões são lidas diretamente do cabeçalho IHDR, sem `GraphicsDevice` ou `ContentManager`. A validação confronta a geometria real dos quadros e os frames usados pelos clipes de `player-animation.json`, os recortes de `props.json` e as dimensões declaradas pelo atlas de cada tileset.
+- NPCs com `dialogueId` são conferidos contra os ids de `Data/dialogue.json`. A validação de forma e unicidade dos diálogos permanece independente; a checagem de referência depende apenas da leitura bem-sucedida dos mapas e das definições de props/player.
+- A extração semântica dos mapas é adiada quando `props.json` ou `player-animation.json` falham, evitando cascatas. As checagens de vínculo entre mapas só rodam quando todos os mapas listados foram lidos e têm o `tileSize` esperado.
+
+### Verificação da 15C
+
+- Builds da solução Debug e Release: **0 warnings e 0 erros**, com `TreatWarningsAsErrors` preservado.
+- xUnit Debug e Release: **439 aprovados** em cada configuração, zero falhas e zero skips. Os **23 casos novos** incluem 22 testes do validador e 1 teste direto de extração semântica de mapa sem gráficos.
+- O conteúdo atual passa com **0 erros e 0 avisos**.
+- Smoke Debug `--frames 180 --save-directory /tmp/ccchaos-phase15-15c-save`: encerramento normal com **214 updates / 180 frames**, saída 0 e recursos de cena descartados 0/0/0. O primeiro intervalo mediu 1.160 bytes no update e 154.776 no draw; os intervalos posteriores observados registraram 0/0. Não há alegação de zero alocação universal.
+- Os testes permanecem puros e não instanciam `Game`, `GraphicsDevice` ou `SpriteBatch`. O smoke confirma que o carregamento de mapas continua funcionando após a extração.
+
+### Limites da 15C
+
+- Apenas texturas referenciadas por dados são verificadas. Fontes e sons carregados diretamente pelo código (`Fonts/Diagnostics`, `Audio/Music` e `Audio/Interact`) continuam fora do escopo, assim como a validação do manifesto `.mgcb`.
+- Assets disponíveis somente como `.xnb` são aceitos, mas suas dimensões não são inspecionadas; a checagem de dimensão exige um PNG de origem. Formatos de origem diferentes de PNG são aceitos sem leitura de dimensões.
+- O caminho `image` do tileset não é validado; a verificação usa `contentAsset` e confronta `imagewidth`/`imageheight` declarados com o PNG correspondente quando disponível.
+- Cobertura de glifos, paginação de diálogo e validação de fonte continuam no runtime. Não há CLI `--validate-content`, código de saída dedicado, integração de build ou relatório público de validação.
+- F5/F9 interativos, inspeção visual e as etapas 15D–15E não foram executados. Nenhuma tag `phase-15` foi criada e nada foi enviado ao remoto.
+
+**Encerramento:** a 15C está implementada e verificada automaticamente. A 15D depende de autorização separada do proprietário; nada foi enviado ao remoto.
+
 ## Fase 15B — Núcleo de validação estrutural headless — 14/11/2026
 
 A 15B implementa o núcleo de diagnóstico e a validação estrutural de conteúdo sem criar `Game`, `GraphicsDevice`, `ContentManager` ou `SpriteFont`. A CLI `--validate-content`, o mapeamento de códigos de saída e as referências cruzadas semânticas continuam fora desta etapa. O runtime preserva os mesmos carregadores e o mesmo comportamento; as partes puras foram extraídas para que a validação e o carregamento compartilhem uma única semântica.
