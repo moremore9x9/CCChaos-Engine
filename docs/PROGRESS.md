@@ -1,5 +1,38 @@
 # Progresso
 
+## Fase 15D — CLI de validação de conteúdo — 14/11/2026
+
+A 15D expõe o núcleo headless da 15C como uma entrada de linha de comando, sem abrir janela nem criar `Game`, `GraphicsDevice`, `ContentManager` ou `SpriteFont`. A validação continua sendo a mesma função usada pelos testes; a CLI apenas seleciona a raiz, imprime o relatório e traduz o resultado em código de saída.
+
+### Implementado na 15D
+
+- `ContentValidationCommand.Run(contentRoot, output, error)` executa `ContentValidator.Validate`, escreve o relatório, retorna `0` quando não há erros e `1` quando há erros de conteúdo. Avisos não fazem a validação falhar.
+- `Program` reconhece `--validate-content` antes de carregar a configuração ou inicializar `DemoGame`. Sem caminho, a raiz é `AppContext.BaseDirectory`; com um argumento, a raiz informada é repassada ao validador. Caminhos relativos e absolutos são aceitos; a normalização e as regras de contenção de assets continuam no validador.
+- Códigos de saída: `0` para conteúdo válido, `1` para erros de conteúdo e `2` para uso inválido da CLI. Os modos existentes (`--frames`, `--scene-cycles`, `--profile`, `--save-directory`) preservam seus códigos e comportamento.
+- `--validate-content` não pode ser combinado com os modos existentes. Argumentos extras ou um caminho iniciado por `--` exibem o uso e retornam `2`.
+- Diagnósticos e resumo são escritos em stdout no mesmo formato do relatório da 15B/15C; quando há erros, uma linha concisa também é escrita em stderr.
+- Não foram adicionadas dependências, entradas do MGCB, assets, alterações de schema de save ou APIs públicas.
+
+### Verificação da 15D
+
+- Builds da solução Debug e Release: **0 warnings e 0 erros**, com `TreatWarningsAsErrors` preservado.
+- xUnit Debug e Release: **442 aprovados** em cada configuração, zero falhas e zero skips. Os **3 casos novos** cobrem sucesso com resumo, falha com diagnósticos e rejeição de raiz em branco.
+- CLI com a raiz de origem `src/CCChaos.Game`: **0**, com `0 erros, 0 avisos`.
+- CLI sem caminho, usando a saída compilada: **0**, com `0 erros, 0 avisos`.
+- CLI com uma raiz vazia: **1**, com diagnóstico `Data` e mensagem de falha.
+- CLI com argumento extra: **2**, com o texto de uso.
+- Smoke Debug `--frames 180 --save-directory /tmp/opencode/ccchaos-phase15-15d-save`: encerramento normal com **185 updates / 180 frames**, saída 0 e recursos de cena 0/0/0. O primeiro intervalo mediu 1.160/154.776 bytes em update/draw; os intervalos posteriores observados registraram 0/0.
+- Os testes permanecem puros e não instanciam `Game`, `GraphicsDevice` ou `SpriteBatch`; a CLI é exercitada sem inicializar gráficos.
+
+### Limites da 15D
+
+- Não há integração em build/CI, saída legível por máquina ou tratamento diferenciado para avisos; a CLI usa o relatório textual existente.
+- Permanecem fora do escopo as limitações herdadas da 15C: assets fixos no código, manifesto `.mgcb`, dimensões de `.xnb`, formatos de origem diferentes de PNG e caminho `image` do tileset.
+- `README.md` e `docs/GAME_DEVELOPMENT_GUIDE.md` ainda não documentam a CLI; a atualização final pertence à 15E.
+- F5/F9 interativos e inspeção visual não foram executados. Nenhuma tag `phase-15` foi criada e nada foi enviado ao remoto.
+
+**Encerramento:** a 15D está implementada e verificada automaticamente. A 15E depende de autorização separada do proprietário; nada foi enviado ao remoto.
+
 ## Fase 15C — Referências semânticas e existência de assets — 14/11/2026
 
 A 15C estende a validação headless da 15B com referências cruzadas entre mapas, diálogos e assets, sem CLI e sem código de saída. A interpretação semântica dos objetos de mapa foi extraída de `MapAssets` para que validação e runtime compartilhem a mesma fonte. Nenhuma dependência, entrada do MGCB, asset, schema de save ou API pública existente foi alterada.

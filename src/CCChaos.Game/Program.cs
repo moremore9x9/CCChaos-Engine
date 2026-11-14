@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using CCChaos.Game.ContentValidation;
 
 namespace CCChaos.Game;
 
@@ -9,6 +10,9 @@ internal static class Program
     {
         try
         {
+            if (args.Length > 0 && args[0] == "--validate-content")
+                return RunContentValidation(args);
+
             int? frameLimit = null;
             int? sceneCycles = null;
             int? profileFrames = null;
@@ -25,7 +29,7 @@ internal static class Program
                     || frameLimit.HasValue || sceneCycles.HasValue || profileFrames.HasValue
                     || !int.TryParse(args[i + 1], NumberStyles.None, CultureInfo.InvariantCulture, out int value) || value <= 0)
                 {
-                    Console.Error.WriteLine("Uso: CCChaos.Game [--frames N | --scene-cycles N | --profile N] [--save-directory <diretório absoluto>]; profile: 1800–36000 frames.");
+                    WriteUsage();
                     return 2;
                 }
                 if (args[i] == "--frames") frameLimit = value;
@@ -81,5 +85,26 @@ internal static class Program
             Console.Error.WriteLine(exception);
             return 1;
         }
+    }
+
+    private static int RunContentValidation(string[] args)
+    {
+        if (args.Length > 2
+            || (args.Length == 2 && (string.IsNullOrWhiteSpace(args[1])
+                || args[1].StartsWith("--", StringComparison.Ordinal))))
+        {
+            WriteUsage();
+            return 2;
+        }
+
+        string contentRoot = args.Length == 2 ? args[1] : AppContext.BaseDirectory;
+        return ContentValidationCommand.Run(contentRoot, Console.Out, Console.Error);
+    }
+
+    private static void WriteUsage()
+    {
+        Console.Error.WriteLine("Uso: CCChaos.Game [--frames N | --scene-cycles N | --profile N] [--save-directory <diretório absoluto>]");
+        Console.Error.WriteLine("     CCChaos.Game --validate-content [<diretório de conteúdo>]");
+        Console.Error.WriteLine("Perfil: 1800–36000 frames.");
     }
 }
