@@ -492,3 +492,26 @@ A documentação final registra a navegação como implementada e verificada aut
 **Decisão:** registrar o aceite formal da Fase 15 e criar a tag anotada `phase-15` no commit de aceite, sem converter a autorização do proprietário em evidência de que cada item manual foi reproduzido pelo agente.
 
 **Consequências:** a Fase 15 está formalmente aceita e tagueada. Builds Debug/Release passaram com zero warnings/erros e **442 testes** em cada configuração; a CLI retornou `0` com **0 erros/0 avisos** na raiz de origem e na saída compilada; smoke, 1000 ciclos e perfil 1800 encerraram com recursos 0/0/0 e os números registrados na 15E. A validação interativa e a inspeção visual continuam como itens manuais recomendados, não como resultados automatizados. Nada foi enviado ao remoto.
+
+## D056 — Escopo da Fase 16 e separação da UI de slots de save
+
+**Contexto:** a 16A registrou que o Master Plan 3.0 não existe como arquivo no repositório e que a única menção a “UI de slots” no guia se refere a slots de save. O proprietário esclareceu que o Plano 3.0 é um documento externo de propriedade dele, não um artefato do repositório.
+
+**Decisão:** o Plano 3.0 permanece externo e não deve ser procurado no repositório nem tratado como bloqueio. A especificação da Fase 16 é a única autoridade de escopo: UI de apresentação com slots, hotbar, tooltip e menu modal, sem inventário real. A “UI de slots de save” citada no guia é um item futuro separado, fora da Fase 16.
+
+**Consequências:** a 16B pode implementar a geometria e a seleção puras descritas na especificação sem aguardar o Plano 3.0. Nenhum sistema de inventário, item, equipamento ou slot de save será implementado na Fase 16. A ausência do documento externo deixa de ser registrada como bloqueio.
+
+## D057 — Arquitetura da UI de apresentação da Fase 16
+
+**Contexto:** a 16A propôs uma fundação de UI reutilizável e o proprietário autorizou a 16B com políticas específicas para geometria, seleção, modalidade, bindings e consumo de ponteiro.
+
+**Decisão:** adotar a arquitetura das seções 4.15 e 5 do relatório 16A, com estas políticas:
+
+- Engine pura: `SlotGridLayout` e `SlotSelection`, com dois consumidores (hotbar e menu). O jogo terá um `DemoUiState` coeso, pertencente a `DemoGame`, transitório e nunca salvo, sem inflar `DemoGame`/`DemoScene`.
+- Um único predicado, `dialogue.IsOpen || menu.IsOpen`, alimenta o `GameplayInputGate`; menu e diálogo são mutuamente exclusivos. O menu fecha em qualquer rebuild/load de cena. A seleção da hotbar sobrevive à troca de área e reseta no load.
+- Hotbar anterior/próximo usa wrap; navegação do menu usa clamp; gaps não são atingíveis; bordas esquerda/topo inclusivas e direita/baixo exclusivas.
+- Slots e painéis do menu consomem cliques; tooltips não são interativos e não consomem nada.
+- Esc fecha o menu antes de avaliar Exit.
+- Bindings de etapas posteriores: `ToggleMenu` = `I`, `HotbarPrevious` = `Q`, `HotbarNext` = `R`; navegação do menu reutiliza as ações Move; sem ação de confirmação, sem teclas numéricas e sem mouse wheel. Novos valores de `DemoAction` entram no fim do enum. Não criar checagem global de teclas duplicadas; testar os novos bindings contra os existentes.
+
+**Consequências:** a 16B implementa apenas geometria e seleção puras com testes; não altera `DemoGame`, `DemoScene`, `settings.json`, `DemoAction`, assets, rendering ou schema de save. A integração de estado, bindings, gate, desenho e consumo de ponteiro pertence às etapas 16C–16E. A decisão não cria tag nem autoriza push.

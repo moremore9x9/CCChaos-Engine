@@ -1,5 +1,43 @@
 # Progresso
 
+## Fase 16B — Geometria e seleção puras de slots — 15/11/2026
+
+A 16B implementa a fundação pura da UI de apresentação da Fase 16: geometria de grade de slots e seleção linear, sem conteúdo, input, renderização, `Game`/`GraphicsDevice`, assets ou schema de save. A integração com a demo permanece nas etapas 16C–16E.
+
+### Implementado na 16B
+
+- `CCChaos.Engine.UI.SlotGridLayout` define origem, tamanho do slot, gap, colunas e contagem; calcula linhas e expõe `GetBounds`/`TryGetBounds`. A construção valida dimensões, gap, colunas, contagem e limites de `Rectangle`, falhando rápido em argumentos inválidos.
+- `SlotGridLayout.TryHitTest` rejeita pontos fora da grade, gaps e células vazias da última linha; `HitTest` retorna `-1` quando nenhum slot é atingido. As bordas esquerda/topo são inclusivas e direita/baixo são exclusivas. Não há alocação por chamada nem acesso fora da contagem.
+- `CCChaos.Engine.UI.SlotSelection` mantém contagem e índice, oferece seleção direta validada e movimento por `Clamp` ou `Wrap` por meio de `SlotSelectionPolicy`. Contagem zero usa índice `-1`; pedidos inválidos preservam a seleção; deltas extremos usam aritmética larga.
+- **22 casos novos** de testes puros cobrem layout vazio, um slot, múltiplas linhas, bounds, bordas, gaps, última linha parcial, ponteiros dentro/fora, composição com `PresentationLayout.TryWindowToInternal` nos modos inteiro e ajustado com rejeição de letterbox, layout antigo, seleção vazia/única/múltipla, seleção direta válida/inválida, `Clamp`, `Wrap`, deltas extremos e políticas inválidas.
+- D056 registra que o Plano 3.0 é externo e que a especificação da Fase 16 é a autoridade de escopo; D057 registra a arquitetura e as políticas aprovadas. Nenhum arquivo de `DemoGame`, `DemoScene`, `settings.json`, `DemoAction`, assets, rendering ou save foi alterado.
+
+### Verificação da 16B
+
+- Builds da solução Debug e Release: **0 warnings e 0 erros**, com `TreatWarningsAsErrors` preservado.
+- xUnit Debug e Release: **464 aprovados** em cada configuração, zero falhas e zero skips.
+- CLI `--validate-content` com a raiz de origem `src/CCChaos.Game`: **0 erros, 0 avisos**, código 0.
+- CLI sem caminho, usando a saída compilada: **0 erros, 0 avisos**, código 0.
+- Nenhuma execução gráfica foi necessária nesta etapa: a 16B não alterou `DemoGame`, `DemoScene`, rendering, assets ou input de runtime. Smoke, `--scene-cycles` e `--profile` não foram executados e não são usados como evidência da 16B.
+- Os testes não instanciam `Game`, `GraphicsDevice` ou `SpriteBatch`.
+
+### Limites da 16B
+
+- `DemoUiState`, bindings, gate modal, desenho de hotbar/menu/tooltip e consumo de ponteiro continuam para 16C–16E.
+- `SlotSelection` é linear; a navegação 2D do menu deve ser mapeada pelo jogo usando `SlotGridLayout.Columns`, sem antecipar essa integração na engine.
+- Não há slots desabilitados, conteúdo de slot, tooltip, ícones novos ou persistência de seleção. A seleção é estado transitório por decisão D057.
+- O atraso de um frame entre Update e Draw após resize/F2 está documentado por teste, mas não foi corrigido nesta etapa.
+- Não há checagem global de teclas duplicadas; os novos bindings de 16C deverão ser testados contra os existentes.
+- Não há prova visual nem alegação de desempenho da UI; a 16B não mede caminhos gráficos.
+
+### Achados para a 16C
+
+- `DemoGame.IsMouseInputConsumedByUi` já consome cliques no diálogo, no cabeçalho e no rodapé, e rejeita conversões fora da área interna. A 16C deve estender esse ponto central para slots e painéis do menu, mantendo tooltips não interativos.
+- `DemoGame` usa hoje `_dialogue.IsOpen` como `modalActive`; a 16C deve trocar pelo predicado único `dialogue.IsOpen || menu.IsOpen` e revisar `AnyGameplayActionHeld` para as novas ações.
+- `DemoPerformanceRun` usa uma máscara de 19 bits e um script de perfil; novos valores de `DemoAction` no fim do enum exigem revisão para não quebrar `--profile` ou `--scene-cycles`.
+
+**Encerramento:** a 16B está concluída e verificada automaticamente. A 16C não foi iniciada; nenhuma tag `phase-16` foi criada e nada foi enviado ao remoto.
+
 ## Fase 15 aceita e tagueada — 15/11/2026
 
 O proprietário declarou a Fase 15 concluída e autorizou explicitamente a criação da tag anotada `phase-15`. A autorização é do proprietário e não equivale a afirmar que o agente executou a checklist manual: F5/F9 interativos e a inspeção visual continuam sem execução registrada pelo agente.
