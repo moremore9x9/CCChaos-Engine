@@ -1,5 +1,37 @@
 # Progresso
 
+## Fase 15E — Regressão final e documentação — 14/11/2026
+
+A 15E revalidou a solução completa com a validação de conteúdo e a CLI da Fase 15 ativas e encerrou a documentação da fase. Nenhum código de produção, asset, configuração de build, dependência ou schema de save foi alterado nesta etapa. README, arquitetura e guia passaram a documentar o validador headless, a CLI e seus limites.
+
+### Documentação da 15E
+
+- `README.md`: estado da Fase 15 pendente de aceite, **442 testes**, comandos `--validate-content` e seção de validação de conteúdo.
+- `docs/ARCHITECTURE.md`: ownership da validação no jogo, semântica compartilhada com o runtime, fluxo do relatório, contrato da CLI e limites.
+- `docs/GAME_DEVELOPMENT_GUIDE.md`: metadados da 15E, **442 testes em 33 arquivos**, status, comandos, seção 17.9 e referências da regressão 15E.
+- `docs/DECISIONS.md`: D054 registra o encerramento da 15E e a pendência de aceite.
+- Referências históricas da 14E mantêm **359 testes**; apenas o estado atual da suíte foi atualizado para **442**.
+
+### Verificação da 15E
+
+- Builds da solução Debug e Release: **0 warnings e 0 erros**, com `TreatWarningsAsErrors` preservado.
+- xUnit Debug e Release: **442 aprovados** em cada configuração, zero falhas e zero skips.
+- CLI `--validate-content` com a raiz de origem `src/CCChaos.Game`: **0 erros, 0 avisos**, código 0.
+- CLI sem caminho, usando a saída compilada: **0 erros, 0 avisos**, código 0.
+- Smoke Debug `--frames 180 --save-directory /tmp/opencode/ccchaos-phase15-15e-smoke-save`: encerramento normal com **237 updates / 180 frames**, código 0 e recursos de cena descartados 0/0/0. O primeiro intervalo mediu 1.160/154.776 bytes em update/draw; os intervalos posteriores observados registraram 0/0.
+- `--scene-cycles 1000` Release: **1.065 updates / 1.055 frames**, código 0, recursos 0/0/0 no descarte e heap observado de **2.556.936 a 2.561.848 bytes**.
+- `--profile 1800` Release: encerramento normal com **1.825 updates / 1.800 frames**, código 0, recursos 0/0/0, GC 0/0/0 e `inactiveUpdates=0`. O draw mediu **0 bytes nos quatro cenários**; o update mediu **0/111.000/0/55.472 bytes** em diálogo/caminhada/colisão/câmera, compatíveis com arrays transitórios do BFS ao replanejar. `managedBytes=5.011.944` e `workingSetBytes=134.184.960`.
+- A execução de perfil completou sem throttling problemático. Não há alegação de zero alocação universal nem garantia para conteúdos ou máquinas futuras.
+
+### Limites da 15E
+
+- F5/F9 interativos, inspeção visual e aceite manual não foram executados pelo agente.
+- A CLI não valida assets fixos no código, o manifesto `.mgcb`, dimensões de `.xnb`, formatos de origem diferentes de PNG, o caminho `image` do tileset, glifos ou paginação de diálogo.
+- Não há integração de CI, saída legível por máquina ou teste de pixels/áudio.
+- A Fase 15 permanece implementada e verificada automaticamente, mas **não foi aceita formalmente**. Nenhuma tag `phase-15` foi criada e nada foi enviado ao remoto.
+
+**Encerramento:** a 15E está concluída. A Fase 15 para aqui para revisão e aceite do proprietário; a tag `phase-15` só pode ser criada após autorização formal.
+
 ## Fase 15D — CLI de validação de conteúdo — 14/11/2026
 
 A 15D expõe o núcleo headless da 15C como uma entrada de linha de comando, sem abrir janela nem criar `Game`, `GraphicsDevice`, `ContentManager` ou `SpriteFont`. A validação continua sendo a mesma função usada pelos testes; a CLI apenas seleciona a raiz, imprime o relatório e traduz o resultado em código de saída.

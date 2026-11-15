@@ -2,7 +2,7 @@
 
 Engine de jogos 2D customizada desenvolvida sobre MonoGame, inspirada pelos requisitos técnicos de mundos com sistemas interconectados como Stardew Valley. Fornece infraestrutura técnica modular, especializada e performática (ciclo de vida de cenas, renderização 2D ordenada, mapas baseados em tiles, colisão, entidades, navegação em grade, diálogo e persistência), mantendo separação estrita em relação às mecânicas de gameplay do jogo consumidor (`CCChaos.Game`).
 
-**Estado:** Fases 0–14 concluídas e aceitas (`phase-0` a `phase-14`). A execução Windows da Fase 9 permanece como limitação documentada, sem bloquear o aceite. O Plano 3.0 consolidado é a referência ativa. Consulte [o progresso](docs/PROGRESS.md), [a arquitetura](docs/ARCHITECTURE.md) e [as decisões](docs/DECISIONS.md).
+**Estado:** Fases 0–14 concluídas e aceitas (`phase-0` a `phase-14`). A Fase 15 (validação de conteúdo) está implementada e verificada automaticamente, mas permanece **pendente de aceite formal**: ainda não existe tag `phase-15`. A execução Windows da Fase 9 permanece como limitação documentada, sem bloquear o aceite. O Plano 3.0 consolidado é a referência ativa. Consulte [o progresso](docs/PROGRESS.md), [a arquitetura](docs/ARCHITECTURE.md) e [as decisões](docs/DECISIONS.md).
 
 ## SDK e editor nesta máquina
 
@@ -46,9 +46,11 @@ dotnet test --solution CCChaos.sln -c Debug --no-build
 dotnet run --project src/CCChaos.Game --no-build
 dotnet run --project src/CCChaos.Game --no-build -- --frames 120
 dotnet run --project src/CCChaos.Game --no-build -- --scene-cycles 1000
+dotnet run --project src/CCChaos.Game --no-build -- --validate-content
+dotnet run --project src/CCChaos.Game --no-build -- --validate-content src/CCChaos.Game
 ```
 
-Builds da solução Debug e Release verificados com zero warnings e erros; **359 testes xUnit passaram em cada configuração**, incluindo targeting, clock, scheduler, persistência temporal e navegação em grade. `TreatWarningsAsErrors` permanece habilitado. As Fases 12, 13 e 14 estão aceitas e tagueadas como `phase-12`, `phase-13` e `phase-14`; a Fase 14 adiciona BFS determinística para NPCs de 1×1 tile, valida o próximo waypoint antes de mover e invalida rotas após P/X, sem alterar o schema de save. Smoke, 1000 transições e perfil Release de 1800 frames passaram; o perfil registrou **0 bytes no draw** e alocações transitórias no update quando o BFS replaneja, sem alegação de zero alocação universal. F5/F9 interativo, inspeção visual de desvios e validação manual não foram executados pelo agente; a checklist está em [PROGRESS.md](docs/PROGRESS.md).
+Builds da solução Debug e Release verificados com zero warnings e erros; **442 testes xUnit passaram em cada configuração**, incluindo targeting, clock, scheduler, persistência temporal, navegação em grade e validação de conteúdo. `TreatWarningsAsErrors` permanece habilitado. As Fases 12, 13 e 14 estão aceitas e tagueadas como `phase-12`, `phase-13` e `phase-14`; a Fase 14 adiciona BFS determinística para NPCs de 1×1 tile, valida o próximo waypoint antes de mover e invalida rotas após P/X, sem alterar o schema de save. A Fase 15 adiciona validação headless de conteúdo reutilizando os carregadores do runtime e expõe a CLI `--validate-content`; ela está implementada e verificada automaticamente, mas ainda não foi formalmente aceita nem tagueada. Smoke, 1000 transições e perfil Release de 1800 frames passaram; o perfil registrou **0 bytes no draw** e alocações transitórias no update quando o BFS replaneja, sem alegação de zero alocação universal. F5/F9 interativo, inspeção visual de desvios, validação manual e o aceite da Fase 15 não foram executados pelo agente; a checklist está em [PROGRESS.md](docs/PROGRESS.md).
 
 O manifesto local fixa ferramentas MGCB em 3.8.6 e permite roll-forward delas para o runtime 10. Nenhum runtime 8 ou Wine foi necessário. O SDK e as referências dos projetos não usam versões flutuantes. Os templates foram instalados com `dotnet new install MonoGame.Templates.CSharp@3.8.6`; não são necessários para compilar um checkout existente.
 
@@ -75,6 +77,7 @@ Edite [settings.json](src/CCChaos.Game/Data/settings.json) e execute novamente c
 - `--frames N`: encerrar depois de N chamadas de `Draw`, com N inteiro positivo.
 - `--scene-cycles N`: validar N transições depois de 64 de aquecimento e encerrar.
 - `--profile N`: roteiro automatizado com 1800–36000 draws (3600 recomendado), ignorando teclado e save existente. Não combinar `--frames`, `--scene-cycles` e `--profile`.
+- `--validate-content [<diretório>]`: validar dados e referências de conteúdo sem abrir janela; sem caminho, usa a pasta da aplicação. Códigos de saída: `0` válido, `1` erros de conteúdo e `2` uso inválido. Avisos não falham.
 
 `bindings` mapeia ações do jogo para arrays de nomes de `Keys`, por exemplo `"moveLeft": ["a", "left"]`. Uma ação permanece mantida enquanto qualquer tecla associada estiver pressionada; pressed/released representam as bordas da ação agregada. Bindings são copiados ao iniciar e não há hot reload. Todos os comandos da demo têm binding obrigatório; valores desconhecidos/vazios são rejeitados. Ao mudar as teclas, ajuste também o texto de instruções no mesmo JSON.
 
@@ -115,6 +118,16 @@ No smoke normal da Fase 7, amostras após aquecimento registraram zero bytes em 
 Depois de 64 transições de aquecimento, o modo coleta heap gerenciado com GC completo no início e aproximadamente a cada quarto do total solicitado; também informa RSS. As coletas são exclusivas desse modo de diagnóstico e alteram o timing; não são executadas no jogo normal. As medidas são impressas, sem um limite arbitrário de memória que esconda crescimento. Interromper antes de completar retorna código 1.
 
 Na Fase 7, 1000 transições medidas mantiveram cenas/texturas/entidades em **1/1/2**, chegando a **0/0/0** no descarte. O heap observado variou de 2387928 a 2397080 bytes; RSS ficou entre 137519104 e 139288576 bytes. Esse modo força trocas/coletas e não representa a cadência normal: houve 1078 updates e 1036 draws nessa execução. Isso é evidência para esta demo; não representa medição direta de memória de GPU ou garantia para conteúdos futuros.
+
+## Validação de conteúdo — Fase 15
+
+`--validate-content [<diretório>]` executa a validação headless do conteúdo autorado sem criar `Game`, `GraphicsDevice`, `ContentManager` ou `SpriteFont`. Sem caminho, a raiz é a pasta da aplicação (`AppContext.BaseDirectory`), que contém `Data/` e `Content/` copiados pelo build; com caminho, a raiz informada é usada. O comando não abre janela e não combina com os modos interativos.
+
+A validação lê `Data/settings.json`, `Data/props.json`, `Data/player-animation.json`, `Data/dialogue.json` e somente os mapas listados em `mapFiles`. Ela reutiliza a mesma semântica do runtime: `MapAssets.Definition.Read`/`FindLinkErrors` para spawns, transições, NPCs e props, `TiledMapReader` para o subset Tiled e os mesmos leitores puros de configuração, props, animação e diálogo. Referências de textura declaradas em dados (`textureAsset` e `contentAsset`) precisam existir em `Content/` como fonte ou `.xnb`; caminhos absolutos ou com travessia são rejeitados. Para PNGs de origem, as dimensões são lidas do cabeçalho IHDR e confrontadas com quadros, recortes e dimensões declaradas do atlas. NPCs com `dialogueId` são conferidos contra o catálogo.
+
+Os diagnósticos são ordenados por caminho, localização, nome, mensagem e requisito, com caminhos relativos e localização de JSON quando disponível. O conteúdo atual passa com **0 erros e 0 avisos**. Os códigos de saída são `0` para conteúdo válido (mesmo com avisos), `1` para erros de conteúdo e `2` para uso inválido; os modos existentes preservam seu comportamento. A regressão 15E executou a CLI a partir da raiz de origem e da saída compilada, ambas com saída `0`.
+
+Limites: a validação não cobre assets fixos no código (fonte e áudios), o manifesto `.mgcb`, dimensões de `.xnb`, formatos de origem diferentes de PNG ou o caminho `image` do tileset. Cobertura de glifos e paginação de diálogo continuam no runtime. Não há integração em build/CI nem saída legível por máquina. A Fase 15 está pendente de aceite formal; consulte [PROGRESS.md](docs/PROGRESS.md) e [ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Spritesheet e animação
 

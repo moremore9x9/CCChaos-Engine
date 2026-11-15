@@ -4,11 +4,11 @@
 Metadados do Documento:
 - Projeto: CCChaos Engine
 - Finalidade: Guia técnico oficial para desenvolvimento de jogos 2D sobre a CCChaos Engine
-- Última Fase Automatizada: Fase 14E
+- Última Fase Automatizada: Fase 15E
 - Última Fase Aceita: Fase 14 (tag: phase-14)
-- Revisão Git de Referência: commit de aceite da tag `phase-14`
+- Revisão Git de Referência: commit local da regressão 15E, sem tag; última tag aceita: `phase-14`
 - Data de Publicação: Novembro de 2026
-- Última Revisão: 13/11/2026
+- Última Revisão: 14/11/2026
 - Escopo: Guia completo para desenvolvedores de jogos (C#, .NET 10, MonoGame 3.8.6 DesktopGL), capítulos 1–20
 - Documento Mestre Normativo: CCChaos Engine Master Development Plan 3.0
 -->
@@ -131,7 +131,7 @@ Toda linha de código e projeto na engine obedece à seguinte hierarquia de valo
 
 ### 1.6 Resumo do Que Já Existe
 
-A tabela abaixo resume a infraestrutura verificada automaticamente até a Fase 14E. A Fase 14 está aceita e tagueada como `phase-14`; as Fases 12 e 13 também foram formalmente aceitas pelo proprietário. A conferência manual do agente não foi executada para F5/F9, marcador visual ou desvios de navegação. Consulte o [PROGRESS.md](PROGRESS.md) para evidências e limites por etapa.
+A tabela abaixo resume a infraestrutura verificada automaticamente até a Fase 15E. A Fase 15 está implementada e verificada automaticamente, mas pendente de aceite formal; a última fase aceita continua sendo a Fase 14, tagueada como `phase-14`. As Fases 12 e 13 também foram formalmente aceitas pelo proprietário. A conferência manual do agente não foi executada para F5/F9, marcador visual, desvios de navegação ou para o aceite da Fase 15. Consulte o [PROGRESS.md](PROGRESS.md) para evidências e limites por etapa.
 
 | Área | Status | O que existe |
 |---|---|---|
@@ -148,6 +148,7 @@ A tabela abaixo resume a infraestrutura verificada automaticamente até a Fase 1
 | Animação | **Implementado e verificado** | `SpriteSheet`, `AnimationClip`, `AnimationPlayer`; a escolha de poses pertence ao jogo. |
 | UI e diálogo | **Parcial** | `DialogueSession`, `TextWrapper`, diálogo linear, supressão modal e consumo de cliques do HUD; não há sistema de widgets ou escolhas. |
 | Áudio | **Implementado e verificado** | `AudioChannel` sobre `SoundEffectInstance`; música/efeito da demo e fallback para ausência de hardware. |
+| Validação de conteúdo | **Implementado e verificado automaticamente (15E)** | Validação headless de JSON, mapas, referências de textura e vínculos semânticos; CLI `--validate-content`; não cobre assets fixos no código, `.mgcb`, dimensões de `.xnb`, formatos não-PNG ou `image` do tileset. |
 | Persistência | **Implementado e verificado** | `JsonSaveStore<T>` versionado, envelope estrito e publicação atômica no filesystem local. |
 | Estado de mundo | **Implementado e verificado** | `WorldState`, `AreaWorldState` e `PlacedObjectState` para objetos colocados em runtime. |
 | Gameplay de gênero | **Planejado** | Farming, mining, combate, inventário, crafting, agenda de NPCs e progressão de mundo não são APIs atuais. |
@@ -244,7 +245,7 @@ Todos os comandos devem ser executados a partir da raiz do repositório:
    dotnet build CCChaos.sln -c Release --no-restore -m:1
    ```
 
-3. **Executar a suíte completa de testes automatizados (359 testes):**
+3. **Executar a suíte completa de testes automatizados (442 testes):**
    ```bash
    dotnet test --solution CCChaos.sln -c Debug --no-build
    ```
@@ -275,11 +276,20 @@ Todos os comandos devem ser executados a partir da raiz do repositório:
    ```
    O diretório precisa ser absoluto. `--save-directory` pode ser combinado com `--frames`, `--scene-cycles` ou `--profile`.
 
+9. **Validar o conteúdo headless (sem abrir janela):**
+   ```bash
+   dotnet run --project src/CCChaos.Game --no-build -- --validate-content src/CCChaos.Game
+   dotnet run --project src/CCChaos.Game --no-build -- --validate-content
+   ```
+   Sem caminho, a raiz é a pasta da aplicação (`AppContext.BaseDirectory`). Códigos: `0` válido, `1` erros de conteúdo e `2` uso inválido. Avisos não falham; detalhes na seção 17.9.
+
 **Aceite da Fase 12:** o proprietário aprovou a fase e autorizou a tag `phase-12`. A implementação e regressões automatizadas estão descritas em [PROGRESS.md](PROGRESS.md); a confirmação manual específica registrada foi a inspeção por mouse, sem alegar reprodução independente de cada item da checklist.
 
 **Verificação automatizada da Fase 13E (10/11/2026):** build Debug e Release com **0 warnings e 0 erros**; **283 testes aprovados** em cada configuração; smoke de 180 frames, 1000 transições e perfil Release de 1800 frames encerraram normalmente com recursos 0/0/0. O perfil mediu zero bytes em update/draw nos quatro cenários e GC 0/0/0. Os testes usam fixture v1 antigo e store temporário para clock/progresso multiárea. O proprietário aceitou a Fase 13 e autorizou a tag `phase-13`; F5/F9 interativo e validação visual do marcador não foram executados pelo agente.
 
 **Verificação automatizada da Fase 14E (12/11/2026):** build Debug e Release com **0 warnings e 0 erros**; **359 testes aprovados** em cada configuração. Smoke de 180 frames, 1000 transições e perfil Release de 1800 frames encerraram normalmente com recursos 0/0/0. O perfil registrou **0 bytes no draw**; o update teve alocações transitórias do BFS (40, 166.472, 0 e 110.944 bytes nos cenários diálogo, caminhada, colisão e câmera), sem alegação de zero alocação universal. A primeira tentativa de perfil foi descartada por throttling a 1 FPS; a segunda completou com stalls de cerca de 1 s. F5/F9 interativo e inspeção visual de desvios não foram executados pelo agente.
+
+**Verificação automatizada da Fase 15E (14/11/2026):** build Debug e Release com **0 warnings e 0 erros**; **442 testes aprovados** em cada configuração, 0 falhas e 0 skips. A CLI `--validate-content` retornou `0` com **0 erros e 0 avisos** tanto na raiz de origem quanto na saída compilada. Smoke de 180 frames: **237 updates / 180 frames**, recursos 0/0/0; 1000 transições: **1.065 updates / 1.055 frames**, recursos 0/0/0 e heap de 2.556.936 a 2.561.848 bytes. O perfil Release de 1800 frames encerrou com **1.825 updates / 1.800 frames**, recursos 0/0/0, GC 0/0/0 e `inactiveUpdates=0`; o draw mediu **0 bytes** nos quatro cenários e o update mediu 0/111.000/0/55.472 bytes em diálogo/caminhada/colisão/câmera. A Fase 15 permanece **pendente de aceite formal**; nenhuma tag `phase-15` foi criada. F5/F9 interativo e inspeção visual não foram executados pelo agente.
 
 ---
 
@@ -292,7 +302,7 @@ A solução `CCChaos.sln` possui três projetos bem definidos:
 |---|---|---|---|
 | `CCChaos.Engine` | `src/CCChaos.Engine/` | Biblioteca de Classes (`net10.0`) | Infraestrutura técnica reutilizável e agnóstica de gameplay |
 | `CCChaos.Game` | `src/CCChaos.Game/` | Executável (`net10.0`, DesktopGL) | Implementação concreta do jogo, cenas, assets e regras |
-| `CCChaos.Engine.Tests` | `tests/CCChaos.Engine.Tests/` | Projeto de Testes xUnit v3 | 359 testes cobrindo subsistemas, targeting, clock, scheduler, persistência temporal e navegação em grade |
+| `CCChaos.Engine.Tests` | `tests/CCChaos.Engine.Tests/` | Projeto de Testes xUnit v3 | 442 testes cobrindo subsistemas, targeting, clock, scheduler, persistência temporal, navegação em grade e validação de conteúdo |
 
 ### 3.2 O Projeto `CCChaos.Engine`
 A engine está dividida nos seguintes namespaces:
@@ -1749,7 +1759,7 @@ A engine fornece o envelope e a publicação atômica, mas não sabe o que é um
 > **Status:** **implementado e verificado** para a suíte atual, builds, smoke, ciclos e perfil da demo. **Parcial** para CI remoto e validação headless de gráficos, que não existem.
 
 ### 17.1 Estratégia de Testes
-A suíte atual tem **359 casos** em **30 arquivos** do projeto `tests/CCChaos.Engine.Tests`, usando xUnit v3 4.0.2 sobre Microsoft Testing Platform. Os testes cobrem lógica pura da engine e não instanciam `Game`, `GraphicsDevice`, `SpriteBatch` ou áudio — por isso rodam em qualquer terminal, inclusive sem display.
+A suíte atual tem **442 casos** em **33 arquivos** do projeto `tests/CCChaos.Engine.Tests`, usando xUnit v3 4.0.2 sobre Microsoft Testing Platform. Os testes cobrem lógica pura da engine e não instanciam `Game`, `GraphicsDevice`, `SpriteBatch` ou áudio — por isso rodam em qualquer terminal, inclusive sem display.
 
 | Área | Arquivo(s) representativos | O que é verificado |
 |---|---|---|
@@ -1758,6 +1768,7 @@ A suíte atual tem **359 casos** em **30 arquivos** do projeto `tests/CCChaos.En
 | Colisão | `TileCollisionTests`, `DynamicObstacleGridTests` | sweep, tunneling, contato, contagem de bloqueadores |
 | Navegação | `GridPathfinderTests`, `GridPathFollowerTests`, `NpcPatrolNavigatorTests`, `NpcPlacementProtectionTests` | BFS determinística, status, waypoints, seguimento cardinal, validação 1×1 e proteção de corredor P/X |
 | Mapas | `TiledMapTests` | subset, erros, propriedades, GIDs |
+| Validação de conteúdo | `ContentStructureTests`, `ContentValidatorTests`, `ContentValidationCommandTests` | estrutura dos dados, referências semânticas, assets, determinismo, CLI e códigos de saída |
 | Entidades | `EntityTests`, `InteractionQueryTests` | identidade, coleção, alcance, desempate |
 | Cenas | `SceneManagerTests` | ordem de transição, ownership, reentrância |
 | Renderização/ordenação | `DepthSortTests`, `SpriteSheetTests` | chave determinística, geometria do atlas |
@@ -1778,7 +1789,7 @@ dotnet build CCChaos.sln -c Release
 dotnet test --solution CCChaos.sln -c Debug
 ```
 
-O build usa `TreatWarningsAsErrors`: um warning quebra a compilação. A verificação automatizada da Fase 14E em 12/11/2026 teve **0 warnings e 0 erros** em Debug e Release, e **359 testes aprovados em cada configuração**, 0 falhas, 0 skips. Smoke e `--scene-cycles 1000` encerraram com recursos 0/0/0. `--profile 1800` registrou **0 bytes no draw** nos quatro cenários, mas o update teve alocações transitórias do BFS ao replanejar; os limites dessa medição estão em `docs/PROGRESS.md`.
+O build usa `TreatWarningsAsErrors`: um warning quebra a compilação. A verificação automatizada da Fase 15E em 14/11/2026 teve **0 warnings e 0 erros** em Debug e Release, e **442 testes aprovados em cada configuração**, 0 falhas, 0 skips. A CLI `--validate-content` retornou `0` com **0 erros e 0 avisos** na raiz de origem e na saída compilada. Smoke e `--scene-cycles 1000` encerraram com recursos 0/0/0. `--profile 1800` registrou **0 bytes no draw** nos quatro cenários; o update alocou arrays transitórios do BFS ao replanejar. Os limites dessa medição estão em `docs/PROGRESS.md`.
 
 ### 17.3 Como Adicionar um Teste
 1. Prefira testar a menor unidade pura: uma função de colisão, uma transição de estado, um parsing.
@@ -1797,7 +1808,7 @@ dotnet run --project src/CCChaos.Game --no-build -- \
   --frames 180 --save-directory /tmp/ccchaos-guide-smoke-save
 ```
 
-Referência observada em 12/11/2026: código 0, **186 updates / 180 draws**, 0 bytes em update/draw após o aquecimento, recursos de cena 0/0/0 no descarte. O primeiro intervalo mediu 1.160/154.776 bytes de update/draw. `--frames` conta `Draw`, não `Update`; os números podem diferir por catch-up, foco e transições.
+Referência observada na 15E em 14/11/2026: código 0, **237 updates / 180 draws**, 0 bytes em update/draw após o aquecimento, recursos de cena 0/0/0 no descarte. O primeiro intervalo mediu 1.160/154.776 bytes de update/draw. `--frames` conta `Draw`, não `Update`; os números podem diferir por catch-up, foco e transições.
 
 O smoke não prova qualidade visual. Ele prova que o host inicializa, desenha, atualiza, encerra e descarta sem falhar. Para o visual, use a conferência manual (Capítulo 3/README).
 
@@ -1809,7 +1820,7 @@ dotnet run --project src/CCChaos.Game -c Release --no-build -- \
   --scene-cycles 1000 --save-directory /tmp/ccchaos-guide-cycles-save
 ```
 
-O modo faz 64 transições de aquecimento e mede 1000, verificando uma cena ativa, uma textura de cena e as entidades esperadas após cada update. Referência da Fase 14E: 1000 transições concluídas, **1.065 updates / 1.049 draws**, código 0, recursos 0/0/0 no descarte, heap observado de 2.081.784 a 2.561.752 bytes. O heap não é um benchmark de FPS; coletas forçadas e cache alteram o timing.
+O modo faz 64 transições de aquecimento e mede 1000, verificando uma cena ativa, uma textura de cena e as entidades esperadas após cada update. Referência da Fase 15E: 1000 transições concluídas, **1.065 updates / 1.055 draws**, código 0, recursos 0/0/0 no descarte, heap observado de 2.556.936 a 2.561.848 bytes. O heap não é um benchmark de FPS; coletas forçadas e cache alteram o timing.
 
 ### 17.6 Perfil de Desempenho
 O perfil é um roteiro determinístico de input, não um benchmark genérico:
@@ -1819,7 +1830,7 @@ dotnet run --project src/CCChaos.Game -c Release --no-build -- \
   --profile 1800 --save-directory /tmp/ccchaos-guide-profile-save
 ```
 
-Aceita 1800–36000 draws (o CLI chama o argumento de `frames`; `FrameLimit` conta desenhos). Ele percorre diálogo, caminhada, colisão e câmera, separa janelas estáveis de aquecimento/eventos e reporta média, p95 (nearest-rank) e máximo de intervalo, CPU de update/draw e bytes alocados. Referência da Fase 14E: **2.880 updates / 1800 draws**, código 0, recursos 0/0/0 no descarte, GC 1/0/0 e `inactiveUpdates=342`. O draw mediu **0 bytes** nos quatro cenários; o update mediu 40 bytes no diálogo, 166.472 na caminhada, 0 na colisão e 110.944 na câmera, compatíveis com arrays transitórios do BFS ao replanejar. A primeira tentativa foi descartada por throttling da janela a 1 FPS; a segunda concluiu com stalls de cerca de 1 s registrados no máximo de frame.
+Aceita 1800–36000 draws (o CLI chama o argumento de `frames`; `FrameLimit` conta desenhos). Ele percorre diálogo, caminhada, colisão e câmera, separa janelas estáveis de aquecimento/eventos e reporta média, p95 (nearest-rank) e máximo de intervalo, CPU de update/draw e bytes alocados. Referência da Fase 15E: **1.825 updates / 1800 draws**, código 0, recursos 0/0/0 no descarte, GC 0/0/0 e `inactiveUpdates=0`. O draw mediu **0 bytes** nos quatro cenários; o update mediu 0 bytes no diálogo, 111.000 na caminhada, 0 na colisão e 55.472 na câmera, compatíveis com arrays transitórios do BFS ao replanejar. A execução completou sem throttling problemático; os limites continuam os da medição.
 
 Limites da medição:
 - CPU de callback não é tempo de GPU; não há contador de GPU.
@@ -1844,6 +1855,27 @@ O texto é atualizado aproximadamente uma vez por segundo e fica **fora** dos tr
 - Windows foi compilado/publicado, mas não executado; não há evidência de runtime Windows.
 - Android não tem build nem runtime.
 - F5/F9 interativos, a inspeção visual de desvios de navegação e a checklist manual da Fase 14 não foram executados pelo agente; a cobertura de navegação é automatizada, inclusive com grades alteradas diretamente nos testes.
+
+### 17.9 Validação Headless de Conteúdo
+A Fase 15 adicionou uma validação executável sem gráficos. Use-a depois de alterar JSON, mapas, props, animação, diálogos ou referências de textura:
+
+```sh
+# Raiz explícita (dados de origem)
+dotnet run --project src/CCChaos.Game --no-build -- \
+  --validate-content src/CCChaos.Game
+
+# Saída compilada, sem caminho (AppContext.BaseDirectory)
+dotnet run --project src/CCChaos.Game --no-build -- --validate-content
+```
+
+O comando lê `Data/settings.json`, `Data/props.json`, `Data/player-animation.json`, `Data/dialogue.json` e os mapas de `mapFiles`. Ele reutiliza `TiledMapReader` e a semântica compartilhada de `MapAssets.Definition.Read`/`FindLinkErrors`; spawns, transições, NPCs e props seguem as mesmas regras do runtime. Vínculos entre mapas são conferidos por `FindLinkErrors`, e `dialogueId` é comparado com o catálogo carregado de `dialogue.json`. Referências de textura (`textureAsset` e `contentAsset`) precisam existir em `Content/` como fonte ou `.xnb`; PNGs de origem têm as dimensões do IHDR confrontadas com quadros, recortes e o atlas declarado.
+
+Códigos de saída:
+- `0`: conteúdo válido; avisos podem existir e não falham.
+- `1`: erros de conteúdo; os diagnósticos são impressos e uma linha de falha vai para stderr.
+- `2`: uso inválido, argumentos extras ou combinação com `--frames`, `--scene-cycles`, `--profile` ou `--save-directory`.
+
+A saída é textual e determinística (caminho, localização, nome, mensagem e requisito), mas não é um formato legível por máquina. O conteúdo atual passa com **0 erros e 0 avisos**. Limites: assets fixos no código (fonte e áudios), manifesto `.mgcb`, dimensões de `.xnb`, formatos de origem diferentes de PNG e o caminho `image` do tileset não são validados. Cobertura de glifos e paginação de diálogo continuam no runtime. Não há integração em CI.
 
 ---
 
@@ -1943,7 +1975,7 @@ O objetivo é “zero alocações no caminho medido quando nada muda”, não �
 
 ## Capítulo 19: Limitações Atuais e Roadmap de Desenvolvimento
 
-> **Status:** `phase-14` é a última tag aceita. A Fase 14 está implementada, verificada automaticamente pela regressão 14E e formalmente aceita pelo proprietário. F5/F9 interativo, a validação visual do marcador e a inspeção visual de desvios de navegação não foram executados pelo agente. As checklists manuais permanecem no [PROGRESS.md](PROGRESS.md).
+> **Status:** `phase-14` é a última tag aceita. A Fase 15 está implementada e verificada automaticamente pela regressão 15E, mas permanece **pendente de aceite formal**; nenhuma tag `phase-15` foi criada. A Fase 14 está formalmente aceita. F5/F9 interativo, a validação visual do marcador, a inspeção visual de desvios e o aceite da Fase 15 não foram executados pelo agente. As checklists manuais permanecem no [PROGRESS.md](PROGRESS.md).
 
 ### 19.1 Matriz de Estado
 | Área | Status | Limite principal |
@@ -1967,7 +1999,8 @@ O objetivo é “zero alocações no caminho medido quando nada muda”, não �
 | Navegação/pathfinding | **Implementado e verificado automaticamente (14E)** | BFS em quatro direções para NPC de 1×1 tile; sem A*, navmesh, custo por terreno, ocupação entre agentes ou pegadas maiores |
 | Pipeline genérico de ações/ferramentas | **Planejado** | Ações são específicas da demo; não há framework de ferramentas |
 | UI de slots de save | **Planejado** | Save é um único `save.json` |
-| Validação headless | **Parcial** | Testes puros existem; não há teste gráfico/CI remoto |
+| Validação de conteúdo | **Implementado e verificado automaticamente (15E)** | JSON, mapas, referências de textura e vínculos semânticos; CLI `--validate-content`; não cobre assets fixos no código, `.mgcb`, dimensões de `.xnb`, formatos não-PNG ou `image` do tileset |
+| Validação headless/CI | **Parcial** | Testes puros e CLI sem gráficos; sem integração de CI, backend gráfico substituto ou teste de pixels/áudio |
 
 ### 19.2 Plataformas
 | Plataforma | Status | Evidência |
@@ -1993,19 +2026,20 @@ O pacote publicado é autocontido em relação ao .NET, mas ainda depende de dri
 - **Sem criptografia/checksum:** o save é JSON legível; não use para dados sensíveis.
 - **Sem garantia de durabilidade:** a publicação é atômica localmente, mas uma queda de energia pode perder o último save.
 - **Sem validação visual automatizada:** a suíte não compara pixels nem áudio.
+- **Validação de conteúdo limitada:** a CLI valida dados, mapas, referências de textura e vínculos semânticos, mas não assets fixos no código, o manifesto `.mgcb`, dimensões de `.xnb`, formatos de origem diferentes de PNG, o caminho `image` do tileset, glifos ou paginação de diálogo.
 
 ### 19.4 Roadmap Registrado
-O Plano 3.0 continua autoritativo. As Fases 12 e 13 foram aceitas e tagueadas. A Fase 14 adiciona navegação em grade para NPCs de 1×1 tile, foi verificada automaticamente pela regressão 14E e foi aceita e tagueada como `phase-14` em 13/11/2026. A conferência interativa F5/F9, a validação visual do marcador e a inspeção visual de desvios não foram executadas pelo agente. Não foram adicionados calendário, farming, mineração ou combate.
+O Plano 3.0 continua autoritativo. As Fases 12 e 13 foram aceitas e tagueadas. A Fase 14 adiciona navegação em grade para NPCs de 1×1 tile, foi verificada automaticamente pela regressão 14E e foi aceita e tagueada como `phase-14` em 13/11/2026. A Fase 15 adiciona validação headless de conteúdo e a CLI `--validate-content`; ela foi verificada automaticamente pela regressão 15E, mas permanece pendente de aceite formal e sem tag. A conferência interativa F5/F9, a validação visual do marcador e a inspeção visual de desvios não foram executadas pelo agente. Não foram adicionados calendário, farming, mineração ou combate.
 
 Capacidades ainda **planejadas ou não implementadas**:
 1. **Pipeline genérico de ações/ferramentas:** validação, custo, cooldown, alvo e efeitos desacoplados do input.
 2. **Navegação avançada:** custo por terreno, ocupação entre agentes, A*, navmesh e pegadas maiores que 1×1 tile.
 3. **UI de slots:** seleção de save, confirmação e metadados.
-4. **Validação headless:** testes de host sem device ou com backend substituto, integráveis a CI.
+4. **Validação headless avançada:** a CLI de conteúdo existe; faltam testes de host sem device ou com backend substituto e integração em CI.
 5. **Plataformas:** execução Windows verificada e, depois, Android com projeto próprio.
 
 ### 19.5 Estado Documental
-O README e este guia registram as Fases 12, 13 e 14 aceitas, os **359 testes** e a tag `phase-14`. F5/F9 interativos, a validação visual do marcador e a inspeção visual de desvios de navegação não foram executados pelo agente; consulte `docs/PROGRESS.md` para as checklists e os resultados da regressão. `PROGRESS.md`, `ARCHITECTURE.md`, `DECISIONS.md` e o README continuam sendo as fontes autoritativas do estado do projeto.
+O README e este guia registram as Fases 12, 13 e 14 aceitas, a Fase 15 implementada e pendente de aceite formal, os **442 testes** e a tag `phase-14`. F5/F9 interativos, a validação visual do marcador, a inspeção visual de desvios de navegação e o aceite da Fase 15 não foram executados pelo agente; consulte `docs/PROGRESS.md` para as checklists e os resultados da regressão. `PROGRESS.md`, `ARCHITECTURE.md`, `DECISIONS.md` e o README continuam sendo as fontes autoritativas do estado do projeto.
 
 ### 19.6 O Que Não Prometer
 - Não prometa “zero alocações” em qualquer jogo/cenário; a demo comprova o caminho estável dela.
@@ -2014,6 +2048,7 @@ O README e este guia registram as Fases 12, 13 e 14 aceitas, os **359 testes** e
 - Não prometa mapas Tiled completos; o subset é estrito.
 - Não prometa física, ECS, navmesh/A*, ocupação entre agentes ou gameplay de gênero como se existissem; a navegação existente é BFS de grade para pegada 1×1 tile.
 - Não prometa ausência universal de alocações no update; o BFS aloca arrays transitórios ao replanejar.
+- Não prometa que `--validate-content` valida todo o conteúdo; assets fixos no código, `.mgcb`, dimensões de `.xnb`, formatos não-PNG, `image` do tileset, glifos e paginação continuam fora da cobertura.
 
 ---
 
@@ -2041,6 +2076,8 @@ dotnet build CCChaos.sln -c Debug
 dotnet test --solution CCChaos.sln -c Debug
 dotnet run --project src/CCChaos.Game --no-build -- \
   --frames 180 --save-directory /tmp/ccchaos-guide-smoke
+dotnet run --project src/CCChaos.Game --no-build -- \
+  --validate-content src/CCChaos.Game
 ```
 
 Se o smoke não abrir janela, verifique display/Wayland/XWayland, driver OpenGL e `DOTNET_ROOT`. Se o build falhar por SDK, confira `global.json` e o `PATH`.
@@ -2067,7 +2104,7 @@ Exemplo: uma nova árvore.
 4. Coloque o objeto no `.tmj` como `type: "prop"`, com um retângulo igual ao footprint e alinhado à grade, e as propriedades obrigatórias `entityId` (ID único e estável) e `propId` (chave em `props.json`). Marque o footprint como sólido na camada de colisão.
 5. Confira `MapAssets`/seu loader: o objeto precisa estar contido no mapa, o footprint precisa ser sólido e o recorte válido.
 6. Adicione ao buffer de desenho com `DepthSortKey` de `FeetY` e desenhe com `VisualOffset` arredondado.
-7. Teste: colisão no footprint, passagem atrás/na frente, save/load e troca de área.
+7. Teste: colisão no footprint, passagem atrás/na frente, save/load e troca de área; rode `--validate-content` para conferir vínculos e dimensões.
 8. Se o objeto for colocável em runtime, adicione a definição ao catálogo de props e valide `CanPlace` + AABB do jogador/NPCs/portais/spawns.
 
 ### 20.5 Adicionar uma Cena/Área
@@ -2108,6 +2145,7 @@ Siga o checklist do Capítulo 16:
 ### 20.8 Checklist Antes de um Commit/Release
 - [ ] `dotnet build CCChaos.sln -c Debug` e `-c Release` com 0 warnings/erros.
 - [ ] `dotnet test --solution CCChaos.sln -c Debug` (e Release, se aplicável) sem falhas/skips.
+- [ ] `--validate-content` com código 0 e sem erros após alterar dados, mapas ou assets.
 - [ ] Smoke `--frames 180` com código 0 e recursos 0/0/0 no descarte.
 - [ ] `--scene-cycles 1000` se você mudou lifecycle/cenas/assets.
 - [ ] `--profile` em Release se alterou o caminho por frame; compare com a referência e explique diferenças.
