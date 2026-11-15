@@ -5,10 +5,10 @@ Metadados do Documento:
 - Projeto: CCChaos Engine
 - Finalidade: Guia técnico oficial para desenvolvimento de jogos 2D sobre a CCChaos Engine
 - Última Fase Automatizada: Fase 15E
-- Última Fase Aceita: Fase 14 (tag: phase-14)
-- Revisão Git de Referência: commit local da regressão 15E, sem tag; última tag aceita: `phase-14`
+- Última Fase Aceita: Fase 15 (tag: phase-15)
+- Revisão Git de Referência: commit de aceite da tag `phase-15`
 - Data de Publicação: Novembro de 2026
-- Última Revisão: 14/11/2026
+- Última Revisão: 15/11/2026
 - Escopo: Guia completo para desenvolvedores de jogos (C#, .NET 10, MonoGame 3.8.6 DesktopGL), capítulos 1–20
 - Documento Mestre Normativo: CCChaos Engine Master Development Plan 3.0
 -->
@@ -131,7 +131,7 @@ Toda linha de código e projeto na engine obedece à seguinte hierarquia de valo
 
 ### 1.6 Resumo do Que Já Existe
 
-A tabela abaixo resume a infraestrutura verificada automaticamente até a Fase 15E. A Fase 15 está implementada e verificada automaticamente, mas pendente de aceite formal; a última fase aceita continua sendo a Fase 14, tagueada como `phase-14`. As Fases 12 e 13 também foram formalmente aceitas pelo proprietário. A conferência manual do agente não foi executada para F5/F9, marcador visual, desvios de navegação ou para o aceite da Fase 15. Consulte o [PROGRESS.md](PROGRESS.md) para evidências e limites por etapa.
+A tabela abaixo resume a infraestrutura verificada automaticamente até a Fase 15E. A Fase 15 está implementada, verificada automaticamente e formalmente aceita, tagueada como `phase-15`; as Fases 12, 13 e 14 também foram formalmente aceitas pelo proprietário. A conferência manual do agente não foi executada para F5/F9, marcador visual ou desvios de navegação. Consulte o [PROGRESS.md](PROGRESS.md) para evidências e limites por etapa.
 
 | Área | Status | O que existe |
 |---|---|---|
@@ -289,7 +289,7 @@ Todos os comandos devem ser executados a partir da raiz do repositório:
 
 **Verificação automatizada da Fase 14E (12/11/2026):** build Debug e Release com **0 warnings e 0 erros**; **359 testes aprovados** em cada configuração. Smoke de 180 frames, 1000 transições e perfil Release de 1800 frames encerraram normalmente com recursos 0/0/0. O perfil registrou **0 bytes no draw**; o update teve alocações transitórias do BFS (40, 166.472, 0 e 110.944 bytes nos cenários diálogo, caminhada, colisão e câmera), sem alegação de zero alocação universal. A primeira tentativa de perfil foi descartada por throttling a 1 FPS; a segunda completou com stalls de cerca de 1 s. F5/F9 interativo e inspeção visual de desvios não foram executados pelo agente.
 
-**Verificação automatizada da Fase 15E (14/11/2026):** build Debug e Release com **0 warnings e 0 erros**; **442 testes aprovados** em cada configuração, 0 falhas e 0 skips. A CLI `--validate-content` retornou `0` com **0 erros e 0 avisos** tanto na raiz de origem quanto na saída compilada. Smoke de 180 frames: **237 updates / 180 frames**, recursos 0/0/0; 1000 transições: **1.065 updates / 1.055 frames**, recursos 0/0/0 e heap de 2.556.936 a 2.561.848 bytes. O perfil Release de 1800 frames encerrou com **1.825 updates / 1.800 frames**, recursos 0/0/0, GC 0/0/0 e `inactiveUpdates=0`; o draw mediu **0 bytes** nos quatro cenários e o update mediu 0/111.000/0/55.472 bytes em diálogo/caminhada/colisão/câmera. A Fase 15 permanece **pendente de aceite formal**; nenhuma tag `phase-15` foi criada. F5/F9 interativo e inspeção visual não foram executados pelo agente.
+**Verificação automatizada da Fase 15E (14/11/2026):** build Debug e Release com **0 warnings e 0 erros**; **442 testes aprovados** em cada configuração, 0 falhas e 0 skips. A CLI `--validate-content` retornou `0` com **0 erros e 0 avisos** tanto na raiz de origem quanto na saída compilada. Smoke de 180 frames: **237 updates / 180 frames**, recursos 0/0/0; 1000 transições: **1.065 updates / 1.055 frames**, recursos 0/0/0 e heap de 2.556.936 a 2.561.848 bytes. O perfil Release de 1800 frames encerrou com **1.825 updates / 1.800 frames**, recursos 0/0/0, GC 0/0/0 e `inactiveUpdates=0`; o draw mediu **0 bytes** nos quatro cenários e o update mediu 0/111.000/0/55.472 bytes em diálogo/caminhada/colisão/câmera. Na época da 15E, a Fase 15 permanecia pendente de aceite formal; o aceite posterior do proprietário e a tag `phase-15` estão registrados em D055. F5/F9 interativo e inspeção visual não foram executados pelo agente.
 
 ---
 
@@ -1975,7 +1975,7 @@ O objetivo é “zero alocações no caminho medido quando nada muda”, não �
 
 ## Capítulo 19: Limitações Atuais e Roadmap de Desenvolvimento
 
-> **Status:** `phase-14` é a última tag aceita. A Fase 15 está implementada e verificada automaticamente pela regressão 15E, mas permanece **pendente de aceite formal**; nenhuma tag `phase-15` foi criada. A Fase 14 está formalmente aceita. F5/F9 interativo, a validação visual do marcador, a inspeção visual de desvios e o aceite da Fase 15 não foram executados pelo agente. As checklists manuais permanecem no [PROGRESS.md](PROGRESS.md).
+> **Status:** `phase-15` é a última tag aceita. A Fase 15 está implementada, verificada automaticamente pela regressão 15E e formalmente aceita pelo proprietário. F5/F9 interativo, a validação visual do marcador e a inspeção visual de desvios não foram executados pelo agente. As checklists manuais permanecem no [PROGRESS.md](PROGRESS.md).
 
 ### 19.1 Matriz de Estado
 | Área | Status | Limite principal |
@@ -2029,7 +2029,7 @@ O pacote publicado é autocontido em relação ao .NET, mas ainda depende de dri
 - **Validação de conteúdo limitada:** a CLI valida dados, mapas, referências de textura e vínculos semânticos, mas não assets fixos no código, o manifesto `.mgcb`, dimensões de `.xnb`, formatos de origem diferentes de PNG, o caminho `image` do tileset, glifos ou paginação de diálogo.
 
 ### 19.4 Roadmap Registrado
-O Plano 3.0 continua autoritativo. As Fases 12 e 13 foram aceitas e tagueadas. A Fase 14 adiciona navegação em grade para NPCs de 1×1 tile, foi verificada automaticamente pela regressão 14E e foi aceita e tagueada como `phase-14` em 13/11/2026. A Fase 15 adiciona validação headless de conteúdo e a CLI `--validate-content`; ela foi verificada automaticamente pela regressão 15E, mas permanece pendente de aceite formal e sem tag. A conferência interativa F5/F9, a validação visual do marcador e a inspeção visual de desvios não foram executadas pelo agente. Não foram adicionados calendário, farming, mineração ou combate.
+O Plano 3.0 continua autoritativo. As Fases 12 e 13 foram aceitas e tagueadas. A Fase 14 adiciona navegação em grade para NPCs de 1×1 tile, foi verificada automaticamente pela regressão 14E e foi aceita e tagueada como `phase-14` em 13/11/2026. A Fase 15 adiciona validação headless de conteúdo e a CLI `--validate-content`; ela foi verificada automaticamente pela regressão 15E e foi aceita e tagueada como `phase-15` em 15/11/2026. A conferência interativa F5/F9, a validação visual do marcador e a inspeção visual de desvios não foram executadas pelo agente. Não foram adicionados calendário, farming, mineração ou combate.
 
 Capacidades ainda **planejadas ou não implementadas**:
 1. **Pipeline genérico de ações/ferramentas:** validação, custo, cooldown, alvo e efeitos desacoplados do input.
@@ -2039,7 +2039,7 @@ Capacidades ainda **planejadas ou não implementadas**:
 5. **Plataformas:** execução Windows verificada e, depois, Android com projeto próprio.
 
 ### 19.5 Estado Documental
-O README e este guia registram as Fases 12, 13 e 14 aceitas, a Fase 15 implementada e pendente de aceite formal, os **442 testes** e a tag `phase-14`. F5/F9 interativos, a validação visual do marcador, a inspeção visual de desvios de navegação e o aceite da Fase 15 não foram executados pelo agente; consulte `docs/PROGRESS.md` para as checklists e os resultados da regressão. `PROGRESS.md`, `ARCHITECTURE.md`, `DECISIONS.md` e o README continuam sendo as fontes autoritativas do estado do projeto.
+O README e este guia registram as Fases 12, 13, 14 e 15 aceitas, os **442 testes** e a tag `phase-15`. F5/F9 interativos, a validação visual do marcador e a inspeção visual de desvios de navegação não foram executados pelo agente; consulte `docs/PROGRESS.md` para as checklists e os resultados da regressão. `PROGRESS.md`, `ARCHITECTURE.md`, `DECISIONS.md` e o README continuam sendo as fontes autoritativas do estado do projeto.
 
 ### 19.6 O Que Não Prometer
 - Não prometa “zero alocações” em qualquer jogo/cenário; a demo comprova o caminho estável dela.

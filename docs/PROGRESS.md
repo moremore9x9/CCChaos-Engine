@@ -1,12 +1,23 @@
 # Progresso
 
+## Fase 15 aceita e tagueada — 15/11/2026
+
+O proprietário declarou a Fase 15 concluída e autorizou explicitamente a criação da tag anotada `phase-15`. A autorização é do proprietário e não equivale a afirmar que o agente executou a checklist manual: F5/F9 interativos e a inspeção visual continuam sem execução registrada pelo agente.
+
+- O histórico até este commit contém as etapas 15B–15D, a regressão 15E e os documentos atualizados; a tag `phase-15` aponta para o commit de aceite.
+- Builds Debug/Release: 0 warnings e 0 erros; **442 testes aprovados** em cada configuração, 0 falhas e 0 skips.
+- CLI `--validate-content`: **0 erros e 0 avisos**, código 0, na raiz de origem e na saída compilada.
+- Smoke `--frames 180`: **237 updates / 180 frames**, encerramento normal e recursos de cena 0/0/0.
+- Os 1000 ciclos de cena e o perfil Release de 1800 frames estão registrados na seção 15E abaixo e nos testes automatizados.
+- A checklist manual permanece em `docs/PROGRESS.md` como regressão recomendada; ela não foi usada como evidência automatizada.
+
 ## Fase 15E — Regressão final e documentação — 14/11/2026
 
 A 15E revalidou a solução completa com a validação de conteúdo e a CLI da Fase 15 ativas e encerrou a documentação da fase. Nenhum código de produção, asset, configuração de build, dependência ou schema de save foi alterado nesta etapa. README, arquitetura e guia passaram a documentar o validador headless, a CLI e seus limites.
 
 ### Documentação da 15E
 
-- `README.md`: estado da Fase 15 pendente de aceite, **442 testes**, comandos `--validate-content` e seção de validação de conteúdo.
+- `README.md`: estado da Fase 15 na época (pendente de aceite), **442 testes**, comandos `--validate-content` e seção de validação de conteúdo.
 - `docs/ARCHITECTURE.md`: ownership da validação no jogo, semântica compartilhada com o runtime, fluxo do relatório, contrato da CLI e limites.
 - `docs/GAME_DEVELOPMENT_GUIDE.md`: metadados da 15E, **442 testes em 33 arquivos**, status, comandos, seção 17.9 e referências da regressão 15E.
 - `docs/DECISIONS.md`: D054 registra o encerramento da 15E e a pendência de aceite.
@@ -28,9 +39,9 @@ A 15E revalidou a solução completa com a validação de conteúdo e a CLI da F
 - F5/F9 interativos, inspeção visual e aceite manual não foram executados pelo agente.
 - A CLI não valida assets fixos no código, o manifesto `.mgcb`, dimensões de `.xnb`, formatos de origem diferentes de PNG, o caminho `image` do tileset, glifos ou paginação de diálogo.
 - Não há integração de CI, saída legível por máquina ou teste de pixels/áudio.
-- A Fase 15 permanece implementada e verificada automaticamente, mas **não foi aceita formalmente**. Nenhuma tag `phase-15` foi criada e nada foi enviado ao remoto.
+- Na época da 15E, a Fase 15 permanecia implementada e verificada automaticamente, mas **não havia sido aceita formalmente**. Nenhuma tag `phase-15` foi criada naquela etapa e nada foi enviado ao remoto.
 
-**Encerramento:** a 15E está concluída. A Fase 15 para aqui para revisão e aceite do proprietário; a tag `phase-15` só pode ser criada após autorização formal.
+**Encerramento:** a 15E está concluída. A Fase 15 parou aqui para revisão e aceite do proprietário; o aceite posterior e a tag `phase-15` estão registrados no topo.
 
 ## Fase 15D — CLI de validação de conteúdo — 14/11/2026
 
