@@ -29,6 +29,34 @@ public sealed class SlotGridLayoutTests
     }
 
     [Fact]
+    public void EmptyLayoutHasEmptyBounds()
+    {
+        var layout = new SlotGridLayout(new Point(7, 9), new Point(10, 10), gap: 2, columns: 3, count: 0);
+
+        Assert.Equal(Rectangle.Empty, layout.Bounds);
+    }
+
+    [Fact]
+    public void BoundsCoverEverySlotAndTheGapsBetweenThem()
+    {
+        SlotGridLayout layout = MultiRowLayout();
+
+        Assert.Equal(new Rectangle(10, 20, 22, 18), layout.Bounds);
+        for (int index = 0; index < layout.Count; index++)
+        {
+            Assert.True(layout.Bounds.Contains(layout.GetBounds(index)));
+        }
+    }
+
+    [Fact]
+    public void SingleSlotBoundsEqualTheSlotRectangle()
+    {
+        var layout = new SlotGridLayout(new Point(4, 5), new Point(10, 8), gap: 0, columns: 1, count: 1);
+
+        Assert.Equal(layout.GetBounds(0), layout.Bounds);
+    }
+
+    [Fact]
     public void SingleSlotUsesInclusiveLeftTopAndExclusiveRightBottom()
     {
         var layout = new SlotGridLayout(new Point(4, 5), new Point(10, 8), gap: 0, columns: 1, count: 1);

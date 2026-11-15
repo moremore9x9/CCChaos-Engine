@@ -1,5 +1,79 @@
 # Progresso
 
+## Fase 16C — Hotbar de acesso rápido — 15/11/2026
+
+A 16C entrega a hotbar fim a fim: estado transitório, bindings, consumo de ponteiro, seleção por clique, desenho no passe de UI e testes puros. O menu, o tooltip, o predicado modal e `ToggleMenu` permanecem fora desta etapa, conforme D058.
+
+### Implementado na 16C
+
+- `DemoUiPointer` extrai as regras de `DemoGame.IsMouseInputConsumedByUi` para uma função pura, sem `Game`/`GraphicsDevice`. O comportamento anterior foi preservado: diálogo aberto consome, falha de `TryWindowToInternal` consome, cabeçalho consome com altura 68 ou 180 conforme diagnósticos e o rodapé consome somente com cena ativa.
+- A hotbar é uma região adicional de consumo: a barra inteira, incluindo slots, gaps e padding, não deixa o clique alcançar o mundo. Somente um ponteiro sobre um slot seleciona.
+- `DemoUiState` é um estado coeso, pertencente a `DemoGame`, transitório e sem recursos gráficos. Mantém `SlotSelection` com `Wrap`, as 12 entradas de apresentação, o índice de hover e a barra. A seleção sobrevive à troca de área e `ResetHotbar` é chamado somente no caminho de load bem-sucedido.
+- `DemoHotbarContent` é o tipo demo claramente marcado que concentra os 12 rótulos neutros em pt-BR e as quantidades pré-formatadas. Essa é a exceção aprovada em D058 até existirem itens reais; não há inventário, item persistente ou schema de save novo.
+- `HotbarPrevious` = `Q` e `HotbarNext` = `R` foram adicionados no fim de `DemoAction` e em `settings.json`. `DemoConfiguration.Read` já exige binding para toda ação da enumeração e agora é coberto por testes específicos para as duas ações novas.
+- `DemoGameplayBarrier` classifica explicitamente todas as ações entre “segura a barreira” e “excluída”. `AnyGameplayActionHeld` passou a percorrer essa classificação, eliminando a omissão silenciosa. Q/R seguram a barreira; F2/F3 e as ações de áudio continuam explicitamente excluídas.
+- `DemoPerformanceRun` continua com máscara `ulong`; as ações novas cabem nos 64 bits, não foram adicionadas ao roteiro do perfil e permanecem liberadas. Um teste verifica o tipo da máscara, a faixa dos valores e a ausência de Q/R no script.
+- `SlotGridLayout.Bounds` foi adicionado como propriedade pura e coberta por testes. `SlotSelection` continua sendo uma classe; um teste impede regressão para holder de struct mutável.
+- `DemoHotbarView` desenha a barra no passe de UI com o mesmo `SlotGridLayout` usado na hit testing. Usa somente o pixel branco e a fonte existentes, com borda de seleção, tint de hover, rótulo e quantidade; não cria `Texture2D`, `SpriteFont`, render target, asset ou textura de cena.
+
+### Layout confirmado
+
+- 12 slots de 22×22, gap 2, `y=218` na resolução interna 480×270.
+- Grade de 286×22 centralizada em `x=97`; barra com padding de 4 px em `(93, 214, 294, 30)`.
+- A barra termina em `y=244`, acima do rodapé real em `y=248`; não há sobreposição.
+- O diálogo ocupa uma região que se sobrepõe à hotbar, mas a hotbar não é desenhada enquanto o diálogo está aberto.
+
+### Entradas da demonstração
+
+As 12 entradas são apenas de apresentação: `Pedr/12`, `Made/3`, `Fibr/1`, `Seme/8`, `Água/24`, `Pão/5`, `Erva/2`, `Argi/16`, `Carv/7`, `Cogu/4`, `Ferr/1` e `Mapa/9`. Os rótulos têm no máximo quatro caracteres para caberem no slot; as quantidades já são strings formatadas. Nenhuma entrada é item real, equipamento ou estado salvo.
+
+### Testes automatizados
+
+- **491 testes aprovados** em Debug e em Release, zero falhas e zero skips; eram 464 antes da 16C, portanto **27 casos novos**.
+- Cobertura nova: função de consumo com diálogo, letterbox, falha de conversão, cabeçalho com/sem diagnósticos e rodapé; hotbar em slots/gaps/padding; `Bounds`; seleção com `Wrap`; hover; clique que consome sem selecionar; reset; bindings Q/R; allow-list de teclas compartilhadas; classificação de todas as ações da barreira; máscara do perfil e Q/R liberadas no roteiro.
+- Os testes não instanciam `Game`, `GraphicsDevice` ou `SpriteBatch`.
+
+### Verificação automatizada e gráfica
+
+- Builds Debug e Release da solução: **0 warnings e 0 erros**.
+- CLI `--validate-content src/CCChaos.Game` e CLI sem caminho (saída compilada): **0 erros, 0 avisos**, código 0 em ambas.
+- Smoke `--frames 180`, com save isolado: **264 updates / 180 frames**, encerramento normal e recursos de cena 0/0/0 após o descarte. Os intervalos registrados mostraram 0/0 bytes de alocação em update/draw e FPS entre 58,1 e 60,2; a contagem de updates acima dos frames acompanha o catch-up do passo fixo e não representa trabalho de UI por frame.
+- Perfil Release `--profile 1800`, com save isolado: a primeira execução foi **descartada por throttling** — os cenários registraram 5,6–11,2 FPS, p95 de aproximadamente 1 s e apenas 49–176 draws por cenário, sem valor probatório. A repetição sozinha terminou com **1.821 updates / 1.800 frames**, `inactiveUpdates=0`, GC 0/0/0, recursos de cena 0/0/0 após o descarte e draw **0 bytes nos quatro cenários**. O cenário de diálogo manteve a hotbar oculta; caminhada, colisão e câmera a mantiveram visível.
+- Perfil válido, por cenário: diálogo 182/182 (FPS 59,84; draw 0), caminhada 324/320 (FPS 59,41; draw 0; update com 111.000 bytes transitórios), colisão 82/80 (FPS 58,70; draw 0) e câmera 81/81 (FPS 59,74; draw 0; update com 55.472 bytes transitórios). A execução descartada foi mantida no registro acima para transparência; não houve throttle na repetição válida.
+- O perfil não representa zero alocação universal: as alocações de update em caminhada/câmera já pertencem aos caminhos de navegação/cena, não à UI. A prova de alocação do draw é específica dos quatro cenários instrumentados.
+- 1000 ciclos de cena Release, com save isolado: **1.065 updates / 1.052 frames**, 1000 transições concluídas, recursos ativos 1/1/2 durante a prova e **0/0/0 após o descarte**. O heap observado ficou entre 2.640.592 e 2.665.168 bytes. Os ciclos não são a prova de alocação do perfil; os logs de intervalo podem incluir reconstrução de cena.
+
+### Checklist manual da 16C (pendente)
+
+1. **Posição:** confirmar a hotbar centralizada, com 12 slots de 22×22 e gap 2, acima do rodapé e sem cobrir o cabeçalho.
+2. **Q/R com wrap:** o primeiro slot começa selecionado; `Q` vai para o último e `R` retorna ao primeiro; manter a tecla não deve repetir a cada frame, pois a ação é de borda.
+3. **Seleção por clique:** clicar em um slot deve mover a borda de seleção e aplicar o tint de hover sem executar ação de mundo.
+4. **Clique na barra não inspeciona o mundo:** clicar em slot, gap ou padding não deve alterar o texto de alvo inspecionado; clicar fora da barra deve continuar inspecionando normalmente.
+5. **Oculta no diálogo:** abrir conversa com `E`/`Enter`; a hotbar deve desaparecer. Fechar o diálogo deve revelar a hotbar com a seleção anterior.
+6. **F2 e resize:** alternar escala inteira/ajustada e redimensionar a janela; a hotbar deve permanecer alinhada e os cliques devem continuar corretos após o frame de atualização do layout.
+7. **Letterbox:** clicar nas barras pretas não deve selecionar nem inspecionar; clicar em um slot visível deve selecionar o slot correto.
+8. **Seleção após Tab:** trocar de área com `Tab`; a seleção da hotbar deve permanecer.
+9. **Seleção após F9:** carregar um save válido; a seleção deve voltar ao primeiro slot. Um load ausente/inválido não deve descartar a seleção corrente.
+
+Essa checklist não foi executada pelo agente nesta etapa; os resultados acima são automatizados.
+
+### Deferido para a 16D
+
+- Menu modal, `ToggleMenu` = `I`, predicado único `dialogue.IsOpen || menu.IsOpen`, tooltip e prioridade do `Esc`.
+- Testes puros de transições do menu, navegação 2D sem atravessar linhas, `Clamp`, tooltip com clamp nas bordas, binding `I` e consumo dos painéis do menu.
+- Checklist manual da 16D: `I` abre/fecha, menu e diálogo mutuamente exclusivos, `Esc` fecha o menu antes de sair, navegação não cruza linhas, tooltip não ultrapassa bordas, clique fora do painel, resize/F2/letterbox e F9 fecha/reseta o menu.
+
+### Limitações da 16C
+
+- As entradas são demonstrativas e não representam inventário, itens ou equipamento reais; não há slots desabilitados.
+- A hotbar não tem tooltip; o tooltip continua na 16D.
+- O atraso de um frame entre Update e Draw após resize/F2 permanece documentado, mas não foi alterado nesta etapa.
+- README, ARCHITECTURE e GAME_DEVELOPMENT_GUIDE ainda não foram atualizados para a hotbar; a consolidação documental pertence à 16E.
+- As seções antigas do `PROGRESS.md` continuam preservadas sem correção, conforme instrução.
+- Nenhuma tag `phase-16` foi criada e nada foi enviado ao remoto.
+
+**Encerramento:** a 16C está concluída e verificada automaticamente; a 16D não foi iniciada.
+
 ## Fase 16B — Geometria e seleção puras de slots — 15/11/2026
 
 A 16B implementa a fundação pura da UI de apresentação da Fase 16: geometria de grade de slots e seleção linear, sem conteúdo, input, renderização, `Game`/`GraphicsDevice`, assets ou schema de save. A integração com a demo permanece nas etapas 16C–16E.

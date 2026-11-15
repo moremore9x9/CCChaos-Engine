@@ -1,0 +1,118 @@
+using System.Globalization;
+using CCChaos.Game;
+using Microsoft.Xna.Framework;
+using Xunit;
+
+namespace CCChaos.Engine.Tests;
+
+public sealed class DemoUiStateTests
+{
+    private static DemoUiState NewState() => new(new Point(480, 270));
+
+    [Fact]
+    public void HotbarUsesTwelvePresentationEntriesWithPreformattedQuantities()
+    {
+        DemoUiState state = NewState();
+
+        Assert.Equal(12, state.HotbarEntries.Count);
+        Assert.All(state.HotbarEntries, entry =>
+        {
+            Assert.False(string.IsNullOrWhiteSpace(entry.Label));
+            Assert.InRange(entry.Label.Length, 1, 4);
+            Assert.False(string.IsNullOrWhiteSpace(entry.Quantity));
+            Assert.True(int.TryParse(entry.Quantity, NumberStyles.None, CultureInfo.InvariantCulture, out int quantity));
+            Assert.InRange(quantity, 0, 999);
+        });
+    }
+
+    [Fact]
+    public void HotbarLayoutMatchesTheRealHudAndDoesNotOverlapTheFooter()
+    {
+        DemoUiState state = NewState();
+
+        Assert.Equal(12, state.HotbarLayout.Count);
+        Assert.Equal(12, state.HotbarLayout.Columns);
+        Assert.Equal(new Point(22, 22), state.HotbarLayout.SlotSize);
+        Assert.Equal(2, state.HotbarLayout.Gap);
+        Assert.Equal(new Rectangle(97, 218, 286, 22), state.HotbarLayout.Bounds);
+        Assert.Equal(new Rectangle(93, 214, 294, 30), state.HotbarBounds);
+        Assert.False(state.HotbarBounds.Intersects(new Rectangle(4, 248, 472, 18)));
+    }
+
+    [Fact]
+    public void HotbarSelectionWrapsInBothDirections()
+    {
+        DemoUiState state = NewState();
+
+        Assert.Equal(0, state.HotbarSelection.Index);
+        Assert.True(state.MoveHotbar(-1));
+        Assert.Equal(11, state.HotbarSelection.Index);
+        Assert.True(state.MoveHotbar(1));
+        Assert.Equal(0, state.HotbarSelection.Index);
+        Assert.True(state.MoveHotbar(1));
+        Assert.Equal(1, state.HotbarSelection.Index);
+    }
+
+    [Fact]
+    public void ClickConsumesTheWholeBarButSelectsOnlyASlot()
+    {
+        DemoUiState state = NewState();
+
+        Assert.True(state.TrySelectHotbar(new Point(220, 220)));
+        Assert.Equal(5, state.HotbarSelection.Index);
+
+        Assert.True(state.TrySelectHotbar(new Point(119, 220)));
+        Assert.Equal(5, state.HotbarSelection.Index);
+
+        Assert.True(state.TrySelectHotbar(new Point(94, 215)));
+        Assert.Equal(5, state.HotbarSelection.Index);
+
+        Assert.False(state.TrySelectHotbar(new Point(92, 220)));
+        Assert.Equal(5, state.HotbarSelection.Index);
+    }
+
+    [Fact]
+    public void HoverTracksOnlySlotsAndClearsOutsideThem()
+    {
+        DemoUiState state = NewState();
+
+        state.UpdateHotbarHover(new Point(100, 220));
+        Assert.Equal(0, state.HoveredHotbarIndex);
+
+        state.UpdateHotbarHover(new Point(370, 220));
+        Assert.Equal(11, state.HoveredHotbarIndex);
+
+        state.UpdateHotbarHover(new Point(119, 220));
+        Assert.Equal(-1, state.HoveredHotbarIndex);
+
+        state.UpdateHotbarHover(new Point(94, 215));
+        Assert.Equal(-1, state.HoveredHotbarIndex);
+
+        state.UpdateHotbarHover(null);
+        Assert.Equal(-1, state.HoveredHotbarIndex);
+    }
+
+    [Fact]
+    public void HoverAndAreaChangesDoNotResetSelection()
+    {
+        DemoUiState state = NewState();
+
+        Assert.True(state.TrySelectHotbar(new Point(220, 220)));
+        state.UpdateHotbarHover(new Point(100, 220));
+
+        Assert.Equal(5, state.HotbarSelection.Index);
+    }
+
+    [Fact]
+    public void ResetHotbarReturnsToTheFirstSlotAndClearsHover()
+    {
+        DemoUiState state = NewState();
+        Assert.True(state.TrySelectHotbar(new Point(220, 220)));
+        state.UpdateHotbarHover(new Point(100, 220));
+
+        state.ResetHotbar();
+
+        Assert.Equal(0, state.HotbarSelection.Index);
+        Assert.Equal(-1, state.HoveredHotbarIndex);
+    }
+}

@@ -515,3 +515,20 @@ A documentação final registra a navegação como implementada e verificada aut
 - Bindings de etapas posteriores: `ToggleMenu` = `I`, `HotbarPrevious` = `Q`, `HotbarNext` = `R`; navegação do menu reutiliza as ações Move; sem ação de confirmação, sem teclas numéricas e sem mouse wheel. Novos valores de `DemoAction` entram no fim do enum. Não criar checagem global de teclas duplicadas; testar os novos bindings contra os existentes.
 
 **Consequências:** a 16B implementa apenas geometria e seleção puras com testes; não altera `DemoGame`, `DemoScene`, `settings.json`, `DemoAction`, assets, rendering ou schema de save. A integração de estado, bindings, gate, desenho e consumo de ponteiro pertence às etapas 16C–16E. A decisão não cria tag nem autoriza push.
+
+## D058 — Hotbar de acesso rápido da Fase 16C
+
+**Contexto:** a 16B entregou a geometria e a seleção puras. O proprietário autorizou a 16C com o escopo ajustado: o desenho da hotbar entra nesta etapa e `ToggleMenu` fica para a 16D, junto do menu.
+
+**Decisão:** entregar somente a hotbar fim a fim, com estas regras:
+
+- `HotbarPrevious` = `Q` e `HotbarNext` = `R` entram no fim de `DemoAction`. `ToggleMenu` = `I` fica para a 16D; nenhuma ação é adicionada sem handler.
+- A Fase 16 não terá slots desabilitados.
+- A hotbar de demonstração tem 12 entradas pertencentes ao jogo, somente leitura e apenas de apresentação. Os rótulos neutros em pt-BR e as quantidades pré-formatadas ficam como constantes no tipo demo claramente marcado `DemoHotbarContent`, uma exceção aprovada a “textos em arquivos de dados” até existirem itens reais. Os ícones são retângulos do pixel branco; não há textura, asset, fonte ou render target novo.
+- A barra inteira — slots, gaps e padding — consome o ponteiro do mundo; somente um ponteiro sobre um slot seleciona. A hotbar fica oculta durante o diálogo.
+- A seleção usa `Wrap`, sobrevive à troca de área e reseta somente no caminho de load bem-sucedido. `DemoUiState` pertence a `DemoGame`, é transitório, não possui recursos gráficos e não entra no save.
+- As regras atuais de consumo de ponteiro são extraídas para a função pura `DemoUiPointer`, com testes de caracterização antes da extensão: diálogo aberto, falha de `TryWindowToInternal`, cabeçalho com/sem diagnósticos e regras do rodapé.
+- `SlotGridLayout.Bounds` é aditivo; um único layout de 12 slots de 22×22, gap 2, em `y=218`, centralizado em 480 px, dirige desenho e hit testing. O desenho fica em `DemoHotbarView`, no passe de UI, com borda de seleção e tint de hover.
+- Ficam fora da 16C: menu, `ToggleMenu`, tooltip, predicado modal, ícones texturizados, mouse wheel, teclas numéricas e correções das seções antigas da documentação.
+
+**Consequências:** a 16C foi implementada e verificada com **491 testes** em Debug e Release, builds sem warnings/erros e `--validate-content` com 0 erros/0 avisos nas duas raízes. O smoke de 180 frames terminou com **264 updates / 180 frames**; o perfil Release de 1800 frames teve uma primeira execução descartada por throttling (5,6–11,2 FPS e p95 de aproximadamente 1 s) e a repetição válida manteve **0 bytes de draw** nos quatro cenários, com FPS entre 58,7 e 59,8 e sem throttle; os 1000 ciclos terminaram com **1.065 updates / 1.052 frames** e recursos 0/0/0 após o descarte. A checklist manual da hotbar permanece pendente de execução pelo proprietário. Menu, tooltip, predicado modal e `ToggleMenu` continuam para a 16D. Nenhuma tag foi criada e nada foi enviado ao remoto.

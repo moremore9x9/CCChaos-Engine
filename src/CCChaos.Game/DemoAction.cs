@@ -21,4 +21,6 @@ internal enum DemoAction
     CycleEffectsVolume,
     ToggleMute,
     SelectTarget,
+    HotbarPrevious,
+    HotbarNext,
 }

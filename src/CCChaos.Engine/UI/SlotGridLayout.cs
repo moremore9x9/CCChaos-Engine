@@ -23,6 +23,25 @@ public sealed class SlotGridLayout
     public bool IsEmpty => Count == 0;
 
     /// <summary>
+    /// Retângulo que cobre todos os slots e os gaps entre eles. Uma grade vazia retorna Rectangle.Empty.
+    /// O padding externo, quando existir, pertence ao consumidor e não a esta geometria.
+    /// </summary>
+    public Rectangle Bounds
+    {
+        get
+        {
+            if (Count == 0)
+            {
+                return Rectangle.Empty;
+            }
+
+            int width = (Columns - 1) * (SlotSize.X + Gap) + SlotSize.X;
+            int height = (Rows - 1) * (SlotSize.Y + Gap) + SlotSize.Y;
+            return new Rectangle(Origin.X, Origin.Y, width, height);
+        }
+    }
+
+    /// <summary>
     /// Cria uma grade com slots quadrados ou retangulares. O gap é aplicado entre colunas e entre linhas.
     /// A contagem zero é permitida; dimensões, colunas, gap e contagem inválidos falham imediatamente.
     /// </summary>

@@ -31,6 +31,7 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
     private readonly MouseInputSource<DemoAction> _mouseSource;
     private readonly ActionInput<DemoAction> _input;
     private readonly GameplayInputGate _gameplayInput = new();
+    private readonly DemoUiState _uiState;
     private readonly SceneStressCheck? _sceneCheck;
     private readonly DemoPerformanceRun? _performanceRun;
     private readonly JsonSaveStore<DemoSaveData> _saveStore;
@@ -70,6 +71,7 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
         _frameLimit = performanceRun?.FrameLimit ?? frameLimit;
         _keyboardSource = new KeyboardInputSource<DemoAction>(configuration.Bindings);
         _mouseSource = new MouseInputSource<DemoAction>(configuration.MouseBindings);
+        _uiState = new DemoUiState(new Point(configuration.Rendering.InternalWidth, configuration.Rendering.InternalHeight));
         // A fonte alternativa é emprestada e permite exercitar o host com input determinístico, sem simular teclas do desktop.
         var physicalInput = new CompositeInputSource<DemoAction>(_keyboardSource, _mouseSource);
         _input = new ActionInput<DemoAction>(inputSource ?? physicalInput);
@@ -156,11 +158,22 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
         if (_input.IsPressed(DemoAction.ToggleScaling))
             _renderer!.ScalingMode = _renderer.ScalingMode == ScalingMode.Integer ? ScalingMode.Fit : ScalingMode.Integer;
 
-        bool modalActive = _dialogue!.IsOpen;
-        bool gameplayEnabled = _gameplayInput.Update(modalActive, AnyGameplayActionHeld());
+        bool dialogueOpen = _dialogue!.IsOpen;
+        bool sceneActive = _scenes.Current is DemoScene;
+        Point cursor = default;
+        bool hasCursor = !dialogueOpen && TryGetInternalCursor(out cursor);
+        _uiState.UpdateHotbarHover(sceneActive && hasCursor ? cursor : null);
+        if (sceneActive && !dialogueOpen)
+        {
+            if (_input.IsPressed(DemoAction.HotbarPrevious)) _uiState.MoveHotbar(-1);
+            if (_input.IsPressed(DemoAction.HotbarNext)) _uiState.MoveHotbar(1);
+            if (hasCursor && _input.IsPressed(DemoAction.SelectTarget)) _uiState.TrySelectHotbar(cursor);
+        }
+
+        bool gameplayEnabled = _gameplayInput.Update(dialogueOpen, AnyGameplayActionHeld());
         if (gameplayEnabled) _simulationClock.Resume();
         else _simulationClock.Pause();
-        if (modalActive)
+        if (dialogueOpen)
         {
             if (_input.IsPressed(DemoAction.Exit)) _dialogue.Close();
             else if (_input.IsPressed(DemoAction.AdvanceDialogue)) _dialogue.Advance();
@@ -195,7 +208,7 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
             {
                 Notify(_configuration.Text.TemporalMarkerNotification);
             }
-            if (!loaded && _sceneCheck is null && !_pendingAreaTransition.HasValue && !_dialogue.IsOpen
+            if (!loaded && _sceneCheck is null && !_pendingAreaTransition.HasValue && !dialogueOpen
                 && _input.IsPressed(DemoAction.SaveGame) && _scenes.Current is DemoScene scene)
             {
                 DemoSaveData state = scene.CaptureState(_audio.Settings, _worldState, _simulationClock.CaptureState());
@@ -212,7 +225,7 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
         TimeSpan duration = Stopwatch.GetElapsedTime(started);
         _diagnostics.RecordUpdate(duration, allocatedBytes);
         if (_performanceRun is not null && _scenes.Current is DemoScene activeScene)
-            _performanceRun.RecordUpdate(duration, allocatedBytes, activeScene, _dialogue.IsOpen, IsActive, _sceneResources);
+            _performanceRun.RecordUpdate(duration, allocatedBytes, activeScene, dialogueOpen, IsActive, _sceneResources);
     }
 
     protected override void Draw(GameTime gameTime)
@@ -247,6 +260,7 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
                 string status = _gameplayInput.WaitingForRelease ? _configuration.Text.DialogueReleaseHint
                     : _notificationRemaining > TimeSpan.Zero ? _notification! : scene.StatusText;
                 renderer.DrawText(_font!, status, new Vector2(8, _configuration.Rendering.InternalHeight - 20), Color.White);
+                DemoHotbarView.Draw(renderer, _font!, _uiState);
             }
             _dialogue!.Draw(renderer);
             renderer.EndPass();
@@ -344,6 +358,7 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
             _simulationClock = restoredState.Clock;
             ResetSimulationScheduler();
             _pendingAreaTransition = null;
+            _uiState.ResetHotbar();
             _audio!.Apply(result.Value!.Audio);
             RefreshAudioText();
             Notify(_configuration.Text.LoadSucceeded);
@@ -397,13 +412,15 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
         return true;
     }
 
-    private bool AnyGameplayActionHeld() => _input.IsHeld(DemoAction.Interact) || _input.IsHeld(DemoAction.AdvanceDialogue)
-        || _input.IsHeld(DemoAction.Exit) || _input.IsHeld(DemoAction.SwitchScene) || _input.IsHeld(DemoAction.ToggleCamera)
-        || _input.IsHeld(DemoAction.MoveLeft) || _input.IsHeld(DemoAction.MoveRight)
-        || _input.IsHeld(DemoAction.MoveUp) || _input.IsHeld(DemoAction.MoveDown)
-        || _input.IsHeld(DemoAction.PlaceObject) || _input.IsHeld(DemoAction.RemoveObject)
-        || _input.IsHeld(DemoAction.SelectTarget)
-        || _input.IsHeld(DemoAction.SaveGame) || _input.IsHeld(DemoAction.LoadGame);
+    private bool AnyGameplayActionHeld()
+    {
+        foreach (DemoAction action in DemoGameplayBarrier.HeldActions)
+        {
+            if (_input.IsHeld(action)) return true;
+        }
+
+        return false;
+    }
 
     private Point GetWindowClientSize()
     {
@@ -411,28 +428,20 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
         return new Point(bounds.Width, bounds.Height);
     }
 
-    private bool IsMouseInputConsumedByUi(Vector2 windowPosition, Point windowSize)
+    private bool IsMouseInputConsumedByUi(Vector2 windowPosition, Point windowSize) =>
+        DemoUiPointer.IsConsumedByUi(_renderer!.Layout, windowPosition, windowSize, _dialogue!.IsOpen,
+            _diagnosticsVisible, _scenes.Current is DemoScene, _uiState.HotbarBounds);
+
+    private bool TryGetInternalCursor(out Point cursor)
     {
-        SpriteRenderer renderer = _renderer!;
-        if (_dialogue!.IsOpen
-            || !renderer.Layout.TryWindowToInternal(windowPosition, windowSize, out Vector2 internalPosition))
+        cursor = default;
+        if (!_renderer!.Layout.TryWindowToInternal(_mouseSource.Position, GetWindowClientSize(), out Vector2 internalPosition))
         {
-            return true;
+            return false;
         }
 
-        var cursor = new Point((int)MathF.Floor(internalPosition.X), (int)MathF.Floor(internalPosition.Y));
-        var headerBounds = new Rectangle(4, 4, _configuration.Rendering.InternalWidth - 8,
-            _diagnosticsVisible ? 180 : 68);
-        if (headerBounds.Contains(cursor)) return true;
-
-        if (_scenes.Current is DemoScene && !_dialogue.IsOpen)
-        {
-            var statusBounds = new Rectangle(4, _configuration.Rendering.InternalHeight - 22,
-                _configuration.Rendering.InternalWidth - 8, 18);
-            if (statusBounds.Contains(cursor)) return true;
-        }
-
-        return false;
+        cursor = new Point((int)MathF.Floor(internalPosition.X), (int)MathF.Floor(internalPosition.Y));
+        return true;
     }
 
     private void RequestAreaTransition(MapAssets.Transition transition)

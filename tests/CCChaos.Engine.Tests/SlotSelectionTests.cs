@@ -6,6 +6,12 @@ namespace CCChaos.Engine.Tests;
 public sealed class SlotSelectionTests
 {
     [Fact]
+    public void SelectionIsAReferenceTypeToAvoidMutableStructHolders()
+    {
+        Assert.False(typeof(SlotSelection).IsValueType);
+    }
+
+    [Fact]
     public void EmptySelectionHasNoIndexAndRejectsEveryRequest()
     {
         var selection = new SlotSelection(0);

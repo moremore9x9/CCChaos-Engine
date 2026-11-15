@@ -87,6 +87,7 @@ internal sealed class DemoConfiguration
         {
             throw new JsonException("interactionResponseSeconds excede TimeSpan.", exception);
         }
+        // A enumeração cobre automaticamente ações novas; toda ação precisa de binding de teclado ou mouse.
         foreach (DemoAction action in Enum.GetValues<DemoAction>())
         {
             if (!configuration.Bindings.ContainsKey(action) && !configuration.MouseBindings.ContainsKey(action))
