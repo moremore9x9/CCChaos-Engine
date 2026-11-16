@@ -5,8 +5,8 @@ Metadados do Documento:
 - Projeto: CCChaos Engine
 - Finalidade: Guia técnico oficial para desenvolvimento de jogos 2D sobre a CCChaos Engine
 - Última Fase Automatizada: Fase 16E
-- Última Fase Aceita: Fase 15 (tag: phase-15)
-- Revisão Git de Referência: `e23a037` (Fase 16D) para a 16E; aceite da Fase 15 na tag `phase-15`
+- Última Fase Aceita: Fase 16 (tag: phase-16)
+- Revisão Git de Referência: commit de aceite da tag `phase-16`
 - Data de Publicação: Novembro de 2026
 - Última Revisão: 16/11/2026
 - Escopo: Guia completo para desenvolvedores de jogos (C#, .NET 10, MonoGame 3.8.6 DesktopGL), capítulos 1–20
@@ -131,7 +131,7 @@ Toda linha de código e projeto na engine obedece à seguinte hierarquia de valo
 
 ### 1.6 Resumo do Que Já Existe
 
-A tabela abaixo resume a infraestrutura verificada automaticamente até a Fase 16E. A Fase 15 está implementada, verificada automaticamente e formalmente aceita, tagueada como `phase-15`; as Fases 12, 13 e 14 também foram formalmente aceitas pelo proprietário. A Fase 16 está implementada e verificada automaticamente pela regressão 16E, mas permanece pendente de aceite formal e não possui tag. A conferência manual do agente não foi executada para F5/F9, para o marcador visual, para os desvios de navegação nem para a UI da Fase 16. Consulte o [PROGRESS.md](PROGRESS.md) para evidências e limites por etapa.
+A tabela abaixo resume a infraestrutura verificada automaticamente até a Fase 16E. A Fase 15 está implementada, verificada automaticamente e formalmente aceita, tagueada como `phase-15`; as Fases 12, 13 e 14 também foram formalmente aceitas pelo proprietário. A Fase 16 está implementada, verificada automaticamente pela regressão 16E e formalmente aceita, tagueada como `phase-16`. A conferência manual do agente não foi executada para F5/F9, para o marcador visual, para os desvios de navegação nem para a UI da Fase 16. Consulte o [PROGRESS.md](PROGRESS.md) para evidências e limites por etapa.
 
 | Área | Status | O que existe |
 |---|---|---|
@@ -147,7 +147,7 @@ A tabela abaixo resume a infraestrutura verificada automaticamente até a Fase 1
 | Tempo de simulação | **Implementado e verificado automaticamente (13D)** | Clock persistido, scheduler one-shot e cursor por área; sem calendário ou avanço em background. |
 | Animação | **Implementado e verificado** | `SpriteSheet`, `AnimationClip`, `AnimationPlayer`; a escolha de poses pertence ao jogo. |
 | UI e diálogo | **Parcial** | `DialogueSession`, `TextWrapper`, diálogo linear, supressão modal e consumo de cliques do HUD; não há sistema de widgets ou escolhas. |
-| UI de apresentação | **Implementado e verificado automaticamente (16E)** | `SlotGridLayout`/`SlotSelection` na engine; hotbar, menu modal e tooltip na demo, sem inventário real, itens ou slots de save. Pendente de aceite formal. |
+| UI de apresentação | **Implementado e verificado automaticamente (16E)** | `SlotGridLayout`/`SlotSelection` na engine; hotbar, menu modal e tooltip na demo, sem inventário real, itens ou slots de save. Aceito e tagueado como `phase-16`. |
 | Áudio | **Implementado e verificado** | `AudioChannel` sobre `SoundEffectInstance`; música/efeito da demo e fallback para ausência de hardware. |
 | Validação de conteúdo | **Implementado e verificado automaticamente (15E)** | Validação headless de JSON, mapas, referências de textura e vínculos semânticos; CLI `--validate-content`; não cobre assets fixos no código, `.mgcb`, dimensões de `.xnb`, formatos não-PNG ou `image` do tileset. |
 | Persistência | **Implementado e verificado** | `JsonSaveStore<T>` versionado, envelope estrito e publicação atômica no filesystem local. |
@@ -292,7 +292,7 @@ Todos os comandos devem ser executados a partir da raiz do repositório:
 
 **Verificação automatizada da Fase 15E (14/11/2026):** build Debug e Release com **0 warnings e 0 erros**; **442 testes aprovados** em cada configuração, 0 falhas e 0 skips. A CLI `--validate-content` retornou `0` com **0 erros e 0 avisos** tanto na raiz de origem quanto na saída compilada. Smoke de 180 frames: **237 updates / 180 frames**, recursos 0/0/0; 1000 transições: **1.065 updates / 1.055 frames**, recursos 0/0/0 e heap de 2.556.936 a 2.561.848 bytes. O perfil Release de 1800 frames encerrou com **1.825 updates / 1.800 frames**, recursos 0/0/0, GC 0/0/0 e `inactiveUpdates=0`; o draw mediu **0 bytes** nos quatro cenários e o update mediu 0/111.000/0/55.472 bytes em diálogo/caminhada/colisão/câmera. Na época da 15E, a Fase 15 permanecia pendente de aceite formal; o aceite posterior do proprietário e a tag `phase-15` estão registrados em D055. F5/F9 interativo e inspeção visual não foram executados pelo agente.
 
-**Verificação automatizada da Fase 16E (16/11/2026):** build Debug e Release com **0 warnings e 0 erros**; **511 testes aprovados** em cada configuração, 0 falhas e 0 skips. A CLI `--validate-content` retornou `0` com **0 erros e 0 avisos** na raiz de origem e nas saídas compiladas Debug e Release. Smoke de 180 frames: **186 updates / 180 frames**, recursos 0/0/0. A repetição válida do perfil Release de 1800 frames encerrou com **1.825 updates / 1.800 frames**, recursos 0/0/0, GC 0/0/0 e `inactiveUpdates=0`; o draw mediu **0 bytes** nos quatro cenários e o update mediu 0/111.000/0/55.472 bytes. A primeira execução do perfil foi descartada por throttling (`inactiveUpdates=375`, picos próximos de 1 s) e não é evidência. 1000 transições concluíram **1.065 updates / 1.015 frames**, com recursos 0/0/0 no descarte e heap de 2.640.832 a 2.662.752 bytes. O perfil não abre menu nem tooltip, portanto o zero de draw cobre somente os quatro cenários instrumentados. A Fase 16 permanece pendente de aceite formal e sem tag; F5/F9 interativo e a checklist manual da UI não foram executados pelo agente.
+**Verificação automatizada da Fase 16E (16/11/2026):** build Debug e Release com **0 warnings e 0 erros**; **511 testes aprovados** em cada configuração, 0 falhas e 0 skips. A CLI `--validate-content` retornou `0` com **0 erros e 0 avisos** na raiz de origem e nas saídas compiladas Debug e Release. Smoke de 180 frames: **186 updates / 180 frames**, recursos 0/0/0. A repetição válida do perfil Release de 1800 frames encerrou com **1.825 updates / 1.800 frames**, recursos 0/0/0, GC 0/0/0 e `inactiveUpdates=0`; o draw mediu **0 bytes** nos quatro cenários e o update mediu 0/111.000/0/55.472 bytes. A primeira execução do perfil foi descartada por throttling (`inactiveUpdates=375`, picos próximos de 1 s) e não é evidência. 1000 transições concluíram **1.065 updates / 1.015 frames**, com recursos 0/0/0 no descarte e heap de 2.640.832 a 2.662.752 bytes. O perfil não abre menu nem tooltip, portanto o zero de draw cobre somente os quatro cenários instrumentados. Na época da 16E, a Fase 16 permanecia pendente de aceite formal; o aceite posterior do proprietário e a tag `phase-16` estão registrados em D061. F5/F9 interativo e a checklist manual da UI não foram executados pelo agente.
 
 ---
 
@@ -2033,7 +2033,7 @@ O objetivo é “zero alocações no caminho medido quando nada muda”, não �
 
 ## Capítulo 19: Limitações Atuais e Roadmap de Desenvolvimento
 
-> **Status:** `phase-15` é a última tag aceita. A Fase 15 está implementada, verificada automaticamente pela regressão 15E e formalmente aceita pelo proprietário. A Fase 16 está implementada e verificada automaticamente pela regressão 16E, mas permanece pendente de aceite formal; nenhuma tag `phase-16` foi criada. F5/F9 interativo, a validação visual do marcador, a inspeção visual de desvios e a checklist manual da UI da Fase 16 não foram executados pelo agente. As checklists manuais permanecem no [PROGRESS.md](PROGRESS.md).
+> **Status:** `phase-16` é a última tag aceita. As Fases 15 e 16 estão implementadas, verificadas automaticamente pelas regressões 15E e 16E e formalmente aceitas pelo proprietário. F5/F9 interativo, a validação visual do marcador, a inspeção visual de desvios e a checklist manual da UI da Fase 16 não foram executados pelo agente. As checklists manuais permanecem no [PROGRESS.md](PROGRESS.md).
 
 ### 19.1 Matriz de Estado
 | Área | Status | Limite principal |
@@ -2048,7 +2048,7 @@ O objetivo é “zero alocações no caminho medido quando nada muda”, não �
 | Targeting espacial | **Implementado e verificado automaticamente** | Direção/cursor, tiles, entidades e objetos runtime; Fase 12 formalmente aceita pelo proprietário |
 | Animação | **Implementado e verificado** | Frames uniformes por clip; sem eventos, blending ou duração por frame |
 | UI/diálogo | **Parcial** | Caixa linear da demo; sem widgets genéricos, escolhas por mouse ou rich text |
-| UI de apresentação | **Implementado e verificado automaticamente (16E)** | Hotbar, menu modal e tooltip com entradas demonstrativas; sem inventário real, itens, equipamento ou slots de save; pendente de aceite formal |
+| UI de apresentação | **Implementado e verificado automaticamente (16E)** | Hotbar, menu modal e tooltip com entradas demonstrativas; sem inventário real, itens, equipamento ou slots de save; aceito e tagueado como `phase-16` |
 | Áudio | **Implementado e verificado** | Dois canais na demo; sem mixer, pooling, posicional ou streaming |
 | Persistência | **Implementado e verificado** | Um slot, síncrona, sem checksum/criptografia ou garantia contra queda de energia |
 | Mundo mutável | **Implementado e verificado** | Apenas objetos de runtime; props autorados não são removíveis |
@@ -2089,7 +2089,7 @@ O pacote publicado é autocontido em relação ao .NET, mas ainda depende de dri
 - **Validação de conteúdo limitada:** a CLI valida dados, mapas, referências de textura e vínculos semânticos, mas não assets fixos no código, o manifesto `.mgcb`, dimensões de `.xnb`, formatos de origem diferentes de PNG, o caminho `image` do tileset, glifos ou paginação de diálogo.
 
 ### 19.4 Roadmap Registrado
-O Plano 3.0 continua autoritativo. As Fases 12 e 13 foram aceitas e tagueadas. A Fase 14 adiciona navegação em grade para NPCs de 1×1 tile, foi verificada automaticamente pela regressão 14E e foi aceita e tagueada como `phase-14` em 13/11/2026. A Fase 15 adiciona validação headless de conteúdo e a CLI `--validate-content`; ela foi verificada automaticamente pela regressão 15E e foi aceita e tagueada como `phase-15` em 15/11/2026. A Fase 16 adiciona `SlotGridLayout`/`SlotSelection` na engine e hotbar, menu modal e tooltip na demo; foi verificada automaticamente pela regressão 16E, mas permanece pendente de aceite formal e não possui tag. A conferência interativa F5/F9, a validação visual do marcador, a inspeção visual de desvios e a checklist manual da UI da Fase 16 não foram executadas pelo agente. Não foram adicionados calendário, farming, mineração, combate ou inventário real.
+O Plano 3.0 continua autoritativo. As Fases 12 e 13 foram aceitas e tagueadas. A Fase 14 adiciona navegação em grade para NPCs de 1×1 tile, foi verificada automaticamente pela regressão 14E e foi aceita e tagueada como `phase-14` em 13/11/2026. A Fase 15 adiciona validação headless de conteúdo e a CLI `--validate-content`; ela foi verificada automaticamente pela regressão 15E e foi aceita e tagueada como `phase-15` em 15/11/2026. A Fase 16 adiciona `SlotGridLayout`/`SlotSelection` na engine e hotbar, menu modal e tooltip na demo; foi verificada automaticamente pela regressão 16E e foi aceita e tagueada como `phase-16` em 16/11/2026. A conferência interativa F5/F9, a validação visual do marcador, a inspeção visual de desvios e a checklist manual da UI da Fase 16 não foram executadas pelo agente. Não foram adicionados calendário, farming, mineração, combate ou inventário real.
 
 Capacidades ainda **planejadas ou não implementadas**:
 1. **Pipeline genérico de ações/ferramentas:** validação, custo, cooldown, alvo e efeitos desacoplados do input.
@@ -2099,7 +2099,7 @@ Capacidades ainda **planejadas ou não implementadas**:
 5. **Plataformas:** execução Windows verificada e, depois, Android com projeto próprio.
 
 ### 19.5 Estado Documental
-O README e este guia registram as Fases 12, 13, 14 e 15 aceitas, a Fase 16 verificada automaticamente e pendente de aceite, os **511 testes** e a tag `phase-15` como última tag. F5/F9 interativos, a validação visual do marcador, a inspeção visual de desvios de navegação e a checklist manual da UI da Fase 16 não foram executados pelo agente; consulte `docs/PROGRESS.md` para as checklists e os resultados da regressão. `PROGRESS.md`, `ARCHITECTURE.md`, `DECISIONS.md` e o README continuam sendo as fontes autoritativas do estado do projeto.
+O README e este guia registram as Fases 12, 13, 14, 15 e 16 aceitas, os **511 testes** e a tag `phase-16` como última tag. F5/F9 interativos, a validação visual do marcador, a inspeção visual de desvios de navegação e a checklist manual da UI da Fase 16 não foram executados pelo agente; consulte `docs/PROGRESS.md` para as checklists e os resultados da regressão. `PROGRESS.md`, `ARCHITECTURE.md`, `DECISIONS.md` e o README continuam sendo as fontes autoritativas do estado do projeto.
 
 ### 19.6 O Que Não Prometer
 - Não prometa “zero alocações” em qualquer jogo/cenário; a demo comprova o caminho estável dela.

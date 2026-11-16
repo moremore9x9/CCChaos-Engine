@@ -1,15 +1,27 @@
 # Progresso
 
+## Fase 16 aceita e tagueada — 16/11/2026
+
+O proprietário declarou a Fase 16 concluída e autorizou explicitamente a criação da tag anotada `phase-16`. A autorização é do proprietário e não equivale a afirmar que o agente executou as checklists manuais: F5/F9 interativos, inspeção visual e a UI da Fase 16 continuam sem execução registrada pelo agente.
+
+- O histórico até este commit contém as etapas 16A–16D, a regressão 16E e os documentos atualizados; a tag `phase-16` aponta para o commit de aceite.
+- Builds Debug/Release: 0 warnings e 0 erros; **511 testes aprovados** em cada configuração, 0 falhas e 0 skips.
+- CLI `--validate-content`: **0 erros e 0 avisos**, código 0, na raiz de origem e nas saídas compiladas Debug e Release.
+- Smoke `--frames 180`: **186 updates / 180 frames**, encerramento normal e recursos de cena 0/0/0.
+- Perfil Release válido de 1800 frames: **1.825 updates / 1.800 frames**, `inactiveUpdates=0`, GC 0/0/0, **0 bytes de draw** nos quatro cenários e update de 0/111.000/0/55.472 bytes. A primeira execução foi descartada por throttling.
+- 1000 ciclos de cena: **1.065 updates / 1.015 frames**, 1000 transições e recursos 0/0/0 após o descarte.
+- A checklist manual da UI permanece em `docs/PROGRESS.md` como regressão recomendada; ela não foi usada como evidência automatizada.
+
 ## Fase 16E — Regressão final e consolidação documental — 16/11/2026
 
-A 16E encerra a Fase 16 com regressão automatizada e consolidação documental. Não há recurso novo, alteração de código de produção, asset, dependência, schema de save ou API pública. A Fase 16 permanece pendente de aceite formal; `phase-15` continua sendo a última tag.
+A 16E encerra a Fase 16 com regressão automatizada e consolidação documental. Não há recurso novo, alteração de código de produção, asset, dependência, schema de save ou API pública. Na época da 16E, a Fase 16 permanecia pendente de aceite formal; `phase-15` era a última tag. O aceite posterior está registrado no topo.
 
 ### Documentação consolidada na 16E
 
 - `README.md`: estado da Fase 16, controles `Q`/`R`/`I`, menu/tooltip, seção “UI de apresentação — Fase 16”, nota sobre o perfil e os números atuais de testes, smoke, ciclos e validação de conteúdo.
 - `docs/ARCHITECTURE.md`: lista de documentos autoritativos com o guia e seção “UI de apresentação — Fase 16”, cobrindo `SlotGridLayout`/`SlotSelection`, `DemoUiState`, views, geometria, modalidade, consumo de ponteiro e limites.
 - `docs/GAME_DEVELOPMENT_GUIDE.md`: metadados para 16E/15, tabela 1.6, estrutura de projetos e namespace `CCChaos.Engine.UI`, classes da demo, comandos e contagem de testes, nova seção 13.5, capítulo 17 com as referências da 16E e capítulo 19 atualizado.
-- `docs/DECISIONS.md`: D060 registra o encerramento, a evidência final, a pendência de aceite e a ausência de tag/push.
+- `docs/DECISIONS.md`: D060 registra o encerramento da 16E e a pendência de aceite naquela etapa; D061 registra o aceite formal posterior e a tag.
 - As seções históricas deste `PROGRESS.md` foram preservadas; as referências históricas da 15E no guia continuam identificadas como tais.
 
 ### Regressão automatizada da 16E
@@ -26,9 +38,9 @@ A 16E encerra a Fase 16 com regressão automatizada e consolidação documental.
 - O perfil não abre o menu nem exibe tooltip; a prova de **0 bytes de draw** cobre somente os quatro cenários instrumentados e não representa zero alocação universal.
 - As checklists manuais da 16C e da 16D permanecem pendentes de execução pelo proprietário; a regressão desta etapa é automatizada.
 - A 16E não alterou código de produção; a regressão foi executada com o código da 16D.
-- A Fase 16 não foi declarada aceita, nenhuma tag `phase-16` foi criada e nada foi enviado ao remoto.
+- Na época da 16E, a Fase 16 não havia sido declarada aceita, nenhuma tag `phase-16` tinha sido criada e nada havia sido enviado ao remoto. O aceite posterior e a tag estão registrados no topo.
 
-**Encerramento:** a 16E está concluída e verificada automaticamente. A Fase 16 está implementada e documentada, mas permanece pendente de aceite formal; `phase-15` é a última tag.
+**Encerramento:** a 16E está concluída e verificada automaticamente. A Fase 16 parou aqui para revisão e aceite do proprietário; o aceite posterior e a tag `phase-16` estão registrados no topo.
 
 ## Fase 16D — Menu modal e tooltips — 16/11/2026
 
