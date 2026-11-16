@@ -10,14 +10,16 @@ public sealed class DemoUiPointerTests
     private static readonly Point InternalSize = new(480, 270);
     private static readonly Point WindowSize = new(960, 540);
     private static readonly Rectangle Hotbar = new(93, 214, 294, 30);
+    private static readonly Rectangle Menu = new(162, 75, 156, 120);
 
     private static PresentationLayout Layout() => PresentationLayout.Calculate(
         InternalSize, new DisplayMetrics(WindowSize.X, WindowSize.Y), ScalingMode.Integer);
 
-    private static bool Consumed(Point internalPosition, bool dialogueOpen = false, bool diagnosticsVisible = false,
-        bool sceneActive = true, Rectangle hotbarBounds = default) =>
+    private static bool Consumed(Point internalPosition, bool dialogueOpen = false, bool menuOpen = false,
+        bool diagnosticsVisible = false, bool sceneActive = true, Rectangle menuBounds = default,
+        Rectangle hotbarBounds = default) =>
         DemoUiPointer.IsConsumedByUi(Layout(), new Vector2(internalPosition.X * 2, internalPosition.Y * 2),
-            WindowSize, dialogueOpen, diagnosticsVisible, sceneActive, hotbarBounds);
+            WindowSize, dialogueOpen, menuOpen, diagnosticsVisible, sceneActive, menuBounds, hotbarBounds);
 
     [Fact]
     public void DialogueOpenConsumesEveryClickEvenOutsideThePresentation()
@@ -26,7 +28,8 @@ public sealed class DemoUiPointerTests
             InternalSize, new DisplayMetrics(960, 600), ScalingMode.Integer);
 
         Assert.True(DemoUiPointer.IsConsumedByUi(letterboxed, new Vector2(5, 5), new Point(960, 600),
-            dialogueOpen: true, diagnosticsVisible: false, sceneActive: true, Hotbar));
+            dialogueOpen: true, menuOpen: false, diagnosticsVisible: false, sceneActive: true,
+            menuBounds: Menu, hotbarBounds: Hotbar));
     }
 
     [Fact]
@@ -36,13 +39,17 @@ public sealed class DemoUiPointerTests
             InternalSize, new DisplayMetrics(960, 600), ScalingMode.Integer);
 
         Assert.True(DemoUiPointer.IsConsumedByUi(letterboxed, new Vector2(5, 5), new Point(960, 600),
-            dialogueOpen: false, diagnosticsVisible: false, sceneActive: true, Hotbar));
+            dialogueOpen: false, menuOpen: false, diagnosticsVisible: false, sceneActive: true,
+            menuBounds: Menu, hotbarBounds: Hotbar));
         Assert.True(DemoUiPointer.IsConsumedByUi(letterboxed, new Vector2(5, 29), new Point(960, 600),
-            dialogueOpen: false, diagnosticsVisible: false, sceneActive: true, Hotbar));
+            dialogueOpen: false, menuOpen: false, diagnosticsVisible: false, sceneActive: true,
+            menuBounds: Menu, hotbarBounds: Hotbar));
         Assert.True(DemoUiPointer.IsConsumedByUi(letterboxed, new Vector2(960, 300), new Point(960, 600),
-            dialogueOpen: false, diagnosticsVisible: false, sceneActive: true, Hotbar));
+            dialogueOpen: false, menuOpen: false, diagnosticsVisible: false, sceneActive: true,
+            menuBounds: Menu, hotbarBounds: Hotbar));
         Assert.True(DemoUiPointer.IsConsumedByUi(letterboxed, new Vector2(0, 600), new Point(960, 600),
-            dialogueOpen: false, diagnosticsVisible: false, sceneActive: true, Hotbar));
+            dialogueOpen: false, menuOpen: false, diagnosticsVisible: false, sceneActive: true,
+            menuBounds: Menu, hotbarBounds: Hotbar));
     }
 
     [Fact]
@@ -64,11 +71,14 @@ public sealed class DemoUiPointerTests
     public void HeaderFloorsTheInternalPointer()
     {
         Assert.True(DemoUiPointer.IsConsumedByUi(Layout(), new Vector2(9, 9), WindowSize,
-            dialogueOpen: false, diagnosticsVisible: false, sceneActive: true, Rectangle.Empty));
+            dialogueOpen: false, menuOpen: false, diagnosticsVisible: false, sceneActive: true,
+            menuBounds: Rectangle.Empty, hotbarBounds: Rectangle.Empty));
         Assert.False(DemoUiPointer.IsConsumedByUi(Layout(), new Vector2(7, 9), WindowSize,
-            dialogueOpen: false, diagnosticsVisible: false, sceneActive: true, Rectangle.Empty));
+            dialogueOpen: false, menuOpen: false, diagnosticsVisible: false, sceneActive: true,
+            menuBounds: Rectangle.Empty, hotbarBounds: Rectangle.Empty));
         Assert.False(DemoUiPointer.IsConsumedByUi(Layout(), new Vector2(9, 7), WindowSize,
-            dialogueOpen: false, diagnosticsVisible: false, sceneActive: true, Rectangle.Empty));
+            dialogueOpen: false, menuOpen: false, diagnosticsVisible: false, sceneActive: true,
+            menuBounds: Rectangle.Empty, hotbarBounds: Rectangle.Empty));
     }
 
     [Fact]
@@ -107,5 +117,35 @@ public sealed class DemoUiPointerTests
     public void HotbarDoesNotConsumeWithoutAnActiveScene()
     {
         Assert.False(Consumed(new Point(100, 220), sceneActive: false, hotbarBounds: Hotbar));
+    }
+
+    [Fact]
+    public void MenuPanelConsumesSlotsGapsAndPadding()
+    {
+        Assert.True(Consumed(new Point(185, 98), menuOpen: true, menuBounds: Menu));
+        Assert.True(Consumed(new Point(203, 98), menuOpen: true, menuBounds: Menu));
+        Assert.True(Consumed(new Point(163, 76), menuOpen: true, menuBounds: Menu));
+        Assert.True(Consumed(new Point(162, 75), menuOpen: true, menuBounds: Menu));
+        Assert.True(Consumed(new Point(317, 194), menuOpen: true, menuBounds: Menu));
+        Assert.False(Consumed(new Point(161, 75), menuOpen: true, menuBounds: Menu));
+        Assert.False(Consumed(new Point(318, 194), menuOpen: true, menuBounds: Menu));
+    }
+
+    [Fact]
+    public void MenuPanelDoesNotConsumeWhenClosed()
+    {
+        Assert.False(Consumed(new Point(185, 98), menuOpen: false, menuBounds: Menu));
+    }
+
+    [Fact]
+    public void MenuOpenLeavesClicksOutsideThePanelUnconsumed()
+    {
+        Assert.False(Consumed(new Point(100, 100), menuOpen: true, menuBounds: Menu));
+    }
+
+    [Fact]
+    public void HotbarRemainsConsumedWhileTheMenuIsOpen()
+    {
+        Assert.True(Consumed(new Point(100, 220), menuOpen: true, menuBounds: Menu, hotbarBounds: Hotbar));
     }
 }

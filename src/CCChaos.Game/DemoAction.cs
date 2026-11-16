@@ -23,4 +23,5 @@ internal enum DemoAction
     SelectTarget,
     HotbarPrevious,
     HotbarNext,
+    ToggleMenu,
 }

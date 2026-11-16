@@ -1,5 +1,62 @@
 # Progresso
 
+## Fase 16D — Menu modal e tooltips — 16/11/2026
+
+A 16D entrega o menu modal, `ToggleMenu` = `I`, o tooltip e o predicado modal único sobre a UI de apresentação da Fase 16. Não há inventário real, item persistente, asset novo ou alteração de schema; a consolidação documental continua na 16E.
+
+### Implementado na 16D
+
+- `DemoAction.ToggleMenu` foi adicionado no fim da enumeração e `toggleMenu` = `I` foi incluído em `settings.json`, com a linha de instruções atualizada. `DemoGameplayBarrier` classifica `ToggleMenu` como ação de borda excluída; Q/R continuam segurando a barreira.
+- `DemoUiState` passou a manter a grade do menu, a seleção transitória e o hover da superfície ativa. O menu abre no primeiro slot, reinicia seleção e hover ao abrir, preserva a seleção da hotbar ao fechar e usa `Clamp`; a hotbar continua usando `Wrap` e só reseta no load bem-sucedido.
+- A navegação do menu reutiliza as ações `Move`: o eixo horizontal para na borda da linha e o vertical preserva a coluna, sem wrap. Gaps não são atingíveis e as bordas esquerda/topo são inclusivas.
+- `DemoGame` usa `dialogue.IsOpen || menu.IsOpen` como foco modal, mantendo também o frame de fechamento barrado. `Esc` fecha o menu antes de avaliar `Exit`; a barreira impede que a mesma borda de `Esc` encerre o jogo. `TryOpenDialogue` rejeita a abertura com o menu ativo, e `CreateScene` fecha o menu em qualquer rebuild/load.
+- `DemoMenuView` desenha o painel e a grade 4×3 no passe de UI; `DemoTooltipView` desenha rótulo e quantidade pré-formatada sob o ponteiro; `DemoTooltipPlacement` concentra a geometria pura de inversão e clamp com margem de 4 px. Nenhum view cria textura, fonte, render target ou asset.
+- `DemoUiPointer` preserva as regras da 16C para diálogo, `TryWindowToInternal`, cabeçalho e rodapé e adiciona o painel do menu. O painel inteiro consome cliques, inclusive gaps e padding; a hotbar continua consumindo cliques com o menu aberto, mas não altera a seleção; tooltips não participam do hit testing e não consomem nada.
+- A hotbar permanece desenhada com o menu aberto, mas seus cliques ficam desabilitados enquanto o modal está ativo. O menu é desenhado depois da hotbar e o tooltip depois de ambos.
+
+### Layout confirmado
+
+- Hotbar inalterada: 12 slots de 22×22, gap 2, grade de 286×22 em `x=97`, `y=218`; barra em `(93, 214, 294, 30)`.
+- Menu: 12 slots de 32×32, 4 colunas, gap 4 e padding 8; grade em `(170, 83, 140, 104)` e painel em `(162, 75, 156, 120)` na resolução interna 480×270.
+- O painel do menu termina em `y=195`, acima da hotbar em `y=214`; não há sobreposição. O tooltip é posicionado a partir do ponteiro com offset `(8,8)` e clamp à tela interna.
+
+### Testes automatizados
+
+- **511 testes aprovados** em Debug e em Release, zero falhas e zero skips; eram 491 após a 16C, portanto **20 casos novos**.
+- Cobertura nova: layout do menu; abertura no primeiro slot; reset da seleção do menu; preservação da hotbar; clique em slots, gaps e padding; navegação com clamp sem atravessar linhas; hover exclusivo da superfície ativa; `TooltipIndex`; cliques da hotbar bloqueados com o menu aberto; consumo do painel do menu; painel fechado e cliques fora do painel; tooltip com posição normal, inversão e clamp nas bordas; binding `I`; classificação da barreira; e ações novas liberadas no roteiro do perfil.
+- Os testes continuam puros e não instanciam `Game`, `GraphicsDevice` ou `SpriteBatch`.
+
+### Verificação automatizada e gráfica
+
+- Builds Debug e Release da solução: **0 warnings e 0 erros**.
+- CLI `--validate-content src/CCChaos.Game`, CLI sem caminho na saída compilada Debug e CLI sem caminho na saída compilada Release: **0 erros, 0 avisos**, código 0.
+- Smoke `--frames 180`, com save isolado: **242 updates / 180 frames**, encerramento normal e recursos de cena 0/0/0 após o descarte.
+- Perfil Release `--profile 1800`, com save isolado, executado sozinho: **1.849 updates / 1.800 frames**, `inactiveUpdates=0`, GC 0/0/0 e **0 bytes de draw nos quatro cenários**. Por cenário: diálogo 182/181 (FPS 59,70), caminhada 324/313 (FPS 58,23; 111.000 bytes transitórios de update), colisão 82/82 (FPS 59,75) e câmera 81/80 (FPS 59,11; 55.472 bytes transitórios de update). Não houve execução descartada por throttling nesta etapa.
+- O perfil não abre o menu nem exibe tooltip; a prova de **0 bytes de draw** cobre somente os quatro cenários instrumentados e não representa zero alocação universal.
+- 1000 ciclos de cena Release, com save isolado: **1.078 updates / 966 frames**, 1000 transições concluídas, recursos ativos 1/1/2 durante a prova e **0/0/0 após o descarte**. O heap observado ficou entre 2.640.800 e 2.669.936 bytes. Os intervalos incluíram stalls do ambiente e não são uma medição de desempenho.
+
+### Checklist manual da 16D (pendente)
+
+1. **Abrir e fechar:** `I` abre o menu no primeiro slot e `I` novamente fecha; reabrir deve voltar ao primeiro slot e preservar a seleção anterior da hotbar.
+2. **Exclusão com diálogo:** com o menu aberto, `E`/`Enter` não deve abrir diálogo; com diálogo aberto, `I` não deve abrir o menu.
+3. **Esc:** com o menu aberto, `Esc` fecha o menu e não encerra o jogo; após liberar `Esc`, uma nova pressão deve encerrar normalmente.
+4. **Navegação:** setas/WASD movem a seleção; o horizontal não cruza linhas; o vertical preserva a coluna; as bordas param por clamp; gaps não recebem seleção nem tooltip.
+5. **Tooltip:** passar o ponteiro sobre slots da hotbar com o menu fechado e sobre slots do menu com ele aberto deve mostrar rótulo e quantidade; nas bordas direita/inferior o tooltip deve inverter ou deslocar sem ultrapassar a tela interna; clicar sobre o tooltip não deve selecionar nem inspecionar.
+6. **Consumo:** clicar em slot, gap ou padding do menu não deve alcançar o mundo; a hotbar continua visível e consome cliques, mas não muda de seleção; clicar fora do painel não deve ser consumido pelo menu e a jogabilidade permanece suspensa pelo gate.
+7. **Resize/F2/letterbox:** alternar escala inteira/ajustada e redimensionar a janela; menu, hotbar e tooltip devem permanecer alinhados, e os cliques devem acertar os slots após o frame de atualização do layout.
+8. **Rebuild/load:** fechar o menu, carregar um save válido com F9 e confirmar que o menu continua fechado e a hotbar volta ao primeiro slot; um load ausente ou inválido não deve descartar a seleção corrente. Rebuilds de cena devem manter o menu fechado.
+
+### Limitações da 16D
+
+- As entradas continuam demonstrativas e não representam inventário, itens ou equipamento reais.
+- O perfil não cobre menu nem tooltip; não há medição de alocação de draw para esses caminhos.
+- A checklist manual acima não foi executada pelo agente; os resultados desta seção são automatizados.
+- README, ARCHITECTURE e GAME_DEVELOPMENT_GUIDE ainda não foram atualizados para menu e tooltip; a consolidação documental pertence à 16E.
+- As seções antigas do `PROGRESS.md` continuam preservadas sem correção, conforme instrução.
+- Nenhuma tag `phase-16` foi criada e nada foi enviado ao remoto.
+
+**Encerramento:** a 16D está concluída e verificada automaticamente; a 16E não foi iniciada.
+
 ## Fase 16C — Hotbar de acesso rápido — 15/11/2026
 
 A 16C entrega a hotbar fim a fim: estado transitório, bindings, consumo de ponteiro, seleção por clique, desenho no passe de UI e testes puros. O menu, o tooltip, o predicado modal e `ToggleMenu` permanecem fora desta etapa, conforme D058.

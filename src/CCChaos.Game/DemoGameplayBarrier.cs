@@ -34,6 +34,7 @@ internal static class DemoGameplayBarrier
         DemoAction.CycleMusicVolume,
         DemoAction.CycleEffectsVolume,
         DemoAction.ToggleMute,
+        DemoAction.ToggleMenu,
     ];
 
     /// <summary>Ações que podem permanecer pressionadas ao fechar um modal.</summary>

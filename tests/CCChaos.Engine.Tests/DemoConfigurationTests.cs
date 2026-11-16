@@ -31,18 +31,20 @@ public sealed class DemoConfigurationTests
     private static DemoConfiguration CurrentConfiguration() => ReadSettings(CurrentSettings());
 
     [Fact]
-    public void HotbarPreviousAndNextUseQAndR()
+    public void HotbarPreviousAndNextUseQAndRAndMenuUsesI()
     {
         DemoConfiguration configuration = CurrentConfiguration();
 
         Assert.Equal(new[] { Keys.Q }, configuration.Bindings[DemoAction.HotbarPrevious]);
         Assert.Equal(new[] { Keys.R }, configuration.Bindings[DemoAction.HotbarNext]);
+        Assert.Equal(new[] { Keys.I }, configuration.Bindings[DemoAction.ToggleMenu]);
     }
 
     [Theory]
     [InlineData("hotbarPrevious")]
     [InlineData("hotbarNext")]
-    public void SettingsReadRequiresEachHotbarBinding(string actionName)
+    [InlineData("toggleMenu")]
+    public void SettingsReadRequiresEachUiBinding(string actionName)
     {
         JsonObject root = JsonNode.Parse(CurrentSettings())!.AsObject();
         Assert.True(root["bindings"]!.AsObject().Remove(actionName));
@@ -99,6 +101,16 @@ public sealed class DemoConfigurationTests
     }
 
     [Fact]
+    public void MenuToggleDoesNotHoldTheGameplayBarrier()
+    {
+        DemoAction[] held = DemoGameplayBarrier.HeldActions.ToArray();
+        DemoAction[] excluded = DemoGameplayBarrier.ExcludedActions.ToArray();
+
+        Assert.DoesNotContain(DemoAction.ToggleMenu, held);
+        Assert.Contains(DemoAction.ToggleMenu, excluded);
+    }
+
+    [Fact]
     public void DemoActionValuesFitTheUltrashortProfileMask()
     {
         FieldInfo? held = typeof(DemoPerformanceRun).GetField("_held", BindingFlags.Instance | BindingFlags.NonPublic);
@@ -112,16 +124,17 @@ public sealed class DemoConfigurationTests
     }
 
     [Fact]
-    public void ProfileScriptLeavesTheNewHotbarActionsReleased()
+    public void ProfileScriptLeavesTheNewUiActionsReleased()
     {
         var run = new DemoPerformanceRun(1800);
-        bool anyHotbarActionHeld = false;
+        bool anyUiActionHeld = false;
         for (int tick = 0; tick < 1200; tick++)
         {
             run.Poll();
-            anyHotbarActionHeld |= run.IsDown(DemoAction.HotbarPrevious) || run.IsDown(DemoAction.HotbarNext);
+            anyUiActionHeld |= run.IsDown(DemoAction.HotbarPrevious) || run.IsDown(DemoAction.HotbarNext)
+                || run.IsDown(DemoAction.ToggleMenu);
         }
 
-        Assert.False(anyHotbarActionHeld);
+        Assert.False(anyUiActionHeld);
     }
 }

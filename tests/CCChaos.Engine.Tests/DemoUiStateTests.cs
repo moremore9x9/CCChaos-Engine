@@ -115,4 +115,143 @@ public sealed class DemoUiStateTests
         Assert.Equal(0, state.HotbarSelection.Index);
         Assert.Equal(-1, state.HoveredHotbarIndex);
     }
+
+    [Fact]
+    public void MenuLayoutMatchesTheRealPanelAndStaysAboveTheHotbar()
+    {
+        DemoUiState state = NewState();
+
+        Assert.Equal(12, state.MenuLayout.Count);
+        Assert.Equal(4, state.MenuLayout.Columns);
+        Assert.Equal(new Point(32, 32), state.MenuLayout.SlotSize);
+        Assert.Equal(4, state.MenuLayout.Gap);
+        Assert.Equal(new Rectangle(170, 83, 140, 104), state.MenuLayout.Bounds);
+        Assert.Equal(new Rectangle(162, 75, 156, 120), state.MenuBounds);
+        Assert.Equal(new Rectangle(0, 0, 480, 270), state.InternalBounds);
+        Assert.False(state.MenuBounds.Intersects(state.HotbarBounds));
+    }
+
+    [Fact]
+    public void MenuOpensAtTheFirstSlotAndClosePreservesTheHotbarSelection()
+    {
+        DemoUiState state = NewState();
+        Assert.True(state.TrySelectHotbar(new Point(220, 220)));
+        Assert.Equal(5, state.HotbarSelection.Index);
+
+        Assert.True(state.OpenMenu());
+        Assert.True(state.IsMenuOpen);
+        Assert.Equal(0, state.MenuSelection.Index);
+
+        Assert.True(state.TrySelectMenu(new Point(220, 135)));
+        Assert.Equal(5, state.MenuSelection.Index);
+        Assert.True(state.CloseMenu());
+        Assert.False(state.IsMenuOpen);
+        Assert.Equal(5, state.HotbarSelection.Index);
+
+        Assert.True(state.OpenMenu());
+        Assert.Equal(0, state.MenuSelection.Index);
+    }
+
+    [Fact]
+    public void MenuClickConsumesThePanelButSelectsOnlyASlot()
+    {
+        DemoUiState state = NewState();
+        Assert.True(state.OpenMenu());
+
+        Assert.True(state.TrySelectMenu(new Point(220, 135)));
+        Assert.Equal(5, state.MenuSelection.Index);
+
+        Assert.True(state.TrySelectMenu(new Point(203, 135)));
+        Assert.Equal(5, state.MenuSelection.Index);
+
+        Assert.True(state.TrySelectMenu(new Point(163, 76)));
+        Assert.Equal(5, state.MenuSelection.Index);
+
+        Assert.False(state.TrySelectMenu(new Point(161, 75)));
+        Assert.Equal(5, state.MenuSelection.Index);
+
+        Assert.True(state.CloseMenu());
+        Assert.False(state.TrySelectMenu(new Point(220, 135)));
+    }
+
+    [Fact]
+    public void MenuNavigationClampsWithoutCrossingRows()
+    {
+        DemoUiState state = NewState();
+        Assert.True(state.OpenMenu());
+
+        Assert.False(state.MoveMenu(0, -1));
+        Assert.False(state.MoveMenu(-1, 0));
+
+        Assert.True(state.MoveMenu(1, 0));
+        Assert.True(state.MoveMenu(1, 0));
+        Assert.True(state.MoveMenu(1, 0));
+        Assert.Equal(3, state.MenuSelection.Index);
+        Assert.False(state.MoveMenu(1, 0));
+
+        Assert.True(state.MoveMenu(0, 1));
+        Assert.Equal(7, state.MenuSelection.Index);
+        Assert.False(state.MoveMenu(1, 0));
+
+        Assert.True(state.MoveMenu(0, 1));
+        Assert.Equal(11, state.MenuSelection.Index);
+        Assert.False(state.MoveMenu(0, 1));
+
+        Assert.True(state.MoveMenu(-1, 0));
+        Assert.Equal(10, state.MenuSelection.Index);
+        Assert.True(state.MoveMenu(0, -1));
+        Assert.Equal(6, state.MenuSelection.Index);
+        Assert.True(state.MoveMenu(0, -1));
+        Assert.Equal(2, state.MenuSelection.Index);
+    }
+
+    [Fact]
+    public void MenuNavigationDoesNothingWhileClosed()
+    {
+        DemoUiState state = NewState();
+
+        Assert.False(state.MoveMenu(1, 0));
+        Assert.Equal(0, state.MenuSelection.Index);
+    }
+
+    [Fact]
+    public void HoverUsesTheMenuWhenOpenAndTheHotbarWhenClosed()
+    {
+        DemoUiState state = NewState();
+        state.UpdateHover(new Point(100, 220));
+        Assert.Equal(0, state.HoveredHotbarIndex);
+        Assert.Equal(-1, state.HoveredMenuIndex);
+        Assert.Equal(0, state.TooltipIndex);
+        Assert.Equal(new Point(100, 220), state.PointerPosition);
+
+        Assert.True(state.OpenMenu());
+        state.UpdateHover(new Point(220, 135));
+        Assert.Equal(-1, state.HoveredHotbarIndex);
+        Assert.Equal(5, state.HoveredMenuIndex);
+        Assert.Equal(5, state.TooltipIndex);
+
+        state.UpdateHover(new Point(203, 135));
+        Assert.Equal(-1, state.HoveredMenuIndex);
+        Assert.Equal(-1, state.TooltipIndex);
+
+        state.UpdateHover(null);
+        Assert.Null(state.PointerPosition);
+        Assert.Equal(-1, state.TooltipIndex);
+
+        Assert.True(state.CloseMenu());
+        state.UpdateHover(new Point(370, 220));
+        Assert.Equal(11, state.HoveredHotbarIndex);
+        Assert.Equal(-1, state.HoveredMenuIndex);
+        Assert.Equal(11, state.TooltipIndex);
+    }
+
+    [Fact]
+    public void MenuOpenDisablesHotbarClicks()
+    {
+        DemoUiState state = NewState();
+        Assert.True(state.OpenMenu());
+
+        Assert.False(state.TrySelectHotbar(new Point(220, 220)));
+        Assert.Equal(0, state.HotbarSelection.Index);
+    }
 }
