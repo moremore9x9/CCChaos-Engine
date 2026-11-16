@@ -4,11 +4,11 @@
 Metadados do Documento:
 - Projeto: CCChaos Engine
 - Finalidade: Guia técnico oficial para desenvolvimento de jogos 2D sobre a CCChaos Engine
-- Última Fase Automatizada: Fase 15E
+- Última Fase Automatizada: Fase 16E
 - Última Fase Aceita: Fase 15 (tag: phase-15)
-- Revisão Git de Referência: commit de aceite da tag `phase-15`
+- Revisão Git de Referência: `e23a037` (Fase 16D) para a 16E; aceite da Fase 15 na tag `phase-15`
 - Data de Publicação: Novembro de 2026
-- Última Revisão: 15/11/2026
+- Última Revisão: 16/11/2026
 - Escopo: Guia completo para desenvolvedores de jogos (C#, .NET 10, MonoGame 3.8.6 DesktopGL), capítulos 1–20
 - Documento Mestre Normativo: CCChaos Engine Master Development Plan 3.0
 -->
@@ -131,7 +131,7 @@ Toda linha de código e projeto na engine obedece à seguinte hierarquia de valo
 
 ### 1.6 Resumo do Que Já Existe
 
-A tabela abaixo resume a infraestrutura verificada automaticamente até a Fase 15E. A Fase 15 está implementada, verificada automaticamente e formalmente aceita, tagueada como `phase-15`; as Fases 12, 13 e 14 também foram formalmente aceitas pelo proprietário. A conferência manual do agente não foi executada para F5/F9, marcador visual ou desvios de navegação. Consulte o [PROGRESS.md](PROGRESS.md) para evidências e limites por etapa.
+A tabela abaixo resume a infraestrutura verificada automaticamente até a Fase 16E. A Fase 15 está implementada, verificada automaticamente e formalmente aceita, tagueada como `phase-15`; as Fases 12, 13 e 14 também foram formalmente aceitas pelo proprietário. A Fase 16 está implementada e verificada automaticamente pela regressão 16E, mas permanece pendente de aceite formal e não possui tag. A conferência manual do agente não foi executada para F5/F9, para o marcador visual, para os desvios de navegação nem para a UI da Fase 16. Consulte o [PROGRESS.md](PROGRESS.md) para evidências e limites por etapa.
 
 | Área | Status | O que existe |
 |---|---|---|
@@ -147,6 +147,7 @@ A tabela abaixo resume a infraestrutura verificada automaticamente até a Fase 1
 | Tempo de simulação | **Implementado e verificado automaticamente (13D)** | Clock persistido, scheduler one-shot e cursor por área; sem calendário ou avanço em background. |
 | Animação | **Implementado e verificado** | `SpriteSheet`, `AnimationClip`, `AnimationPlayer`; a escolha de poses pertence ao jogo. |
 | UI e diálogo | **Parcial** | `DialogueSession`, `TextWrapper`, diálogo linear, supressão modal e consumo de cliques do HUD; não há sistema de widgets ou escolhas. |
+| UI de apresentação | **Implementado e verificado automaticamente (16E)** | `SlotGridLayout`/`SlotSelection` na engine; hotbar, menu modal e tooltip na demo, sem inventário real, itens ou slots de save. Pendente de aceite formal. |
 | Áudio | **Implementado e verificado** | `AudioChannel` sobre `SoundEffectInstance`; música/efeito da demo e fallback para ausência de hardware. |
 | Validação de conteúdo | **Implementado e verificado automaticamente (15E)** | Validação headless de JSON, mapas, referências de textura e vínculos semânticos; CLI `--validate-content`; não cobre assets fixos no código, `.mgcb`, dimensões de `.xnb`, formatos não-PNG ou `image` do tileset. |
 | Persistência | **Implementado e verificado** | `JsonSaveStore<T>` versionado, envelope estrito e publicação atômica no filesystem local. |
@@ -245,7 +246,7 @@ Todos os comandos devem ser executados a partir da raiz do repositório:
    dotnet build CCChaos.sln -c Release --no-restore -m:1
    ```
 
-3. **Executar a suíte completa de testes automatizados (442 testes):**
+3. **Executar a suíte completa de testes automatizados (511 testes):**
    ```bash
    dotnet test --solution CCChaos.sln -c Debug --no-build
    ```
@@ -291,6 +292,8 @@ Todos os comandos devem ser executados a partir da raiz do repositório:
 
 **Verificação automatizada da Fase 15E (14/11/2026):** build Debug e Release com **0 warnings e 0 erros**; **442 testes aprovados** em cada configuração, 0 falhas e 0 skips. A CLI `--validate-content` retornou `0` com **0 erros e 0 avisos** tanto na raiz de origem quanto na saída compilada. Smoke de 180 frames: **237 updates / 180 frames**, recursos 0/0/0; 1000 transições: **1.065 updates / 1.055 frames**, recursos 0/0/0 e heap de 2.556.936 a 2.561.848 bytes. O perfil Release de 1800 frames encerrou com **1.825 updates / 1.800 frames**, recursos 0/0/0, GC 0/0/0 e `inactiveUpdates=0`; o draw mediu **0 bytes** nos quatro cenários e o update mediu 0/111.000/0/55.472 bytes em diálogo/caminhada/colisão/câmera. Na época da 15E, a Fase 15 permanecia pendente de aceite formal; o aceite posterior do proprietário e a tag `phase-15` estão registrados em D055. F5/F9 interativo e inspeção visual não foram executados pelo agente.
 
+**Verificação automatizada da Fase 16E (16/11/2026):** build Debug e Release com **0 warnings e 0 erros**; **511 testes aprovados** em cada configuração, 0 falhas e 0 skips. A CLI `--validate-content` retornou `0` com **0 erros e 0 avisos** na raiz de origem e nas saídas compiladas Debug e Release. Smoke de 180 frames: **186 updates / 180 frames**, recursos 0/0/0. A repetição válida do perfil Release de 1800 frames encerrou com **1.825 updates / 1.800 frames**, recursos 0/0/0, GC 0/0/0 e `inactiveUpdates=0`; o draw mediu **0 bytes** nos quatro cenários e o update mediu 0/111.000/0/55.472 bytes. A primeira execução do perfil foi descartada por throttling (`inactiveUpdates=375`, picos próximos de 1 s) e não é evidência. 1000 transições concluíram **1.065 updates / 1.015 frames**, com recursos 0/0/0 no descarte e heap de 2.640.832 a 2.662.752 bytes. O perfil não abre menu nem tooltip, portanto o zero de draw cobre somente os quatro cenários instrumentados. A Fase 16 permanece pendente de aceite formal e sem tag; F5/F9 interativo e a checklist manual da UI não foram executados pelo agente.
+
 ---
 
 ## Capítulo 3: Estrutura do Projeto e Organização do Código
@@ -302,7 +305,7 @@ A solução `CCChaos.sln` possui três projetos bem definidos:
 |---|---|---|---|
 | `CCChaos.Engine` | `src/CCChaos.Engine/` | Biblioteca de Classes (`net10.0`) | Infraestrutura técnica reutilizável e agnóstica de gameplay |
 | `CCChaos.Game` | `src/CCChaos.Game/` | Executável (`net10.0`, DesktopGL) | Implementação concreta do jogo, cenas, assets e regras |
-| `CCChaos.Engine.Tests` | `tests/CCChaos.Engine.Tests/` | Projeto de Testes xUnit v3 | 442 testes cobrindo subsistemas, targeting, clock, scheduler, persistência temporal, navegação em grade e validação de conteúdo |
+| `CCChaos.Engine.Tests` | `tests/CCChaos.Engine.Tests/` | Projeto de Testes xUnit v3 | 511 testes cobrindo subsistemas, targeting, clock, scheduler, persistência temporal, navegação em grade, validação de conteúdo e UI de slots |
 
 ### 3.2 O Projeto `CCChaos.Engine`
 A engine está dividida nos seguintes namespaces:
@@ -319,7 +322,7 @@ A engine está dividida nos seguintes namespaces:
 - `CCChaos.Engine.Persistence`: Armazenamento síncrono versionado com publicação atômica (`IStorageLocation`, `JsonSaveStore<T>`, `SaveLoadResult<T>`, `SaveWriteResult`).
 - `CCChaos.Engine.Rendering`: Renderizador de sprites 2D com resolução interna, câmera, ordenação por pés e layout (`SpriteRenderer`, `Camera2D`, `DepthSortKey`, `DepthSort`, `PresentationLayout`, `DisplayMetrics`, `RenderingSettings`, `RenderLayer`, `ScalingMode`, `SpriteSheet`).
 - `CCChaos.Engine.Scenes`: Ciclo de vida e orquestração de cenas (`IScene`, `SceneManager`).
-- `CCChaos.Engine.UI`: Sessão de texto imutável e quebra de linha por métrica visual (`DialogueSession`, `TextWrapper`).
+- `CCChaos.Engine.UI`: Sessão de texto imutável, quebra de linha por métrica visual e primitivas puras de slots (`DialogueSession`, `TextWrapper`, `SlotGridLayout`, `SlotSelection`).
 - `CCChaos.Engine.World`: Estado autoritativo de modificações espaciais do mundo (`PlacedObjectState`, `AreaWorldState`, `WorldState`).
 
 ### 3.3 O Projeto `CCChaos.Game`
@@ -328,6 +331,7 @@ O jogo consumidor organiza suas classes de forma orientada a composição:
 - `DemoGame.cs`: Subclasse de `Microsoft.Xna.Framework.Game`, dona do ciclo de vida, content e instâncias principais.
 - `DemoScene.cs`: Implementação de `IScene` com a lógica interativa da área atual (movimento, colocação/remoção de objetos, colisão e diálogo).
 - `DemoCharacter.cs` e `DemoNpc.cs`: Composição de `Entity`, poses visuais, patrulha com navegação BFS e resposta.
+- `DemoUiState.cs`, `DemoHotbarContent.cs`, `DemoHotbarView.cs`, `DemoMenuView.cs`, `DemoTooltipView.cs`, `DemoTooltipPlacement.cs` e `DemoUiPointer.cs`: estado transitório, conteúdo de apresentação, desenho e consumo de ponteiro da hotbar, do menu modal e do tooltip da Fase 16. Não há inventário real nem persistência desses dados.
 - `DesktopStorageLocation.cs`: implementação do jogo para `IStorageLocation`, usando `LocalApplicationData/CCChaos/Demo` ou um diretório absoluto informado por `--save-directory`.
 - `SceneResourceCounts.cs`, `SceneStressCheck.cs` e `DemoPerformanceRun.cs`: contadores de recursos, validação de ciclos de cena e roteiro de perfil; são infraestrutura da demo, não APIs da engine.
 - `Data/`: Dados brutos em formato JSON copiados para o diretório de saída:
@@ -1395,9 +1399,60 @@ No projeto do jogo, a classe `DemoDialogue` orquestra a renderização visual da
 
 A caixa é calculada a partir da resolução interna e da `LineSpacing` da fonte; o construtor rejeita uma configuração em que a caixa não comporte texto. `ValidateEntry` também rejeita cabeçalhos que não caibam em uma linha ou caracteres ausentes na fonte. O desenho não mede nem quebra o corpo do texto; ao avançar de página, o rótulo `"n/total"` é reformatado e pode alocar uma string pequena. O caminho estável de desenho não aloca.
 
-### 13.5 Limitações Atuais da UI
-- Não há sistema de widgets, layout flexível, botões clicáveis do HUD, foco por teclado ou árvore de elementos.
+### 13.5 UI de Apresentação — Fase 16
+A Fase 16 adiciona uma UI de apresentação, não um inventário. A engine fornece duas primitivas puras em `CCChaos.Engine.UI`; a demo as utiliza para hotbar, menu modal e tooltip com entradas demonstrativas.
+
+`SlotGridLayout` descreve uma grade linear de slots:
+```csharp
+var layout = new SlotGridLayout(
+    origin: new Point(97, 218),
+    slotSize: new Point(22, 22),
+    gap: 2,
+    columns: 12,
+    count: 12);
+var selection = new SlotSelection(layout.Count);
+
+// -1 fora da grade, nos gaps ou nas células vazias da última linha.
+int slot = layout.HitTest(cursor);
+if (slot >= 0)
+    selection.Select(slot);
+
+if (selection.HasSelection)
+    renderer.DrawRectangle(layout.GetBounds(selection.Index), Color.Wheat);
+
+selection.Move(1, SlotSelectionPolicy.Wrap);
+```
+- As bordas esquerda/topo são inclusivas e direita/baixo são exclusivas. `Gap` é aplicado entre colunas e linhas e não é clicável.
+- `GetBounds`/`TryGetBounds` não acessam índices fora de `[0, Count)`. Uma grade vazia tem `Bounds == Rectangle.Empty` e `Rows == 0`.
+- A construção valida tamanho positivo, gap não negativo, colunas positiva, contagem não negativa e overflow de `Rectangle`, falhando imediatamente.
+- `HitTest` não aloca e retorna `-1` quando nada é atingido.
+
+`SlotSelection` mantém a seleção linear:
+```csharp
+var selection = new SlotSelection(12);      // índice 0; contagem zero usa -1
+selection.Select(4);                        // true somente se o índice mudou
+selection.Move(-1, SlotSelectionPolicy.Wrap); // 4 -> 3; na borda, continua no extremo oposto
+selection.Move(1, SlotSelectionPolicy.Clamp); // na borda, permanece no limite
+```
+Pedidos inválidos preservam a seleção anterior e retornam `false`. O movimento usa aritmética larga para evitar overflow. `Clamp` e `Wrap` pertencem ao chamador; a classe não conhece grade, conteúdo, input ou gráficos.
+
+Na demo, `DemoUiState` é criado por `DemoGame`, pertence ao jogo, é transitório e não entra no save. Ele concentra a geometria, as 12 entradas de apresentação, a seleção da hotbar (`Wrap`), a seleção do menu (`Clamp`), o hover e o índice do tooltip. A hotbar sobrevive à troca de área e só volta ao primeiro slot no caminho de load bem-sucedido; o menu reinicia a seleção ao abrir e fecha em qualquer rebuild/load via `CreateScene`. As duas seleções não são compartilhadas.
+
+Na resolução interna 480×270:
+- Hotbar: 12 slots de 22×22, gap 2, grade de 286×22 em `(97, 218)` e barra de 294×30 em `(93, 214)`.
+- Menu: 12 slots de 32×32 em quatro colunas, gap 4 e padding 8, grade de 140×104 em `(170, 83)` e painel de 156×120 em `(162, 75)`.
+- O menu fecha em `Esc` antes de avaliar `Exit`; `Q`/`R` movem a hotbar; setas ou `WASD` movem a seleção do menu, que permanece na coluna no eixo vertical e para na borda da linha no eixo horizontal, sem wrap.
+
+`DemoHotbarView`, `DemoMenuView`, `DemoTooltipView` e `DemoTooltipPlacement` desenham no passe de UI e calculam o tooltip. Tudo reutiliza o pixel branco e a `SpriteFont` de `Game.Content`; não há textura, fonte, render target, asset novo ou alteração de schema. O tooltip usa o rótulo e a quantidade pré-formatada da entrada sob o ponteiro, com offset `(8,8)`, margem de 4 px, inversão quando necessário e clamp à tela interna. Ele é somente leitura, não participa do hit testing e não consome cliques.
+
+O foco modal usa `dialogue.IsOpen || menu.IsOpen` e mantém barrado o frame de fechamento do menu. `GameplayInputGate` exige a liberação das ações de gameplay antes de retomar. `TryOpenDialogue` rejeita a abertura com menu ativo. `DemoUiPointer` preserva as regras anteriores de diálogo, falha de conversão, cabeçalho, rodapé e hotbar e acrescenta o painel do menu: o painel inteiro consome o clique, inclusive slots, gaps e padding, mas somente um slot seleciona. Com o menu aberto, a hotbar continua visível e consome cliques, mas não muda a seleção; tooltips não consomem nada.
+
+Ficam fora da Fase 16 inventário real, itens, equipamento, slots de save, sistema genérico de widgets, escolhas de diálogo, ação de confirmação, teclas numéricas, mouse wheel e ícones texturizados. A suíte cobre geometria, hit testing, seleção com clamp/wrap, transições do menu, tooltip, bindings e consumo de ponteiro.
+
+### 13.6 Limitações Atuais da UI
+- Não há sistema genérico de widgets, layout flexível, foco por teclado ou árvore de elementos. A Fase 16 adiciona apenas uma hotbar, um menu modal e um tooltip específicos da demo, apoiados em geometria e seleção puras de slots.
 - Não há escolhas de diálogo, retratos, efeitos de texto ou histórico.
+- A UI da Fase 16 não possui inventário real, itens, equipamento, slots de save, confirmação, teclas numéricas, mouse wheel ou ícones texturizados.
 - `DialogueSession` é linear: páginas prontas, avanço e fechamento.
 - A caixa da demo é específica do jogo e não uma API reutilizável da engine.
 - Texto é desenhado com `SpriteFont`; não há rich text, markup ou ajuste de kerning entre glifos/linhas.
@@ -1759,7 +1814,7 @@ A engine fornece o envelope e a publicação atômica, mas não sabe o que é um
 > **Status:** **implementado e verificado** para a suíte atual, builds, smoke, ciclos e perfil da demo. **Parcial** para CI remoto e validação headless de gráficos, que não existem.
 
 ### 17.1 Estratégia de Testes
-A suíte atual tem **442 casos** em **33 arquivos** do projeto `tests/CCChaos.Engine.Tests`, usando xUnit v3 4.0.2 sobre Microsoft Testing Platform. Os testes cobrem lógica pura da engine e não instanciam `Game`, `GraphicsDevice`, `SpriteBatch` ou áudio — por isso rodam em qualquer terminal, inclusive sem display.
+A suíte atual tem **511 casos** em **39 arquivos** do projeto `tests/CCChaos.Engine.Tests`, usando xUnit v3 4.0.2 sobre Microsoft Testing Platform. Os testes cobrem lógica pura da engine e não instanciam `Game`, `GraphicsDevice`, `SpriteBatch` ou áudio — por isso rodam em qualquer terminal, inclusive sem display.
 
 | Área | Arquivo(s) representativos | O que é verificado |
 |---|---|---|
@@ -1773,6 +1828,7 @@ A suíte atual tem **442 casos** em **33 arquivos** do projeto `tests/CCChaos.En
 | Cenas | `SceneManagerTests` | ordem de transição, ownership, reentrância |
 | Renderização/ordenação | `DepthSortTests`, `SpriteSheetTests` | chave determinística, geometria do atlas |
 | Diálogo/UI | `DialogueSessionTests`, `TextWrapperTests` | páginas, Unicode, largura |
+| UI de slots | `SlotGridLayoutTests`, `SlotSelectionTests`, `DemoUiStateTests`, `DemoUiPointerTests`, `DemoTooltipPlacementTests` | geometria, hit testing, clamp/wrap, menu modal, hotbar, tooltip e consumo de ponteiro |
 | Persistência | `JsonSaveStoreTests`, `WorldStateTests` | envelope, versão, limites, preservação do slot e restauração |
 | Diagnósticos | `FrameDiagnosticsTests` | contadores e janelas |
 
@@ -1789,7 +1845,9 @@ dotnet build CCChaos.sln -c Release
 dotnet test --solution CCChaos.sln -c Debug
 ```
 
-O build usa `TreatWarningsAsErrors`: um warning quebra a compilação. A verificação automatizada da Fase 15E em 14/11/2026 teve **0 warnings e 0 erros** em Debug e Release, e **442 testes aprovados em cada configuração**, 0 falhas, 0 skips. A CLI `--validate-content` retornou `0` com **0 erros e 0 avisos** na raiz de origem e na saída compilada. Smoke e `--scene-cycles 1000` encerraram com recursos 0/0/0. `--profile 1800` registrou **0 bytes no draw** nos quatro cenários; o update alocou arrays transitórios do BFS ao replanejar. Os limites dessa medição estão em `docs/PROGRESS.md`.
+O build usa `TreatWarningsAsErrors`: um warning quebra a compilação. A verificação automatizada da Fase 16E em 16/11/2026 teve **0 warnings e 0 erros** em Debug e Release, e **511 testes aprovados em cada configuração**, 0 falhas, 0 skips. A CLI `--validate-content` retornou `0` com **0 erros e 0 avisos** na raiz de origem e nas saídas compiladas Debug e Release. Smoke e `--scene-cycles 1000` encerraram com recursos 0/0/0. A repetição válida de `--profile 1800` registrou **0 bytes no draw** nos quatro cenários; o update alocou arrays transitórios do BFS ao replanejar. A primeira execução do perfil foi descartada por throttling. Os limites dessa medição estão em `docs/PROGRESS.md`.
+
+Na regressão 15E de 14/11/2026, a mesma política de warnings passou com **442 testes** em cada configuração, 0 falhas e 0 skips; os números históricos de smoke, ciclos e perfil daquela etapa permanecem no `docs/PROGRESS.md`.
 
 ### 17.3 Como Adicionar um Teste
 1. Prefira testar a menor unidade pura: uma função de colisão, uma transição de estado, um parsing.
@@ -1808,7 +1866,7 @@ dotnet run --project src/CCChaos.Game --no-build -- \
   --frames 180 --save-directory /tmp/ccchaos-guide-smoke-save
 ```
 
-Referência observada na 15E em 14/11/2026: código 0, **237 updates / 180 draws**, 0 bytes em update/draw após o aquecimento, recursos de cena 0/0/0 no descarte. O primeiro intervalo mediu 1.160/154.776 bytes de update/draw. `--frames` conta `Draw`, não `Update`; os números podem diferir por catch-up, foco e transições.
+Referência observada na 15E em 14/11/2026: código 0, **237 updates / 180 draws**, 0 bytes em update/draw após o aquecimento, recursos de cena 0/0/0 no descarte. O primeiro intervalo mediu 1.160/154.776 bytes de update/draw. Na regressão 16E em 16/11/2026: código 0, **186 updates / 180 draws**, recursos 0/0/0 no descarte e GC 0/0/0 nos intervalos estáveis; o primeiro intervalo mediu 1.440/154.776 bytes. `--frames` conta `Draw`, não `Update`; os números podem diferir por catch-up, foco e transições.
 
 O smoke não prova qualidade visual. Ele prova que o host inicializa, desenha, atualiza, encerra e descarta sem falhar. Para o visual, use a conferência manual (Capítulo 3/README).
 
@@ -1820,7 +1878,7 @@ dotnet run --project src/CCChaos.Game -c Release --no-build -- \
   --scene-cycles 1000 --save-directory /tmp/ccchaos-guide-cycles-save
 ```
 
-O modo faz 64 transições de aquecimento e mede 1000, verificando uma cena ativa, uma textura de cena e as entidades esperadas após cada update. Referência da Fase 15E: 1000 transições concluídas, **1.065 updates / 1.055 draws**, código 0, recursos 0/0/0 no descarte, heap observado de 2.556.936 a 2.561.848 bytes. O heap não é um benchmark de FPS; coletas forçadas e cache alteram o timing.
+O modo faz 64 transições de aquecimento e mede 1000, verificando uma cena ativa, uma textura de cena e as entidades esperadas após cada update. Referência da Fase 15E: 1000 transições concluídas, **1.065 updates / 1.055 draws**, código 0, recursos 0/0/0 no descarte, heap observado de 2.556.936 a 2.561.848 bytes. Na regressão 16E: **1.065 updates / 1.015 draws**, código 0, 1000 transições, recursos 0/0/0 no descarte e heap de 2.640.832 a 2.662.752 bytes. O heap não é um benchmark de FPS; coletas forçadas e cache alteram o timing.
 
 ### 17.6 Perfil de Desempenho
 O perfil é um roteiro determinístico de input, não um benchmark genérico:
@@ -1830,7 +1888,7 @@ dotnet run --project src/CCChaos.Game -c Release --no-build -- \
   --profile 1800 --save-directory /tmp/ccchaos-guide-profile-save
 ```
 
-Aceita 1800–36000 draws (o CLI chama o argumento de `frames`; `FrameLimit` conta desenhos). Ele percorre diálogo, caminhada, colisão e câmera, separa janelas estáveis de aquecimento/eventos e reporta média, p95 (nearest-rank) e máximo de intervalo, CPU de update/draw e bytes alocados. Referência da Fase 15E: **1.825 updates / 1800 draws**, código 0, recursos 0/0/0 no descarte, GC 0/0/0 e `inactiveUpdates=0`. O draw mediu **0 bytes** nos quatro cenários; o update mediu 0 bytes no diálogo, 111.000 na caminhada, 0 na colisão e 55.472 na câmera, compatíveis com arrays transitórios do BFS ao replanejar. A execução completou sem throttling problemático; os limites continuam os da medição.
+Aceita 1800–36000 draws (o CLI chama o argumento de `frames`; `FrameLimit` conta desenhos). Ele percorre diálogo, caminhada, colisão e câmera, separa janelas estáveis de aquecimento/eventos e reporta média, p95 (nearest-rank) e máximo de intervalo, CPU de update/draw e bytes alocados. Referência da Fase 15E: **1.825 updates / 1800 draws**, código 0, recursos 0/0/0 no descarte, GC 0/0/0 e `inactiveUpdates=0`. Na regressão 16E, a repetição válida também encerrou com **1.825 updates / 1800 draws**, código 0, recursos 0/0/0, GC 0/0/0 e `inactiveUpdates=0`; o draw mediu **0 bytes** nos quatro cenários e o update mediu 0 bytes no diálogo, 111.000 na caminhada, 0 na colisão e 55.472 na câmera, compatíveis com arrays transitórios do BFS ao replanejar. A primeira execução da 16E foi descartada por throttling (`inactiveUpdates=375`, picos próximos de 1 s, FPS entre 19,8 e 37,4 e uma coleta gen 0) e não é evidência. O perfil não abre menu nem tooltip, portanto o zero de draw cobre apenas os quatro cenários instrumentados.
 
 Limites da medição:
 - CPU de callback não é tempo de GPU; não há contador de GPU.
@@ -1975,7 +2033,7 @@ O objetivo é “zero alocações no caminho medido quando nada muda”, não �
 
 ## Capítulo 19: Limitações Atuais e Roadmap de Desenvolvimento
 
-> **Status:** `phase-15` é a última tag aceita. A Fase 15 está implementada, verificada automaticamente pela regressão 15E e formalmente aceita pelo proprietário. F5/F9 interativo, a validação visual do marcador e a inspeção visual de desvios não foram executados pelo agente. As checklists manuais permanecem no [PROGRESS.md](PROGRESS.md).
+> **Status:** `phase-15` é a última tag aceita. A Fase 15 está implementada, verificada automaticamente pela regressão 15E e formalmente aceita pelo proprietário. A Fase 16 está implementada e verificada automaticamente pela regressão 16E, mas permanece pendente de aceite formal; nenhuma tag `phase-16` foi criada. F5/F9 interativo, a validação visual do marcador, a inspeção visual de desvios e a checklist manual da UI da Fase 16 não foram executados pelo agente. As checklists manuais permanecem no [PROGRESS.md](PROGRESS.md).
 
 ### 19.1 Matriz de Estado
 | Área | Status | Limite principal |
@@ -1989,7 +2047,8 @@ O objetivo é “zero alocações no caminho medido quando nada muda”, não �
 | Input | **Implementado e verificado automaticamente** | Composição teclado/mouse e ações digitais; gamepad/touch não implementados |
 | Targeting espacial | **Implementado e verificado automaticamente** | Direção/cursor, tiles, entidades e objetos runtime; Fase 12 formalmente aceita pelo proprietário |
 | Animação | **Implementado e verificado** | Frames uniformes por clip; sem eventos, blending ou duração por frame |
-| UI/diálogo | **Parcial** | Caixa linear da demo; sem widgets, escolhas por mouse ou rich text |
+| UI/diálogo | **Parcial** | Caixa linear da demo; sem widgets genéricos, escolhas por mouse ou rich text |
+| UI de apresentação | **Implementado e verificado automaticamente (16E)** | Hotbar, menu modal e tooltip com entradas demonstrativas; sem inventário real, itens, equipamento ou slots de save; pendente de aceite formal |
 | Áudio | **Implementado e verificado** | Dois canais na demo; sem mixer, pooling, posicional ou streaming |
 | Persistência | **Implementado e verificado** | Um slot, síncrona, sem checksum/criptografia ou garantia contra queda de energia |
 | Mundo mutável | **Implementado e verificado** | Apenas objetos de runtime; props autorados não são removíveis |
@@ -1998,7 +2057,7 @@ O objetivo é “zero alocações no caminho medido quando nada muda”, não �
 | Calendário/progressão temporal | **Parcial** | Um marcador de área é reconciliado ao ativar; sem estações, clima, rotina geral ou progresso offline |
 | Navegação/pathfinding | **Implementado e verificado automaticamente (14E)** | BFS em quatro direções para NPC de 1×1 tile; sem A*, navmesh, custo por terreno, ocupação entre agentes ou pegadas maiores |
 | Pipeline genérico de ações/ferramentas | **Planejado** | Ações são específicas da demo; não há framework de ferramentas |
-| UI de slots de save | **Planejado** | Save é um único `save.json` |
+| UI de slots de save | **Planejado** | Save é um único `save.json`; é distinta da UI de apresentação da Fase 16 |
 | Validação de conteúdo | **Implementado e verificado automaticamente (15E)** | JSON, mapas, referências de textura e vínculos semânticos; CLI `--validate-content`; não cobre assets fixos no código, `.mgcb`, dimensões de `.xnb`, formatos não-PNG ou `image` do tileset |
 | Validação headless/CI | **Parcial** | Testes puros e CLI sem gráficos; sem integração de CI, backend gráfico substituto ou teste de pixels/áudio |
 
@@ -2018,7 +2077,8 @@ O pacote publicado é autocontido em relação ao .NET, mas ainda depende de dri
 - **Navegação restrita:** a engine oferece BFS determinística e seguimento cardinal para pegada de 1×1 tile em grade; não há A*, navmesh, custo por terreno, ocupação entre agentes, diagonal, suavização ou planejamento para pegadas maiores. `InteractionQuery` continua apenas medindo distância entre AABBs e não calcula rota.
 - **Sem calendário ou scheduler geral:** `SimulationClock` e fila one-shot runtime existem; não há recorrência, cancelamento, callbacks persistentes, calendário ou avanço de áreas em background.
 - **Sem pipeline genérico de ferramentas/ações:** `TargetResolver` fornece somente targeting espacial; elegibilidade, mutações e regras continuam no jogo. Não há stamina, cooldowns, farming, mineração ou combate.
-- **Sem UI framework:** `SpriteRenderer` desenha sprites/retângulos/texto; widgets e layout são do jogo.
+- **Sem UI framework genérica:** `SpriteRenderer` desenha sprites/retângulos/texto; widgets e layout são do jogo. A Fase 16 adiciona geometria e seleção puras de slots mais views específicas da demo, não um framework de widgets.
+- **UI de apresentação limitada:** hotbar, menu e tooltip usam entradas demonstrativas; não há inventário real, itens, equipamento, slots de save, confirmação, teclas numéricas, mouse wheel ou ícones texturizados. O perfil de desempenho não abre menu nem tooltip, então não há prova automatizada de alocação para esses caminhos de desenho.
 - **Sem hot reload:** mapas, JSON e conteúdo são carregados no startup; alterações exigem reiniciar (ou implementar recarga no jogo).
 - **Sem streaming:** todos os mapas da demo são carregados no início; não há carregamento sob demanda.
 - **Sem threading:** `SceneManager` e a demo são single-thread; não há job system.
@@ -2029,7 +2089,7 @@ O pacote publicado é autocontido em relação ao .NET, mas ainda depende de dri
 - **Validação de conteúdo limitada:** a CLI valida dados, mapas, referências de textura e vínculos semânticos, mas não assets fixos no código, o manifesto `.mgcb`, dimensões de `.xnb`, formatos de origem diferentes de PNG, o caminho `image` do tileset, glifos ou paginação de diálogo.
 
 ### 19.4 Roadmap Registrado
-O Plano 3.0 continua autoritativo. As Fases 12 e 13 foram aceitas e tagueadas. A Fase 14 adiciona navegação em grade para NPCs de 1×1 tile, foi verificada automaticamente pela regressão 14E e foi aceita e tagueada como `phase-14` em 13/11/2026. A Fase 15 adiciona validação headless de conteúdo e a CLI `--validate-content`; ela foi verificada automaticamente pela regressão 15E e foi aceita e tagueada como `phase-15` em 15/11/2026. A conferência interativa F5/F9, a validação visual do marcador e a inspeção visual de desvios não foram executadas pelo agente. Não foram adicionados calendário, farming, mineração ou combate.
+O Plano 3.0 continua autoritativo. As Fases 12 e 13 foram aceitas e tagueadas. A Fase 14 adiciona navegação em grade para NPCs de 1×1 tile, foi verificada automaticamente pela regressão 14E e foi aceita e tagueada como `phase-14` em 13/11/2026. A Fase 15 adiciona validação headless de conteúdo e a CLI `--validate-content`; ela foi verificada automaticamente pela regressão 15E e foi aceita e tagueada como `phase-15` em 15/11/2026. A Fase 16 adiciona `SlotGridLayout`/`SlotSelection` na engine e hotbar, menu modal e tooltip na demo; foi verificada automaticamente pela regressão 16E, mas permanece pendente de aceite formal e não possui tag. A conferência interativa F5/F9, a validação visual do marcador, a inspeção visual de desvios e a checklist manual da UI da Fase 16 não foram executadas pelo agente. Não foram adicionados calendário, farming, mineração, combate ou inventário real.
 
 Capacidades ainda **planejadas ou não implementadas**:
 1. **Pipeline genérico de ações/ferramentas:** validação, custo, cooldown, alvo e efeitos desacoplados do input.
@@ -2039,7 +2099,7 @@ Capacidades ainda **planejadas ou não implementadas**:
 5. **Plataformas:** execução Windows verificada e, depois, Android com projeto próprio.
 
 ### 19.5 Estado Documental
-O README e este guia registram as Fases 12, 13, 14 e 15 aceitas, os **442 testes** e a tag `phase-15`. F5/F9 interativos, a validação visual do marcador e a inspeção visual de desvios de navegação não foram executados pelo agente; consulte `docs/PROGRESS.md` para as checklists e os resultados da regressão. `PROGRESS.md`, `ARCHITECTURE.md`, `DECISIONS.md` e o README continuam sendo as fontes autoritativas do estado do projeto.
+O README e este guia registram as Fases 12, 13, 14 e 15 aceitas, a Fase 16 verificada automaticamente e pendente de aceite, os **511 testes** e a tag `phase-15` como última tag. F5/F9 interativos, a validação visual do marcador, a inspeção visual de desvios de navegação e a checklist manual da UI da Fase 16 não foram executados pelo agente; consulte `docs/PROGRESS.md` para as checklists e os resultados da regressão. `PROGRESS.md`, `ARCHITECTURE.md`, `DECISIONS.md` e o README continuam sendo as fontes autoritativas do estado do projeto.
 
 ### 19.6 O Que Não Prometer
 - Não prometa “zero alocações” em qualquer jogo/cenário; a demo comprova o caminho estável dela.
@@ -2048,6 +2108,8 @@ O README e este guia registram as Fases 12, 13, 14 e 15 aceitas, os **442 testes
 - Não prometa mapas Tiled completos; o subset é estrito.
 - Não prometa física, ECS, navmesh/A*, ocupação entre agentes ou gameplay de gênero como se existissem; a navegação existente é BFS de grade para pegada 1×1 tile.
 - Não prometa ausência universal de alocações no update; o BFS aloca arrays transitórios ao replanejar.
+- Não prometa inventário, itens, equipamento ou slots de save a partir da UI de apresentação da Fase 16; ela é uma hotbar/menu/tooltip demonstrativos, sem persistência.
+- Não prometa zero alocação de draw para menu e tooltip com base no perfil da 16E; esses caminhos não foram instrumentados.
 - Não prometa que `--validate-content` valida todo o conteúdo; assets fixos no código, `.mgcb`, dimensões de `.xnb`, formatos não-PNG, `image` do tileset, glifos e paginação continuam fora da cobertura.
 
 ---

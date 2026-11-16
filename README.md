@@ -2,7 +2,7 @@
 
 Engine de jogos 2D customizada desenvolvida sobre MonoGame, inspirada pelos requisitos técnicos de mundos com sistemas interconectados como Stardew Valley. Fornece infraestrutura técnica modular, especializada e performática (ciclo de vida de cenas, renderização 2D ordenada, mapas baseados em tiles, colisão, entidades, navegação em grade, diálogo e persistência), mantendo separação estrita em relação às mecânicas de gameplay do jogo consumidor (`CCChaos.Game`).
 
-**Estado:** Fases 0–15 concluídas e aceitas (`phase-0` a `phase-15`). A execução Windows da Fase 9 permanece como limitação documentada, sem bloquear o aceite. O Plano 3.0 consolidado é a referência ativa. Consulte [o progresso](docs/PROGRESS.md), [a arquitetura](docs/ARCHITECTURE.md) e [as decisões](docs/DECISIONS.md).
+**Estado:** Fases 0–15 concluídas e aceitas (`phase-0` a `phase-15`). A Fase 16 está implementada e verificada automaticamente, pendente de aceite formal; nenhuma tag `phase-16` foi criada. A execução Windows da Fase 9 permanece como limitação documentada, sem bloquear o aceite. O Plano 3.0 consolidado é a referência ativa. Consulte [o progresso](docs/PROGRESS.md), [a arquitetura](docs/ARCHITECTURE.md) e [as decisões](docs/DECISIONS.md).
 
 ## SDK e editor nesta máquina
 
@@ -50,7 +50,7 @@ dotnet run --project src/CCChaos.Game --no-build -- --validate-content
 dotnet run --project src/CCChaos.Game --no-build -- --validate-content src/CCChaos.Game
 ```
 
-Builds da solução Debug e Release verificados com zero warnings e erros; **442 testes xUnit passaram em cada configuração**, incluindo targeting, clock, scheduler, persistência temporal, navegação em grade e validação de conteúdo. `TreatWarningsAsErrors` permanece habilitado. As Fases 12, 13, 14 e 15 estão aceitas e tagueadas como `phase-12` a `phase-15`; a Fase 14 adiciona BFS determinística para NPCs de 1×1 tile, valida o próximo waypoint antes de mover e invalida rotas após P/X, sem alterar o schema de save. A Fase 15 adiciona validação headless de conteúdo reutilizando os carregadores do runtime e expõe a CLI `--validate-content`; ela está aceita e tagueada como `phase-15`. Smoke, 1000 transições e perfil Release de 1800 frames passaram; o perfil registrou **0 bytes no draw** e alocações transitórias no update quando o BFS replaneja, sem alegação de zero alocação universal. F5/F9 interativo, inspeção visual de desvios e validação manual não foram executados pelo agente; a checklist está em [PROGRESS.md](docs/PROGRESS.md).
+Builds da solução Debug e Release verificados com zero warnings e erros; **511 testes xUnit passaram em cada configuração**, incluindo targeting, clock, scheduler, persistência temporal, navegação em grade, validação de conteúdo e a UI de slots da Fase 16. `TreatWarningsAsErrors` permanece habilitado. As Fases 12, 13, 14 e 15 estão aceitas e tagueadas como `phase-12` a `phase-15`; a Fase 16 adiciona `SlotGridLayout`/`SlotSelection` na engine e hotbar, menu modal e tooltip na demo, sem inventário real ou alteração de schema de save. A Fase 16 foi verificada automaticamente pela regressão 16E, mas permanece pendente de aceite formal e não possui tag. Smoke de 180 frames, 1000 transições e perfil Release de 1800 frames passaram; a repetição válida do perfil registrou **0 bytes no draw** nos quatro cenários e alocações transitórias no update quando o BFS replaneja, sem alegação de zero alocação universal. A primeira execução do perfil da 16E foi descartada por throttling e está registrada no progresso. F5/F9 interativo, inspeção visual e a checklist manual da Fase 16 não foram executados pelo agente; consulte [PROGRESS.md](docs/PROGRESS.md).
 
 O manifesto local fixa ferramentas MGCB em 3.8.6 e permite roll-forward delas para o runtime 10. Nenhum runtime 8 ou Wine foi necessário. O SDK e as referências dos projetos não usam versões flutuantes. Os templates foram instalados com `dotnet new install MonoGame.Templates.CSharp@3.8.6`; não são necessários para compilar um checkout existente.
 
@@ -59,19 +59,22 @@ O manifesto local fixa ferramentas MGCB em 3.8.6 e permite roll-forward delas pa
 Edite [settings.json](src/CCChaos.Game/Data/settings.json) e execute novamente com build para copiar a alteração à saída. Largura, altura, título, fullscreen, VSync e resize ficam em `window`. Campos desconhecidos, dimensões não positivas e textos vazios são rejeitados antes de abrir a janela. Textos visíveis também ficam nesse JSON UTF-8.
 
 - Setas ou `WASD`: mover o personagem; a direção diagonal é normalizada.
-- `E` ou `Enter`: iniciar conversa com o NPC destacado, uma vez por pressionamento.
+- `E` ou `Enter`: iniciar conversa com o NPC destacado, uma vez por pressionamento, com o menu fechado.
+- `Q`/`R`: mover a seleção da hotbar com wrap; a seleção sobrevive à troca de área e volta ao primeiro slot somente após um load bem-sucedido.
+- `I`: abrir/fechar o menu modal de apresentação; setas ou `WASD` navegam pela grade 4×3 com clamp, sem atravessar linhas no eixo horizontal.
+- Mouse sobre slots: a hotbar e o painel do menu consomem o clique; o tooltip é somente leitura e não consome cliques.
 - `P`: colocar uma árvore em uma célula válida à frente; `X`: remover somente objetos colocados em runtime na direção atual. Props autorados no Tiled continuam não removíveis.
-- Clique esquerdo: selecionar e inspecionar um NPC ou objeto colocado dentro do alcance. O rodapé identifica tile, entidade e objeto; cliques fora do mundo, no HUD/rodapé ou durante diálogo não selecionam.
-- Durante a conversa, `E`, `Enter` ou `Espaço`: avançar/encerrar; `Esc`: fechar a caixa. Gameplay aguarda todas essas teclas e as ações de movimento/área serem liberadas antes de retomar.
+- Clique esquerdo: selecionar e inspecionar um NPC ou objeto colocado dentro do alcance. O rodapé identifica tile, entidade e objeto; cliques fora do mundo, no HUD, na hotbar, no painel do menu ou durante diálogo não selecionam.
+- Durante a conversa, `E`, `Enter` ou `Espaço`: avançar/encerrar; `Esc`: fechar a caixa. Gameplay aguarda todas essas teclas e as ações de movimento/área serem liberadas antes de retomar. O menu e o diálogo são mutuamente exclusivos.
 - Portais azuis: caminhar sobre eles troca entre Pátio e Sala de teste; o destino/spawn vem do mapa.
-- `Tab`: preservar a troca direta entre essas cenas, uma vez por pressionamento.
+- `Tab`: preservar a troca direta entre essas cenas, uma vez por pressionamento, com o menu fechado.
 - `F4`: alternar entre câmera seguindo o personagem e câmera livre; neste modo, as mesmas teclas movem somente a câmera.
 - `F2`: alternar entre escala inteira e `fit`.
 - `F3`: mostrar/ocultar o overlay.
-- `F5`: salvar a área ativa; `F9`: carregar o slot. Bloqueados durante diálogo/barreira de liberação.
+- `F5`: salvar a área ativa; `F9`: carregar o slot. Bloqueados durante diálogo, menu ou barreira de liberação.
 - `F6`/`F7`: aumentar música/efeitos em 10 pontos percentuais, voltando a zero após 100%; `F8`: alternar mute. Continuam disponíveis no diálogo.
 - `--save-directory /caminho/absoluto`: trocar o diretório do slot para uma sessão/teste isolado; combinável com um dos limites abaixo.
-- `Esc` fora do diálogo e da barreira de liberação, ou fechar a janela: encerrar.
+- `Esc` com o menu aberto: fechar o menu. Fora do diálogo/menu e da barreira de liberação, ou fechar a janela: encerrar.
 - `diagnosticsVisible`: estado inicial do overlay.
 - `logDiagnostics`: emitir amostras no terminal, independentemente do overlay.
 - `--frames N`: encerrar depois de N chamadas de `Draw`, com N inteiro positivo.
@@ -82,6 +85,16 @@ Edite [settings.json](src/CCChaos.Game/Data/settings.json) e execute novamente c
 `bindings` mapeia ações do jogo para arrays de nomes de `Keys`, por exemplo `"moveLeft": ["a", "left"]`. Uma ação permanece mantida enquanto qualquer tecla associada estiver pressionada; pressed/released representam as bordas da ação agregada. Bindings são copiados ao iniciar e não há hot reload. Todos os comandos da demo têm binding obrigatório; valores desconhecidos/vazios são rejeitados. Ao mudar as teclas, ajuste também o texto de instruções no mesmo JSON.
 
 `mouseBindings` associa ações a botões do mouse; por padrão, `selectTarget` usa `left`. Teclado e mouse são compostos antes do rastreamento de bordas de `ActionInput`, evitando repetição por botão mantido. A seleção converte coordenadas da janela para a resolução interna e depois para o mundo usando a mesma câmera arredondada do desenho; a regra de elegibilidade permanece no jogo.
+
+## UI de apresentação — Fase 16
+
+A Fase 16 adiciona uma UI de apresentação sem inventário real. A engine fornece duas primitivas puras em `CCChaos.Engine.UI`: `SlotGridLayout` (origem, tamanho, gap, colunas, contagem, `Bounds`, `GetBounds`/`TryGetBounds` e `HitTest`) e `SlotSelection` (índice, `Clamp`/`Wrap`). Elas não conhecem conteúdo, input ou gráficos.
+
+Na demo, `DemoUiState` pertence a `DemoGame`, é transitório e não entra no save. A hotbar tem 12 entradas de apresentação (rótulos neutros e quantidades pré-formatadas), slots 22×22, gap 2, barra em `(93, 214, 294, 30)` e seleção com wrap; ela sobrevive à troca de área e reseta somente após load bem-sucedido. O menu é uma grade 4×3 de slots 32×32, gap 4 e padding 8, painel em `(162, 75, 156, 120)`; usa clamp, abre no primeiro slot e reinicia a seleção a cada abertura.
+
+`DemoHotbarView`, `DemoMenuView`, `DemoTooltipView` e `DemoTooltipPlacement` desenham no passe de UI e calculam o tooltip. Tudo reutiliza o pixel branco e a `SpriteFont` existentes; não há textura, fonte, render target, asset ou mudança de schema. O tooltip mostra o rótulo e a quantidade da entrada sob o ponteiro, com offset `(8,8)`, margem de 4 px e clamp à tela interna; ele não é interativo.
+
+O foco modal usa um único predicado `dialogue.IsOpen || menu.IsOpen`; menu e diálogo são mutuamente exclusivos. `Esc` fecha o menu antes de avaliar `Exit`, e a barreira de `GameplayInputGate` impede que a mesma borda encerre o jogo. O menu fecha em qualquer rebuild/load. Cliques na hotbar e no painel do menu não alcançam o mundo; com o menu aberto, a hotbar continua visível e consome cliques, mas não muda a seleção. Não há inventário, itens reais, equipamento, widgets genéricos, escolhas de diálogo ou slots de save nesta fase.
 
 O clock de simulação avança com updates de gameplay: dez minutos simulados por sete segundos decorridos. O diálogo pausa o mundo. Após uma hora simulada, a demo mostra uma notificação diagnóstica; após duas horas, o marcador do Pátio é atualizado quando a área ativa é reconciliada. F5/F9 preservam o clock e esse progresso no save v1; não há calendário ou autosave.
 
@@ -109,7 +122,7 @@ O overlay informa FPS, UPS, intervalo médio entre frames, médias de CPU em upd
 
 Formatação e log ocorrem fora dos trechos medidos e podem alocar; o intervalo real entre frames inclui esse custo. A apresentação do backbuffer e outros threads ficam fora da medição de CPU/alocação dos callbacks. GC é contado para todo o processo. Tempos de CPU não medem GPU. Amostras iniciais incluem aquecimento; não representam desempenho estável.
 
-No smoke normal da Fase 7, amostras após aquecimento registraram zero bytes em update/draw, com FPS/UPS próximos do alvo e variação de cadência registrada no progresso. Ativação de cenas, criação de batches e resize/reset podem alocar. Esses resultados curtos não garantem o comportamento de cenas futuras; a Fase 9 fez a validação representativa, com a limitação Windows documentada. O diálogo modal da Fase 7 também teve amostras estáveis com zero bytes em update/draw; abrir/avançar/layout e reset podem alocar.
+No smoke normal da Fase 7, amostras após aquecimento registraram zero bytes em update/draw, com FPS/UPS próximos do alvo e variação de cadência registrada no progresso. Ativação de cenas, criação de batches e resize/reset podem alocar. Esses resultados curtos não garantem o comportamento de cenas futuras; a Fase 9 fez a validação representativa, com a limitação Windows documentada. O diálogo modal da Fase 7 também teve amostras estáveis com zero bytes em update/draw; abrir/avançar/layout e reset podem alocar. O perfil da 16E não abre menu nem tooltip; o resultado de **0 bytes de draw** cobre somente os quatro cenários instrumentados.
 
 ## Validação de cenas
 
@@ -117,7 +130,7 @@ No smoke normal da Fase 7, amostras após aquecimento registraram zero bytes em 
 
 Depois de 64 transições de aquecimento, o modo coleta heap gerenciado com GC completo no início e aproximadamente a cada quarto do total solicitado; também informa RSS. As coletas são exclusivas desse modo de diagnóstico e alteram o timing; não são executadas no jogo normal. As medidas são impressas, sem um limite arbitrário de memória que esconda crescimento. Interromper antes de completar retorna código 1.
 
-Na Fase 7, 1000 transições medidas mantiveram cenas/texturas/entidades em **1/1/2**, chegando a **0/0/0** no descarte. O heap observado variou de 2387928 a 2397080 bytes; RSS ficou entre 137519104 e 139288576 bytes. Esse modo força trocas/coletas e não representa a cadência normal: houve 1078 updates e 1036 draws nessa execução. Isso é evidência para esta demo; não representa medição direta de memória de GPU ou garantia para conteúdos futuros.
+Na Fase 7, 1000 transições medidas mantiveram cenas/texturas/entidades em **1/1/2**, chegando a **0/0/0** no descarte. O heap observado variou de 2387928 a 2397080 bytes; RSS ficou entre 137519104 e 139288576 bytes. Esse modo força trocas/coletas e não representa a cadência normal: houve 1078 updates e 1036 draws nessa execução. Isso é evidência para esta demo; não representa medição direta de memória de GPU ou garantia para conteúdos futuros. Na regressão 16E, 1000 transições terminaram com **1.065 updates / 1.015 draws**, recursos 0/0/0 após o descarte e heap observado de 2.640.832 a 2.662.752 bytes.
 
 ## Validação de conteúdo — Fase 15
 
@@ -125,7 +138,7 @@ Na Fase 7, 1000 transições medidas mantiveram cenas/texturas/entidades em **1/
 
 A validação lê `Data/settings.json`, `Data/props.json`, `Data/player-animation.json`, `Data/dialogue.json` e somente os mapas listados em `mapFiles`. Ela reutiliza a mesma semântica do runtime: `MapAssets.Definition.Read`/`FindLinkErrors` para spawns, transições, NPCs e props, `TiledMapReader` para o subset Tiled e os mesmos leitores puros de configuração, props, animação e diálogo. Referências de textura declaradas em dados (`textureAsset` e `contentAsset`) precisam existir em `Content/` como fonte ou `.xnb`; caminhos absolutos ou com travessia são rejeitados. Para PNGs de origem, as dimensões são lidas do cabeçalho IHDR e confrontadas com quadros, recortes e dimensões declaradas do atlas. NPCs com `dialogueId` são conferidos contra o catálogo.
 
-Os diagnósticos são ordenados por caminho, localização, nome, mensagem e requisito, com caminhos relativos e localização de JSON quando disponível. O conteúdo atual passa com **0 erros e 0 avisos**. Os códigos de saída são `0` para conteúdo válido (mesmo com avisos), `1` para erros de conteúdo e `2` para uso inválido; os modos existentes preservam seu comportamento. A regressão 15E executou a CLI a partir da raiz de origem e da saída compilada, ambas com saída `0`.
+Os diagnósticos são ordenados por caminho, localização, nome, mensagem e requisito, com caminhos relativos e localização de JSON quando disponível. O conteúdo atual passa com **0 erros e 0 avisos**. Os códigos de saída são `0` para conteúdo válido (mesmo com avisos), `1` para erros de conteúdo e `2` para uso inválido; os modos existentes preservam seu comportamento. A regressão 16E repetiu a CLI na raiz de origem e nas saídas compiladas Debug e Release, todas com **0 erros e 0 avisos**.
 
 Limites: a validação não cobre assets fixos no código (fonte e áudios), o manifesto `.mgcb`, dimensões de `.xnb`, formatos de origem diferentes de PNG ou o caminho `image` do tileset. Cobertura de glifos e paginação de diálogo continuam no runtime. Não há integração em build/CI nem saída legível por máquina. A Fase 15 está formalmente aceita e tagueada como `phase-15`; consulte [PROGRESS.md](docs/PROGRESS.md) e [ARCHITECTURE.md](docs/ARCHITECTURE.md).
 

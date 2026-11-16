@@ -1,5 +1,35 @@
 # Progresso
 
+## Fase 16E — Regressão final e consolidação documental — 16/11/2026
+
+A 16E encerra a Fase 16 com regressão automatizada e consolidação documental. Não há recurso novo, alteração de código de produção, asset, dependência, schema de save ou API pública. A Fase 16 permanece pendente de aceite formal; `phase-15` continua sendo a última tag.
+
+### Documentação consolidada na 16E
+
+- `README.md`: estado da Fase 16, controles `Q`/`R`/`I`, menu/tooltip, seção “UI de apresentação — Fase 16”, nota sobre o perfil e os números atuais de testes, smoke, ciclos e validação de conteúdo.
+- `docs/ARCHITECTURE.md`: lista de documentos autoritativos com o guia e seção “UI de apresentação — Fase 16”, cobrindo `SlotGridLayout`/`SlotSelection`, `DemoUiState`, views, geometria, modalidade, consumo de ponteiro e limites.
+- `docs/GAME_DEVELOPMENT_GUIDE.md`: metadados para 16E/15, tabela 1.6, estrutura de projetos e namespace `CCChaos.Engine.UI`, classes da demo, comandos e contagem de testes, nova seção 13.5, capítulo 17 com as referências da 16E e capítulo 19 atualizado.
+- `docs/DECISIONS.md`: D060 registra o encerramento, a evidência final, a pendência de aceite e a ausência de tag/push.
+- As seções históricas deste `PROGRESS.md` foram preservadas; as referências históricas da 15E no guia continuam identificadas como tais.
+
+### Regressão automatizada da 16E
+
+- Builds Debug e Release da solução: **0 warnings e 0 erros**.
+- **511 testes aprovados** em Debug e **511** em Release, zero falhas e zero skips.
+- CLI `--validate-content src/CCChaos.Game`, CLI sem caminho na saída compilada Debug e CLI sem caminho na saída compilada Release: **0 erros, 0 avisos**, código 0.
+- Smoke `--frames 180`, com save isolado: **186 updates / 180 frames**, encerramento normal e recursos de cena 0/0/0 após o descarte.
+- Perfil Release `--profile 1800`, com save isolado: a primeira execução foi descartada por throttling (`inactiveUpdates=375`, picos próximos de 1 s, FPS entre 19,8 e 37,4 e uma coleta gen 0). A repetição válida encerrou com **1.825 updates / 1.800 frames**, `inactiveUpdates=0`, GC 0/0/0 e **0 bytes de draw nos quatro cenários**. Por cenário: diálogo 182/181, caminhada 324/321 (111.000 bytes transitórios de update), colisão 82/82 e câmera 81/79 (55.472 bytes transitórios de update). O update mediu 0/111.000/0/55.472 bytes em diálogo/caminhada/colisão/câmera.
+- 1000 ciclos de cena Release, com save isolado: **1.065 updates / 1.015 frames**, 1000 transições concluídas, recursos 1/1/2 durante a prova e **0/0/0 após o descarte**. O heap observado ficou entre 2.640.832 e 2.662.752 bytes; os intervalos incluíram stalls do ambiente e não são uma medição de desempenho.
+
+### Limitações da 16E
+
+- O perfil não abre o menu nem exibe tooltip; a prova de **0 bytes de draw** cobre somente os quatro cenários instrumentados e não representa zero alocação universal.
+- As checklists manuais da 16C e da 16D permanecem pendentes de execução pelo proprietário; a regressão desta etapa é automatizada.
+- A 16E não alterou código de produção; a regressão foi executada com o código da 16D.
+- A Fase 16 não foi declarada aceita, nenhuma tag `phase-16` foi criada e nada foi enviado ao remoto.
+
+**Encerramento:** a 16E está concluída e verificada automaticamente. A Fase 16 está implementada e documentada, mas permanece pendente de aceite formal; `phase-15` é a última tag.
+
 ## Fase 16D — Menu modal e tooltips — 16/11/2026
 
 A 16D entrega o menu modal, `ToggleMenu` = `I`, o tooltip e o predicado modal único sobre a UI de apresentação da Fase 16. Não há inventário real, item persistente, asset novo ou alteração de schema; a consolidação documental continua na 16E.

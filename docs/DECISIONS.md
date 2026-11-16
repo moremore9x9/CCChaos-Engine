@@ -549,3 +549,16 @@ A documentação final registra a navegação como implementada e verificada aut
 - Ficam fora da 16D: inventário real, itens, equipamento, slots de save, ação de confirmação, mouse wheel, teclas numéricas, ícones texturizados e a consolidação documental da 16E.
 
 **Consequências:** a 16D foi implementada e verificada com **511 testes** em Debug e Release (20 casos novos em relação à 16C), builds Debug/Release sem warnings ou erros e `--validate-content` com 0 erros/0 avisos nas duas raízes. O smoke de 180 frames terminou com **242 updates / 180 frames**; o perfil Release de 1800 frames terminou válido, com **1.849 updates / 1.800 frames**, `inactiveUpdates=0`, GC 0/0/0 e **0 bytes de draw** nos quatro cenários; os 1000 ciclos terminaram com **1.078 updates / 966 frames**, 1000 transições e recursos 0/0/0 após o descarte. O perfil não abrange menu ou tooltip e, portanto, não prova alocação de draw para esses caminhos. A checklist manual da 16D permanece pendente de execução pelo proprietário. Nenhuma tag foi criada e nada foi enviado ao remoto.
+
+## D060 — Encerramento documental e regressão final da Fase 16E
+
+**Contexto:** a 16D concluiu o menu modal e o tooltip da Fase 16. A 16E é a etapa final de regressão automatizada e consolidação documental, sem novos recursos, sem alteração de código de produção, assets, dependências, schema de save ou APIs públicas. A Fase 15 continua sendo a última fase formalmente aceita e `phase-15` a última tag.
+
+**Decisão:** registrar o encerramento da 16E com estas regras:
+
+- Atualizar README, `ARCHITECTURE.md`, `GAME_DEVELOPMENT_GUIDE.md`, `PROGRESS.md` e este `DECISIONS.md` para refletir a UI de apresentação da Fase 16, os controles `Q`/`R`/`I`, o menu modal, o tooltip e a contagem atual de testes.
+- Preservar as seções históricas do `PROGRESS.md` e as referências históricas da 15E no guia, distinguindo-as dos números atuais.
+- Não criar a tag `phase-16`, não fazer push e não declarar a Fase 16 formalmente aceita; o aceite e a eventual tag pertencem ao proprietário.
+- Não alterar `AGENTS.md`, `docs/.obsidian/` ou arquivos pessoais não relacionados.
+
+**Consequências:** a regressão 16E passou com builds Debug e Release sem warnings ou erros e **511 testes** aprovados em cada configuração. A CLI `--validate-content` retornou **0 erros e 0 avisos** na raiz de origem e nas saídas compiladas Debug e Release. O smoke de 180 frames terminou com **186 updates / 180 frames** e recursos 0/0/0. Os 1000 ciclos concluíram **1.065 updates / 1.015 frames**, 1000 transições, recursos 0/0/0 após o descarte e heap de 2.640.832 a 2.662.752 bytes. A primeira execução do perfil Release foi descartada por throttling (`inactiveUpdates=375`, picos próximos de 1 s, FPS entre 19,8 e 37,4 e uma coleta gen 0); a repetição válida encerrou com **1.825 updates / 1.800 frames**, `inactiveUpdates=0`, GC 0/0/0, **0 bytes de draw** nos quatro cenários e update de 0/111.000/0/55.472 bytes em diálogo/caminhada/colisão/câmera. O perfil não abre menu nem tooltip, então não há prova de alocação de draw para esses caminhos. A checklist manual da Fase 16 permanece pendente de execução pelo proprietário. A Fase 16 está implementada e verificada automaticamente, mas pendente de aceite formal e sem tag; nada foi enviado ao remoto.

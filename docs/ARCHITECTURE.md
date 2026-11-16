@@ -35,7 +35,7 @@ Directory.Build.props
 src/CCChaos.Engine/        class library SDK-style; referência: template mglib
 src/CCChaos.Game/          executável DesktopGL, Content/ e Data/
 tests/CCChaos.Engine.Tests/
-docs/                     apenas ARCHITECTURE.md, DECISIONS.md e PROGRESS.md
+docs/                     ARCHITECTURE.md, DECISIONS.md, PROGRESS.md e GAME_DEVELOPMENT_GUIDE.md
 README.md
 ```
 
@@ -321,3 +321,17 @@ Referências de textura declaradas em dados (`textureAsset` de props/player e `c
 `ContentValidationReport` ordena diagnósticos por caminho, localização, nome, mensagem e requisito em ordem ordinal determinística. Caminhos usam `/`; a localização de JSON é `linha N, byte M` quando disponível. A CLI `--validate-content [<diretório>]` executa o mesmo núcleo antes de carregar a configuração ou criar o jogo. Sem caminho, usa `AppContext.BaseDirectory`; com caminho, usa a raiz informada. Retorna `0` sem erros (avisos não falham), `1` com erros de conteúdo e `2` para uso inválido, argumentos extras ou tentativa de combinar com os modos interativos. Os modos existentes e seus códigos permanecem inalterados.
 
 Limites: a validação não cobre assets carregados diretamente pelo código (fonte e áudios), o manifesto `.mgcb`, dimensões de `.xnb`, formatos de origem diferentes de PNG ou o caminho `image` do tileset. Cobertura de glifos, quebra de linha e paginação de diálogo continuam no runtime. Não há integração em build/CI, saída legível por máquina ou teste de pixels/áudio. A Fase 15 está formalmente aceita e tagueada como `phase-15`.
+
+## UI de apresentação — Fase 16
+
+A Fase 16 adiciona uma UI de apresentação, não um inventário: hotbar, menu modal e tooltip usam entradas demonstrativas e não representam itens, equipamento ou slots de save. A infraestrutura reutilizável fica em `CCChaos.Engine.UI`: `SlotGridLayout` descreve origem, tamanho do slot, gap, colunas e contagem, expõe `Bounds`, `GetBounds`/`TryGetBounds` e `HitTest`; `SlotSelection` mantém contagem, índice, seleção direta e movimento por `SlotSelectionPolicy.Clamp` ou `Wrap`. A geometria aceita bordas esquerda/topo inclusivas e direita/baixo exclusivas, rejeita gaps e células vazias da última linha e não acessa índices fora da contagem. A seleção com contagem zero usa índice -1, pedidos inválidos preservam o estado e o movimento usa aritmética larga para evitar overflow. Nenhuma das duas classes conhece conteúdo, input ou gráficos.
+
+O estado concreto pertence ao jogo em `DemoUiState`, criado pelo `DemoGame`, transitório e ausente do save. Ele mantém os dois `SlotGridLayout`, as 12 entradas de apresentação, a seleção da hotbar com `Wrap`, a seleção do menu com `Clamp`, o hover da superfície ativa, a posição do ponteiro e o índice do tooltip. A hotbar sobrevive à troca de área e só reseta no caminho de load bem-sucedido; o menu reseta a seleção ao abrir, fecha em qualquer rebuild/load via `CreateScene` e não compartilha seleção com a hotbar. O menu abre apenas com cena ativa e sem diálogo.
+
+Na resolução interna 480×270, a hotbar mantém 12 slots de 22×22, gap 2, grade de 286×22 em `(97, 218)` e barra em `(93, 214, 294, 30)`. O menu usa 12 slots de 32×32 em quatro colunas, gap 4 e padding 8, com grade em `(170, 83, 140, 104)` e painel em `(162, 75, 156, 120)`. A navegação do menu preserva a coluna no eixo vertical e não atravessa linhas no eixo horizontal; gaps não são atingíveis.
+
+`DemoHotbarView`, `DemoMenuView`, `DemoTooltipView` e `DemoTooltipPlacement` concentram desenho e geometria no passe de UI. Todos emprestam o pixel branco e a `SpriteFont` de `Game.Content`; não há textura, fonte, render target, asset novo ou alteração de schema. O tooltip reutiliza o rótulo e a quantidade pré-formatada da entrada sob o ponteiro, com offset `(8,8)`, margem de 4 px, inversão quando necessário e clamp à tela interna. Ele é somente leitura, não participa do hit testing e não consome cliques.
+
+O foco modal da demo usa `dialogue.IsOpen || menu.IsOpen` e mantém o frame de fechamento barrado. `Esc` fecha o menu antes de avaliar `Exit`; `GameplayInputGate` exige a liberação das ações de gameplay antes de retomar. `TryOpenDialogue` rejeita a abertura com menu ativo. `DemoUiPointer` preserva as regras anteriores de diálogo, falha de `TryWindowToInternal`, cabeçalho, rodapé e hotbar e acrescenta o painel do menu: o painel inteiro consome o clique, inclusive slots, gaps e padding, mas somente um slot seleciona. Com o menu aberto, a hotbar permanece visível e consome cliques, mas não muda a seleção. Tooltips não consomem nada.
+
+Ficam fora da Fase 16 inventário real, itens, equipamento, slots de save, sistema genérico de widgets, escolhas de diálogo, ação de confirmação, teclas numéricas, mouse wheel e ícones texturizados. A suíte cobre layout, hit testing, seleção com clamp/wrap, transições do menu, tooltip, bindings e consumo de ponteiro com **511 testes** em Debug e Release. O perfil de 1800 frames não abre menu nem tooltip; a prova de zero bytes no draw cobre apenas os quatro cenários instrumentados. A Fase 16 está implementada e verificada automaticamente pela regressão 16E, pendente de aceite formal; `phase-15` continua sendo a última tag.
