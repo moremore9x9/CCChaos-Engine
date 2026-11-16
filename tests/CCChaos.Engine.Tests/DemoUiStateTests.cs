@@ -26,7 +26,7 @@ public sealed class DemoUiStateTests
     }
 
     [Fact]
-    public void HotbarLayoutMatchesTheRealHudAndDoesNotOverlapTheFooter()
+    public void HotbarLayoutMatchesTheRealHudAndDoesNotOverlapOtherElements()
     {
         DemoUiState state = NewState();
 
@@ -34,9 +34,11 @@ public sealed class DemoUiStateTests
         Assert.Equal(12, state.HotbarLayout.Columns);
         Assert.Equal(new Point(22, 22), state.HotbarLayout.SlotSize);
         Assert.Equal(2, state.HotbarLayout.Gap);
-        Assert.Equal(new Rectangle(97, 218, 286, 22), state.HotbarLayout.Bounds);
-        Assert.Equal(new Rectangle(93, 214, 294, 30), state.HotbarBounds);
-        Assert.False(state.HotbarBounds.Intersects(new Rectangle(4, 248, 472, 18)));
+        Assert.Equal(new Rectangle(97, 240, 286, 22), state.HotbarLayout.Bounds);
+        Assert.Equal(new Rectangle(93, 236, 294, 30), state.HotbarBounds);
+        Assert.False(state.HotbarBounds.Intersects(state.HintStripBounds));
+        Assert.False(state.HotbarBounds.Intersects(state.HudLayout.GetHeaderBounds(diagnosticsVisible: true)));
+        Assert.Equal(266, state.HotbarBounds.Bottom);
     }
 
     [Fact]
@@ -58,16 +60,16 @@ public sealed class DemoUiStateTests
     {
         DemoUiState state = NewState();
 
-        Assert.True(state.TrySelectHotbar(new Point(220, 220)));
+        Assert.True(state.TrySelectHotbar(new Point(220, 245)));
         Assert.Equal(5, state.HotbarSelection.Index);
 
-        Assert.True(state.TrySelectHotbar(new Point(119, 220)));
+        Assert.True(state.TrySelectHotbar(new Point(120, 245)));
         Assert.Equal(5, state.HotbarSelection.Index);
 
-        Assert.True(state.TrySelectHotbar(new Point(94, 215)));
+        Assert.True(state.TrySelectHotbar(new Point(94, 237)));
         Assert.Equal(5, state.HotbarSelection.Index);
 
-        Assert.False(state.TrySelectHotbar(new Point(92, 220)));
+        Assert.False(state.TrySelectHotbar(new Point(92, 245)));
         Assert.Equal(5, state.HotbarSelection.Index);
     }
 
@@ -76,16 +78,16 @@ public sealed class DemoUiStateTests
     {
         DemoUiState state = NewState();
 
-        state.UpdateHotbarHover(new Point(100, 220));
+        state.UpdateHotbarHover(new Point(100, 245));
         Assert.Equal(0, state.HoveredHotbarIndex);
 
-        state.UpdateHotbarHover(new Point(370, 220));
+        state.UpdateHotbarHover(new Point(370, 245));
         Assert.Equal(11, state.HoveredHotbarIndex);
 
-        state.UpdateHotbarHover(new Point(119, 220));
+        state.UpdateHotbarHover(new Point(120, 245));
         Assert.Equal(-1, state.HoveredHotbarIndex);
 
-        state.UpdateHotbarHover(new Point(94, 215));
+        state.UpdateHotbarHover(new Point(94, 237));
         Assert.Equal(-1, state.HoveredHotbarIndex);
 
         state.UpdateHotbarHover(null);
@@ -97,8 +99,8 @@ public sealed class DemoUiStateTests
     {
         DemoUiState state = NewState();
 
-        Assert.True(state.TrySelectHotbar(new Point(220, 220)));
-        state.UpdateHotbarHover(new Point(100, 220));
+        Assert.True(state.TrySelectHotbar(new Point(220, 245)));
+        state.UpdateHotbarHover(new Point(100, 245));
 
         Assert.Equal(5, state.HotbarSelection.Index);
     }
@@ -107,8 +109,8 @@ public sealed class DemoUiStateTests
     public void ResetHotbarReturnsToTheFirstSlotAndClearsHover()
     {
         DemoUiState state = NewState();
-        Assert.True(state.TrySelectHotbar(new Point(220, 220)));
-        state.UpdateHotbarHover(new Point(100, 220));
+        Assert.True(state.TrySelectHotbar(new Point(220, 245)));
+        state.UpdateHotbarHover(new Point(100, 245));
 
         state.ResetHotbar();
 
@@ -135,7 +137,7 @@ public sealed class DemoUiStateTests
     public void MenuOpensAtTheFirstSlotAndClosePreservesTheHotbarSelection()
     {
         DemoUiState state = NewState();
-        Assert.True(state.TrySelectHotbar(new Point(220, 220)));
+        Assert.True(state.TrySelectHotbar(new Point(220, 245)));
         Assert.Equal(5, state.HotbarSelection.Index);
 
         Assert.True(state.OpenMenu());
@@ -218,11 +220,11 @@ public sealed class DemoUiStateTests
     public void HoverUsesTheMenuWhenOpenAndTheHotbarWhenClosed()
     {
         DemoUiState state = NewState();
-        state.UpdateHover(new Point(100, 220));
+        state.UpdateHover(new Point(100, 245));
         Assert.Equal(0, state.HoveredHotbarIndex);
         Assert.Equal(-1, state.HoveredMenuIndex);
         Assert.Equal(0, state.TooltipIndex);
-        Assert.Equal(new Point(100, 220), state.PointerPosition);
+        Assert.Equal(new Point(100, 245), state.PointerPosition);
 
         Assert.True(state.OpenMenu());
         state.UpdateHover(new Point(220, 135));
@@ -239,7 +241,7 @@ public sealed class DemoUiStateTests
         Assert.Equal(-1, state.TooltipIndex);
 
         Assert.True(state.CloseMenu());
-        state.UpdateHover(new Point(370, 220));
+        state.UpdateHover(new Point(370, 245));
         Assert.Equal(11, state.HoveredHotbarIndex);
         Assert.Equal(-1, state.HoveredMenuIndex);
         Assert.Equal(11, state.TooltipIndex);
@@ -251,7 +253,7 @@ public sealed class DemoUiStateTests
         DemoUiState state = NewState();
         Assert.True(state.OpenMenu());
 
-        Assert.False(state.TrySelectHotbar(new Point(220, 220)));
+        Assert.False(state.TrySelectHotbar(new Point(220, 245)));
         Assert.Equal(0, state.HotbarSelection.Index);
     }
 }

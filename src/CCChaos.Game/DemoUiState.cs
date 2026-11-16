@@ -10,20 +10,17 @@ namespace CCChaos.Game;
 /// </summary>
 internal sealed class DemoUiState
 {
-    public const int HotbarSlotSize = 22;
-    public const int HotbarGap = 2;
-    public const int HotbarPadding = 4;
     public const int MenuSlotSize = 32;
     public const int MenuGap = 4;
     public const int MenuPadding = 8;
     public const int MenuColumns = 4;
-    private const int FooterTopOffset = 22;
-    private const int HotbarBottomGap = 8;
 
-    public Point InternalSize { get; }
-    public Rectangle InternalBounds => new(Point.Zero, InternalSize);
-    public SlotGridLayout HotbarLayout { get; }
-    public Rectangle HotbarBounds { get; }
+    public DemoHudLayout HudLayout { get; }
+    public Point InternalSize => HudLayout.InternalSize;
+    public Rectangle InternalBounds => HudLayout.InternalBounds;
+    public Rectangle HintStripBounds => HudLayout.HintStripBounds;
+    public SlotGridLayout HotbarLayout => HudLayout.HotbarLayout;
+    public Rectangle HotbarBounds => HudLayout.HotbarBounds;
     public SlotSelection HotbarSelection { get; }
     public IReadOnlyList<DemoHotbarEntry> HotbarEntries { get; } = DemoHotbarContent.Entries;
     public int HoveredHotbarIndex { get; private set; } = -1;
@@ -39,22 +36,7 @@ internal sealed class DemoUiState
 
     public DemoUiState(Point internalSize)
     {
-        if (internalSize.X <= 0 || internalSize.Y <= 0)
-        {
-            throw new ArgumentOutOfRangeException(nameof(internalSize), "A resolução interna deve ser positiva.");
-        }
-
-        InternalSize = internalSize;
-
-        int width = DemoHotbarContent.SlotCount * HotbarSlotSize
-            + (DemoHotbarContent.SlotCount - 1) * HotbarGap;
-        int x = (internalSize.X - width) / 2;
-        int y = internalSize.Y - FooterTopOffset - HotbarBottomGap - HotbarSlotSize;
-        HotbarLayout = new SlotGridLayout(new Point(x, y), new Point(HotbarSlotSize, HotbarSlotSize),
-            HotbarGap, DemoHotbarContent.SlotCount, DemoHotbarContent.SlotCount);
-        Rectangle grid = HotbarLayout.Bounds;
-        HotbarBounds = new Rectangle(grid.X - HotbarPadding, grid.Y - HotbarPadding,
-            grid.Width + HotbarPadding * 2, grid.Height + HotbarPadding * 2);
+        HudLayout = DemoHudLayout.Create(internalSize);
         HotbarSelection = new SlotSelection(DemoHotbarContent.SlotCount);
 
         int menuRows = (DemoHotbarContent.SlotCount + MenuColumns - 1) / MenuColumns;

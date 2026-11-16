@@ -246,7 +246,7 @@ Todos os comandos devem ser executados a partir da raiz do repositório:
    dotnet build CCChaos.sln -c Release --no-restore -m:1
    ```
 
-3. **Executar a suíte completa de testes automatizados (511 testes):**
+3. **Executar a suíte completa de testes automatizados (521 testes):**
    ```bash
    dotnet test --solution CCChaos.sln -c Debug --no-build
    ```
@@ -305,7 +305,7 @@ A solução `CCChaos.sln` possui três projetos bem definidos:
 |---|---|---|---|
 | `CCChaos.Engine` | `src/CCChaos.Engine/` | Biblioteca de Classes (`net10.0`) | Infraestrutura técnica reutilizável e agnóstica de gameplay |
 | `CCChaos.Game` | `src/CCChaos.Game/` | Executável (`net10.0`, DesktopGL) | Implementação concreta do jogo, cenas, assets e regras |
-| `CCChaos.Engine.Tests` | `tests/CCChaos.Engine.Tests/` | Projeto de Testes xUnit v3 | 511 testes cobrindo subsistemas, targeting, clock, scheduler, persistência temporal, navegação em grade, validação de conteúdo e UI de slots |
+| `CCChaos.Engine.Tests` | `tests/CCChaos.Engine.Tests/` | Projeto de Testes xUnit v3 | 521 testes cobrindo subsistemas, targeting, clock, scheduler, persistência temporal, navegação em grade, validação de conteúdo, UI de slots e layout do HUD |
 
 ### 3.2 O Projeto `CCChaos.Engine`
 A engine está dividida nos seguintes namespaces:
@@ -1027,7 +1027,7 @@ O gate não conhece teclas, não lê input e não abre exceções: é apenas uma
 
 `TargetResolver` pertence à cena/área ativa e oferece alvos direcionais e por cursor. O fluxo de cursor usa tamanho cliente, escala janela/backbuffer, rejeição de barras, resolução interna e a posição arredondada da câmera para obter coordenadas do mundo. Tile, entidade e objeto runtime são candidatos independentes; `TileTarget` é transitório e não autoriza mutações.
 
-A demo usa P/X no alvo cardinal e clique esquerdo para inspecionar entidade/objeto dentro do alcance. P/X conservam as validações e `AreaWorldState`; authored props em Tiled continuam não removíveis. O status de inspeção mostra tile e IDs, é formatado apenas ao selecionar e some ao perder validade/sair da cena. O jogo filtra cliques no diálogo, HUD e rodapé sem acrescentar um framework de UI. A implementação não adiciona ferramentas genéricas nem gameplay de gênero.
+A demo usa P/X no alvo cardinal e clique esquerdo para inspecionar entidade/objeto dentro do alcance. P/X conservam as validações e `AreaWorldState`; authored props em Tiled continuam não removíveis. O status de inspeção mostra tile e IDs, é formatado apenas ao selecionar e some ao perder validade/sair da cena. O jogo filtra cliques no diálogo, HUD e barra de dicas sem acrescentar um framework de UI. A implementação não adiciona ferramentas genéricas nem gameplay de gênero.
 
 ---
 
@@ -1395,7 +1395,7 @@ No projeto do jogo, a classe `DemoDialogue` orquestra a renderização visual da
 3. Imprime o nome do interlocutor (*Speaker*) em `Color.Gold` no canto superior esquerdo.
 4. Imprime o número da página no canto superior direito (ex.: `"1/3"`), usando `string.Format` com a cultura invariante.
 5. Renderiza as linhas de texto da fala atual já preparadas pelo catálogo, em `Color.White`.
-6. Apresenta no rodapé a instrução de avanço ou encerramento (ex.: `"[E/Enter] Avançar"` ou `"[E/Enter] Fechar"`), em `Color.LightGray`.
+6. Apresenta na barra de dicas a instrução de avanço ou encerramento (ex.: `"[E/Enter] Avançar"` ou `"[E/Enter] Fechar"`), em `Color.LightGray`.
 
 A caixa é calculada a partir da resolução interna e da `LineSpacing` da fonte; o construtor rejeita uma configuração em que a caixa não comporte texto. `ValidateEntry` também rejeita cabeçalhos que não caibam em uma linha ou caracteres ausentes na fonte. O desenho não mede nem quebra o corpo do texto; ao avançar de página, o rótulo `"n/total"` é reformatado e pode alocar uma string pequena. O caminho estável de desenho não aloca.
 
@@ -1438,14 +1438,16 @@ Pedidos inválidos preservam a seleção anterior e retornam `false`. O moviment
 
 Na demo, `DemoUiState` é criado por `DemoGame`, pertence ao jogo, é transitório e não entra no save. Ele concentra a geometria, as 12 entradas de apresentação, a seleção da hotbar (`Wrap`), a seleção do menu (`Clamp`), o hover e o índice do tooltip. A hotbar sobrevive à troca de área e só volta ao primeiro slot no caminho de load bem-sucedido; o menu reinicia a seleção ao abrir e fecha em qualquer rebuild/load via `CreateScene`. As duas seleções não são compartilhadas.
 
-Na resolução interna 480×270:
-- Hotbar: 12 slots de 22×22, gap 2, grade de 286×22 em `(97, 218)` e barra de 294×30 em `(93, 214)`.
+Na resolução interna 480×270 (consolidada por `DemoHudLayout`):
+- Barra de dicas: `(4, 4, 472, 18)` no topo da tela.
+- Cabeçalho: `(4, 26, 472, H)` imediatamente abaixo da barra de dicas (`H = 68` compacto; `H = 180` com diagnósticos sob demanda via `F12`).
+- Hotbar: 12 slots de 22×22, gap 2, grade de 286×22 em `(97, 240)` e barra de 294×30 em `(93, 236)` (terminando em `y = 266`, margem de 4 px da base).
 - Menu: 12 slots de 32×32 em quatro colunas, gap 4 e padding 8, grade de 140×104 em `(170, 83)` e painel de 156×120 em `(162, 75)`.
 - O menu fecha em `Esc` antes de avaliar `Exit`; `Q`/`R` movem a hotbar; setas ou `WASD` movem a seleção do menu, que permanece na coluna no eixo vertical e para na borda da linha no eixo horizontal, sem wrap.
 
-`DemoHotbarView`, `DemoMenuView`, `DemoTooltipView` e `DemoTooltipPlacement` desenham no passe de UI e calculam o tooltip. Tudo reutiliza o pixel branco e a `SpriteFont` de `Game.Content`; não há textura, fonte, render target, asset novo ou alteração de schema. O tooltip usa o rótulo e a quantidade pré-formatada da entrada sob o ponteiro, com offset `(8,8)`, margem de 4 px, inversão quando necessário e clamp à tela interna. Ele é somente leitura, não participa do hit testing e não consome cliques.
+`DemoHotbarView`, `DemoMenuView`, `DemoTooltipView` e `DemoTooltipPlacement` desenham no passe de UI e calculam o tooltip. Tudo reutiliza o pixel branco e a `SpriteFont` de `Game.Content`; não há textura, fonte, render target, asset novo ou alteração de schema. O tooltip da hotbar abre acima da barra via `DemoTooltipPlacement.CalculateAbove`, com a borda inferior 4 px acima do topo da barra e clamp às margens da tela; o tooltip do menu usa offset `(8,8)` com inversão e clamp. Ambos são somente leitura, não participam do hit testing e não consomem cliques.
 
-O foco modal usa `dialogue.IsOpen || menu.IsOpen` e mantém barrado o frame de fechamento do menu. `GameplayInputGate` exige a liberação das ações de gameplay antes de retomar. `TryOpenDialogue` rejeita a abertura com menu ativo. `DemoUiPointer` preserva as regras anteriores de diálogo, falha de conversão, cabeçalho, rodapé e hotbar e acrescenta o painel do menu: o painel inteiro consome o clique, inclusive slots, gaps e padding, mas somente um slot seleciona. Com o menu aberto, a hotbar continua visível e consome cliques, mas não muda a seleção; tooltips não consomem nada.
+O foco modal usa `dialogue.IsOpen || menu.IsOpen` e mantém barrado o frame de fechamento do menu. `GameplayInputGate` exige a liberação das ações de gameplay antes de retomar. `TryOpenDialogue` rejeita a abertura com menu ativo. `DemoUiPointer` consome cliques no cabeçalho, barra de dicas e hotbar a partir de `DemoHudLayout`, e no painel do menu via `menuBounds`; com o menu aberto, a hotbar continua visível e consome cliques, mas não muda a seleção; tooltips não consomem nada.
 
 Ficam fora da Fase 16 inventário real, itens, equipamento, slots de save, sistema genérico de widgets, escolhas de diálogo, ação de confirmação, teclas numéricas, mouse wheel e ícones texturizados. A suíte cobre geometria, hit testing, seleção com clamp/wrap, transições do menu, tooltip, bindings e consumo de ponteiro.
 
@@ -1814,7 +1816,7 @@ A engine fornece o envelope e a publicação atômica, mas não sabe o que é um
 > **Status:** **implementado e verificado** para a suíte atual, builds, smoke, ciclos e perfil da demo. **Parcial** para CI remoto e validação headless de gráficos, que não existem.
 
 ### 17.1 Estratégia de Testes
-A suíte atual tem **511 casos** em **39 arquivos** do projeto `tests/CCChaos.Engine.Tests`, usando xUnit v3 4.0.2 sobre Microsoft Testing Platform. Os testes cobrem lógica pura da engine e não instanciam `Game`, `GraphicsDevice`, `SpriteBatch` ou áudio — por isso rodam em qualquer terminal, inclusive sem display.
+A suíte atual tem **521 casos** em **40 arquivos** do projeto `tests/CCChaos.Engine.Tests`, usando xUnit v3 4.0.2 sobre Microsoft Testing Platform. Os testes cobrem lógica pura da engine e não instanciam `Game`, `GraphicsDevice`, `SpriteBatch` ou áudio — por isso rodam em qualquer terminal, inclusive sem display.
 
 | Área | Arquivo(s) representativos | O que é verificado |
 |---|---|---|
@@ -1899,7 +1901,7 @@ Limites da medição:
 
 ### 17.7 Diagnóstico em Runtime
 - `F2` alterna escala inteira/ajustada.
-- `F3` mostra/oculta o painel de diagnósticos.
+- `F12` mostra/oculta o painel de diagnósticos (inicia oculto por padrão).
 - `F4` alterna câmera seguindo/livre.
 - `F5` salva; `F9` carrega.
 - O painel mostra FPS/UPS, intervalo entre frames, CPU de update/draw, bytes alocados no intervalo, GC por geração, câmera, escala, cena, cenas/texturas, entidades e trocas.
@@ -2099,7 +2101,7 @@ Capacidades ainda **planejadas ou não implementadas**:
 5. **Plataformas:** execução Windows verificada e, depois, Android com projeto próprio.
 
 ### 19.5 Estado Documental
-O README e este guia registram as Fases 12, 13, 14, 15 e 16 aceitas, os **511 testes** e a tag `phase-16` como última tag. F5/F9 interativos, a validação visual do marcador, a inspeção visual de desvios de navegação e a checklist manual da UI da Fase 16 não foram executados pelo agente; consulte `docs/PROGRESS.md` para as checklists e os resultados da regressão. `PROGRESS.md`, `ARCHITECTURE.md`, `DECISIONS.md` e o README continuam sendo as fontes autoritativas do estado do projeto.
+O README e este guia registram as Fases 12, 13, 14, 15 e 16 aceitas, o Ajuste 16.1 implementado com os **521 testes** e a tag `phase-16` como última tag. F5/F9 interativos, a validação visual do marcador, a inspeção visual de desvios de navegação e a checklist manual da UI não foram executados pelo agente; consulte `docs/PROGRESS.md` para as checklists e os resultados da regressão. `PROGRESS.md`, `ARCHITECTURE.md`, `DECISIONS.md` e o README continuam sendo as fontes autoritativas do estado do projeto.
 
 ### 19.6 O Que Não Prometer
 - Não prometa “zero alocações” em qualquer jogo/cenário; a demo comprova o caminho estável dela.

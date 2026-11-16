@@ -40,10 +40,20 @@ public sealed class DemoConfigurationTests
         Assert.Equal(new[] { Keys.I }, configuration.Bindings[DemoAction.ToggleMenu]);
     }
 
+    [Fact]
+    public void DiagnosticsToggleUsesF12AndF3IsUnbound()
+    {
+        DemoConfiguration configuration = CurrentConfiguration();
+
+        Assert.Equal(new[] { Keys.F12 }, configuration.Bindings[DemoAction.ToggleDiagnostics]);
+        Assert.All(configuration.Bindings.Values, keys => Assert.DoesNotContain(Keys.F3, keys));
+    }
+
     [Theory]
     [InlineData("hotbarPrevious")]
     [InlineData("hotbarNext")]
     [InlineData("toggleMenu")]
+    [InlineData("toggleDiagnostics")]
     public void SettingsReadRequiresEachUiBinding(string actionName)
     {
         JsonObject root = JsonNode.Parse(CurrentSettings())!.AsObject();

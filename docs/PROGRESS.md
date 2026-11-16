@@ -1,5 +1,47 @@
 # Progresso
 
+## Ajuste 16.1 — Diagnósticos sob demanda (F12), barra de dicas no topo e hotbar na base — 16/11/2026
+
+O Ajuste 16.1 aplica ajustes ergonômicos pós-aceite da UI da Fase 16 solicitados pelo proprietário: a janela de diagnósticos não abre por padrão, passando a abrir somente sob demanda com `F12` (desvinculando `F3`), a barra de dicas (antigo rodapé) sobe para o topo da tela, e a hotbar é posicionada na base da tela (com tooltips abrindo acima da barra). O trabalho foi implementado em estágio único e documentado na decisão D062.
+
+### Implementado no Ajuste 16.1
+
+- **Diagnósticos sob demanda:** a visibilidade inicial no modo interativo passa a ser oculta por padrão (`DefaultDiagnosticsVisible = false`). A ação `DemoAction.ToggleDiagnostics` foi remapeada para a tecla `F12` em `settings.json`; a tecla `F3` tornou-se livre e desvinculada. `ToggleDiagnostics` continua classificada como ação de borda excluída da barreira e alterna a visibilidade sob qualquer estado, inclusive com menus modais ou diálogos abertos. Os modos scripted (`--frames`, `--profile`, `--scene-cycles`) mantêm explicitamente a baseline da Fase 16E (`ScriptedDiagnosticsVisible = true`), com suporte à variável `CCCHAOS_OVERLAY_VISIBLE` para testes isolados com overlay oculto. A visibilidade é transitória: não é salva em save nem altera o schema. O cabeçalho compacto de 68 px (título, instruções e áudio) permanece sempre visível quando o overlay de diagnósticos está oculto.
+- **Fonte única de geometria (`DemoHudLayout`):** consolida todas as dimensões e retângulos do HUD na resolução interna 480×270 para desenho, hit testing e consumo de ponteiro:
+  - **Barra de dicas:** retângulo `(4, 4, 472, 18)` no topo da tela, preservando cores, duração de três segundos de gameplay e consumo com cena ativa e diálogo fechado; oculta durante diálogo e menu modal.
+  - **Cabeçalho:** retângulo `(4, 26, 472, H)` imediatamente abaixo da barra de dicas (`H = 68` compacto; `H = 180` com diagnósticos sob demanda).
+  - **Hotbar:** 12 slots de 22×22, gap 2, padding 4, grade em `(97, 240, 286, 22)` e barra em `(93, 236, 294, 30)`, terminando em `y = 266` com margem de 4 px da base.
+  - **Tooltips da hotbar acima da barra:** `DemoTooltipPlacement.CalculateAbove` posiciona o tooltip sobre o slot com borda inferior a 4 px do topo da barra (`y = barBounds.Top - 4 - height`), com clamp às margens da tela `[4, 476]` para todos os slots (inclusive o primeiro e o último). O menu preserva o posicionamento por offset do cursor `(8,8)` com inversão e clamp (`DemoTooltipPlacement.Calculate`).
+- **Consumo de ponteiro reposicionado:** `DemoUiPointer` consome cliques no cabeçalho, na barra de dicas e na hotbar a partir de `DemoHudLayout`. Cliques na antiga posição do rodapé (`y = 248`) fora da hotbar alcançam o mundo normalmente.
+- **Nomenclatura:** "rodapé" renomeado para "barra de dicas" (*hint strip*) nos identificadores e na documentação corrente em pt-BR.
+- **Zero alocações novas:** desenho mantém **0 bytes de draw** nos quatro cenários do perfil; nenhuma nova textura, fonte, render target, dependência ou alteração de schema adicionados.
+
+### Verificação automatizada do Ajuste 16.1
+
+- Builds Debug e Release: **0 warnings e 0 erros** com `TreatWarningsAsErrors`.
+- **521 testes aprovados** em Debug e **521** em Release (10 novos testes em relação aos 511 da Fase 16, cobrindo `DemoHudLayout`, invariants de layout sem sobreposição, bindings F12/F3, tooltips acima da barra e regras de consumo reposicionadas), 0 falhas, 0 skips.
+- CLI `--validate-content`: **0 erros e 0 avisos** (código 0) na raiz de origem `src/CCChaos.Game` e nas saídas compiladas Debug e Release.
+- Smoke `--frames 180` (save isolado em `/tmp/ccchaos-phase16-1-save`): primeira execução com 555 updates / 180 frames com breve throttling inicial registrado honestamente; repetição isolada encerrou com **187 updates / 180 frames**, encerramento normal e recursos de cena **0/0/0 após descarte**.
+- Perfil Release `--profile 1800` (save isolado):
+  - **Caso padrão scripted (overlay visível, baseline 16E):** encerrou com **1.822 updates / 1.800 frames**, `inactiveUpdates=0`, GC 0/0/0 e **0 bytes de draw nos quatro cenários**. Update: 0 bytes em diálogo, 111.000 bytes em caminhada, 0 bytes em colisão e 55.472 bytes em câmera. FPS: diálogo 59,8, caminhada 59,6, colisão 59,8, câmera 59,8. Recursos 0/0/0 após descarte.
+  - **Caso pontual com overlay oculto (`CCCHAOS_OVERLAY_VISIBLE=false`):** encerrou com **1.835 updates / 1.800 frames**, `inactiveUpdates=0`, GC 0/0/0 e **0 bytes de draw nos quatro cenários**. Update: 0/111.000/0/55.472 bytes. FPS: diálogo 59,1, caminhada 59,6, colisão 59,1, câmera 58,2. Recursos 0/0/0 após descarte.
+- 1000 ciclos de cena Release (`--scene-cycles 1000`, save isolado): **1.065 updates / 1.037 frames**, 1000 transições concluídas com sucesso, recursos 1/1/2 durante o teste e **0/0/0 após descarte**. Heap observado entre 2.411.008 e 2.432.928 bytes.
+
+### Checklist manual recomendada para o proprietário (não executada pelo agente)
+
+1. Ao abrir o jogo normalmente, a janela de diagnósticos não deve estar visível.
+2. `F12` abre e fecha o overlay de diagnósticos; `F3` não faz nada e está desvinculado; `F12` funciona com diálogo e menu abertos e chega ao jogo nesta sessão do desktop (o agente não pode provar se o ambiente gráfico/terminal captura `F12`).
+3. A barra preta de dicas está no topo: clique de inspeção, resposta de NPC e notificação aparecem nela por cerca de três segundos.
+4. A hotbar está na parte inferior, com 4 px de margem em relação à borda da tela, e `Q`, `R` e clique continuam selecionando normalmente.
+5. A dica (tooltip) do slot aparece acima da hotbar, inclusive no primeiro e no último slot, sem sair da tela.
+6. Com `F12` ligado, o painel de diagnósticos fica abaixo da barra de dicas, sem sobreposição.
+7. Clicar na barra de dicas ou na hotbar não inspeciona o mundo; clicar no restante da tela inspeciona normalmente, inclusive onde ficava a barra antiga.
+8. `F2`, redimensionar a janela e clicar nas barras pretas continuam funcionando perfeitamente.
+9. Menu aberto e diálogo aberto continuam funcionando e sem sobreposição com a hotbar.
+10. Carregar com `F9` mantém o comportamento anterior.
+
+---
+
 ## Fase 16 aceita e tagueada — 16/11/2026
 
 O proprietário declarou a Fase 16 concluída e autorizou explicitamente a criação da tag anotada `phase-16`. A autorização é do proprietário e não equivale a afirmar que o agente executou as checklists manuais: F5/F9 interativos, inspeção visual e a UI da Fase 16 continuam sem execução registrada pelo agente.

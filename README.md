@@ -50,7 +50,7 @@ dotnet run --project src/CCChaos.Game --no-build -- --validate-content
 dotnet run --project src/CCChaos.Game --no-build -- --validate-content src/CCChaos.Game
 ```
 
-Builds da solução Debug e Release verificados com zero warnings e erros; **511 testes xUnit passaram em cada configuração**, incluindo targeting, clock, scheduler, persistência temporal, navegação em grade, validação de conteúdo e a UI de slots da Fase 16. `TreatWarningsAsErrors` permanece habilitado. As Fases 12, 13, 14, 15 e 16 estão aceitas e tagueadas como `phase-12` a `phase-16`; a Fase 16 adiciona `SlotGridLayout`/`SlotSelection` na engine e hotbar, menu modal e tooltip na demo, sem inventário real ou alteração de schema de save. Ela foi verificada automaticamente pela regressão 16E e está aceita e tagueada como `phase-16`. Smoke de 180 frames, 1000 transições e perfil Release de 1800 frames passaram; a repetição válida do perfil registrou **0 bytes no draw** nos quatro cenários e alocações transitórias no update quando o BFS replaneja, sem alegação de zero alocação universal. A primeira execução do perfil da 16E foi descartada por throttling e está registrada no progresso. F5/F9 interativo, inspeção visual e a checklist manual da Fase 16 não foram executados pelo agente; consulte [PROGRESS.md](docs/PROGRESS.md).
+Builds da solução Debug e Release verificados com zero warnings e erros; **521 testes xUnit passaram em cada configuração**, incluindo targeting, clock, scheduler, persistência temporal, navegação em grade, validação de conteúdo, UI de slots da Fase 16 e os ajustes ergonômicos de HUD da Fase 16.1. `TreatWarningsAsErrors` permanece habilitado. As Fases 12, 13, 14, 15 e 16 estão aceitas e tagueadas como `phase-12` a `phase-16`; o Ajuste 16.1 posiciona a barra de dicas no topo, a hotbar na base, tooltips acima da barra e diagnósticos sob demanda via `F12` (iniciando ocultos por padrão). Smoke de 180 frames, 1000 transições e perfil Release de 1800 frames passaram; a repetição válida do perfil registrou **0 bytes no draw** nos quatro cenários e alocações transitórias no update quando o BFS replaneja, sem alegação de zero alocação universal. F5/F9 interativo, inspeção visual e a checklist manual não foram executados pelo agente; consulte [PROGRESS.md](docs/PROGRESS.md).
 
 O manifesto local fixa ferramentas MGCB em 3.8.6 e permite roll-forward delas para o runtime 10. Nenhum runtime 8 ou Wine foi necessário. O SDK e as referências dos projetos não usam versões flutuantes. Os templates foram instalados com `dotnet new install MonoGame.Templates.CSharp@3.8.6`; não são necessários para compilar um checkout existente.
 
@@ -64,18 +64,18 @@ Edite [settings.json](src/CCChaos.Game/Data/settings.json) e execute novamente c
 - `I`: abrir/fechar o menu modal de apresentação; setas ou `WASD` navegam pela grade 4×3 com clamp, sem atravessar linhas no eixo horizontal.
 - Mouse sobre slots: a hotbar e o painel do menu consomem o clique; o tooltip é somente leitura e não consome cliques.
 - `P`: colocar uma árvore em uma célula válida à frente; `X`: remover somente objetos colocados em runtime na direção atual. Props autorados no Tiled continuam não removíveis.
-- Clique esquerdo: selecionar e inspecionar um NPC ou objeto colocado dentro do alcance. O rodapé identifica tile, entidade e objeto; cliques fora do mundo, no HUD, na hotbar, no painel do menu ou durante diálogo não selecionam.
+- Clique esquerdo: selecionar e inspecionar um NPC ou objeto colocado dentro do alcance. A barra de dicas identifica tile, entidade e objeto; cliques fora do mundo, no HUD, na hotbar, no painel do menu ou durante diálogo não selecionam.
 - Durante a conversa, `E`, `Enter` ou `Espaço`: avançar/encerrar; `Esc`: fechar a caixa. Gameplay aguarda todas essas teclas e as ações de movimento/área serem liberadas antes de retomar. O menu e o diálogo são mutuamente exclusivos.
 - Portais azuis: caminhar sobre eles troca entre Pátio e Sala de teste; o destino/spawn vem do mapa.
 - `Tab`: preservar a troca direta entre essas cenas, uma vez por pressionamento, com o menu fechado.
 - `F4`: alternar entre câmera seguindo o personagem e câmera livre; neste modo, as mesmas teclas movem somente a câmera.
 - `F2`: alternar entre escala inteira e `fit`.
-- `F3`: mostrar/ocultar o overlay.
+- `F12`: mostrar/ocultar o overlay de diagnósticos (inicia oculto por padrão no modo interativo).
 - `F5`: salvar a área ativa; `F9`: carregar o slot. Bloqueados durante diálogo, menu ou barreira de liberação.
 - `F6`/`F7`: aumentar música/efeitos em 10 pontos percentuais, voltando a zero após 100%; `F8`: alternar mute. Continuam disponíveis no diálogo.
 - `--save-directory /caminho/absoluto`: trocar o diretório do slot para uma sessão/teste isolado; combinável com um dos limites abaixo.
 - `Esc` com o menu aberto: fechar o menu. Fora do diálogo/menu e da barreira de liberação, ou fechar a janela: encerrar.
-- `diagnosticsVisible`: estado inicial do overlay.
+- `diagnosticsVisible`: configuração do overlay (inicia oculto no jogo interativo; `F12` alterna).
 - `logDiagnostics`: emitir amostras no terminal, independentemente do overlay.
 - `--frames N`: encerrar depois de N chamadas de `Draw`, com N inteiro positivo.
 - `--scene-cycles N`: validar N transições depois de 64 de aquecimento e encerrar.
@@ -86,15 +86,15 @@ Edite [settings.json](src/CCChaos.Game/Data/settings.json) e execute novamente c
 
 `mouseBindings` associa ações a botões do mouse; por padrão, `selectTarget` usa `left`. Teclado e mouse são compostos antes do rastreamento de bordas de `ActionInput`, evitando repetição por botão mantido. A seleção converte coordenadas da janela para a resolução interna e depois para o mundo usando a mesma câmera arredondada do desenho; a regra de elegibilidade permanece no jogo.
 
-## UI de apresentação — Fase 16
+## UI de apresentação — Fases 16 e 16.1
 
-A Fase 16 adiciona uma UI de apresentação sem inventário real. A engine fornece duas primitivas puras em `CCChaos.Engine.UI`: `SlotGridLayout` (origem, tamanho, gap, colunas, contagem, `Bounds`, `GetBounds`/`TryGetBounds` e `HitTest`) e `SlotSelection` (índice, `Clamp`/`Wrap`). Elas não conhecem conteúdo, input ou gráficos.
+A Fase 16 adiciona uma UI de apresentação sem inventário real, refinada no Ajuste 16.1 com fonte única de geometria (`DemoHudLayout`). A engine fornece duas primitivas puras em `CCChaos.Engine.UI`: `SlotGridLayout` (origem, tamanho, gap, colunas, contagem, `Bounds`, `GetBounds`/`TryGetBounds` e `HitTest`) e `SlotSelection` (índice, `Clamp`/`Wrap`). Elas não conhecem conteúdo, input ou gráficos.
 
-Na demo, `DemoUiState` pertence a `DemoGame`, é transitório e não entra no save. A hotbar tem 12 entradas de apresentação (rótulos neutros e quantidades pré-formatadas), slots 22×22, gap 2, barra em `(93, 214, 294, 30)` e seleção com wrap; ela sobrevive à troca de área e reseta somente após load bem-sucedido. O menu é uma grade 4×3 de slots 32×32, gap 4 e padding 8, painel em `(162, 75, 156, 120)`; usa clamp, abre no primeiro slot e reinicia a seleção a cada abertura.
+Na demo, `DemoUiState` pertence a `DemoGame`, é transitório e não entra no save. A geometria consolidada por `DemoHudLayout` posiciona a barra de dicas no topo em `(4, 4, 472, 18)` e o cabeçalho imediatamente abaixo em `y = 26` (com altura compacta de 68 px ou 180 px com diagnósticos sob demanda via `F12`). A hotbar tem 12 entradas de apresentação (rótulos neutros e quantidades pré-formatadas), slots 22×22, gap 2, grade em `(97, 240, 286, 22)`, barra em `(93, 236, 294, 30)` terminando em `y = 266` na base da tela e seleção com wrap; ela sobrevive à troca de área e reseta somente após load bem-sucedido. O menu é uma grade 4×3 de slots 32×32, gap 4 e padding 8, painel em `(162, 75, 156, 120)`; usa clamp, abre no primeiro slot e reinicia a seleção a cada abertura.
 
-`DemoHotbarView`, `DemoMenuView`, `DemoTooltipView` e `DemoTooltipPlacement` desenham no passe de UI e calculam o tooltip. Tudo reutiliza o pixel branco e a `SpriteFont` existentes; não há textura, fonte, render target, asset ou mudança de schema. O tooltip mostra o rótulo e a quantidade da entrada sob o ponteiro, com offset `(8,8)`, margem de 4 px e clamp à tela interna; ele não é interativo.
+`DemoHotbarView`, `DemoMenuView`, `DemoTooltipView` e `DemoTooltipPlacement` desenham no passe de UI e calculam o tooltip. Tudo reutiliza o pixel branco e a `SpriteFont` existentes; não há textura, fonte, render target, asset ou mudança de schema. Na hotbar, os tooltips abrem acima da barra (`CalculateAbove`), com a borda inferior 4 px acima do topo da barra e margens internas respeitadas inclusive no primeiro e no último slot; no menu, o tooltip preserva o offset do cursor `(8,8)` com inversão e clamp à tela interna.
 
-O foco modal usa um único predicado `dialogue.IsOpen || menu.IsOpen`; menu e diálogo são mutuamente exclusivos. `Esc` fecha o menu antes de avaliar `Exit`, e a barreira de `GameplayInputGate` impede que a mesma borda encerre o jogo. O menu fecha em qualquer rebuild/load. Cliques na hotbar e no painel do menu não alcançam o mundo; com o menu aberto, a hotbar continua visível e consome cliques, mas não muda a seleção. Não há inventário, itens reais, equipamento, widgets genéricos, escolhas de diálogo ou slots de save nesta fase.
+O foco modal usa um único predicado `dialogue.IsOpen || menu.IsOpen`; menu e diálogo são mutuamente exclusivos. `Esc` fecha o menu antes de avaliar `Exit`, e a barreira de `GameplayInputGate` impede que a mesma borda encerre o jogo. O menu fecha em qualquer rebuild/load. Cliques na barra de dicas, no cabeçalho, na hotbar e no painel do menu não alcançam o mundo; com o menu aberto, a hotbar continua visível e consome cliques, mas não muda a seleção. Não há inventário, itens reais, equipamento, widgets genéricos, escolhas de diálogo ou slots de save nesta fase.
 
 O clock de simulação avança com updates de gameplay: dez minutos simulados por sete segundos decorridos. O diálogo pausa o mundo. Após uma hora simulada, a demo mostra uma notificação diagnóstica; após duas horas, o marcador do Pátio é atualizado quando a área ativa é reconciliada. F5/F9 preservam o clock e esse progresso no save v1; não há calendário ou autosave.
 
@@ -114,7 +114,7 @@ A janela desktop é limitada à resolução interna mínima; uma tentativa de re
 
 A câmera mantém posição contínua e arredonda para pixels inteiros somente no draw. A mesma posição arredondada é usada pelas conversões. Mundo, área interna e backbuffer têm conversões distintas; as barras são excluídas de `TryScreenToInternal`. A UI usa coordenadas internas e permanece fixa enquanto o mundo se move. As camadas `Background`, `World` e `Foreground` têm passes explícitos, com ordem de chamadas preservada dentro de cada passe.
 
-O atlas dos mapas preserva linhas de um pixel no chão e três marcadores quadriculados de um pixel; a linha amarela sobre o primeiro sprite demonstra a camada frontal. O mundo vem de dois mapas Tiled JSON; a Fase 6 compõe os personagens com entidades da engine. F3 libera espaço para avaliar o padrão; F4 preserva a inspeção com câmera livre da Fase 2. A classe `DemoScene` do jogo implementa a API pública `IScene`; a engine não conhece seu personagem, tema ou regras.
+O atlas dos mapas preserva linhas de um pixel no chão e três marcadores quadriculados de um pixel; a linha amarela sobre o primeiro sprite demonstra a camada frontal. O mundo vem de dois mapas Tiled JSON; a Fase 6 compõe os personagens com entidades da engine. F12 libera espaço para avaliar o padrão; F4 preserva a inspeção com câmera livre da Fase 2. A classe `DemoScene` do jogo implementa a API pública `IScene`; a engine não conhece seu personagem, tema ou regras.
 
 ## Diagnósticos e limites
 
@@ -196,9 +196,9 @@ A fonte continua sendo DejaVu Sans, com cobertura U+0020–U+00FF e avisos prese
 
 O catálogo prepara todas as linhas/páginas no carregamento, conferindo largura e altura reais. Falas longas viram várias páginas; não são truncadas. `DialogueSession` da engine controla apenas a sequência. `DemoDialogue` do jogo desenha fundo, borda, speaker, indicador de página e controles no passe UI existente, na resolução interna e independente da câmera. Não cria texturas, fonte, ContentManager ou um sistema de widgets. Resize/F2 preserva as medidas internas; mudar a resolução interna/fonte exige reconstruir o layout, atualmente pelo reinício.
 
-O host captura input em todo update. Enquanto a caixa está aberta, apenas a conversa recebe avançar/cancelar; posição, animação, patrulha, câmera, Tab e portais ficam pausados. F2/F3, resize e fechar a janela continuam disponíveis. A confirmação que abre a conversa não avança a primeira página; manter pressionado não repete. `Esc` tem prioridade sobre avançar e fecha a caixa. A última confirmação encerra a sessão. `GameplayInputGate` bloqueia o frame de fechamento e aguarda liberação de movimento, E/Enter/Espaço, Esc, Tab e F4 antes de retomar o mundo, impedindo ações residuais. O rodapé mostra uma instrução para soltar as teclas enquanto aguarda.
+O host captura input em todo update. Enquanto a caixa está aberta, apenas a conversa recebe avançar/cancelar; posição, animação, patrulha, câmera, Tab e portais ficam pausados. F2/F12, resize e fechar a janela continuam disponíveis. A confirmação que abre a conversa não avança a primeira página; manter pressionado não repete. `Esc` tem prioridade sobre avançar e fecha a caixa. A última confirmação encerra a sessão. `GameplayInputGate` bloqueia o frame de fechamento e aguarda liberação de movimento, E/Enter/Espaço, Esc, Tab e F4 antes de retomar o mundo, impedindo ações residuais. A barra de dicas mostra uma instrução para soltar as teclas enquanto aguarda.
 
-O rodapé da Fase 6 volta ao fechar; temporizadores de gameplay pausam junto do mundo. Conversas e foco são transitórios e não entram em snapshots. Um portal já solicitado tem prioridade sobre abrir conversa; o diagnóstico `--scene-cycles` não abre diálogos. Limites atuais: conversas lineares por teclado, sem escolhas, mouse, efeitos de digitação, scroll, layout geral de widgets ou persistência da UI. A Fase 8 acrescenta áudio e save/load sem persistir a UI.
+A barra de dicas da Fase 6 volta ao fechar; temporizadores de gameplay pausam junto do mundo. Conversas e foco são transitórios e não entram em snapshots. Um portal já solicitado tem prioridade sobre abrir conversa; o diagnóstico `--scene-cycles` não abre diálogos. Limites atuais: conversas lineares por teclado, sem escolhas, mouse, efeitos de digitação, scroll, layout geral de widgets ou persistência da UI. A Fase 8 acrescenta áudio e save/load sem persistir a UI.
 
 ## Áudio e persistência — Fase 8
 
@@ -223,7 +223,7 @@ As Fases 0–7 já foram aceitas. Com o SDK configurado, execute o jogo e confir
 
 1. Música em loop e efeito ao conversar; F6/F7 alteram os níveis, F8 silencia/retoma. Trocar o foco pausa/retoma a música. Verificar ausência de estalos perceptíveis na junção do loop e volume confortável.
 2. Visitar a outra área, conversar, mover-se, escolher volumes/mute e pressionar F5. Mover-se/alterar volumes; F9 deve restaurar área, posição e ajustes. Fechar sem salvar e executar novamente deve restaurar o mesmo slot.
-3. Durante conversa, F5/F9 não salvam nem trocam a cena; soltar as teclas ao fechar mantém a barreira. Conferir mensagens, acentos e painel; F2/F3/F4, resize, portais, colisão e animação continuam funcionando. Arquivos corrompidos/versões incompatíveis já foram exercitados automaticamente em diretórios isolados.
+3. Durante conversa, F5/F9 não salvam nem trocam a cena; soltar as teclas ao fechar mantém a barreira. Conferir mensagens, acentos e painel; F2/F4/F12, resize, portais, colisão e animação continuam funcionando. Arquivos corrompidos/versões incompatíveis já foram exercitados automaticamente em diretórios isolados.
 
 O proprietário confirmou som e comportamento e autorizou a Fase 9.
 
@@ -281,7 +281,7 @@ $LASTEXITCODE
 ```
 
 1. O smoke abre a janela, mostra diagnósticos e retorna **0**, com recursos de cena 0/0/0 no log. Não precisa instalar SDK/runtime .NET. Registrar versão do Windows, CPU/GPU, driver e escala do desktop usados.
-2. Na execução interativa: mover/colidir, portais/Tab, animação/NPC/diálogo e acentos; F2 em 803×487, F3/F4, resize/minimizar/restaurar e foco. Conferir nitidez/letterboxing e legibilidade com escala do desktop diferente de 100%, se disponível.
+2. Na execução interativa: mover/colidir, portais/Tab, animação/NPC/diálogo e acentos; F2 em 803×487, F4/F12, resize/minimizar/restaurar e foco. Conferir nitidez/letterboxing e legibilidade com escala do desktop diferente de 100%, se disponível.
 3. Conferir áudio/F6–F8 e pausa por foco; salvar F5, alterar estado, restaurar F9, fechar/reabrir e validar o mesmo slot. Diálogo deve bloquear F5/F9 até liberação. Fechar a janela sem exceção.
 4. No Linux, conferir a pasta publicada em execução interativa com os mesmos controles. Confirmar se ocorre pausa perceptível depois do aquecimento; máximos isolados de frame não são automaticamente um gargalo da engine.
 

@@ -76,4 +76,58 @@ public sealed class DemoTooltipPlacementTests
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             DemoTooltipPlacement.Calculate(new Point(10, 10), new Point(10, 10), Rectangle.Empty, new Point(8, 8)));
     }
+
+    [Fact]
+    public void CalculateAbovePlacesTooltipAboveBarWithMargin()
+    {
+        DemoHudLayout layout = DemoHudLayout.Create(new Point(480, 270));
+        Rectangle slot = layout.HotbarLayout.GetBounds(5);
+        var size = new Point(60, 20);
+
+        Rectangle bounds = DemoTooltipPlacement.CalculateAbove(slot, size, layout.HotbarBounds, Screen);
+
+        Assert.Equal(size.X, bounds.Width);
+        Assert.Equal(size.Y, bounds.Height);
+        Assert.Equal(layout.HotbarBounds.Top - DemoTooltipPlacement.ScreenMargin, bounds.Bottom);
+        Assert.False(bounds.Intersects(layout.HotbarBounds));
+        Assert.True(bounds.Left >= DemoTooltipPlacement.ScreenMargin);
+        Assert.True(bounds.Right <= Screen.Right - DemoTooltipPlacement.ScreenMargin);
+        Assert.True(bounds.Top >= DemoTooltipPlacement.ScreenMargin);
+    }
+
+    [Fact]
+    public void CalculateAboveClampsToScreenMarginsForFirstAndLastSlots()
+    {
+        DemoHudLayout layout = DemoHudLayout.Create(new Point(480, 270));
+        var largeSize = new Point(150, 20);
+
+        Rectangle firstBounds = DemoTooltipPlacement.CalculateAbove(layout.HotbarLayout.GetBounds(0), largeSize, layout.HotbarBounds, Screen);
+        Rectangle lastBounds = DemoTooltipPlacement.CalculateAbove(layout.HotbarLayout.GetBounds(11), largeSize, layout.HotbarBounds, Screen);
+
+        Assert.Equal(layout.HotbarBounds.Top - DemoTooltipPlacement.ScreenMargin, firstBounds.Bottom);
+        Assert.Equal(layout.HotbarBounds.Top - DemoTooltipPlacement.ScreenMargin, lastBounds.Bottom);
+        Assert.True(firstBounds.Left >= DemoTooltipPlacement.ScreenMargin);
+        Assert.True(firstBounds.Right <= Screen.Right - DemoTooltipPlacement.ScreenMargin);
+        Assert.True(lastBounds.Left >= DemoTooltipPlacement.ScreenMargin);
+        Assert.True(lastBounds.Right <= Screen.Right - DemoTooltipPlacement.ScreenMargin);
+        Assert.False(firstBounds.Intersects(layout.HotbarBounds));
+        Assert.False(lastBounds.Intersects(layout.HotbarBounds));
+    }
+
+    [Fact]
+    public void CalculateAboveRejectsNonPositiveDimensions()
+    {
+        var validAnchor = new Rectangle(100, 240, 22, 22);
+        var validBar = new Rectangle(93, 236, 294, 30);
+        var validSize = new Point(50, 20);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            DemoTooltipPlacement.CalculateAbove(validAnchor, new Point(0, 20), validBar, Screen));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            DemoTooltipPlacement.CalculateAbove(validAnchor, new Point(50, 0), validBar, Screen));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            DemoTooltipPlacement.CalculateAbove(validAnchor, validSize, Rectangle.Empty, Screen));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            DemoTooltipPlacement.CalculateAbove(validAnchor, validSize, validBar, Rectangle.Empty));
+    }
 }

@@ -52,6 +52,8 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
     private MapAssets[] _maps = [];
     private MapAssets.Transition? _pendingAreaTransition;
     private bool _diagnosticsVisible;
+    internal const bool DefaultDiagnosticsVisible = false;
+    internal const bool ScriptedDiagnosticsVisible = true;
     private long _intervalStarted;
     private int _lastGen0;
     private int _lastGen1;
@@ -61,6 +63,22 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
     public long DrawCount { get; private set; }
     public long UpdateCount { get; private set; }
     public bool SceneCheckCompleted => _sceneCheck?.Completed ?? false;
+
+    /// <summary>
+    /// Visibilidade inicial: interativo começa oculto; os modos scripted preservam explicitamente a
+    /// baseline da Fase 16E e continuam medindo com o overlay visível. Uma variável de ambiente opcional
+    /// permite forçar o overlay para medição pontual do caso oculto nos modos scripted.
+    /// </summary>
+    internal static bool ResolveDiagnosticsVisible(bool scriptedMode)
+    {
+        string? env = Environment.GetEnvironmentVariable("CCCHAOS_OVERLAY_VISIBLE");
+        if (bool.TryParse(env, out bool overrideValue))
+        {
+            return overrideValue;
+        }
+
+        return scriptedMode ? ScriptedDiagnosticsVisible : DefaultDiagnosticsVisible;
+    }
 
     public DemoGame(DemoConfiguration configuration, int? frameLimit, int? sceneCycles, IInputSource<DemoAction>? inputSource = null,
         IStorageLocation? storageLocation = null, DemoPerformanceRun? performanceRun = null)
@@ -76,7 +94,8 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
         var physicalInput = new CompositeInputSource<DemoAction>(_keyboardSource, _mouseSource);
         _input = new ActionInput<DemoAction>(inputSource ?? physicalInput);
         if (sceneCycles.HasValue) _sceneCheck = new SceneStressCheck(sceneCycles.Value);
-        _diagnosticsVisible = configuration.DiagnosticsVisible;
+        bool scriptedMode = frameLimit.HasValue || sceneCycles.HasValue || performanceRun is not null;
+        _diagnosticsVisible = ResolveDiagnosticsVisible(scriptedMode);
         // Game possui o manager registrado em seus serviços e o descarta ao encerrar.
         _graphics = new GraphicsDeviceManager(this)
         {
@@ -121,6 +140,7 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
         _audio = DemoAudio.Load(Content, _configuration.Audio);
         RefreshAudioText();
         Console.WriteLine($"Slot de save: {_saveStore.FilePath}");
+        Console.WriteLine($"Overlay de diagnósticos: {(_diagnosticsVisible ? "visível" : "oculto")}; F12 alterna.");
         // Diagnósticos automatizados usam cenas originais, independente de saves do usuário.
         bool loadedSavedScene = _sceneCheck is null && _performanceRun is null && LoadSavedScene(notifyMissing: false);
         if (!loadedSavedScene) _scenes.RequestChange(CreateScene());
@@ -272,23 +292,25 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
         {
             _scenes.Draw();
             renderer.BeginUi();
-            renderer.DrawRectangle(new Rectangle(4, 4, _configuration.Rendering.InternalWidth - 8,
-                _diagnosticsVisible ? 180 : 68), new Color(0, 0, 0, 210));
-            renderer.DrawText(_font!, _configuration.Text.Heading, new Vector2(8, 8), Color.White);
-            renderer.DrawText(_font!, _configuration.Text.Instructions, new Vector2(8, 24), Color.LightGray);
-            renderer.DrawText(_font!, _audioText, new Vector2(8, 60), Color.LightBlue);
+            DemoHudLayout hud = _uiState.HudLayout;
+            renderer.DrawRectangle(hud.GetHeaderBounds(_diagnosticsVisible), new Color(0, 0, 0, 210));
+            DrawHudText(renderer, _configuration.Text.Heading, hud.GetHeaderTextPosition(DemoHudLayout.HeaderTitleOffsetY), Color.White);
+            DrawHudText(renderer, _configuration.Text.Instructions, hud.GetHeaderTextPosition(DemoHudLayout.HeaderInstructionsOffsetY), Color.LightGray);
+            DrawHudText(renderer, _audioText, hud.GetHeaderTextPosition(DemoHudLayout.HeaderAudioOffsetY), Color.LightBlue);
             if (_diagnosticsVisible)
             {
-                renderer.DrawText(_font!, _diagnosticsText, new Vector2(8, 76), Color.LightGreen);
+                DrawHudText(renderer, _diagnosticsText, hud.GetHeaderTextPosition(DemoHudLayout.HeaderDiagnosticsOffsetY), Color.LightGreen);
             }
 
             if (_scenes.Current is DemoScene scene && !_dialogue!.IsOpen)
             {
-                renderer.DrawRectangle(new Rectangle(4, _configuration.Rendering.InternalHeight - 22,
-                    _configuration.Rendering.InternalWidth - 8, 18), new Color(0, 0, 0, 210));
-                string status = _gameplayInput.WaitingForRelease ? _configuration.Text.DialogueReleaseHint
-                    : _notificationRemaining > TimeSpan.Zero ? _notification! : scene.StatusText;
-                renderer.DrawText(_font!, status, new Vector2(8, _configuration.Rendering.InternalHeight - 20), Color.White);
+                if (!_uiState.IsMenuOpen)
+                {
+                    renderer.DrawRectangle(hud.HintStripBounds, new Color(0, 0, 0, 210));
+                    string status = _gameplayInput.WaitingForRelease ? _configuration.Text.DialogueReleaseHint
+                        : _notificationRemaining > TimeSpan.Zero ? _notification! : scene.StatusText;
+                    DrawHudText(renderer, status, hud.GetHintStripTextPosition(), Color.White);
+                }
                 DemoHotbarView.Draw(renderer, _font!, _uiState);
                 DemoMenuView.Draw(renderer, _font!, _uiState);
                 DemoTooltipView.Draw(renderer, _font!, _uiState);
@@ -315,6 +337,12 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
             Exit();
         }
     }
+
+    private void DrawHudText(SpriteRenderer renderer, string text, Point position, Color color) =>
+        renderer.DrawText(_font!, text, new Vector2(position.X, position.Y), color);
+
+    private void DrawHudText(SpriteRenderer renderer, StringBuilder text, Point position, Color color) =>
+        renderer.DrawText(_font!, text, new Vector2(position.X, position.Y), color);
 
     private void RefreshDiagnostics(bool force)
     {
@@ -461,9 +489,9 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
     }
 
     private bool IsMouseInputConsumedByUi(Vector2 windowPosition, Point windowSize) =>
-        DemoUiPointer.IsConsumedByUi(_renderer!.Layout, windowPosition, windowSize, _dialogue!.IsOpen,
-            _uiState.IsMenuOpen, _diagnosticsVisible, _scenes.Current is DemoScene,
-            _uiState.MenuBounds, _uiState.HotbarBounds);
+        DemoUiPointer.IsConsumedByUi(_renderer!.Layout, _uiState.HudLayout, windowPosition, windowSize,
+            _dialogue!.IsOpen, _uiState.IsMenuOpen, _diagnosticsVisible, _scenes.Current is DemoScene,
+            _uiState.MenuBounds);
 
     private bool TryGetInternalCursor(out Point cursor)
     {
