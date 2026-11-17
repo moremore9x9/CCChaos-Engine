@@ -138,6 +138,7 @@ internal sealed class DemoText
     public required string TemporalMarkerPending { get; init; }
     public required string TemporalMarkerReached { get; init; }
     public required string TemporalMarkerNotification { get; init; }
+    public required string FarmingDayNotification { get; init; }
 
     public void Validate()
     {
@@ -147,7 +148,7 @@ internal sealed class DemoText
             DialogueAdvanceHint, DialogueCloseHint, DialoguePageFormat, DialogueReleaseHint,
             AudioFormat, AudioActive, AudioMuted, AudioUnavailable, SaveSucceeded, SaveFailed,
             LoadSucceeded, SaveMissing, SaveInvalid, SaveUnsupported, SaveReadFailed, SimulationBoundaryReached,
-            TemporalMarkerPending, TemporalMarkerReached, TemporalMarkerNotification })
+            TemporalMarkerPending, TemporalMarkerReached, TemporalMarkerNotification, FarmingDayNotification })
         {
             if (string.IsNullOrWhiteSpace(value))
             {
@@ -164,5 +165,6 @@ internal sealed class DemoText
         _ = string.Format(CultureInfo.InvariantCulture, PlacedObjectIdentityFormat, "", "");
         _ = string.Format(CultureInfo.InvariantCulture, DialoguePageFormat, 1, 1);
         _ = string.Format(CultureInfo.InvariantCulture, AudioFormat, 0f, 0f, AudioActive);
+        _ = string.Format(CultureInfo.InvariantCulture, FarmingDayNotification, 1);
     }
 }

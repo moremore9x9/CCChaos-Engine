@@ -25,6 +25,9 @@ internal static class DemoGameplayBarrier
         DemoAction.LoadGame,
         DemoAction.HotbarPrevious,
         DemoAction.HotbarNext,
+        DemoAction.UseFarmingTool,
+        DemoAction.PlantSeed,
+        DemoAction.HarvestCrop,
     ];
 
     private static readonly DemoAction[] ExcludedActionData =

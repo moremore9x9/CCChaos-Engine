@@ -1,0 +1,12 @@
+namespace CCChaos.Game.Farming;
+
+/// <summary>IDs usados pelo inventário inicial e pelas referências entre conteúdo.</summary>
+internal static class FarmingItemIds
+{
+    public const string Hoe = "hoe";
+    public const string WateringCan = "wateringCan";
+    public const string CropASeed = "cropASeed";
+    public const string CropBSeed = "cropBSeed";
+    public const string CropAProduce = "cropAProduce";
+    public const string CropBProduce = "cropBProduce";
+}

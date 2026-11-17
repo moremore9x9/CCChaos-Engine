@@ -41,6 +41,17 @@ public sealed class DemoConfigurationTests
     }
 
     [Fact]
+    public void FarmingActionsUseGAndHAndNWithoutCollisions()
+    {
+        DemoConfiguration configuration = CurrentConfiguration();
+
+        Assert.Equal(new[] { Keys.G }, configuration.Bindings[DemoAction.UseFarmingTool]);
+        Assert.Equal(new[] { Keys.H }, configuration.Bindings[DemoAction.PlantSeed]);
+        Assert.Equal(new[] { Keys.N }, configuration.Bindings[DemoAction.HarvestCrop]);
+        Assert.Contains("{0}", configuration.Text.FarmingDayNotification);
+    }
+
+    [Fact]
     public void DiagnosticsToggleUsesF12AndF3IsUnbound()
     {
         DemoConfiguration configuration = CurrentConfiguration();

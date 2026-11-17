@@ -1,0 +1,22 @@
+{
+  "crops": [
+    {
+      "id": "cropA",
+      "displayName": "Cultivo A",
+      "seedItemId": "cropASeed",
+      "produceItemId": "cropAProduce",
+      "daysInPhase": [1, 1, 2],
+      "atlasFrames": [2, 3, 4]
+    },
+    {
+      "id": "cropB",
+      "displayName": "Cultivo B",
+      "seedItemId": "cropBSeed",
+      "produceItemId": "cropBProduce",
+      "daysInPhase": [1, 2, 1],
+      "regrowDays": 2,
+      "atlasFrames": [8, 9, 10],
+      "regrowAtlasFrame": 11
+    }
+  ]
+}

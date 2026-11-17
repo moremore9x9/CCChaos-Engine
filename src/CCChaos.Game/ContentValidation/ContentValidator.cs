@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Text.Json;
 using CCChaos.Engine.Maps;
+using CCChaos.Game.Farming;
 using Microsoft.Xna.Framework;
 
 namespace CCChaos.Game.ContentValidation;
@@ -28,10 +29,11 @@ internal static class ContentValidator
         PropReadResult? props = ValidateProps(report, dataDirectory);
         PlayerReadResult? player = ValidatePlayerAnimation(report, dataDirectory);
         HashSet<string>? dialogueIds = ValidateDialogue(report, dataDirectory);
+        FarmingReadResult? farming = ValidateFarming(report, dataDirectory);
         List<MapDocument> maps = configuration is null ? [] : ValidateMaps(report, dataDirectory, configuration);
-        ValidateAssetReferences(report, root, props, player, maps);
+        ValidateAssetReferences(report, root, props, player, maps, farming);
         if (configuration is not null && props is not null && player is not null)
-            ValidateMapSemantics(report, maps, configuration, props.Definitions, player.FrameSize, dialogueIds);
+            ValidateMapSemantics(report, maps, configuration, props.Definitions, player.FrameSize, dialogueIds, farming);
         return report;
     }
 
@@ -76,6 +78,30 @@ internal static class ContentValidator
                 }
                 return ids;
             });
+
+    private static FarmingReadResult? ValidateFarming(ContentValidationReport report, string dataDirectory)
+    {
+        ItemCatalog? items = ReadJsonFile(report, dataDirectory, "items.json",
+            "os itens devem ter IDs únicos, categoria, stack e frame do atlas válidos.",
+            ItemCatalog.ReadDocument);
+        CropCatalog? crops = ReadJsonFile(report, dataDirectory, "crops.json",
+            "os cultivos devem ter fases positivas, frames do atlas e referências de itens válidas.",
+            CropCatalog.ReadDocument);
+        FarmlandCatalog? farmland = ReadJsonFile(report, dataDirectory, "farmland.json",
+            "o farmland deve ter regiões não sobrepostas, dentro dos limites e com um comprimento de dia positivo.",
+            FarmlandCatalog.ReadDocument);
+        _ = ReadJsonFile(report, dataDirectory, "farming-messages.json",
+            "as mensagens devem ser não vazias e ter placeholders compatíveis com a ação.",
+            FarmingMessages.ReadDocument);
+
+        if (items is not null && crops is not null && farmland is not null)
+        {
+            foreach (FarmingContentError error in FarmingContentValidator.Validate(items, crops, farmland))
+                report.Error(error.Path, null, error.Name, error.Message, error.Requirement);
+            return new FarmingReadResult(items, crops, farmland);
+        }
+        return null;
+    }
 
     private static T? ReadJsonFile<T>(ContentValidationReport report, string dataDirectory, string fileName,
         string requirement, Func<Stream, T> read) where T : class
@@ -171,7 +197,7 @@ internal static class ContentValidator
     }
 
     private static void ValidateAssetReferences(ContentValidationReport report, string contentRoot,
-        PropReadResult? props, PlayerReadResult? player, List<MapDocument> maps)
+        PropReadResult? props, PlayerReadResult? player, List<MapDocument> maps, FarmingReadResult? farming)
     {
         var references = new List<AssetReference>();
         if (props is not null)
@@ -180,6 +206,9 @@ internal static class ContentValidator
         if (player is not null)
             references.Add(new AssetReference("Data/player-animation.json", "textureAsset", player.Definition.TextureAsset,
                 AssetUsage.PlayerTexture, null));
+        if (farming is not null)
+            references.Add(new AssetReference("Data/items.json", "textureAsset", farming.Items.TextureAsset,
+                AssetUsage.FarmingAtlas, null));
         foreach (MapDocument document in maps)
         {
             for (int index = 0; index < document.Map.TileSets.Count; index++)
@@ -210,11 +239,11 @@ internal static class ContentValidator
         }
 
         foreach (AssetReference reference in references)
-            ValidateAssetReference(report, contentDirectory, reference, props, player);
+            ValidateAssetReference(report, contentDirectory, reference, props, player, farming);
     }
 
     private static void ValidateAssetReference(ContentValidationReport report, string contentDirectory,
-        AssetReference reference, PropReadResult? props, PlayerReadResult? player)
+        AssetReference reference, PropReadResult? props, PlayerReadResult? player, FarmingReadResult? farming)
     {
         if (!TryResolvePath(contentDirectory, reference.Asset, out _))
         {
@@ -264,7 +293,18 @@ internal static class ContentValidator
             case AssetUsage.MapTileset when reference.TileSet is not null:
                 ValidateTilesetTexture(report, reference, reference.TileSet, textureSize);
                 break;
+            case AssetUsage.FarmingAtlas when farming is not null:
+                ValidateFarmingTexture(report, textureSize);
+                break;
         }
+    }
+
+    private static void ValidateFarmingTexture(ContentValidationReport report, Point textureSize)
+    {
+        if (textureSize.X == FarmingAtlas.TextureWidth && textureSize.Y == FarmingAtlas.TextureHeight) return;
+        report.Error("Data/items.json", null, "textureAsset",
+            $"O atlas de farming mede {textureSize.X}x{textureSize.Y}, mas o contrato exige {FarmingAtlas.TextureWidth}x{FarmingAtlas.TextureHeight}.",
+            $"o atlas deve ter {FarmingAtlas.Columns} colunas e {FarmingAtlas.Rows} linhas de {FarmingAtlas.CellSize} px.");
     }
 
     private static void ValidatePlayerTexture(ContentValidationReport report, PlayerAssets.Definition definition,
@@ -309,9 +349,10 @@ internal static class ContentValidator
 
     private static void ValidateMapSemantics(ContentValidationReport report, List<MapDocument> maps,
         DemoConfiguration configuration, Dictionary<string, PropAssets.PropDefinition> props, Point playerSize,
-        HashSet<string>? dialogueIds)
+        HashSet<string>? dialogueIds, FarmingReadResult? farming)
     {
         var definitions = new List<MapAssets.Definition>(maps.Count);
+        var tilesBySource = new Dictionary<string, TileMap>(StringComparer.Ordinal);
         bool complete = maps.Count == configuration.MapFiles.Length;
         foreach (MapDocument document in maps)
         {
@@ -325,6 +366,7 @@ internal static class ContentValidator
                 MapAssets.Definition definition = MapAssets.Definition.Read(document.Map, document.DisplayPath,
                     configuration.TileSize, playerSize.ToVector2(), propId => GetProp(props, propId));
                 definitions.Add(definition);
+                tilesBySource[definition.SourcePath] = document.Map;
             }
             catch (Exception exception) when (exception is InvalidDataException or ArgumentException)
             {
@@ -342,9 +384,121 @@ internal static class ContentValidator
                             $"O NPC '{npc.Id}' referencia o diálogo '{npc.DialogueId}', que não está definido em Data/dialogue.json.",
                             "todo dialogueId de NPC deve existir no catálogo.");
 
+        if (farming is not null && complete)
+            ValidateFarmland(report, farming.Farmland, definitions, tilesBySource, configuration.TileSize, playerSize);
+
         if (!complete) return;
         foreach (MapAssets.LinkError error in MapAssets.Definition.FindLinkErrors(definitions, configuration.InitialSpawn))
             report.Error(error.Path, null, error.Name, error.Message, error.Requirement);
+    }
+
+    private static void ValidateFarmland(ContentValidationReport report, FarmlandCatalog farmland,
+        List<MapAssets.Definition> maps, IReadOnlyDictionary<string, TileMap> tilesBySource, int tileSize,
+        Point playerSize)
+    {
+        for (int index = 0; index < farmland.Regions.Count; index++)
+        {
+            FarmRegionDefinition region = farmland.Regions[index];
+            string name = $"regions[{index}]";
+            MapAssets.Definition? map = maps.Find(candidate => candidate.Id == region.AreaId);
+            if (map is null || !tilesBySource.TryGetValue(map.SourcePath, out TileMap? tileMap) || tileMap is null)
+            {
+                report.Error("Data/farmland.json", null, $"{name}.areaId",
+                    $"A área '{region.AreaId}' da região '{region.Id}' não existe entre os mapas carregados.",
+                    "areaId deve identificar um mapa listado em settings.json.");
+                continue;
+            }
+            if ((long)region.TileX + region.Width > tileMap.Width
+                || (long)region.TileY + region.Height > tileMap.Height)
+            {
+                report.Error("Data/farmland.json", null, name,
+                    $"A região '{region.Id}' termina fora dos limites do mapa '{region.AreaId}'.",
+                    "a região deve caber dentro do mapa.");
+                continue;
+            }
+
+            int solidCount = 0;
+            Point firstSolid = default;
+            for (int y = region.TileY; y < region.TileY + region.Height; y++)
+            {
+                for (int x = region.TileX; x < region.TileX + region.Width; x++)
+                {
+                    if (!tileMap.IsSolid(x, y)) continue;
+                    if (solidCount == 0) firstSolid = new Point(x, y);
+                    solidCount++;
+                }
+            }
+            if (solidCount > 0)
+                report.Error("Data/farmland.json", null, name,
+                    $"A região '{region.Id}' contém {solidCount} tile(s) de terreno sólido; o primeiro é ({firstSolid.X}, {firstSolid.Y}).",
+                    "o farmland deve estar livre de colisão estática.");
+
+            var regionBounds = new Rectangle(region.TileX * tileSize, region.TileY * tileSize,
+                region.Width * tileSize, region.Height * tileSize);
+            foreach (MapAssets.Transition transition in map.Transitions)
+            {
+                if (!Intersects(transition.Region, regionBounds)) continue;
+                report.Error("Data/farmland.json", null, name,
+                    $"A região '{region.Id}' sobrepõe o portal '{transition.Region.Name}'.",
+                    "o farmland não pode sobrepor portais autorados.");
+                break;
+            }
+
+            foreach ((string spawnName, Vector2 spawn) in map.Spawns)
+            {
+                var spawnBounds = new Rectangle((int)spawn.X, (int)spawn.Y, playerSize.X, playerSize.Y);
+                if (!Intersects(region, spawnBounds, tileSize)) continue;
+                report.Error("Data/farmland.json", null, name,
+                    $"A região '{region.Id}' sobrepõe o spawn '{spawnName}' do jogador.",
+                    "o farmland não pode sobrepor spawns autorados.");
+                break;
+            }
+
+            foreach (MapAssets.NpcDefinition npc in map.Npcs)
+            {
+                if (!RegionIntersectsNpc(region, tileSize, npc, playerSize)) continue;
+                report.Error("Data/farmland.json", null, name,
+                    $"A região '{region.Id}' sobrepõe a área protegida do NPC '{npc.Id}'.",
+                    "o farmland não pode sobrepor a AABB ou o corredor de patrulha de um NPC.");
+                break;
+            }
+
+            foreach (MapAssets.PropPlacement prop in map.Props)
+            {
+                var propBounds = new Rectangle((int)prop.Position.X, (int)prop.Position.Y,
+                    (int)prop.Definition.FootprintSize.X, (int)prop.Definition.FootprintSize.Y);
+                if (!Intersects(region, propBounds, tileSize)) continue;
+                report.Error("Data/farmland.json", null, name,
+                    $"A região '{region.Id}' sobrepõe o prop autorado '{prop.Id}'.",
+                    "o farmland não pode sobrepor props autorados.");
+                break;
+            }
+        }
+    }
+
+    private static bool Intersects(FarmRegionDefinition region, Rectangle bounds, int tileSize)
+    {
+        var regionBounds = new Rectangle(region.TileX * tileSize, region.TileY * tileSize,
+            region.Width * tileSize, region.Height * tileSize);
+        return regionBounds.Intersects(bounds);
+    }
+
+    private static bool Intersects(MapObject region, Rectangle bounds) =>
+        region.Intersects(new Vector2(bounds.X, bounds.Y), new Vector2(bounds.Width, bounds.Height));
+
+    private static bool RegionIntersectsNpc(FarmRegionDefinition region, int tileSize,
+        MapAssets.NpcDefinition npc, Point playerSize)
+    {
+        for (int y = region.TileY; y < region.TileY + region.Height; y++)
+        {
+            for (int x = region.TileX; x < region.TileX + region.Width; x++)
+            {
+                var tile = new Rectangle(x * tileSize, y * tileSize, tileSize, tileSize);
+                if (NpcPlacementProtection.IntersectsProtectedArea(npc, npc.Position, playerSize.ToVector2(), tile))
+                    return true;
+            }
+        }
+        return false;
     }
 
     private static PropAssets.PropDefinition GetProp(Dictionary<string, PropAssets.PropDefinition> definitions,
@@ -453,12 +607,15 @@ internal static class ContentValidator
         PlayerTexture,
         PropTexture,
         MapTileset,
+        FarmingAtlas,
     }
 
     private sealed record PropReadResult(PropAssets.Definition Definition,
         Dictionary<string, PropAssets.PropDefinition> Definitions);
 
     private sealed record PlayerReadResult(PlayerAssets.Definition Definition, Point FrameSize);
+
+    private sealed record FarmingReadResult(ItemCatalog Items, CropCatalog Crops, FarmlandCatalog Farmland);
 
     private sealed record MapDocument(string DisplayPath, TileMap Map, bool TileSizeValid);
 

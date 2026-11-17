@@ -1,0 +1,49 @@
+{
+  "textureAsset": "Farming",
+  "items": [
+    {
+      "id": "hoe",
+      "displayName": "Enxada",
+      "category": "tool",
+      "maxStack": 1,
+      "atlasFrame": 16
+    },
+    {
+      "id": "wateringCan",
+      "displayName": "Regador",
+      "category": "tool",
+      "maxStack": 1,
+      "atlasFrame": 17
+    },
+    {
+      "id": "cropASeed",
+      "displayName": "Sementes de Cultivo A",
+      "category": "seed",
+      "maxStack": 99,
+      "atlasFrame": 18,
+      "cropId": "cropA"
+    },
+    {
+      "id": "cropBSeed",
+      "displayName": "Sementes de Cultivo B",
+      "category": "seed",
+      "maxStack": 99,
+      "atlasFrame": 19,
+      "cropId": "cropB"
+    },
+    {
+      "id": "cropAProduce",
+      "displayName": "Cultivo A",
+      "category": "produce",
+      "maxStack": 99,
+      "atlasFrame": 20
+    },
+    {
+      "id": "cropBProduce",
+      "displayName": "Cultivo B",
+      "category": "produce",
+      "maxStack": 99,
+      "atlasFrame": 21
+    }
+  ]
+}

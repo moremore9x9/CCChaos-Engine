@@ -1,5 +1,174 @@
 # Progresso
 
+## Fase 17D — Regressão completa, carga de farming, documentação e prontidão para aceite — 17/11/2026
+
+O Stage 17D executou a regressão final da Fase 17 sobre o estado real do repositório: HEAD `0dc9cd7`, `phase-16` como última tag aceita e todo o trabalho dos Stages 17A/17B/17C não commitado. Nenhum arquivo de implementação de farming foi refeito nesta etapa. O escopo incluiu builds Debug/Release, suíte completa nas duas configurações, validação de conteúdo na origem e nas saídas compiladas, smoke gráfico, perfil de 1800 frames, 1.000 transições de cena, uma carga representativa de 24 células cultivadas e a documentação do estado final. O 17D em si **não** cria tag, commit ou push; o aceite formal e a integração Git posteriores estão registrados na D067.
+
+### Verificação executada no 17D
+
+- **Builds:** `dotnet build CCChaos.sln -c Debug --no-restore -m:1` e o equivalente Release concluíram com **0 warnings e 0 erros**.
+- **Testes:** `dotnet test --solution CCChaos.sln -c Debug --no-build` e Release passaram com **631 testes aprovados, 0 falhas e 0 skips** em cada configuração. O número subiu de 630 para 631 com o novo teste permanente de carga de farming.
+- **Validação de conteúdo:** `--validate-content src/CCChaos.Game` e `--validate-content` (saídas compiladas) retornaram **0 erros, 0 avisos** e código de saída 0 em Debug e Release.
+- **Smoke `--frames 180`:** encerramento normal, **188 updates / 180 frames**, recursos de cena **0/0/0** após descarte e código de saída 0.
+- **Perfil padrão `--profile 1800`:** duas tentativas iniciais falharam sob o throttling histórico próximo de 1 FPS. A primeira terminou com `O roteiro do perfil não produziu movimento livre.`; a segunda, com `O roteiro do perfil não atingiu diálogo/câmera livre.`. Os logs foram preservados; as falhas são de ambiente/roteiro sob throttling, não exceções funcionais observadas. Com a carga da máquina em 0,82, uma terceira tentativa isolada encerrou normalmente: **1.824 updates / 1.800 frames**, `inactiveUpdates=0`, **0 bytes de alocação no draw** nos quatro cenários, GC **1/0/0**, janelas de diálogo 182/180, caminhada 324/321, colisão 82/82 e câmera 81/81; o update alocou 0/121.368/2.624/55.472 bytes respectivamente, compatível com o replanejamento BFS histórico. Uma execução anterior com overlay oculto (`CCCHAOS_OVERLAY_VISIBLE=false`) também passou com 1.853/1.800 e 0 bytes de draw, mas permanece como evidência suplementar; a terceira execução padrão é a evidência principal.
+- **`--scene-cycles 1000`:** **1.000 transições** concluídas, **1.080 updates / 364 frames**, recursos de cena **0/0/0** após descarte e heap gerenciado entre **2.359.984 e 2.866.432 bytes**. A execução sofreu throttling próximo de 1 FPS e amostras de update com cerca de 947 KB alocados, compatíveis com replanejamento BFS histórico; não é um benchmark isolado de frame time.
+- **Carga de farming em runtime:** um save isolado em `/tmp/ccchaos-17d-farming-save` com as **24 células** de `courtyard.garden` preparadas/regadas e cultivos em fases variadas foi carregado com `--frames 600`. O jogo cruzou o limite de dia e exibiu `Novo dia 6. Os cultivos regados avançaram.`, encerrou normalmente com **733 updates / 600 frames**, recursos **0/0/0** e **0 bytes de draw** nas amostras. Uma repetição com o jogador no spawn registrou **608 updates / 600 frames**, update de aproximadamente **0,05–0,06 ms**, draw de **0,66–0,72 ms** e **0 bytes de draw**. Um save equivalente com a área ativa na Sala de teste encerrou com **308 updates / 300 frames** e recursos **0/0/0**.
+- **Alocações de update:** o padrão intermitente de aproximadamente 57 KB por amostra também aparece em um save do Pátio **sem** dados de farming. Ele não é atribuído ao novo código de farming; permanece compatível com atividade preexistente de NPC/BFS.
+- **Teste permanente de carga:** `FarmingWorkloadTests` ocupa as 24 células, planta 12 do Cultivo A e 12 do Cultivo B, rega e avança quatro dias, colhe todos, verifica o regrowth do Cultivo B, atualiza a UI e faz round-trip de save. Em Debug, quatro limites de dia para 24 células custaram **5,46 ms** e a captura/restauração custou **19,57 ms**, com guardas generosas de 5 s para detectar regressões patológicas. Os tempos são evidência local dessa máquina, não um benchmark universal.
+
+### Cobertura de regressão
+
+A suíte automatizada cobre movimento e câmera, colisão, navegação/patrulha de NPC, diálogo, P/X, targeting, hotbar/menu, F12, validação de conteúdo, scheduler, save/load, compatibilidade legada, limites e corrupção, além das fixtures A–H do 17C e do novo workload de 24 células. O smoke, o perfil e os ciclos exercitam criação/descarte de cenas e recursos, mas **não** provam visual, áudio, foco de janela ou interação manual. O perfil padrão com overlay visível passou na terceira tentativa, após a carga da máquina cair; a primeira e a segunda falharam sob throttling e permanecem registradas.
+
+### Desvios da especificação que permanecem
+
+- **Controles:** a implementação mantém `G` = usar ferramenta selecionada, `H` = plantar a semente selecionada e `N` = colher o alvo. A especificação preferia `G` = usar o item selecionado (incluindo semente), `H` = colher e `N` = avançar para o próximo dia. A implementação foi documentada assim nos Stages 17B/17C; o 17D **não a alterou silenciosamente**.
+- **Salto manual de dia:** não existe ação para pular para o próximo limite. O tempo só avança naturalmente pela taxa `600/7` (aproximadamente 16,8 minutos reais por dia simulado). A carga de runtime usou um save isolado posicionado pouco antes do limite para observar a virada; isso não é equivalente a um controle de “dormir/avançar dia”.
+- **Aceite do desvio:** em 17/11/2026, o proprietário aceitou formalmente os controles atuais e o avanço natural de dia como desvio documentado (D066). O critério de bindings preferidos e o salto manual de dia **não são atendidos**, mas deixam de bloquear a conformidade da Fase 17. A verificação manual de quatro dias regados no Cultivo A continua impraticável sem espera longa ou save preparado, e a alternativa 17B.1 permanece não autorizada.
+- **Limites de save:** foram preservados os limites já decididos no 17C — 1 MiB por arquivo, 32 áreas e 4.096 células totais — em vez dos valores máximos sugeridos na especificação (4 MiB e 16.384 células). A justificativa está na D065 e permanece válida para a região autorada de 24 células.
+
+### Checklist manual recomendada (não executada pelo agente)
+
+1. Iniciar com diretório de save isolado, selecionar a enxada com `Q`/`R`, posicionar-se diante de `courtyard.garden` (`x=12..17`, `y=20..23`) e usar `G`; conferir solo seco e a mensagem.
+2. Selecionar uma semente e usar `H`; conferir o consumo de exatamente uma unidade e o cultivo no tile. Selecionar o regador e usar `G`.
+3. Observar um limite de dia natural (ou carregar um save isolado preparado pouco antes do limite, como no teste de carga); confirmar que só cultivos regados avançam e que a rega é consumida.
+4. Repetir rega/limite até a maturidade do Cultivo A, colher com `N`, conferir a recompensa na hotbar e no menu `I`. Repetir com o Cultivo B para observar o regrowth de dois dias.
+5. Sair para a Sala de teste, salvar com `F5`, reiniciar e carregar com `F9`; voltar ao Pátio e conferir solo, cultivos, inventário e dia.
+6. Testar terreno inválido fora da região, alvo ocupado, menu/diálogo bloqueando `G`/`H`/`N`, `F2` (escala), `F12` (diagnósticos) e `F5`/`F9` com um save legado sem `farming`.
+
+### Situação de aceite e próximo passo
+
+O Stage 17D está **implementado e verificado automaticamente**, o desvio de controles/avanço de dia foi **formalmente aceito** pelo proprietário em 17/11/2026 (D066) e a Fase 17 foi **formalmente aceita e encerrada com a tag anotada `phase-17`** no commit de aceite (D067). O push não foi realizado. `phase-17` é a última tag. Permanecem pendentes a checklist manual e as limitações já documentadas; os registros históricos dos Stages 17B/17C mantêm o estado da época.
+
+## Fase 17C — Save/load, compatibilidade legada e reconciliação de áreas inativas — 17/11/2026
+
+O Stage 17C fecha a persistência do farming iniciada no 17A e integrada ao jogo no 17B. O escopo aprovado inclui captura e restauração do estado autoritativo, inventário de 12 slots, compatibilidade com saves legados, validação de limites e dados malformados, marcador de dia, reconciliação de áreas inativas sem processamento repetido e preservação da publicação atômica. Nenhuma API de farming foi adicionada à engine; o estado continua game-owned em `CCChaos.Game.Farming` e o envelope `DemoSaveData` continua na versão 1.
+
+### Implementado no 17C
+
+- **Candidate-state e atomicidade:** o load continua construindo `SimulationClock`, `WorldState` e `FarmingSession` substitutos antes de atribuir `_simulationClock`, `_worldState` e `_farming`. `DemoSaveData.Validate`, `CreateRestoredState` e `RestoreFarming` precisam concluir sem exceção; caso contrário, a sessão ativa e o arquivo publicado permanecem intactos. O `JsonSaveStore` mantém temporário no mesmo diretório, `Flush(flushToDisk: true)` e `File.Move(overwrite: true)`.
+- **Save do farming:** `DemoSaveData.Farming` é opcional e embutido no `save.json` v1; `null` ou campo ausente representam save legado. O DTO guarda `LastProcessedDay`, o inventário de 12 slots e as células esparsas por área. `FarmingState.CaptureState` ordena áreas por ID e células por `(y, x)` para serialização determinística.
+- **Validação no save:** o caminho de F5 agora passa `FarmingAssets.Farmland` para `DemoSaveData.Validate`, impedindo que um prop colocado sobre farmland seja publicado e só rejeitado no próximo load. A validação de carga já rejeitava objetos persistidos sobre farmland.
+- **Compatibilidade legada:** save sem farming cria a sessão inicial no dia corrente do mundo, sem células cultivadas e com enxada, regador, 6 sementes do Cultivo A e 4 do Cultivo B. O inventário inicial é concedido uma única vez; o save seguinte serializa o estado resultante e um novo load restaura as mesmas quantidades, sem duplicação.
+- **Reconciliação de áreas inativas:** `FarmingState.AdvanceDay` processa todas as células persistidas, inclusive de áreas não carregadas. A regra de rega é consumida no primeiro limite, então uma única rega registrada avança no máximo um passo de crescimento, mesmo que o jogador passe vários dias fora. `LastProcessedDay` é monotônico e impede processar o mesmo limite duas vezes ao entrar e sair da área ou ao recarregar o save.
+- **Salto limitado:** `FarmingSession.AdvanceToDay` deixou de percorrer um laço por dia e passou a reconciliar o salto em uma única passagem por célula. A semântica é equivalente à regra do 17A/17B — no máximo um passo por rega —, mas o custo é proporcional ao número de células, não à distância entre o marcador salvo e o dia atual; um save antigo ou adulterado não provoca um laço praticamente ilimitado.
+- **Limites e rejeições:** exatamente 12 slots; quantidades positivas dentro do `maxStack`; ferramentas sem duplicata; 32 áreas; 4.096 células totais; IDs de item, cultivo e área conhecidos; células dentro do farmland autorado; sem áreas/células duplicadas; `LastProcessedDay` não negativo e não à frente do dia do mundo; estado de cultivo/regrowth coerente; 1 MiB por arquivo. O DTO malformado é rejeitado: somente campo ausente ou `null` é tratado como legado.
+- **Testes de persistência:** novo `tests/CCChaos.Engine.Tests/FarmingPersistenceTests.cs` com as fixtures A–H: jogo novo, save antes do crescimento, limite regado, dias secos em área inativa, regrowth com duas colheitas, save na Sala com farming no Pátio, save legado e saves corrompidos (cultivo desconhecido, dia inválido, célula duplicada, contagem de slots, overflow de quantidade, limite de áreas, JSON/DTO malformado e arquivo acima de 1 MiB), sempre conferindo que a sessão viva não foi substituída.
+
+### Arquivos principais alterados no 17C
+
+- `src/CCChaos.Game/Farming/FarmingSession.cs`: reconciliação em lote e documentação do contrato.
+- `src/CCChaos.Game/Farming/FarmingState.cs`: documentação do avanço em lote (sem mudança de regra).
+- `src/CCChaos.Game/DemoGame.cs`: validação do save com o catálogo de farmland.
+- `src/CCChaos.Game/Data/settings.json`: heading da demo para a Fase 17C.
+- `tests/CCChaos.Engine.Tests/FarmingPersistenceTests.cs`: fixtures A–H.
+- `README.md`, `docs/ARCHITECTURE.md`, `docs/DECISIONS.md` e `docs/GAME_DEVELOPMENT_GUIDE.md`: estado, contrato e contagem da suíte.
+
+### Verificação executada no 17C
+
+- `dotnet build CCChaos.sln -c Debug --no-restore -m:1`: **0 warnings, 0 erros**.
+- `dotnet build CCChaos.sln -c Release --no-restore -m:1`: **0 warnings, 0 erros**.
+- `dotnet test --solution CCChaos.sln -c Debug --no-build`: **630 testes aprovados**, 0 falhas, 0 skips (10 casos novos em relação aos 620 do 17B).
+- `dotnet test --solution CCChaos.sln -c Release --no-build`: **630 testes aprovados**, 0 falhas, 0 skips.
+- `--validate-content src/CCChaos.Game` e `--validate-content` (saídas compiladas): **0 erros, 0 avisos** em Debug e Release.
+- Smoke Release `--frames 600` com save isolado em `/tmp` (binários finais): encerramento normal, **614 updates / 600 frames**, recursos de cena **0/0/0** após descarte e **0 bytes de draw**. A contagem de updates varia com o catch-up do MonoGame; a evidência é o encerramento normal e a liberação dos recursos.
+- `--scene-cycles 20` com save isolado (binários finais): **20 transições** concluídas, recursos **0/0/0** após descarte; heap observado entre 2.871.520 e 2.876.384 bytes. A faixa de heap varia entre execuções e não é usada como alegação de tendência.
+- Nenhum perfil de 1800 frames foi reexecutado no 17C. A evidência de perfil do 17B permanece a registrada, incluindo a primeira execução afetada pelo throttling histórico e a repetição isolada aprovada; não se afirma que o perfil foi repetido nesta etapa.
+
+### Checklist manual recomendada para o proprietário (não executada pelo agente)
+
+1. Salvar antes de qualquer limite de dia com solo preparado, semente plantada e rega; reiniciar e carregar, conferindo inventário, solo, rega e ausência de crescimento falso.
+2. Regar uma vez, sair do Pátio, avançar vários dias na Sala e voltar; confirmar que o cultivo avançou no máximo um passo e que a rega não foi reaplicada.
+3. Colher o Cultivo B, regar e avançar os dias de regrowth; salvar no meio do processo, recarregar, concluir e confirmar exatamente duas recompensas, sem duplicação.
+4. Plantar no Pátio, entrar na Sala, salvar ali, reiniciar e carregar; voltar ao Pátio e conferir cultivo, inventário e dia.
+5. Carregar um save antigo sem `farming`; confirmar objetos/tempo preservados e inventário inicial concedido uma única vez. Salvar, recarregar e confirmar que as sementes não dobraram.
+6. Corromper uma cópia isolada do save (cultivo desconhecido, dia à frente, célula duplicada, slot errado) e confirmar a mensagem de save inválido sem perda da sessão atual.
+7. Tentar salvar com uma árvore colocada sobre farmland e confirmar a rejeição antes da publicação do arquivo.
+
+### Limites e próximo passo
+
+O Stage 17C está implementado e verificado automaticamente, mas **não foi formalmente aceito** e nenhuma tag `phase-17` foi criada. Ficam fora deste estágio: mudança de versão do save, arquivo separado, autosave, migração para 4 MiB, limites por área além do limite global de 4.096 células, API de farming na engine e as features adiadas da Fase 17. O próximo passo permitido é a conferência manual do proprietário; somente após o aceite formal deve ocorrer o encerramento da Fase 17 e a criação da tag.
+
+## Fase 17B — Integração do farming ao jogo: inventário real, ações, renderização e save — 17/11/2026
+
+O Stage 17B integra ao jogo a fundação de farming validada no 17A. O escopo aprovado inclui carregar catálogos e atlas, usar o inventário game-owned de 12 slots na hotbar/menu, adicionar ações e bindings de ferramenta/plantio/colheita, selecionar a célula farmável com `TargetResolver`, renderizar solo e cultivos com ordenação determinística, processar limites de dia do `SimulationClock` e embutir o estado no save principal com validação. Nenhum contrato da engine foi alterado: farming permanece em `CCChaos.Game.Farming`, e `CCChaos.Engine` continua sem API de farming.
+
+### Implementado no 17B
+
+- **Composição e sessão:** `DemoGame` carrega `FarmingAssets` (itens, cultivos, farmland, mensagens e atlas), cria `FarmingSession.CreateStarting` no startup e mantém uma única sessão durante a vida do jogo, inclusive nas trocas de área. A cena recebe a sessão emprestada; não há cópia por cena nem segundo inventário.
+- **Inventário real:** o inventário de 12 slots é autoritativo no domínio e inclui enxada, regador, 6 sementes do Cultivo A e 4 sementes do Cultivo B nos quatro primeiros slots. `DemoHotbarContent` deriva entradas de apresentação do inventário real, com nome, rótulo compacto, quantidade e frame do atlas. `DemoUiState.RefreshInventory` reconstrói as entradas somente quando a instância do inventário ou `Inventory.Revision` muda; a lista exposta mantém a mesma instância durante o draw. Hotbar, menu modal e tooltip deixam de usar conteúdo demonstrativo e exibem ícones/quantidades reais.
+- **Input e targeting:** `DemoAction` ganhou `UseFarmingTool`, `PlantSeed` e `HarvestCrop`, mapeadas em `settings.json` para `G`, `H` e `N`. As três ações entram na barreira de gameplay. A cena resolve o alvo direcional uma vez por update com `TargetResolver.GetDirectionalTarget`; a seleção de farming é apenas visual até uma ação ser pressionada.
+- **Regras de ação:** `G` usa a ferramenta selecionada (enxada prepara solo, regador rega); `H` planta a semente selecionada; `N` colhe o cultivo do alvo, independentemente do item selecionado. Ações fora de região farmável usam `NotFarmland`; ferramenta/semente inválida usa `SelectTool`/`SelectSeed`; alvo ocupado por entidade ou objeto colocado usa `Blocked`. O inventário e o tile só mudam quando a transação pura retorna sucesso.
+- **Renderização:** solo preparado é desenhado antes dos objetos de mundo, com frame seco/regado do atlas; o cursor de seleção aparece somente sobre uma célula farmável. Cultivos entram na mesma ordenação por pés/ID/sequência de personagens e props, com ID estável `farm:x,y` e desempate determinístico. O atlas é carregado uma vez e emprestado; não há textura, fonte, render target ou alocação por frame no caminho estável.
+- **Farmland e props:** props dinâmicos não podem ser colocados sobre células farmáveis, e o carregamento rejeita objetos salvos que ocupariam farmland. A região autorada permanece `courtyard.garden`, em `courtyard` `x=12..17, y=20..23`; a checagem de conteúdo do 17A continua válida.
+- **Dias:** o comprimento do dia é `864000000000` ticks simulados (24 h), lido de `farmland.json`. `DemoGame.AdvanceFarmingDay` converte o tempo do mundo em índice de dia e chama `FarmingSession.AdvanceToDay` somente quando o dia avança; cada limite processa no máximo um passo de crescimento por chamada, consome a rega e vale para todas as áreas persistidas, inclusive inativas. A UI mostra uma notificação com o novo dia.
+- **Save e restauração:** `DemoSaveData.Farming` é um campo opcional embutido no envelope v1 existente; `null` representa save legado. `FarmingSession.RestoreForWorldDay` cria a sessão inicial em save legado, aplica limites pendentes quando o estado está atrasado e rejeita estado à frente do dia do mundo. O DTO inteiro é validado antes de instalar a sessão substituta; falhas preservam sessão e arquivo. O limite de 1 MiB do `JsonSaveStore` foi preservado.
+- **Configuração e textos:** `settings.json` atualizado para o heading 17B, instruções com `G`/`H`/`N`, novos bindings e `farmingDayNotification`. `DemoConfiguration` valida o novo texto.
+
+### Arquivos principais alterados no 17B
+
+- `src/CCChaos.Game/DemoGame.cs`, `DemoScene.cs`, `DemoSaveData.cs`, `DemoAction.cs`, `DemoGameplayBarrier.cs`, `DemoConfiguration.cs` e `Data/settings.json`.
+- `src/CCChaos.Game/DemoUiState.cs`, `DemoHotbarContent.cs`, `DemoHotbarView.cs`, `DemoMenuView.cs` e `DemoTooltipView.cs`.
+- `src/CCChaos.Game/Farming/FarmingSession.cs` e `FarmingVisuals.cs`.
+- `tests/CCChaos.Engine.Tests/FarmingIntegrationTests.cs`, `DemoUiStateTests.cs`, `DemoConfigurationTests.cs` e `DemoSaveDataTests.cs`.
+
+### Verificação executada no 17B
+
+- `dotnet build CCChaos.sln -c Debug --no-restore -m:1`: **0 warnings, 0 erros**.
+- `dotnet build CCChaos.sln -c Release --no-restore -m:1`: **0 warnings, 0 erros**.
+- `dotnet test --solution CCChaos.sln -c Debug --no-build`: **620 testes aprovados**, 0 falhas, 0 skips.
+- `dotnet test --solution CCChaos.sln -c Release --no-build`: **620 testes aprovados**, 0 falhas, 0 skips.
+- `--validate-content src/CCChaos.Game` e `--validate-content` (saídas compiladas): **0 erros, 0 avisos** em Debug e Release, incluindo `Farming.xnb`.
+- Smoke Release `--frames 600` com save isolado: encerramento normal, **797 updates / 600 frames**, recursos de cena **0/0/0** após descarte e **0 bytes de draw**.
+- `--scene-cycles 20` com save isolado: **20 transições** concluídas e recursos **0/0/0** após descarte.
+- Perfil Release `--profile 1800` com save isolado: a primeira execução sofreu o throttling histórico próximo de 1 FPS e falhou com `O roteiro do perfil não atingiu diálogo/câmera livre`. A repetição isolada passou com **1.820 updates / 1.800 frames**, `inactiveUpdates=0`, GC **0/0/0** e **0 bytes de draw** nos quatro cenários. O log da primeira execução foi preservado; a falha é tratada como limitação de ambiente, não como regressão funcional, pois a repetição não alterou código.
+- Os testes novos cobrem ferramenta/semente selecionadas, dias e regrowth, restauração legada/atrasada/à frente, roundtrip de save com farming, validação de footprint sobre farmland, frames visuais e bindings `G`/`H`/`N`.
+
+### Checklist manual recomendada para o proprietário (não executada pelo agente)
+
+1. Partir de save isolado e confirmar a hotbar com enxada, regador, 6 sementes A e 4 sementes B; navegar com `Q`/`R` e abrir o menu com `I`.
+2. No Pátio, posicionar-se diante de `courtyard.garden` e usar `G` com a enxada e o regador; confirmar solo seco/regado, mensagens e ausência de ação fora da região.
+3. Selecionar sementes A/B e usar `H`; confirmar consumo do inventário, cursor de seleção e ordem visual dos cultivos em relação ao jogador e aos props.
+4. Aguardar o limite de dia, confirmar a notificação e o crescimento apenas de cultivos regados; testar a colheita com `N`, o item no inventário e o regrowth do Cultivo B.
+5. Salvar com `F5`, sair e carregar com `F9` (ou reiniciar): confirmar inventário, solo, cultivos, dia e notificação. Testar também um save legado sem o campo `Farming`.
+6. Tentar colocar uma árvore sobre farmland e confirmar a rejeição; carregar um save que tente ocupar farmland e confirmar a recusa sem substituir a sessão.
+
+### Limites e próximo passo
+
+A integração está implementada e verificada automaticamente, mas o Stage 17B **não foi formalmente aceito** e nenhuma tag `phase-17` foi criada. Ficam fora deste estágio: API de farming na engine, mudança de versão do save, arquivo de save separado, autosave, equipamento, slots de save na UI e qualquer migração de schema além do campo opcional `Farming`. O próximo passo permitido é a conferência manual do proprietário e, somente após o aceite formal, o encerramento documental/tag da Fase 17.
+
+## Fase 17A — Fundação de farming: conteúdo, domínio puro e contratos de save — 17/11/2026
+
+O Stage 17A inicia a Fase 17 com a fundação de farming, sem integrar gameplay, renderização em runtime, UI, input ou persistência ao save principal. O design check foi incorporado ao próprio estágio: os contratos existentes de `SimulationClock`, `WorldState`, `DemoSaveData`, HUD, `TargetResolver`, mapas, `ContentValidator` e `JsonSaveStore` foram verificados antes das alterações, e nenhum conflito arquitetural material exigiu parada. O trabalho para no limite do 17A; o 17B permanece planejado.
+
+### Implementado no 17A
+
+- **Atlas original:** `Content/Farming.png`, 128×48 px, 8 colunas × 3 linhas, 24 células de 16×16. Frames 0–1: solo seco/regado; 2–4: fases do Cultivo A; 5: restolho; 6: cursor; 7: água; 8–10: fases do Cultivo B; 11: regrowth; 12–13: slot vazio/bloqueado; 14: brilho; 15: reservado; 16–17: enxada/regador; 18–19: sementes A/B; 20–21: produtos A/B; 22: cesto; 23: reservado. A arte é original e gerada para o projeto; nenhum asset de terceiros foi copiado. `/build:Farming.png` foi adicionado ao `Content.mgcb`.
+- **Content layer:** `Data/items.json` (6 itens; ferramentas com stack 1; sementes/produtos com stack 99 e frames 16–21), `Data/crops.json` (Cultivo A com `daysInPhase: [1,1,2]` e colheita única; Cultivo B com `[1,2,1]`, `regrowDays: 2` e frame 11), `Data/farmland.json` (`dayLengthWorldTicks: 864000000000`, região `courtyard.garden` em `x=12, y=20, 6×4`) e `Data/farming-messages.json` (14 mensagens com placeholders validados).
+- **Catálogos puros:** `FarmingAtlas`, `FarmingIdentifier`, `FarmingItemIds`, `FarmingCropIds`, `ItemCatalog`, `CropCatalog`, `FarmlandCatalog` e `FarmingMessages`. Os leitores rejeitam propriedades desconhecidas, IDs inválidos/repetidos, frames fora do atlas ou reutilizados entre fases, stacks inválidos, referências cruzadas quebradas, fases não positivas, regiões sobrepostas, coordenadas fora do intervalo e limites excedidos.
+- **Domínio puro:** `Inventory` de 12 slots com `CreateStarting` (enxada, regador, 6 sementes A e 4 sementes B), inserção que empilha antes de ocupar slots vazios, remoção transacional e restauração validada; `FarmTileState`/`CropState` imutáveis; `FarmingActions` para till/water/plant/harvest; `FarmingCalendar` baseado em ticks; `FarmingState` com células por área, avanço monotônico de dia e captura/restauração; DTOs `FarmingStateSaveData`, `FarmAreaSaveData`, `FarmTileSaveData`, `CropSaveData`, `InventorySaveData` e `InventorySlotSaveData`.
+- **Regras de crescimento:** a rega é consumida no limite do dia. Sem rega, o cultivo não avança; um cultivo maduro permanece maduro. O Cultivo A amadurece após 4 dias regados. O Cultivo B amadurece em 4 dias, entra em regrowth por 2 dias após a colheita e volta a amadurecer para novas colheitas. Saltos de vários dias aplicam no máximo um passo de crescimento, pois a rega só existe no primeiro limite; o comportamento está coberto por teste e documentado na D063.
+- **Limites e restauração:** inventário salvo exige exatamente 12 slots, itens conhecidos, quantidades dentro do `maxStack`, ferramentas não duplicadas e slots vazios com quantidade zero. O estado de farming salvo limita-se a 32 áreas e 4.096 células, exige áreas e células conhecidas pelo farmland autorado, rejeita duplicatas e valida cada célula antes de construir o estado substituto. `JsonSaveStore` continua com o limite existente de **1 MiB**; não houve alteração do schema de `DemoSaveData`.
+- **Validação de conteúdo:** `ContentValidator`/`--validate-content` passam a ler os quatro JSONs de farming, validar o atlas `Farming` (existência e 128×48), as referências e frames únicos e as regiões contra mapas carregados: limites, terreno sólido, portal, spawn do jogador, corredor/AABB de NPC e prop autorado. Quando o conjunto de mapas está incompleto, a validação de regiões é omitida para não gerar erros em cascata; os códigos de saída existentes foram preservados.
+
+### Verificação executada no 17A
+
+- `dotnet build CCChaos.sln -c Debug --no-restore -m:1`: **0 warnings, 0 erros**.
+- `dotnet build CCChaos.sln -c Release --no-restore -m:1`: **0 warnings, 0 erros**.
+- `dotnet test --solution CCChaos.sln -c Debug --no-build`: **611 testes aprovados**, 0 falhas, 0 skips (90 casos novos em relação aos 521 da baseline 16.1).
+- `dotnet test --solution CCChaos.sln -c Release --no-build`: **611 testes aprovados**, 0 falhas, 0 skips.
+- `dotnet run --project src/CCChaos.Game -c Debug --no-build -- --validate-content src/CCChaos.Game` e o equivalente Release: **0 erros, 0 avisos**, código de saída 0. A validação sem argumento também retornou **0 erros, 0 avisos** nas saídas compiladas Debug e Release, incluindo o `Farming.xnb`.
+- Os testes novos cobrem atlas e IDs, conteúdo válido/inválido, referências e frames, farmland e mensagens, inventário e stacks, plantio/colheita, crescimento e regrowth, calendário e overflow, estado e DTOs, limites de áreas/células e integração do validador com os mapas.
+- **Não executados neste estágio:** smoke gráfico, perfil, `--scene-cycles` e qualquer checklist manual. O 17A não altera renderização, input ou fluxo interativo; esses testes pertencem à integração do 17B. Nenhum save pessoal foi acessado.
+
+### Fora do escopo do 17A
+
+Não foram adicionados bindings `G`/`H`/`N`, ações no `DemoAction`, HUD de farming, uso de ferramentas em cena, renderização do atlas, hotbar integrada ao inventário real, F5/F9, reconciliação de áreas inativas ou arquivo de save separado. `DemoSaveData`, `DemoGame` e `DemoScene` permanecem inalterados.
+
+### Próximo passo proposto — 17B (não iniciado)
+
+O 17B deve integrar o domínio já validado, sem reabrir os contratos do 17A: carregar catálogos e atlas no jogo, associar o inventário game-owned de 12 slots à hotbar/menu existentes, adicionar ações e bindings após conferir conflitos com `DemoAction`, settings e `DemoGameplayBarrier`, usar `TargetResolver` para selecionar a célula farmável, renderizar solo/cultivos com ordenação determinística, processar limites de dia do `SimulationClock`, embutir `FarmingStateSaveData` no envelope de save com validação e reconciliação de áreas inativas, e então executar testes de integração, smoke, perfil e checklist manual. Nenhum item do 17B foi executado nesta sessão.
+
 ## Ajuste 16.1 — Diagnósticos sob demanda (F12), barra de dicas no topo e hotbar na base — 16/11/2026
 
 O Ajuste 16.1 aplica ajustes ergonômicos pós-aceite da UI da Fase 16 solicitados pelo proprietário: a janela de diagnósticos não abre por padrão, passando a abrir somente sob demanda com `F12` (desvinculando `F3`), a barra de dicas (antigo rodapé) sobe para o topo da tela, e a hotbar é posicionada na base da tela (com tooltips abrindo acima da barra). O trabalho foi implementado em estágio único e documentado na decisão D062.
@@ -793,7 +962,7 @@ Sessão de 02/11/2026. Modo: edição do repositório e execução real de coman
 
 ## Histórico e ambiente
 
-- Fases aceitas: phase-0 `ec69179`, phase-1 `9fa0db9`, phase-2 `a238c01`, phase-3 `e2abbe4`, phase-4 `7b4b39f`, phase-5 `2540f50`, phase-6 `51866a6`, phase-7 `0172421`, phase-8 `e80d6d0`, phase-9 no commit do aceite de 08/11/2026 (limitação Windows documentada).
+- Fases aceitas: phase-0 `ec69179`, phase-1 `9fa0db9`, phase-2 `a238c01`, phase-3 `e2abbe4`, phase-4 `7b4b39f`, phase-5 `2540f50`, phase-6 `51866a6`, phase-7 `0172421`, phase-8 `e80d6d0`, phase-9 no commit do aceite de 08/11/2026 (limitação Windows documentada), phase-10 `43976cd586692d5a499b8769abd8fd2b169830f1`, phase-11 `cbbed2177ae6dc9f4c6547f00227ba976cb7cf1a`, phase-12 `005fa43127ca3fd6f35752d6cde9b92251f111b8`, phase-13 `e8b9639a1e92c889a2b8a0baebc28aab96a2bed0`, phase-14 `7bbf1812a0e3db233010badfc57c9fe2c071be80`, phase-15 `3d982df9aa0c38f0b22ef6d4f41b7c1d80ae04b4`, phase-16 `22701cf1293a096d8e7cc0cd4a68cff720706ab6`.
 - .NET SDK oficial 10.0.403/runtime 10.0.14 em `~/.local/share/ccchaos/dotnet`; global.json sem roll-forward. SDK do sistema 10.0.111/runtime 10.0.11 exige GLIBC_2.44 e foi preservado. Usar exports abaixo. MonoGame 3.8.6, xUnit v3 4.0.2, MTP 2.5.1 mantidos.
 - Referência: Manjaro/i5-3330, aproximadamente 3,71 GiB utilizáveis, Intel HD Graphics 2500/i915, Mesa 26.1.1/OpenGL 4.2; Wayland com janela X11/XWayland. Levantamento detalhado em ARCHITECTURE.md. VS Code Microsoft nativo ao lado do Flatpak aprovado; debug interativo, Tiled e Android não executados pelo agente. Sem remote/provedor CI configurado.
 - Nenhuma dependência nova, atualização de pacote, shader, workload, pooling, threading ou mudança de timestep. Runtime packs oficiais .NET 10.0.14 dos dois RIDs foram baixados no restore para self-contained; versão conferida nos BundledVersions.props do SDK e runtimeconfig das publicações.
@@ -830,7 +999,7 @@ Sessão de 02/11/2026. Modo: edição do repositório e execução real de coman
 
 ## Limites e evidência preservada
 
-As Fases 0–9 estão aceitas. A Fase 8 verificou round-trip real entre processos, F5/F9/modal, contador saturado, arquivos corrompidos/versões desconhecidas preservados e áudio nativo/disposal; o proprietário confirmou audição e comportamento. A Fase 9 foi aceita com a execução Windows documentada como não realizada. Save continua sendo um snapshot da área ativa, sem autosave nem estado de todas as áreas.
+As Fases 0–16 estão aceitas (phase-16 aceita pelo proprietário em 16/11/2026). A Fase 8 verificou round-trip real entre processos, F5/F9/modal, contador saturado, arquivos corrompidos/versões desconhecidas preservados e áudio nativo/disposal; o proprietário confirmou audição e comportamento. A Fase 9 foi aceita com a execução Windows documentada como não realizada. Save continua sendo um snapshot da área ativa, sem autosave nem estado de todas as áreas.
 
 O bloqueio inicial de ~17,7 s da Fase 8 ocorreu com provas gráficas simultâneas, não reapareceu no smoke isolado; não foi atribuída causa. A Fase 9 executa uma prova gráfica por vez. Picos reais de apresentação continuam documentados; CPU medido não é GPU e não inclui todo o loop. Não prometer jitter zero, desempenho de mundos maiores ou outras máquinas. Perfil é uma medição representativa da demo existente, não de todos os sistemas futuros. Publicar Windows não valida janela, DPI, driver, som, saves ou descarte naquele OS. Android é plano de compatibilidade, sem build/runtime.
 
@@ -868,4 +1037,4 @@ A proposta de um segundo jogo consumidor (`samples/CCChaos.SampleGame`), registr
 
 ## Próximo passo
 
-Implementar somente a Fase 10 autorizada, de forma incremental e com evidência: helper determinístico de ordenação, sprite alto/multi-tile de prova, personagens e objetos no mesmo fluxo, oclusão por foreground, testes, smoke e checklist visual. Parar antes da Fase 11 e não criar `phase-10` antes do aceite visual do proprietário. Sem instalação Android, sem o marco anterior de segundo jogo e sem alegar execução Windows.
+A próxima fase será definida pelo proprietário. Não iniciar nova fase, criar tag ou enviar ao remoto sem autorização explícita.

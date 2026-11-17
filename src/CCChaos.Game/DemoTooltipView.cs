@@ -30,7 +30,9 @@ internal static class DemoTooltipView
         }
 
         DemoHotbarEntry entry = state.HotbarEntries[index];
-        Vector2 labelSize = font.MeasureString(entry.Label);
+        if (entry.IsEmpty) return;
+
+        Vector2 labelSize = font.MeasureString(entry.DisplayName);
         Vector2 quantitySize = font.MeasureString(entry.Quantity);
         int labelWidth = (int)MathF.Ceiling(labelSize.X);
         int quantityWidth = (int)MathF.Ceiling(quantitySize.X);
@@ -43,7 +45,7 @@ internal static class DemoTooltipView
         renderer.DrawRectangle(bounds, BackgroundColor);
         DrawBorder(renderer, bounds, BorderColor);
         var labelPosition = new Vector2(bounds.X + Padding, bounds.Y + Padding);
-        renderer.DrawText(font, entry.Label, labelPosition, LabelColor);
+        renderer.DrawText(font, entry.DisplayName, labelPosition, LabelColor);
         renderer.DrawText(font, entry.Quantity,
             new Vector2(labelPosition.X + labelWidth + Gap, labelPosition.Y), QuantityColor);
     }

@@ -1,13 +1,15 @@
 using CCChaos.Engine.Rendering;
 using CCChaos.Engine.UI;
+using CCChaos.Game.Farming;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 
 namespace CCChaos.Game;
 
 /// <summary>
-/// Desenho do menu modal no passe de UI. Reutiliza o pixel branco, a fonte emprestada e o mesmo
-/// SlotGridLayout usado na hit testing; não cria textura, fonte ou render target.
+/// Desenho do menu modal no passe de UI. Reutiliza o pixel branco, a fonte emprestada, o atlas
+/// de farming emprestado e o mesmo SlotGridLayout usado na hit testing; não cria textura, fonte
+/// ou render target.
 /// </summary>
 internal static class DemoMenuView
 {
@@ -17,15 +19,15 @@ internal static class DemoMenuView
     private static readonly Color SelectedColor = new(74, 64, 24, 235);
     private static readonly Color BorderColor = new(110, 110, 110, 255);
     private static readonly Color SelectedBorderColor = new(255, 210, 96, 255);
-    private static readonly Color IconColor = new(255, 255, 255, 40);
     private static readonly Color LabelColor = Color.White;
     private static readonly Color QuantityColor = new(215, 215, 215, 255);
 
-    public static void Draw(SpriteRenderer renderer, SpriteFont font, DemoUiState state)
+    public static void Draw(SpriteRenderer renderer, SpriteFont font, DemoUiState state, Texture2D atlas)
     {
         ArgumentNullException.ThrowIfNull(renderer);
         ArgumentNullException.ThrowIfNull(font);
         ArgumentNullException.ThrowIfNull(state);
+        ArgumentNullException.ThrowIfNull(atlas);
         if (!state.IsMenuOpen)
         {
             return;
@@ -41,10 +43,18 @@ internal static class DemoMenuView
             bool hovered = index == state.HoveredMenuIndex;
             renderer.DrawRectangle(bounds, selected ? SelectedColor : hovered ? HoverColor : SlotColor);
             DrawBorder(renderer, bounds, selected ? SelectedBorderColor : BorderColor, selected ? 2 : 1);
-            renderer.DrawRectangle(new Rectangle(bounds.X + 9, bounds.Y + 9, 14, 14), IconColor);
+
             DemoHotbarEntry entry = state.HotbarEntries[index];
-            renderer.DrawText(font, entry.Label, new Vector2(bounds.X + 2, bounds.Y + 1), LabelColor);
-            renderer.DrawText(font, entry.Quantity, new Vector2(bounds.X + 2, bounds.Y + 14), QuantityColor);
+            if (!entry.IsEmpty && entry.AtlasFrame is int frame)
+            {
+                FarmAtlasCell cell = FarmingAtlas.GetCell(frame);
+                renderer.DrawSprite(atlas, new Vector2(bounds.X + 8, bounds.Y + 3), Color.White,
+                    new Rectangle(cell.X, cell.Y, cell.Width, cell.Height));
+            }
+
+            if (entry.IsEmpty) continue;
+            renderer.DrawText(font, entry.Label, new Vector2(bounds.X + 2, bounds.Y + 19), LabelColor);
+            renderer.DrawText(font, entry.Quantity, new Vector2(bounds.X + 20, bounds.Y + 19), QuantityColor);
         }
     }
 

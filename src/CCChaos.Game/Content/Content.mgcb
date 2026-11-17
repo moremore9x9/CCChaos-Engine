@@ -10,6 +10,16 @@
 /processor:FontDescriptionProcessor
 /build:Fonts/Diagnostics.spritefont
 
+#begin Farming.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Farming.png
+
 #begin Textures/Player.png
 /importer:TextureImporter
 /processor:TextureProcessor

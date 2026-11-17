@@ -2,6 +2,7 @@ using CCChaos.Engine.Collision;
 using CCChaos.Engine.Entities;
 using CCChaos.Engine.Simulation;
 using CCChaos.Engine.World;
+using CCChaos.Game.Farming;
 using Microsoft.Xna.Framework;
 
 namespace CCChaos.Game;
@@ -20,7 +21,11 @@ internal sealed record DemoSaveData
     public SimulationClockState WorldTime { get; init; } =
         new(0, 0, SimulationRateNumerator, SimulationRateDenominator);
 
-    public int Validate(MapAssets[] maps, Vector2 playerSize, PropAssets propAssets, SimulationClock clock)
+    /// <summary>Estado de farming embutido; saves anteriores ao 17B não possuem este campo.</summary>
+    public FarmingStateSaveData? Farming { get; init; }
+
+    public int Validate(MapAssets[] maps, Vector2 playerSize, PropAssets propAssets, SimulationClock clock,
+        FarmlandCatalog? farmland = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(AreaId);
         ArgumentNullException.ThrowIfNull(Player);
@@ -95,6 +100,8 @@ internal sealed record DemoSaveData
 
                             if (targetMap.Map.IsSolid(x, y))
                                 throw new InvalidDataException($"Objeto salvo '{obj.Id}' sobrepõe terreno sólido no mapa '{areaSave.AreaId}'.");
+                            if (farmland?.FindRegion(areaSave.AreaId, x, y) is not null)
+                                throw new InvalidDataException($"Objeto salvo '{obj.Id}' ocupa farmland na célula ({x}, {y}) da área '{areaSave.AreaId}'.");
                         }
                     }
 

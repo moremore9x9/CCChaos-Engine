@@ -1,0 +1,196 @@
+namespace CCChaos.Game.Farming;
+
+internal readonly record struct InventorySlot(string? ItemId, int Quantity)
+{
+    public bool IsEmpty => ItemId is null;
+    public static InventorySlot Empty => new(null, 0);
+}
+
+internal sealed record InventorySlotSaveData
+{
+    public string? ItemId { get; init; }
+    public int Quantity { get; init; }
+}
+
+internal sealed record InventorySaveData
+{
+    public required InventorySlotSaveData[] Slots { get; init; }
+}
+
+/// <summary>
+/// Inventário game-owned de 12 slots. O estado é mutável em runtime, mas Captura e Restore
+/// usam DTOs independentes e Restore valida tudo antes de devolver uma nova instância.
+/// </summary>
+internal sealed class Inventory
+{
+    public const int SlotCount = 12;
+
+    private readonly InventorySlot[] _slots;
+    private readonly IReadOnlyList<InventorySlot> _slotsView;
+
+    public IReadOnlyList<InventorySlot> Slots => _slotsView;
+
+    /// <summary>Versão monotônica usada pela apresentação para evitar reconstruir entradas sem mudança.</summary>
+    public long Revision { get; private set; }
+
+    private Inventory(InventorySlot[] slots)
+    {
+        _slots = slots;
+        _slotsView = Array.AsReadOnly(slots);
+    }
+
+    public static Inventory CreateStarting(ItemCatalog catalog)
+    {
+        ArgumentNullException.ThrowIfNull(catalog);
+        var slots = new InventorySlot[SlotCount];
+        Array.Fill(slots, InventorySlot.Empty);
+        var inventory = new Inventory(slots);
+        inventory.AddRequired(catalog, FarmingItemIds.Hoe, 1);
+        inventory.AddRequired(catalog, FarmingItemIds.WateringCan, 1);
+        inventory.AddRequired(catalog, FarmingItemIds.CropASeed, 6);
+        inventory.AddRequired(catalog, FarmingItemIds.CropBSeed, 4);
+        return inventory;
+    }
+
+    public int Count(string itemId)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(itemId);
+        int total = 0;
+        foreach (InventorySlot slot in _slots)
+            if (slot.ItemId == itemId) total = checked(total + slot.Quantity);
+        return total;
+    }
+
+    public int Add(string itemId, int quantity, ItemCatalog catalog)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(itemId);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(quantity);
+        ArgumentNullException.ThrowIfNull(catalog);
+        ItemDefinition item = catalog.Get(itemId);
+        if (item.IsTool)
+        {
+            if (quantity != 1 || Count(itemId) > 0) return 0;
+            int emptyIndex = Array.FindIndex(_slots, slot => slot.IsEmpty);
+            if (emptyIndex < 0) return 0;
+            _slots[emptyIndex] = new InventorySlot(itemId, 1);
+            Revision++;
+            return 1;
+        }
+
+        long remaining = quantity;
+        for (int index = 0; index < _slots.Length && remaining > 0; index++)
+        {
+            InventorySlot slot = _slots[index];
+            if (slot.ItemId != itemId || slot.Quantity >= item.MaxStack) continue;
+            int take = (int)Math.Min(remaining, item.MaxStack - slot.Quantity);
+            _slots[index] = slot with { Quantity = slot.Quantity + take };
+            remaining -= take;
+        }
+
+        for (int index = 0; index < _slots.Length && remaining > 0; index++)
+        {
+            if (!_slots[index].IsEmpty) continue;
+            int take = (int)Math.Min(remaining, item.MaxStack);
+            _slots[index] = new InventorySlot(itemId, take);
+            remaining -= take;
+        }
+
+        int added = quantity - (int)remaining;
+        if (added > 0) Revision++;
+        return added;
+    }
+
+    public bool CanAdd(string itemId, int quantity, ItemCatalog catalog)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(itemId);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(quantity);
+        ArgumentNullException.ThrowIfNull(catalog);
+        ItemDefinition item = catalog.Get(itemId);
+        if (item.IsTool)
+            return Count(itemId) == 0 && quantity == 1
+                && Array.Exists(_slots, slot => slot.IsEmpty);
+
+        long capacity = 0;
+        foreach (InventorySlot slot in _slots)
+        {
+            if (slot.ItemId == itemId) capacity += item.MaxStack - slot.Quantity;
+            else if (slot.IsEmpty) capacity += item.MaxStack;
+        }
+        return capacity >= quantity;
+    }
+
+    public bool Remove(string itemId, int quantity, ItemCatalog catalog)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(itemId);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(quantity);
+        ArgumentNullException.ThrowIfNull(catalog);
+        _ = catalog.Get(itemId);
+        if (Count(itemId) < quantity) return false;
+
+        int remaining = quantity;
+        for (int index = 0; index < _slots.Length && remaining > 0; index++)
+        {
+            InventorySlot slot = _slots[index];
+            if (slot.ItemId != itemId) continue;
+            int take = Math.Min(slot.Quantity, remaining);
+            int left = slot.Quantity - take;
+            _slots[index] = left == 0 ? InventorySlot.Empty : slot with { Quantity = left };
+            remaining -= take;
+        }
+        if (remaining == 0) Revision++;
+        return remaining == 0;
+    }
+
+    public InventorySaveData CaptureState()
+    {
+        var slots = new InventorySlotSaveData[SlotCount];
+        for (int index = 0; index < _slots.Length; index++)
+            slots[index] = new InventorySlotSaveData
+            {
+                ItemId = _slots[index].ItemId,
+                Quantity = _slots[index].Quantity,
+            };
+        return new InventorySaveData { Slots = slots };
+    }
+
+    /// <summary>Valida o DTO completo e só então constrói o inventário; a entrada não é modificada.</summary>
+    public static Inventory Restore(InventorySaveData data, ItemCatalog catalog)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+        ArgumentNullException.ThrowIfNull(catalog);
+        if (data.Slots is null || data.Slots.Length != SlotCount)
+            throw new InvalidDataException($"O inventário salvo precisa ter exatamente {SlotCount} slots.");
+
+        var slots = new InventorySlot[SlotCount];
+        var tools = new HashSet<string>(StringComparer.Ordinal);
+        for (int index = 0; index < data.Slots.Length; index++)
+        {
+            InventorySlotSaveData slot = data.Slots[index]
+                ?? throw new InvalidDataException($"O slot {index} do inventário salvo é nulo.");
+            if (slot.ItemId is null)
+            {
+                if (slot.Quantity != 0)
+                    throw new InvalidDataException($"O slot vazio {index} precisa ter quantidade zero.");
+                slots[index] = InventorySlot.Empty;
+                continue;
+            }
+
+            if (!catalog.TryGet(slot.ItemId, out ItemDefinition? item) || item is null)
+                throw new InvalidDataException($"O slot {index} referencia o item desconhecido '{slot.ItemId}'.");
+            if (slot.Quantity < 1 || slot.Quantity > item.MaxStack)
+                throw new InvalidDataException($"O slot {index} tem quantidade fora de 1..{item.MaxStack} para '{item.Id}'.");
+            if (item.IsTool && !tools.Add(item.Id))
+                throw new InvalidDataException($"A ferramenta '{item.Id}' aparece mais de uma vez no inventário salvo.");
+            slots[index] = new InventorySlot(item.Id, slot.Quantity);
+        }
+        return new Inventory(slots);
+    }
+
+    private void AddRequired(ItemCatalog catalog, string itemId, int quantity)
+    {
+        int added = Add(itemId, quantity, catalog);
+        if (added != quantity)
+            throw new InvalidDataException(
+                $"O inventário inicial requer {quantity} unidade(s) de '{itemId}', mas apenas {added} couberam.");
+    }
+}

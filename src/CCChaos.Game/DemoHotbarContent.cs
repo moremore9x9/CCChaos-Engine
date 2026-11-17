@@ -1,33 +1,42 @@
+using System.Globalization;
+using CCChaos.Game.Farming;
+
 namespace CCChaos.Game;
 
-/// <summary>Entrada de apresentação da hotbar. Não é item, inventário ou estado persistente.</summary>
-internal readonly record struct DemoHotbarEntry(string Label, string Quantity);
-
 /// <summary>
-/// Conteúdo de demonstração da hotbar. Exceção aprovada em D058: os rótulos e as quantidades ficam
-/// como constantes neste tipo até existirem itens reais; não são dados autorados nem schema de save.
-/// Os rótulos têm no máximo quatro caracteres para caberem nos slots de 22 px.
+/// Entrada de apresentação derivada de um slot real do inventário. Não é um item nem estado
+/// persistente: rótulo e quantidade são formatados apenas quando o inventário muda.
 /// </summary>
+internal readonly record struct DemoHotbarEntry(
+    string? ItemId,
+    string DisplayName,
+    string Label,
+    string Quantity,
+    int? AtlasFrame)
+{
+    public bool IsEmpty => ItemId is null;
+    public static DemoHotbarEntry Empty => new(null, string.Empty, string.Empty, "0", null);
+}
+
+/// <summary>Converte slots do inventário game-owned em entradas de apresentação da hotbar/menu.</summary>
 internal static class DemoHotbarContent
 {
-    public const int SlotCount = 12;
+    public const int SlotCount = Inventory.SlotCount;
 
-    private static readonly DemoHotbarEntry[] EntryData =
-    [
-        new("Pedr", "12"),
-        new("Made", "3"),
-        new("Fibr", "1"),
-        new("Seme", "8"),
-        new("Água", "24"),
-        new("Pão", "5"),
-        new("Erva", "2"),
-        new("Argi", "16"),
-        new("Carv", "7"),
-        new("Cogu", "4"),
-        new("Ferr", "1"),
-        new("Mapa", "9"),
-    ];
+    public static DemoHotbarEntry Create(InventorySlot slot, ItemCatalog catalog)
+    {
+        ArgumentNullException.ThrowIfNull(catalog);
+        if (slot.ItemId is null) return DemoHotbarEntry.Empty;
 
-    /// <summary>Lista somente leitura; a mesma instância é reutilizada a cada frame.</summary>
-    public static IReadOnlyList<DemoHotbarEntry> Entries { get; } = Array.AsReadOnly(EntryData);
+        ItemDefinition item = catalog.Get(slot.ItemId);
+        return new DemoHotbarEntry(
+            item.Id,
+            item.DisplayName,
+            CompactLabel(item.DisplayName),
+            slot.Quantity.ToString(CultureInfo.InvariantCulture),
+            item.AtlasFrame);
+    }
+
+    private static string CompactLabel(string displayName) =>
+        displayName.Length <= 4 ? displayName : displayName[..4];
 }

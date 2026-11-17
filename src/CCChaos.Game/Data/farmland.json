@@ -1,0 +1,13 @@
+{
+  "dayLengthWorldTicks": 864000000000,
+  "regions": [
+    {
+      "id": "courtyard.garden",
+      "areaId": "courtyard",
+      "tileX": 12,
+      "tileY": 20,
+      "width": 6,
+      "height": 4
+    }
+  ]
+}

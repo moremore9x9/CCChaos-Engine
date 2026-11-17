@@ -23,6 +23,8 @@ public sealed class ContentValidatorTests
         string root = Path.Combine(Path.GetTempPath(), "ccchaos-content-validation-" + Guid.NewGuid().ToString("N"));
         CopyDirectory(Path.Combine(CurrentContentRoot(), "Data"), Path.Combine(root, "Data"));
         CopyDirectory(Path.Combine(CurrentContentRoot(), "Content", "Textures"), Path.Combine(root, "Content", "Textures"));
+        File.Copy(Path.Combine(CurrentContentRoot(), "Content", "Farming.png"),
+            Path.Combine(root, "Content", "Farming.png"));
         return root;
     }
 
@@ -75,6 +77,13 @@ public sealed class ContentValidatorTests
                 return;
             }
         throw new InvalidOperationException($"Propriedade '{name}' não encontrada no mapa de teste.");
+    }
+
+    private static void MutateFarmlandRegion(string root, Action<JsonObject> mutate)
+    {
+        JsonObject farmland = ReadJsonFixture(root, "Data/farmland.json");
+        mutate(farmland["regions"]![0]!.AsObject());
+        WriteFixture(root, "Data/farmland.json", farmland.ToJsonString());
     }
 
     private static void RemoveProperty(JsonObject owner, string name)
@@ -844,6 +853,306 @@ public sealed class ContentValidatorTests
 
             Assert.Equal(2, report.ErrorCount);
             Assert.All(report.Diagnostics, diagnostic => Assert.Equal("tileSize", diagnostic.Name));
+        }
+        finally
+        {
+            DeleteFixture(root);
+        }
+    }
+
+    [Fact]
+    public void MissingFarmingAtlasIsReported()
+    {
+        string root = CreateFixture();
+        try
+        {
+            File.Delete(FixturePath(root, "Content/Farming.png"));
+            ContentValidationReport report = ContentValidator.Validate(root);
+
+            ContentDiagnostic diagnostic = Assert.Single(report.Diagnostics);
+            Assert.Equal("Data/items.json", diagnostic.Path);
+            Assert.Equal("textureAsset", diagnostic.Name);
+            Assert.Contains("não existe", diagnostic.Message, StringComparison.Ordinal);
+        }
+        finally
+        {
+            DeleteFixture(root);
+        }
+    }
+
+    [Fact]
+    public void FarmingAtlasDimensionsMustMatchTheContract()
+    {
+        string root = CreateFixture();
+        try
+        {
+            File.Copy(FixturePath(root, "Content/Textures/Terrain.png"),
+                FixturePath(root, "Content/Farming.png"), overwrite: true);
+            ContentValidationReport report = ContentValidator.Validate(root);
+
+            ContentDiagnostic diagnostic = Assert.Single(report.Diagnostics);
+            Assert.Equal("Data/items.json", diagnostic.Path);
+            Assert.Equal("textureAsset", diagnostic.Name);
+            Assert.Contains("128x48", diagnostic.Message, StringComparison.Ordinal);
+        }
+        finally
+        {
+            DeleteFixture(root);
+        }
+    }
+
+    [Fact]
+    public void FarmlandOverSolidTerrainAndPropIsReported()
+    {
+        string root = CreateFixture();
+        try
+        {
+            MutateFarmlandRegion(root, region =>
+            {
+                region["tileX"] = 13;
+                region["tileY"] = 10;
+                region["width"] = 1;
+                region["height"] = 1;
+            });
+            ContentValidationReport report = ContentValidator.Validate(root);
+
+            Assert.Equal(2, report.ErrorCount);
+            Assert.All(report.Diagnostics, diagnostic => Assert.Equal("Data/farmland.json", diagnostic.Path));
+            Assert.Contains(report.Diagnostics, diagnostic =>
+                diagnostic.Message.Contains("terreno sólido", StringComparison.Ordinal));
+            Assert.Contains(report.Diagnostics, diagnostic =>
+                diagnostic.Message.Contains("prop autorado", StringComparison.Ordinal));
+        }
+        finally
+        {
+            DeleteFixture(root);
+        }
+    }
+
+    [Fact]
+    public void FarmlandOverPortalIsReported()
+    {
+        string root = CreateFixture();
+        try
+        {
+            MutateFarmlandRegion(root, region =>
+            {
+                region["tileX"] = 25;
+                region["tileY"] = 13;
+                region["width"] = 1;
+                region["height"] = 1;
+            });
+            ContentValidationReport report = ContentValidator.Validate(root);
+
+            ContentDiagnostic diagnostic = Assert.Single(report.Diagnostics);
+            Assert.Equal("Data/farmland.json", diagnostic.Path);
+            Assert.Contains("portal", diagnostic.Message, StringComparison.Ordinal);
+        }
+        finally
+        {
+            DeleteFixture(root);
+        }
+    }
+
+    [Fact]
+    public void FarmlandOverPlayerSpawnIsReported()
+    {
+        string root = CreateFixture();
+        try
+        {
+            MutateFarmlandRegion(root, region =>
+            {
+                region["tileX"] = 15;
+                region["tileY"] = 13;
+                region["width"] = 1;
+                region["height"] = 1;
+            });
+            ContentValidationReport report = ContentValidator.Validate(root);
+
+            ContentDiagnostic diagnostic = Assert.Single(report.Diagnostics);
+            Assert.Equal("Data/farmland.json", diagnostic.Path);
+            Assert.Contains("spawn", diagnostic.Message, StringComparison.Ordinal);
+        }
+        finally
+        {
+            DeleteFixture(root);
+        }
+    }
+
+    [Fact]
+    public void FarmlandOverNpcProtectionIsReported()
+    {
+        string root = CreateFixture();
+        try
+        {
+            MutateFarmlandRegion(root, region =>
+            {
+                region["tileX"] = 17;
+                region["tileY"] = 13;
+                region["width"] = 1;
+                region["height"] = 1;
+            });
+            ContentValidationReport report = ContentValidator.Validate(root);
+
+            ContentDiagnostic diagnostic = Assert.Single(report.Diagnostics);
+            Assert.Equal("Data/farmland.json", diagnostic.Path);
+            Assert.Contains("NPC", diagnostic.Message, StringComparison.Ordinal);
+        }
+        finally
+        {
+            DeleteFixture(root);
+        }
+    }
+
+    [Fact]
+    public void FarmlandOutsideTheMapIsReported()
+    {
+        string root = CreateFixture();
+        try
+        {
+            MutateFarmlandRegion(root, region =>
+            {
+                region["tileX"] = 94;
+                region["width"] = 6;
+            });
+            ContentValidationReport report = ContentValidator.Validate(root);
+
+            ContentDiagnostic diagnostic = Assert.Single(report.Diagnostics);
+            Assert.Equal("Data/farmland.json", diagnostic.Path);
+            Assert.Contains("fora dos limites", diagnostic.Message, StringComparison.Ordinal);
+        }
+        finally
+        {
+            DeleteFixture(root);
+        }
+    }
+
+    [Fact]
+    public void FarmlandAreaMustExistInTheLoadedMaps()
+    {
+        string root = CreateFixture();
+        try
+        {
+            MutateFarmlandRegion(root, region => region["areaId"] = "missing");
+            ContentValidationReport report = ContentValidator.Validate(root);
+
+            ContentDiagnostic diagnostic = Assert.Single(report.Diagnostics);
+            Assert.Equal("Data/farmland.json", diagnostic.Path);
+            Assert.Contains("não existe entre os mapas", diagnostic.Message, StringComparison.Ordinal);
+        }
+        finally
+        {
+            DeleteFixture(root);
+        }
+    }
+
+    [Fact]
+    public void OverlappingFarmlandRegionsAreReported()
+    {
+        string root = CreateFixture();
+        try
+        {
+            JsonObject farmland = ReadJsonFixture(root, "Data/farmland.json");
+            JsonObject clone = farmland["regions"]![0]!.DeepClone().AsObject();
+            clone["id"] = "courtyard.other";
+            farmland["regions"]!.AsArray().Add(clone);
+            WriteFixture(root, "Data/farmland.json", farmland.ToJsonString());
+
+            ContentValidationReport report = ContentValidator.Validate(root);
+
+            ContentDiagnostic diagnostic = Assert.Single(report.Diagnostics);
+            Assert.Equal("Data/farmland.json", diagnostic.Path);
+            Assert.Contains("sobrepõem", diagnostic.Message, StringComparison.Ordinal);
+        }
+        finally
+        {
+            DeleteFixture(root);
+        }
+    }
+
+    [Fact]
+    public void MissingFarmlandFileIsReported()
+    {
+        string root = CreateFixture();
+        try
+        {
+            File.Delete(FixturePath(root, "Data/farmland.json"));
+            ContentValidationReport report = ContentValidator.Validate(root);
+
+            ContentDiagnostic diagnostic = Assert.Single(report.Diagnostics);
+            Assert.Equal("Data/farmland.json", diagnostic.Path);
+            Assert.Contains("ausente", diagnostic.Message, StringComparison.Ordinal);
+        }
+        finally
+        {
+            DeleteFixture(root);
+        }
+    }
+
+    [Fact]
+    public void InvalidFarmingMessagePlaceholdersAreReported()
+    {
+        string root = CreateFixture();
+        try
+        {
+            JsonObject messages = ReadJsonFixture(root, "Data/farming-messages.json");
+            messages["planted"] = "Cultivo plantado.";
+            WriteFixture(root, "Data/farming-messages.json", messages.ToJsonString());
+
+            ContentValidationReport report = ContentValidator.Validate(root);
+
+            ContentDiagnostic diagnostic = Assert.Single(report.Diagnostics);
+            Assert.Equal("Data/farming-messages.json", diagnostic.Path);
+            Assert.Contains("placeholder", diagnostic.Message, StringComparison.Ordinal);
+        }
+        finally
+        {
+            DeleteFixture(root);
+        }
+    }
+
+    [Fact]
+    public void BrokenFarmingItemReferenceIsReported()
+    {
+        string root = CreateFixture();
+        try
+        {
+            JsonObject items = ReadJsonFixture(root, "Data/items.json");
+            items["items"]![2]!["cropId"] = "cropB";
+            WriteFixture(root, "Data/items.json", items.ToJsonString());
+
+            ContentValidationReport report = ContentValidator.Validate(root);
+
+            Assert.Contains(report.Diagnostics, diagnostic =>
+                diagnostic.Path == "Data/items.json"
+                && diagnostic.Message.Contains("deve referenciar", StringComparison.Ordinal));
+            Assert.Contains(report.Diagnostics, diagnostic =>
+                diagnostic.Path == "Data/crops.json"
+                && diagnostic.Message.Contains("aponta", StringComparison.Ordinal));
+            Assert.All(report.Diagnostics, diagnostic =>
+                Assert.Contains(diagnostic.Path, new[] { "Data/items.json", "Data/crops.json" }));
+        }
+        finally
+        {
+            DeleteFixture(root);
+        }
+    }
+
+    [Fact]
+    public void ReusedFarmingAtlasFrameIsReported()
+    {
+        string root = CreateFixture();
+        try
+        {
+            JsonObject items = ReadJsonFixture(root, "Data/items.json");
+            items["items"]![4]!["atlasFrame"] = 4;
+            WriteFixture(root, "Data/items.json", items.ToJsonString());
+
+            ContentValidationReport report = ContentValidator.Validate(root);
+
+            ContentDiagnostic diagnostic = Assert.Single(report.Diagnostics);
+            Assert.Equal("Data/crops.json", diagnostic.Path);
+            Assert.Contains("já pertence", diagnostic.Message, StringComparison.Ordinal);
         }
         finally
         {

@@ -7,6 +7,7 @@ using CCChaos.Engine.Scenes;
 using CCChaos.Engine.Simulation;
 using CCChaos.Engine.Targeting;
 using CCChaos.Engine.World;
+using CCChaos.Game.Farming;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 
@@ -33,12 +34,20 @@ internal sealed class DemoScene : IScene
     private readonly AreaWorldState _areaState;
     private readonly DynamicObstacleGrid _collisionGrid;
     private readonly TargetResolver _targetResolver;
+    private readonly FarmingSession _farming;
+    private readonly Texture2D _farmingTexture;
+    private readonly Func<string?> _getSelectedItemId;
+    private readonly FarmSlot[] _farmSlots;
+    private readonly DrawItem[] _farmDrawOrder;
     private DrawItem[] _drawOrder;
     private int _drawCount;
+    private int _farmDrawCount;
     private DemoNpc? _interactionTarget;
     private DemoNpc? _respondingNpc;
     private TileTarget? _selectedTarget;
+    private TileTarget? _farmTarget;
     private string? _selectedTargetStatusText;
+    private string? _farmingStatusText;
     private Texture2D? _markerTexture;
     private bool _markerInvalid;
     private bool _entered;
@@ -55,6 +64,7 @@ internal sealed class DemoScene : IScene
     {
         get
         {
+            if (_farmingStatusText is string farmingText) return farmingText;
             if (_selectedTargetStatusText is string selectionText) return selectionText;
 
             if (_respondingNpc is { ResponseVisible: true }) return _respondingNpc.ResponseText;
@@ -72,7 +82,8 @@ internal sealed class DemoScene : IScene
         Func<Vector2, Point, bool> isMouseInputConsumed,
         SceneResourceCounts resources, PlayerAssets playerAssets, PropAssets propAssets,
         MapAssets area, string spawn, Action<MapAssets.Transition> requestTransition, Func<DemoNpc, bool> tryOpenDialogue,
-        AreaWorldState areaState, DemoSaveData? state = null)
+        AreaWorldState areaState, Texture2D farmingTexture, FarmingSession farming,
+        Func<string?> getSelectedItemId, DemoSaveData? state = null)
     {
         _graphicsDevice = graphicsDevice;
         _renderer = renderer;
@@ -87,6 +98,11 @@ internal sealed class DemoScene : IScene
         _requestTransition = requestTransition;
         _tryOpenDialogue = tryOpenDialogue;
         _areaState = areaState;
+        _farmingTexture = farmingTexture;
+        _farming = farming;
+        _getSelectedItemId = getSelectedItemId;
+        _farmSlots = CreateFarmSlots(farming.Farmland, area.Id, configuration.TileSize);
+        _farmDrawOrder = new DrawItem[Math.Max(1, _farmSlots.Length)];
         _collisionGrid = new DynamicObstacleGrid(_area.Map);
         _targetResolver = new TargetResolver(_collisionGrid, _areaState, _entities.Items,
             _configuration.TileSize, _configuration.InteractionRange);
@@ -160,6 +176,7 @@ internal sealed class DemoScene : IScene
             Audio = audio,
             Areas = areas.ToArray(),
             WorldTime = worldTime,
+            Farming = _farming.State.CaptureState(),
         };
     }
 
@@ -229,17 +246,29 @@ internal sealed class DemoScene : IScene
         }
 
         _player.UpdateAnimation(FreeCamera ? Vector2.Zero : direction, !FreeCamera && direction != Vector2.Zero, elapsed);
+        _farmTarget = null;
         if (!FreeCamera)
         {
+            TileTarget? directionalTarget = _targetResolver.GetDirectionalTarget(_player.Entity, _player.FacingDirection);
             if (_input.IsPressed(DemoAction.PlaceObject) || _input.IsPressed(DemoAction.RemoveObject))
             {
-                TileTarget? directionalTarget = _targetResolver.GetDirectionalTarget(_player.Entity, _player.FacingDirection);
                 if (directionalTarget is TileTarget resolved)
                 {
                     if (_input.IsPressed(DemoAction.PlaceObject)) TryPlaceObject(resolved.TilePosition);
                     else if (resolved.PlacedObject is not null) TryRemoveObject(resolved);
                 }
             }
+
+            bool farmAction = _input.IsPressed(DemoAction.UseFarmingTool)
+                || _input.IsPressed(DemoAction.PlantSeed)
+                || _input.IsPressed(DemoAction.HarvestCrop);
+            if (directionalTarget is TileTarget farmCandidate
+                && _farming.IsFarmland(_area.Id, farmCandidate.TilePosition.X, farmCandidate.TilePosition.Y))
+            {
+                _farmTarget = farmCandidate;
+            }
+
+            if (farmAction) ExecuteFarmingAction(directionalTarget);
         }
         if (_input.IsPressed(DemoAction.SelectTarget)
             && !_isMouseInputConsumed(_mouseInput.Position, _getWindowSize()))
@@ -265,6 +294,53 @@ internal sealed class DemoScene : IScene
         RevalidateSelectedTarget();
     }
 
+    private void ExecuteFarmingAction(TileTarget? directionalTarget)
+    {
+        if (directionalTarget is not TileTarget target
+            || !_farming.IsFarmland(_area.Id, target.TilePosition.X, target.TilePosition.Y))
+        {
+            _farmingStatusText = _farming.Messages.NotFarmland;
+            return;
+        }
+
+        if (target.Entity is not null || target.PlacedObject is not null)
+        {
+            _farmingStatusText = _farming.Messages.Blocked;
+            return;
+        }
+
+        Point tile = target.TilePosition;
+        FarmingActionResult result = _input.IsPressed(DemoAction.UseFarmingTool)
+            ? _farming.UseTool(_area.Id, tile.X, tile.Y, _getSelectedItemId())
+            : _input.IsPressed(DemoAction.PlantSeed)
+                ? _farming.Plant(_area.Id, tile.X, tile.Y, _getSelectedItemId())
+                : _farming.Harvest(_area.Id, tile.X, tile.Y);
+        _farmingStatusText = result.SecondaryMessage is null
+            ? result.Message
+            : $"{result.Message} {result.SecondaryMessage}";
+    }
+
+    private static FarmSlot[] CreateFarmSlots(FarmlandCatalog farmland, string areaId, int tileSize)
+    {
+        var slots = new List<FarmSlot>();
+        foreach (FarmRegionDefinition region in farmland.Regions)
+        {
+            if (!string.Equals(region.AreaId, areaId, StringComparison.Ordinal)) continue;
+            for (int y = region.TileY; y < region.TileY + region.Height; y++)
+            {
+                for (int x = region.TileX; x < region.TileX + region.Width; x++)
+                {
+                    var tile = new Point(x, y);
+                    var position = new Vector2(x * tileSize, y * tileSize);
+                    string id = string.Create(CultureInfo.InvariantCulture, $"farm:{x},{y}");
+                    slots.Add(new FarmSlot(tile, position, id, (y + 1) * tileSize));
+                }
+            }
+        }
+
+        return slots.ToArray();
+    }
+
     public void Draw()
     {
         if (!_entered) throw new InvalidOperationException("A cena precisa estar ativa para desenhar.");
@@ -276,17 +352,68 @@ internal sealed class DemoScene : IScene
         _renderer.EndPass();
         _renderer.BeginWorld(Camera, RenderLayer.World);
         _area.Renderer.DrawLayer(_renderer, Camera, viewport, RenderLayer.World);
+        DrawFarmSoil();
+        DrawFarmSelection();
         _renderer.DrawSprite(_markerTexture!, new Vector2(tileSize * 5 + 4, tileSize * 12 + 4), Color.White);
         _renderer.DrawSprite(_markerTexture!, new Vector2(tileSize * 15 + 4, tileSize * 13 + 4), Color.White);
         _renderer.DrawSprite(_markerTexture!, new Vector2(tileSize * 25 + 4, tileSize * 12 + 4), Color.White);
         for (int i = 0; i < _drawCount; i++) _drawOrder[i].RefreshKey(i);
         Array.Sort(_drawOrder, 0, _drawCount);
-        for (int i = 0; i < _drawCount; i++) _drawOrder[i].Draw(_renderer, _propAssets.Texture);
+        PrepareFarmDrawOrder();
+        int propIndex = 0;
+        int farmIndex = 0;
+        while (propIndex < _drawCount || farmIndex < _farmDrawCount)
+        {
+            bool drawProp = farmIndex >= _farmDrawCount
+                || (propIndex < _drawCount
+                    && _drawOrder[propIndex].CompareTo(_farmDrawOrder[farmIndex]) <= 0);
+            if (drawProp) _drawOrder[propIndex++].Draw(_renderer, _propAssets.Texture, _farmingTexture);
+            else _farmDrawOrder[farmIndex++].Draw(_renderer, _propAssets.Texture, _farmingTexture);
+        }
         _renderer.EndPass();
         _renderer.BeginWorld(Camera, RenderLayer.Foreground);
         _area.Renderer.DrawLayer(_renderer, Camera, viewport, RenderLayer.Foreground);
         _renderer.DrawRectangle(new Rectangle(tileSize * 5 + 8, tileSize * 11, 1, tileSize * 3), Color.Yellow);
         _renderer.EndPass();
+    }
+
+    private void DrawFarmSoil()
+    {
+        for (int i = 0; i < _farmSlots.Length; i++)
+        {
+            FarmSlot slot = _farmSlots[i];
+            FarmTileState tile = _farming.State.GetTile(_area.Id, slot.Tile.X, slot.Tile.Y);
+            if (!tile.IsTilled) continue;
+            FarmAtlasCell cell = FarmingAtlas.GetCell(FarmingVisuals.SoilFrame(tile));
+            _renderer.DrawSprite(_farmingTexture, slot.Position, Color.White,
+                new Rectangle(cell.X, cell.Y, cell.Width, cell.Height));
+        }
+    }
+
+    private void DrawFarmSelection()
+    {
+        if (_farmTarget is not TileTarget target) return;
+        FarmAtlasCell cell = FarmingAtlas.GetCell(FarmingAtlas.SelectionFrame);
+        var position = new Vector2(target.TilePosition.X * _configuration.TileSize,
+            target.TilePosition.Y * _configuration.TileSize);
+        _renderer.DrawSprite(_farmingTexture, position, Color.White,
+            new Rectangle(cell.X, cell.Y, cell.Width, cell.Height));
+    }
+
+    private void PrepareFarmDrawOrder()
+    {
+        _farmDrawCount = 0;
+        for (int i = 0; i < _farmSlots.Length; i++)
+        {
+            FarmSlot slot = _farmSlots[i];
+            FarmTileState tile = _farming.State.GetTile(_area.Id, slot.Tile.X, slot.Tile.Y);
+            if (tile.Crop is null) continue;
+            int frame = FarmingVisuals.CropFrame(tile.Crop, _farming.Crops);
+            _farmDrawOrder[_farmDrawCount++] = new DrawItem(slot, frame);
+        }
+
+        for (int i = 0; i < _farmDrawCount; i++) _farmDrawOrder[i].RefreshKey(i);
+        Array.Sort(_farmDrawOrder, 0, _farmDrawCount);
     }
 
     private bool TryPlaceObject(Point targetTile)
@@ -297,6 +424,9 @@ internal sealed class DemoScene : IScene
         int tilesX = (int)(def.FootprintSize.X / tileSize);
         int tilesY = (int)(def.FootprintSize.Y / tileSize);
         Point footprintTiles = new Point(tilesX, tilesY);
+
+        // 0. Farmland é reservado para solo e cultivos; props dinâmicos não podem ocupá-lo.
+        if (_farming.OverlapsFarmland(_area.Id, targetTile.X, targetTile.Y, tilesX, tilesY)) return false;
 
         // 1. Validar limites e colisão estática/dinâmica
         if (!_collisionGrid.CanPlace(targetTile, footprintTiles)) return false;
@@ -422,21 +552,59 @@ internal sealed class DemoScene : IScene
             target.TilePosition.X, target.TilePosition.Y, entityId, objectId);
     }
 
+    private readonly struct FarmSlot
+    {
+        public Point Tile { get; }
+        public Vector2 Position { get; }
+        public string Id { get; }
+        public int FeetY { get; }
+
+        public FarmSlot(Point tile, Vector2 position, string id, int feetY)
+        {
+            Tile = tile;
+            Position = position;
+            Id = id;
+            FeetY = feetY;
+        }
+    }
+
     private struct DrawItem : IComparable<DrawItem>
     {
         public DepthSortKey Key;
         public readonly DemoCharacter? Character;
         public readonly MapAssets.PropPlacement? Prop;
+        public readonly FarmSlot Farm;
+        public readonly int FarmFrame;
+        public readonly bool IsFarm;
 
         public DrawItem(DemoCharacter? character, MapAssets.PropPlacement? prop)
         {
             Key = default;
             Character = character;
             Prop = prop;
+            Farm = default;
+            FarmFrame = -1;
+            IsFarm = false;
+        }
+
+        public DrawItem(FarmSlot farm, int frame)
+        {
+            Key = default;
+            Character = null;
+            Prop = null;
+            Farm = farm;
+            FarmFrame = frame;
+            IsFarm = true;
         }
 
         public void RefreshKey(int sequence)
         {
+            if (IsFarm)
+            {
+                Key = new DepthSortKey(Farm.FeetY, Farm.Id, sequence: sequence);
+                return;
+            }
+
             if (Character is not null)
             {
                 Key = new DepthSortKey(Character.Entity.Position.Y + Character.Entity.Size.Y, Character.Entity.Id,
@@ -450,8 +618,16 @@ internal sealed class DemoScene : IScene
 
         public readonly int CompareTo(DrawItem other) => DepthSort.Compare(Key, other.Key);
 
-        public readonly void Draw(SpriteRenderer renderer, Texture2D propTexture)
+        public readonly void Draw(SpriteRenderer renderer, Texture2D propTexture, Texture2D farmTexture)
         {
+            if (IsFarm)
+            {
+                FarmAtlasCell cell = FarmingAtlas.GetCell(FarmFrame);
+                renderer.DrawSprite(farmTexture, Farm.Position, Color.White,
+                    new Rectangle(cell.X, cell.Y, cell.Width, cell.Height));
+                return;
+            }
+
             if (Character is not null)
             {
                 Character.Draw(renderer);

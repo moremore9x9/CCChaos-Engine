@@ -1,0 +1,20 @@
+{
+  "tilled": "Solo preparado.",
+  "watered": "Solo regado.",
+  "planted": "{0} plantado.",
+  "harvested": "{0} colhido.",
+  "regrowing": "{0} voltará a crescer em {1} dias.",
+  "inventoryFull": "Inventário cheio.",
+  "notTilled": "Prepare o solo com a enxada.",
+  "alreadyTilled": "Este solo já está preparado.",
+  "occupied": "Esta célula já tem um cultivo.",
+  "seedMissing": "Sementes insuficientes.",
+  "invalidSeed": "Esta semente não pode ser plantada aqui.",
+  "nothingToHarvest": "Não há nada para colher.",
+  "notMature": "Este cultivo ainda não está pronto.",
+  "alreadyWatered": "O solo já está regado.",
+  "notFarmland": "Esta célula não é solo farmável.",
+  "selectTool": "Selecione a enxada ou o regador na hotbar.",
+  "selectSeed": "Selecione uma semente na hotbar.",
+  "blocked": "A célula alvo está bloqueada."
+}

@@ -1,4 +1,5 @@
 using CCChaos.Engine.UI;
+using CCChaos.Game.Farming;
 using Microsoft.Xna.Framework;
 
 namespace CCChaos.Game;
@@ -22,7 +23,7 @@ internal sealed class DemoUiState
     public SlotGridLayout HotbarLayout => HudLayout.HotbarLayout;
     public Rectangle HotbarBounds => HudLayout.HotbarBounds;
     public SlotSelection HotbarSelection { get; }
-    public IReadOnlyList<DemoHotbarEntry> HotbarEntries { get; } = DemoHotbarContent.Entries;
+    public IReadOnlyList<DemoHotbarEntry> HotbarEntries => _entriesView;
     public int HoveredHotbarIndex { get; private set; } = -1;
     public SlotGridLayout MenuLayout { get; }
     public Rectangle MenuBounds { get; }
@@ -31,11 +32,19 @@ internal sealed class DemoUiState
     public bool IsMenuOpen { get; private set; }
     public Point? PointerPosition { get; private set; }
 
+    private readonly DemoHotbarEntry[] _entries = new DemoHotbarEntry[DemoHotbarContent.SlotCount];
+    private readonly IReadOnlyList<DemoHotbarEntry> _entriesView;
+    private Inventory? _inventory;
+    private ItemCatalog? _catalog;
+    private long _inventoryRevision = -1;
+
     /// <summary>Índice do slot sob o ponteiro; a origem depende de o menu estar aberto.</summary>
     public int TooltipIndex => IsMenuOpen ? HoveredMenuIndex : HoveredHotbarIndex;
 
     public DemoUiState(Point internalSize)
     {
+        Array.Fill(_entries, DemoHotbarEntry.Empty);
+        _entriesView = Array.AsReadOnly(_entries);
         HudLayout = DemoHudLayout.Create(internalSize);
         HotbarSelection = new SlotSelection(DemoHotbarContent.SlotCount);
 
@@ -50,6 +59,27 @@ internal sealed class DemoUiState
             new Point(MenuSlotSize, MenuSlotSize), MenuGap, MenuColumns, DemoHotbarContent.SlotCount);
         MenuBounds = new Rectangle(panelX, panelY, panelWidth, panelHeight);
         MenuSelection = new SlotSelection(DemoHotbarContent.SlotCount);
+    }
+
+    /// <summary>
+    /// Reconstrói as entradas apenas quando o inventário ou sua revisão mudam. A lista exposta
+    /// mantém a mesma instância durante o draw, sem alocações por frame.
+    /// </summary>
+    public void RefreshInventory(Inventory inventory, ItemCatalog catalog)
+    {
+        ArgumentNullException.ThrowIfNull(inventory);
+        ArgumentNullException.ThrowIfNull(catalog);
+        if (ReferenceEquals(_inventory, inventory) && ReferenceEquals(_catalog, catalog)
+            && _inventoryRevision == inventory.Revision)
+        {
+            return;
+        }
+
+        for (int index = 0; index < _entries.Length; index++)
+            _entries[index] = DemoHotbarContent.Create(inventory.Slots[index], catalog);
+        _inventory = inventory;
+        _catalog = catalog;
+        _inventoryRevision = inventory.Revision;
     }
 
     public bool MoveHotbar(int delta) => HotbarSelection.Move(delta, SlotSelectionPolicy.Wrap);

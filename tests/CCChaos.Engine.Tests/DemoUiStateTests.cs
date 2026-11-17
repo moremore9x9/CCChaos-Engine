@@ -1,5 +1,6 @@
 using System.Globalization;
 using CCChaos.Game;
+using CCChaos.Game.Farming;
 using Microsoft.Xna.Framework;
 using Xunit;
 
@@ -13,16 +14,41 @@ public sealed class DemoUiStateTests
     public void HotbarUsesTwelvePresentationEntriesWithPreformattedQuantities()
     {
         DemoUiState state = NewState();
+        ItemCatalog items = FarmingTestData.Items();
+        Inventory inventory = Inventory.CreateStarting(items);
+        state.RefreshInventory(inventory, items);
 
         Assert.Equal(12, state.HotbarEntries.Count);
-        Assert.All(state.HotbarEntries, entry =>
+        Assert.Equal(FarmingItemIds.Hoe, state.HotbarEntries[0].ItemId);
+        Assert.Equal(FarmingItemIds.WateringCan, state.HotbarEntries[1].ItemId);
+        Assert.Equal(FarmingItemIds.CropASeed, state.HotbarEntries[2].ItemId);
+        Assert.Equal(FarmingItemIds.CropBSeed, state.HotbarEntries[3].ItemId);
+        Assert.All(state.HotbarEntries.Skip(4), entry => Assert.True(entry.IsEmpty));
+
+        foreach (DemoHotbarEntry entry in state.HotbarEntries.Where(entry => !entry.IsEmpty))
         {
-            Assert.False(string.IsNullOrWhiteSpace(entry.Label));
+            Assert.False(string.IsNullOrWhiteSpace(entry.DisplayName));
             Assert.InRange(entry.Label.Length, 1, 4);
             Assert.False(string.IsNullOrWhiteSpace(entry.Quantity));
             Assert.True(int.TryParse(entry.Quantity, NumberStyles.None, CultureInfo.InvariantCulture, out int quantity));
-            Assert.InRange(quantity, 0, 999);
-        });
+            Assert.InRange(quantity, 1, 999);
+            Assert.NotNull(entry.AtlasFrame);
+        }
+    }
+
+    [Fact]
+    public void RefreshInventoryReusesEntriesUntilTheInventoryRevisionChanges()
+    {
+        DemoUiState state = NewState();
+        ItemCatalog items = FarmingTestData.Items();
+        Inventory inventory = Inventory.CreateStarting(items);
+
+        state.RefreshInventory(inventory, items);
+        Assert.Equal("6", state.HotbarEntries[2].Quantity);
+
+        Assert.True(inventory.Remove(FarmingItemIds.CropASeed, 1, items));
+        state.RefreshInventory(inventory, items);
+        Assert.Equal("5", state.HotbarEntries[2].Quantity);
     }
 
     [Fact]

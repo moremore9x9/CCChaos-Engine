@@ -24,4 +24,7 @@ internal enum DemoAction
     HotbarPrevious,
     HotbarNext,
     ToggleMenu,
+    UseFarmingTool,
+    PlantSeed,
+    HarvestCrop,
 }

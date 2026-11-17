@@ -8,6 +8,7 @@ using CCChaos.Engine.Rendering;
 using CCChaos.Engine.Scenes;
 using CCChaos.Engine.Simulation;
 using CCChaos.Engine.World;
+using CCChaos.Game.Farming;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 
@@ -47,6 +48,8 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
     private SpriteFont? _font;
     private PlayerAssets? _playerAssets;
     private PropAssets? _propAssets;
+    private FarmingAssets? _farmingAssets;
+    private FarmingSession? _farming;
     private DemoDialogue? _dialogue;
     private DialogueCatalog? _dialogues;
     private MapAssets[] _maps = [];
@@ -129,6 +132,10 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
         _dialogues = DialogueCatalog.Load(_font, _dialogue);
         _playerAssets = PlayerAssets.Load(Content);
         _propAssets = PropAssets.Load(Content);
+        _farmingAssets = FarmingAssets.Load(Content);
+        _farming = FarmingSession.CreateStarting(_farmingAssets.Items, _farmingAssets.Crops,
+            _farmingAssets.Farmland, _farmingAssets.Messages);
+        _uiState.RefreshInventory(_farming.Inventory, _farming.Items);
         _maps = new MapAssets[_configuration.MapFiles.Length];
         for (int i = 0; i < _maps.Length; i++)
             _maps[i] = MapAssets.Load(Content, _configuration.MapFiles[i], _configuration.TileSize,
@@ -248,10 +255,12 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
                 _scenes.RequestChange(CreateScene(transition.TargetSpawn));
             }
             _simulationClock.Advance(gameTime.ElapsedGameTime);
+            AdvanceFarmingDay();
             SimulationDispatchResult dispatch = _simulationScheduler.ProcessDue(_simulationClock.WorldTicks);
             if (dispatch.HasMoreDueEvents)
                 throw new InvalidOperationException("Há mais eventos temporais devidos que o limite por update permite processar.");
             _scenes.Update(gameTime.ElapsedGameTime);
+            _uiState.RefreshInventory(_farming!.Inventory, _farming.Items);
             if (_scenes.Current is DemoScene progressScene
                 && DemoTemporalProgression.Reconcile(progressScene.AreaState, _simulationClock.WorldTicks))
             {
@@ -261,7 +270,8 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
                 && _input.IsPressed(DemoAction.SaveGame) && _scenes.Current is DemoScene scene)
             {
                 DemoSaveData state = scene.CaptureState(_audio.Settings, _worldState, _simulationClock.CaptureState());
-                _ = state.Validate(_maps, _playerAssets!.Sheet.FrameSize.ToVector2(), _propAssets!, _simulationClock);
+                _ = state.Validate(_maps, _playerAssets!.Sheet.FrameSize.ToVector2(), _propAssets!,
+                    _simulationClock, _farmingAssets!.Farmland);
                 SaveWriteResult result = _saveStore.Save(state);
                 Notify(result.Succeeded ? _configuration.Text.SaveSucceeded : _configuration.Text.SaveFailed, result.Error);
             }
@@ -311,8 +321,8 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
                         : _notificationRemaining > TimeSpan.Zero ? _notification! : scene.StatusText;
                     DrawHudText(renderer, status, hud.GetHintStripTextPosition(), Color.White);
                 }
-                DemoHotbarView.Draw(renderer, _font!, _uiState);
-                DemoMenuView.Draw(renderer, _font!, _uiState);
+                DemoHotbarView.Draw(renderer, _font!, _uiState, _farmingAssets!.Texture);
+                DemoMenuView.Draw(renderer, _font!, _uiState, _farmingAssets.Texture);
                 DemoTooltipView.Draw(renderer, _font!, _uiState);
             }
             _dialogue!.Draw(renderer);
@@ -382,7 +392,7 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
     }
 
     private DemoScene CreateScene(string? spawn = null, DemoSaveData? state = null,
-        WorldState? worldState = null, int? sceneIndex = null)
+        WorldState? worldState = null, int? sceneIndex = null, FarmingSession? farming = null)
     {
         _uiState.CloseMenu();
         int index = sceneIndex ?? _sceneIndex;
@@ -390,7 +400,40 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
         return new DemoScene(GraphicsDevice, _renderer!, _configuration, _input, _mouseSource,
             GetWindowClientSize, IsMouseInputConsumedByUi, _sceneResources, _playerAssets!, _propAssets!,
             _maps[index], spawn ?? _configuration.InitialSpawn, RequestAreaTransition, TryOpenDialogue,
-            owner.GetOrCreate(_maps[index].Id), state);
+            owner.GetOrCreate(_maps[index].Id), _farmingAssets!.Texture, farming ?? _farming!,
+            GetSelectedItemId, state);
+    }
+
+    private string? GetSelectedItemId()
+    {
+        int index = _uiState.HotbarSelection.Index;
+        return index >= 0 && index < _uiState.HotbarEntries.Count
+            ? _uiState.HotbarEntries[index].ItemId
+            : null;
+    }
+
+    private void AdvanceFarmingDay()
+    {
+        FarmingSession farming = _farming!;
+        long day = FarmingCalendar.DayIndex(_simulationClock.WorldTicks, farming.Farmland.DayLengthWorldTicks);
+        if (day <= farming.LastProcessedDay) return;
+
+        farming.AdvanceToDay(day);
+        _uiState.RefreshInventory(farming.Inventory, farming.Items);
+        Notify(string.Format(CultureInfo.InvariantCulture, _configuration.Text.FarmingDayNotification,
+            day + 1));
+    }
+
+    /// <summary>
+    /// Valida e prepara uma sessão restaurada sem tocar na sessão ativa. Saves legados começam no
+    /// dia atual, e um save atrasado aplica apenas os limites de crescimento ainda pendentes.
+    /// </summary>
+    private FarmingSession RestoreFarming(DemoSaveData data)
+    {
+        FarmingAssets assets = _farmingAssets!;
+        long day = FarmingCalendar.DayIndex(data.WorldTime.WorldTicks, assets.Farmland.DayLengthWorldTicks);
+        return FarmingSession.RestoreForWorldDay(data.Farming, assets.Items, assets.Crops,
+            assets.Farmland, assets.Messages, day);
     }
 
     private bool LoadSavedScene(bool notifyMissing = true)
@@ -400,10 +443,13 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
         {
             int index;
             (SimulationClock Clock, WorldState World) restoredState;
+            FarmingSession restoredFarming;
             try
             {
-                index = result.Value!.Validate(_maps, _playerAssets!.Sheet.FrameSize.ToVector2(), _propAssets!, _simulationClock);
+                index = result.Value!.Validate(_maps, _playerAssets!.Sheet.FrameSize.ToVector2(), _propAssets!,
+                    _simulationClock, _farmingAssets!.Farmland);
                 restoredState = result.Value.CreateRestoredState(_simulationClock);
+                restoredFarming = RestoreFarming(result.Value);
             }
             catch (Exception exception) when (exception is ArgumentException or InvalidDataException)
             {
@@ -411,14 +457,17 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
                 return false;
             }
 
-            DemoScene nextScene = CreateScene(state: result.Value, worldState: restoredState.World, sceneIndex: index);
+            DemoScene nextScene = CreateScene(state: result.Value, worldState: restoredState.World, sceneIndex: index,
+                farming: restoredFarming);
             _scenes.RequestChange(nextScene);
             _sceneIndex = index;
             _worldState = restoredState.World;
             _simulationClock = restoredState.Clock;
+            _farming = restoredFarming;
             ResetSimulationScheduler();
             _pendingAreaTransition = null;
             _uiState.ResetHotbar();
+            _uiState.RefreshInventory(restoredFarming.Inventory, restoredFarming.Items);
             _audio!.Apply(result.Value!.Audio);
             RefreshAudioText();
             Notify(_configuration.Text.LoadSucceeded);

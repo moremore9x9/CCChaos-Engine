@@ -1,0 +1,172 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace CCChaos.Game.Farming;
+
+/// <summary>
+/// Definição imutável de um cultivo. DaysInPhase descreve quantos dias regados cada fase
+/// exige; a última fase é a fase madura. RegrowDays, quando presente, torna a colheita repetível.
+/// </summary>
+internal sealed class CropDefinition
+{
+    private readonly int[] _daysInPhase;
+    private readonly int[] _atlasFrames;
+    private readonly IReadOnlyList<int> _daysInPhaseView;
+    private readonly IReadOnlyList<int> _atlasFramesView;
+
+    public string Id { get; }
+    public string DisplayName { get; }
+    public string SeedItemId { get; }
+    public string ProduceItemId { get; }
+    public int? RegrowDays { get; }
+    public int? RegrowAtlasFrame { get; }
+    public int TotalGrowthDays { get; }
+
+    public IReadOnlyList<int> DaysInPhase => _daysInPhaseView;
+    public IReadOnlyList<int> AtlasFrames => _atlasFramesView;
+    public int MaturePhase => _daysInPhase.Length - 1;
+    public bool Regrows => RegrowDays is not null;
+
+    internal CropDefinition(string id, string displayName, string seedItemId, string produceItemId,
+        int[] daysInPhase, int[] atlasFrames, int? regrowDays, int? regrowAtlasFrame, int totalGrowthDays)
+    {
+        Id = id;
+        DisplayName = displayName;
+        SeedItemId = seedItemId;
+        ProduceItemId = produceItemId;
+        _daysInPhase = daysInPhase;
+        _atlasFrames = atlasFrames;
+        _daysInPhaseView = Array.AsReadOnly(_daysInPhase);
+        _atlasFramesView = Array.AsReadOnly(_atlasFrames);
+        RegrowDays = regrowDays;
+        RegrowAtlasFrame = regrowAtlasFrame;
+        TotalGrowthDays = totalGrowthDays;
+    }
+}
+
+/// <summary>Catálogo de cultivos lido de Data/crops.json.</summary>
+internal sealed class CropCatalog
+{
+    public const int MaximumCrops = 32;
+    public const int MaximumPhases = 8;
+    public const int MaximumDaysPerPhase = 365;
+    public const int MaximumTotalGrowthDays = 3650;
+    public const int MaximumDisplayNameLength = 80;
+
+    private readonly Dictionary<string, CropDefinition> _byId;
+    private readonly IReadOnlyList<CropDefinition> _crops;
+
+    public IReadOnlyList<CropDefinition> Crops => _crops;
+
+    private CropCatalog(CropDefinition[] crops)
+    {
+        _crops = Array.AsReadOnly(crops);
+        _byId = new Dictionary<string, CropDefinition>(StringComparer.Ordinal);
+        foreach (CropDefinition crop in crops) _byId.Add(crop.Id, crop);
+    }
+
+    public CropDefinition Get(string id) => _byId.TryGetValue(id, out CropDefinition? crop) ? crop
+        : throw new InvalidDataException($"Cultivo não definido: '{id}'.");
+
+    public bool TryGet(string id, out CropDefinition? crop) => _byId.TryGetValue(id, out crop);
+
+    internal static CropCatalog ReadDocument(Stream stream)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        var options = new JsonSerializerOptions
+        {
+            PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+            UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
+        };
+        CropDocument document = JsonSerializer.Deserialize<CropDocument>(stream, options)
+            ?? throw new JsonException("O catálogo de cultivos está vazio.");
+        ArgumentNullException.ThrowIfNull(document.Crops);
+        if (document.Crops.Length is 0 or > MaximumCrops)
+            throw new JsonException($"O catálogo deve conter entre 1 e {MaximumCrops} cultivos.");
+
+        var crops = new CropDefinition[document.Crops.Length];
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        for (int index = 0; index < document.Crops.Length; index++)
+        {
+            CropEntry entry = document.Crops[index] ?? throw new JsonException($"Cultivo nulo no índice {index}.");
+            string location = $"crops[{index}]";
+            if (!FarmingIdentifier.IsValid(entry.Id))
+                throw new JsonException($"{location}: id inválido ou repetido: '{entry.Id}'.");
+            if (!ids.Add(entry.Id!))
+                throw new JsonException($"ID de cultivo repetido: '{entry.Id}'.");
+            if (string.IsNullOrWhiteSpace(entry.DisplayName) || entry.DisplayName.Length > MaximumDisplayNameLength)
+                throw new JsonException($"O cultivo '{entry.Id}' precisa de displayName não vazio e com no máximo {MaximumDisplayNameLength} caracteres.");
+            if (!FarmingIdentifier.IsValid(entry.SeedItemId) || !FarmingIdentifier.IsValid(entry.ProduceItemId))
+                throw new JsonException($"O cultivo '{entry.Id}' precisa de seedItemId e produceItemId válidos.");
+            if (entry.SeedItemId == entry.ProduceItemId)
+                throw new JsonException($"O cultivo '{entry.Id}' não pode usar o mesmo item como semente e produto.");
+
+            ArgumentNullException.ThrowIfNull(entry.DaysInPhase);
+            if (entry.DaysInPhase.Length is 0 or > MaximumPhases)
+                throw new JsonException($"O cultivo '{entry.Id}' deve ter entre 1 e {MaximumPhases} fases.");
+            ArgumentNullException.ThrowIfNull(entry.AtlasFrames);
+            if (entry.AtlasFrames.Length != entry.DaysInPhase.Length)
+                throw new JsonException($"O cultivo '{entry.Id}' precisa de um atlasFrame por fase.");
+
+            int totalGrowthDays = 0;
+            var daysInPhase = new int[entry.DaysInPhase.Length];
+            var atlasFrames = new int[entry.AtlasFrames.Length];
+            var frames = new HashSet<int>();
+            for (int phase = 0; phase < entry.DaysInPhase.Length; phase++)
+            {
+                int days = entry.DaysInPhase[phase];
+                if (days is < 1 or > MaximumDaysPerPhase)
+                    throw new JsonException($"O cultivo '{entry.Id}' tem daysInPhase fora de 1..{MaximumDaysPerPhase} na fase {phase}.");
+                totalGrowthDays = checked(totalGrowthDays + days);
+                if (totalGrowthDays > MaximumTotalGrowthDays)
+                    throw new JsonException($"O cultivo '{entry.Id}' excede {MaximumTotalGrowthDays} dias totais de crescimento.");
+                daysInPhase[phase] = days;
+
+                int frame = entry.AtlasFrames[phase];
+                if (!FarmingAtlas.IsValidFrame(frame))
+                    throw new JsonException($"O cultivo '{entry.Id}' referencia atlasFrame fora de 0..{FarmingAtlas.FrameCount - 1}.");
+                if (!frames.Add(frame))
+                    throw new JsonException($"O cultivo '{entry.Id}' repete o atlasFrame {frame} entre fases.");
+                atlasFrames[phase] = frame;
+            }
+
+            int? regrowDays = entry.RegrowDays;
+            int? regrowAtlasFrame = entry.RegrowAtlasFrame;
+            if (regrowDays is int daysValue)
+            {
+                if (daysValue is < 1 or > MaximumTotalGrowthDays)
+                    throw new JsonException($"O cultivo '{entry.Id}' deve ter regrowDays entre 1 e {MaximumTotalGrowthDays}.");
+                if (regrowAtlasFrame is not int frameValue || !FarmingAtlas.IsValidFrame(frameValue))
+                    throw new JsonException($"O cultivo '{entry.Id}' com regrowDays precisa de regrowAtlasFrame válido.");
+                if (!frames.Add(frameValue))
+                    throw new JsonException($"O cultivo '{entry.Id}' repete o regrowAtlasFrame {frameValue}.");
+            }
+            else if (regrowAtlasFrame is not null)
+            {
+                throw new JsonException($"O cultivo '{entry.Id}' declara regrowAtlasFrame sem regrowDays.");
+            }
+
+            crops[index] = new CropDefinition(entry.Id!, entry.DisplayName, entry.SeedItemId, entry.ProduceItemId,
+                daysInPhase, atlasFrames, regrowDays, regrowAtlasFrame, totalGrowthDays);
+        }
+
+        return new CropCatalog(crops);
+    }
+
+    internal sealed class CropDocument
+    {
+        public required CropEntry[] Crops { get; init; }
+    }
+
+    internal sealed class CropEntry
+    {
+        public required string Id { get; init; }
+        public required string DisplayName { get; init; }
+        public required string SeedItemId { get; init; }
+        public required string ProduceItemId { get; init; }
+        public required int[] DaysInPhase { get; init; }
+        public required int[] AtlasFrames { get; init; }
+        public int? RegrowDays { get; init; }
+        public int? RegrowAtlasFrame { get; init; }
+    }
+}

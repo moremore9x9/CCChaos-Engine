@@ -27,6 +27,7 @@ public sealed class DemoSaveDataTests : IDisposable
         Assert.Equal(new SimulationClockState(0, 0,
             DemoSaveData.SimulationRateNumerator, DemoSaveData.SimulationRateDenominator), result.Value!.WorldTime);
         Assert.Empty(result.Value.Areas!);
+        Assert.Null(result.Value.Farming);
         result.Value.ValidateTemporalState(new SimulationClock(
             DemoSaveData.SimulationRateNumerator, DemoSaveData.SimulationRateDenominator));
         (SimulationClock restoredClock, WorldState restoredWorld) = result.Value.CreateRestoredState(new SimulationClock(
