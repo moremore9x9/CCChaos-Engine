@@ -87,11 +87,17 @@ public sealed class TileMap : ICollisionSource
     }
 
     /// <summary>Faixa de células visíveis, incluindo tiles parciais, sem criar coleções temporárias.</summary>
-    public Rectangle GetVisibleTileBounds(Vector2 cameraDrawPosition, Point viewportSize)
+    public Rectangle GetVisibleTileBounds(Vector2 cameraDrawPosition, Point viewportSize) =>
+        GetVisibleTileBounds(cameraDrawPosition, viewportSize.ToVector2());
+
+    /// <summary>Faixa de células visíveis para uma viewport em pixels do mundo, como após zoom da câmera.</summary>
+    public Rectangle GetVisibleTileBounds(Vector2 cameraDrawPosition, Vector2 viewportSize)
     {
         if (!float.IsFinite(cameraDrawPosition.X) || !float.IsFinite(cameraDrawPosition.Y))
             throw new ArgumentOutOfRangeException(nameof(cameraDrawPosition));
-        if (viewportSize.X <= 0 || viewportSize.Y <= 0) throw new ArgumentOutOfRangeException(nameof(viewportSize));
+        if (!float.IsFinite(viewportSize.X) || !float.IsFinite(viewportSize.Y)
+            || viewportSize.X <= 0 || viewportSize.Y <= 0)
+            throw new ArgumentOutOfRangeException(nameof(viewportSize));
         int left = (int)Math.Clamp(Math.Floor((double)cameraDrawPosition.X / TileSize.X), 0, Width);
         int top = (int)Math.Clamp(Math.Floor((double)cameraDrawPosition.Y / TileSize.Y), 0, Height);
         int right = (int)Math.Clamp(Math.Ceiling(((double)cameraDrawPosition.X + viewportSize.X) / TileSize.X), 0, Width);

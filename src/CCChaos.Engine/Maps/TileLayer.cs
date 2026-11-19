@@ -14,11 +14,17 @@ public sealed class TileLayer
     public bool Visible { get; }
     public float Opacity { get; }
 
+    /// <summary>
+    /// Camada condicional: o Game a desenha na lista ordenada por pés em vez do passe fixo.
+    /// A Engine não interpreta a âncora; apenas impede a duplicação no desenho plano.
+    /// </summary>
+    public bool IsDepthSorted { get; }
+
     /// <summary>Propriedades autoradas da camada, sem interpretação de gameplay.</summary>
     public IReadOnlyDictionary<string, JsonElement> Properties { get; }
 
     internal TileLayer(string name, int width, int height, RenderLayer renderLayer, bool visible, float opacity,
-        uint[] tiles, IReadOnlyDictionary<string, JsonElement> properties)
+        bool isDepthSorted, uint[] tiles, IReadOnlyDictionary<string, JsonElement> properties)
     {
         Name = name;
         Width = width;
@@ -26,6 +32,7 @@ public sealed class TileLayer
         RenderLayer = renderLayer;
         Visible = visible;
         Opacity = opacity;
+        IsDepthSorted = isDepthSorted;
         _tiles = tiles;
         Properties = properties;
     }

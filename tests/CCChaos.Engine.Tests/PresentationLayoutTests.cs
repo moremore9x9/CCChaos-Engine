@@ -68,6 +68,33 @@ public sealed class PresentationLayoutTests
         Assert.Equal(worldPosition.Y, restoredWorldPosition.Y, 3);
     }
 
+    [Theory]
+    [InlineData(ScalingMode.Integer, 0.75f)]
+    [InlineData(ScalingMode.Integer, 1.25f)]
+    [InlineData(ScalingMode.Integer, 2f)]
+    [InlineData(ScalingMode.Fit, 0.75f)]
+    [InlineData(ScalingMode.Fit, 1.25f)]
+    [InlineData(ScalingMode.Fit, 2f)]
+    public void CoordinateRoundTripPreservesWorldTargetAtAnyZoom(ScalingMode mode, float zoom)
+    {
+        PresentationLayout layout = PresentationLayout.Calculate(new Point(480, 270),
+            new DisplayMetrics(803, 487), mode);
+        var camera = new Camera2D { Position = new Vector2(12.6f, -5.4f), Zoom = zoom };
+        Vector2 visible = camera.GetVisibleWorldSize(new Point(480, 270));
+
+        foreach (Vector2 fraction in new[] { new Vector2(0.01f, 0.01f), new Vector2(0.5f, 0.5f),
+                     new Vector2(0.99f, 0.99f) })
+        {
+            Vector2 worldPosition = camera.DrawPosition + visible * fraction;
+            Vector2 screenPosition = layout.InternalToScreen(camera.WorldToInternal(worldPosition));
+            Assert.True(layout.TryScreenToInternal(screenPosition, out Vector2 internalPosition));
+
+            Vector2 restoredWorldPosition = camera.InternalToWorld(internalPosition);
+            Assert.Equal(worldPosition.X, restoredWorldPosition.X, 2);
+            Assert.Equal(worldPosition.Y, restoredWorldPosition.Y, 2);
+        }
+    }
+
     [Fact]
     public void ScreenConversionExcludesBarsAndOuterEdges()
     {

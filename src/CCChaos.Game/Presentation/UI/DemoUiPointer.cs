@@ -10,18 +10,28 @@ namespace CCChaos.Game;
 /// </summary>
 internal static class DemoUiPointer
 {
-    /// <summary>Retorna true quando o clique pertence à UI e não deve alcançar o mundo.</summary>
+    /// <summary>
+    /// Retorna true quando o clique pertence à UI e não deve alcançar o mundo. A posição física é
+    /// convertida para interno pela apresentação e somente então para lógico pela escala da UI.
+    /// </summary>
     public static bool IsConsumedByUi(PresentationLayout layout, DemoHudLayout hudLayout, Vector2 windowPosition,
         Point windowSize, bool dialogueOpen, bool menuOpen, bool diagnosticsVisible, bool sceneActive,
-        Rectangle menuBounds, bool sleepPromptOpen = false)
+        Rectangle menuBounds, bool sleepPromptOpen = false, float uiScale = 1f)
     {
-        if (dialogueOpen || sleepPromptOpen
-            || !layout.TryWindowToInternal(windowPosition, windowSize, out Vector2 internalPosition))
+        if (dialogueOpen || sleepPromptOpen || !float.IsFinite(uiScale) || uiScale <= 0f)
         {
             return true;
         }
 
-        var cursor = new Point((int)MathF.Floor(internalPosition.X), (int)MathF.Floor(internalPosition.Y));
+        // A mesma transformação do desenho converte janela → interno → lógico. O mundo nunca
+        // recebe esta posição; ele continua usando a inversa da câmera.
+        var scale = new UiScaleTransform(uiScale);
+        if (!scale.TryWindowToLogical(layout, windowPosition, windowSize, out Vector2 logicalPosition))
+        {
+            return true;
+        }
+
+        var cursor = new Point((int)MathF.Floor(logicalPosition.X), (int)MathF.Floor(logicalPosition.Y));
         if (menuOpen && menuBounds.Contains(cursor))
         {
             return true;

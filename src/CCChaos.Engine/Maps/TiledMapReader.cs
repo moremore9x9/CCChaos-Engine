@@ -100,8 +100,19 @@ public static class TiledMapReader
                                 _ => throw new InvalidDataException("renderLayer deve ser background, world ou foreground."),
                             };
                         }
-                        layers.Add(new TileLayer(name, width, height, renderLayer, visible, opacity, tiles,
-                            properties));
+                        bool isDepthSorted = false;
+                        if (properties.TryGetValue("depthMode", out JsonElement depthValue))
+                        {
+                            Require(depthValue.ValueKind == JsonValueKind.String, "depthMode deve ser string.");
+                            isDepthSorted = depthValue.GetString() switch
+                            {
+                                "flat" => false,
+                                "feet" => true,
+                                _ => throw new InvalidDataException("depthMode deve ser flat ou feet."),
+                            };
+                        }
+                        layers.Add(new TileLayer(name, width, height, renderLayer, visible, opacity, isDepthSorted,
+                            tiles, properties));
                     }
                     else if (type == "objectgroup")
                     {

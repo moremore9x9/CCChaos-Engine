@@ -205,6 +205,45 @@ public sealed class TargetResolverTests
         Assert.Equal(new Point(2, 2), target.Value.TilePosition);
     }
 
+    [Theory]
+    [InlineData(ScalingMode.Integer, 0.75f)]
+    [InlineData(ScalingMode.Integer, 1.25f)]
+    [InlineData(ScalingMode.Fit, 0.75f)]
+    [InlineData(ScalingMode.Fit, 1.25f)]
+    [InlineData(ScalingMode.Fit, 2f)]
+    public void CursorTarget_PreservesTheVisibleTileAtAnyZoom(ScalingMode mode, float zoom)
+    {
+        var camera = new Camera2D { Position = new Vector2(16, 16), Zoom = zoom };
+        PresentationLayout layout = PresentationLayout.Calculate(new Point(480, 270),
+            new DisplayMetrics(803, 487), mode);
+        var worldPosition = new Vector2(56, 40);
+        Vector2 cursor = layout.InternalToScreen(camera.WorldToInternal(worldPosition));
+
+        TileTarget? target = _resolver.GetCursorTarget(cursor, new Point(803, 487), camera, layout);
+
+        Assert.NotNull(target);
+        Assert.Equal(new Point(3, 2), target.Value.TilePosition);
+    }
+
+    [Theory]
+    [InlineData(0.75f)]
+    [InlineData(2f)]
+    public void CursorTarget_RejectsLetterboxAndRangeWithZoom(float zoom)
+    {
+        var camera = new Camera2D { Position = new Vector2(16, 16), Zoom = zoom };
+        PresentationLayout layout = PresentationLayout.Calculate(new Point(480, 270),
+            new DisplayMetrics(803, 487), ScalingMode.Integer);
+        Vector2 cursor = layout.InternalToScreen(camera.WorldToInternal(new Vector2(72, 40)));
+
+        Assert.Null(_resolver.GetCursorTarget(new Vector2(100, 200), new Point(803, 487), camera, layout));
+        Assert.Null(_resolver.GetCursorTarget(cursor, new Point(803, 487), camera, layout,
+            new Vector2(40, 40), 16));
+        TileTarget? inRange = _resolver.GetCursorTarget(cursor, new Point(803, 487), camera, layout,
+            new Vector2(40, 40), 32);
+        Assert.NotNull(inRange);
+        Assert.Equal(new Point(4, 2), inRange.Value.TilePosition);
+    }
+
     [Fact]
     public void BackbufferMouseTarget_UsesPresentationLayoutAndCamera()
     {

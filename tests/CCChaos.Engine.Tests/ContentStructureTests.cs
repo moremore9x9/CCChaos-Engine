@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using CCChaos.Engine.Animation;
 using CCChaos.Engine.Maps;
+using CCChaos.Engine.Rendering;
 using CCChaos.Game;
 using CCChaos.Game.ContentValidation;
 using Microsoft.Xna.Framework;
@@ -442,6 +443,19 @@ public sealed class ContentStructureTests
         Assert.Equal("courtyard.gardenSign", sign.DialogueId);
         Assert.Equal(sign, courtyard.FindPropAt(new Point(19, 15)));
         Assert.Null(courtyard.FindPropAt(new Point(19, 16)));
+
+        MapAssets.DepthElement hedge = Assert.Single(courtyard.DepthElements);
+        Assert.Equal("depth:GardenHedge", hedge.Id);
+        Assert.Equal(192, hedge.FeetY);
+        Assert.Equal(new Rectangle(256, 160, 48, 32), hedge.VisualBounds);
+        Assert.Equal(6, hedge.Cells.Count);
+        for (int row = 10; row <= 11; row++)
+            for (int column = 16; column <= 18; column++)
+                Assert.False(courtyard.Map.IsSolid(column, row));
+        TileLayer overhang = Assert.Single(courtyard.Map.Layers, layer => layer.Name == "Overhang");
+        Assert.Equal(RenderLayer.Foreground, overhang.RenderLayer);
+        Assert.False(overhang.IsDepthSorted);
+        Assert.Empty(room.DepthElements);
 
         Assert.Equal("room", room.Id);
         Assert.Equal(new Vector2(304, 176), room.SleepPoint);

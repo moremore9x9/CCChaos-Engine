@@ -2,6 +2,7 @@ using System.Globalization;
 using CCChaos.Engine.Collision;
 using CCChaos.Engine.Entities;
 using CCChaos.Engine.Input;
+using CCChaos.Engine.Maps;
 using CCChaos.Engine.Rendering;
 using CCChaos.Engine.Scenes;
 using CCChaos.Engine.Simulation;
@@ -22,6 +23,7 @@ internal sealed class DemoScene : IScene
     private readonly IMouseInputState _mouseInput;
     private readonly Func<Point> _getWindowSize;
     private readonly Func<Vector2, Point, bool> _isMouseInputConsumed;
+    private readonly Func<bool> _isPointerInputCurrent;
     private readonly SceneResourceCounts _resources;
     private readonly MapAssets _area;
     private readonly NpcRoster _roster;
@@ -42,6 +44,8 @@ internal sealed class DemoScene : IScene
     private readonly FarmSlot[] _farmSlots;
     private readonly DrawItem[] _farmDrawOrder;
     private DrawItem[] _drawOrder;
+    private DrawItem[] _staticDrawOrder;
+    private int _staticDrawCount;
     private int _drawCount;
     private int _farmDrawCount;
     private DemoNpc? _interactionTarget;
@@ -84,7 +88,7 @@ internal sealed class DemoScene : IScene
 
     public DemoScene(GraphicsDevice graphicsDevice, SpriteRenderer renderer, DemoConfiguration configuration,
         ActionInput<DemoAction> input, IMouseInputState mouseInput, Func<Point> getWindowSize,
-        Func<Vector2, Point, bool> isMouseInputConsumed,
+        Func<Vector2, Point, bool> isMouseInputConsumed, Func<bool> isPointerInputCurrent,
         SceneResourceCounts resources, PlayerAssets playerAssets, PropAssets propAssets, NpcRoster roster,
         MapAssets area, string spawn, Action<MapAssets.Transition> requestTransition, Func<string, bool> tryOpenDialogue,
         Func<bool> requestSleep, AreaWorldState areaState, Texture2D farmingTexture, FarmingSession farming,
@@ -97,6 +101,7 @@ internal sealed class DemoScene : IScene
         _mouseInput = mouseInput;
         _getWindowSize = getWindowSize;
         _isMouseInputConsumed = isMouseInputConsumed;
+        _isPointerInputCurrent = isPointerInputCurrent;
         _resources = resources;
         _area = area;
         _roster = roster;
@@ -113,6 +118,7 @@ internal sealed class DemoScene : IScene
         _collisionGrid = new DynamicObstacleGrid(_area.Map);
         _targetResolver = new TargetResolver(_collisionGrid, _areaState, _entities.Items,
             _configuration.TileSize, _configuration.InteractionRange);
+        Camera.Zoom = _configuration.WorldZoomPercent / 100f;
 
         foreach (PlacedObjectState placed in _areaState.GetAll())
         {
@@ -126,25 +132,12 @@ internal sealed class DemoScene : IScene
         _npcs = _roster.Actors.ToArray();
         _npcEntities = new Entity[_npcs.Length];
 
-        int totalItems = _npcs.Length + 1 + area.Props.Count + _areaState.Count;
-        _drawOrder = new DrawItem[Math.Max(16, totalItems)];
-        _drawCount = totalItems;
-        _drawOrder[0] = new DrawItem(_player, null);
-        for (int i = 0; i < _npcs.Length; i++)
-        {
-            _npcEntities[i] = _npcs[i].Character.Entity;
-            _drawOrder[i + 1] = new DrawItem(_npcs[i].Character, null);
-        }
-        for (int i = 0; i < area.Props.Count; i++)
-            _drawOrder[_npcs.Length + 1 + i] = new DrawItem(null, area.Props[i]);
-
-        int placedIndex = _npcs.Length + 1 + area.Props.Count;
-        foreach (PlacedObjectState placed in _areaState.GetAll())
-        {
-            PropAssets.PropDefinition def = _propAssets.Get(placed.DefinitionId);
-            Vector2 pixelPos = new Vector2(placed.TileX * _configuration.TileSize, placed.TileY * _configuration.TileSize);
-            _drawOrder[placedIndex++] = new DrawItem(null, new MapAssets.PropPlacement(placed.Id, pixelPos, def));
-        }
+        _drawOrder = new DrawItem[16];
+        _staticDrawOrder = new DrawItem[16];
+        for (int i = 0; i < _npcs.Length; i++) _npcEntities[i] = _npcs[i].Character.Entity;
+        // Itens estáticos ficam numa lista própria; o desenho copia essa faixa e acrescenta
+        // somente atores ativos. A ordenação in-place nunca corrompe o conjunto estático.
+        RebuildStaticDrawItems();
 
         if (state is not null)
         {
@@ -210,13 +203,11 @@ internal sealed class DemoScene : IScene
         Vector2 direction = _input.GetMovement(DemoAction.MoveLeft, DemoAction.MoveRight, DemoAction.MoveUp, DemoAction.MoveDown);
         float moveSpeed = _configuration.PlayerSpeed
             * (_input.IsHeld(DemoAction.Sprint) ? _configuration.RunSpeedMultiplier : 1f);
-        var maximumCamera = new Vector2(
-            Math.Max(0, _area.Map.PixelSize.X - _configuration.Rendering.InternalWidth),
-            Math.Max(0, _area.Map.PixelSize.Y - _configuration.Rendering.InternalHeight));
+        Point internalSize = GetInternalSize();
         if (FreeCamera)
         {
-            Camera.Position = Vector2.Clamp(Camera.Position + direction * _configuration.CameraSpeed * (float)elapsed.TotalSeconds,
-                Vector2.Zero, maximumCamera);
+            Camera.Position += direction * _configuration.CameraSpeed * (float)elapsed.TotalSeconds;
+            Camera.ClampToWorld(_area.Map.PixelSize.ToVector2(), internalSize);
         }
         else
         {
@@ -237,7 +228,9 @@ internal sealed class DemoScene : IScene
         _nearSleepPoint = !FreeCamera && IsNearSleepPoint();
         _farmTarget = null;
         Point windowSize = _getWindowSize();
-        bool pointerConsumed = _isMouseInputConsumed(_mouseInput.Position, windowSize);
+        // Enquanto o draw não publicou o layout atual, nenhum clique usa uma transformação defasada.
+        bool pointerConsumed = !_isPointerInputCurrent()
+            || _isMouseInputConsumed(_mouseInput.Position, windowSize);
         TileTarget? cursorTarget = pointerConsumed
             ? null
             : _targetResolver.GetCursorTarget(_mouseInput.Position, windowSize, Camera, _renderer.Layout,
@@ -401,6 +394,37 @@ internal sealed class DemoScene : IScene
         return slots.ToArray();
     }
 
+    /// <summary>
+    /// Reconstrói somente a faixa estática: jogador, props autorados, objetos persistidos e
+    /// composições condicionais do mapa. Chamado no carregamento e após mutações de objetos;
+    /// o desenho seguinte copia essa faixa e acrescenta os NPCs ativos.
+    /// </summary>
+    private void RebuildStaticDrawItems()
+    {
+        int required = 1 + _area.Props.Count + _areaState.Count + _area.DepthElements.Count;
+        if (required > _staticDrawOrder.Length)
+            Array.Resize(ref _staticDrawOrder, Math.Max(_staticDrawOrder.Length * 2, required));
+
+        int staticIndex = 0;
+        _staticDrawOrder[staticIndex++] = new DrawItem(_player, null);
+        for (int i = 0; i < _area.Props.Count; i++)
+            _staticDrawOrder[staticIndex++] = new DrawItem(null, _area.Props[i]);
+        foreach (PlacedObjectState placed in _areaState.GetAll())
+        {
+            PropAssets.PropDefinition def = _propAssets.Get(placed.DefinitionId);
+            Vector2 pixelPos = new Vector2(placed.TileX * _configuration.TileSize,
+                placed.TileY * _configuration.TileSize);
+            _staticDrawOrder[staticIndex++] = new DrawItem(null, new MapAssets.PropPlacement(placed.Id, pixelPos, def));
+        }
+        for (int i = 0; i < _area.DepthElements.Count; i++)
+            _staticDrawOrder[staticIndex++] = new DrawItem(_area.DepthElements[i]);
+        _staticDrawCount = staticIndex;
+
+        int workingCapacity = _staticDrawCount + _npcs.Length;
+        if (workingCapacity > _drawOrder.Length)
+            Array.Resize(ref _drawOrder, Math.Max(_drawOrder.Length * 2, workingCapacity));
+    }
+
     public void Draw()
     {
         if (!_entered) throw new InvalidOperationException("A cena precisa estar ativa para desenhar.");
@@ -417,8 +441,16 @@ internal sealed class DemoScene : IScene
         _renderer.DrawSprite(_markerTexture!, new Vector2(tileSize * 5 + 4, tileSize * 12 + 4), Color.White);
         _renderer.DrawSprite(_markerTexture!, new Vector2(tileSize * 15 + 4, tileSize * 13 + 4), Color.White);
         _renderer.DrawSprite(_markerTexture!, new Vector2(tileSize * 25 + 4, tileSize * 12 + 4), Color.White);
+        _drawCount = _staticDrawCount;
+        Array.Copy(_staticDrawOrder, _drawOrder, _staticDrawCount);
+        for (int i = 0; i < _npcs.Length; i++)
+        {
+            if (!_npcs[i].Character.Entity.IsActive) continue;
+            _drawOrder[_drawCount++] = new DrawItem(_npcs[i].Character, null);
+        }
         for (int i = 0; i < _drawCount; i++) _drawOrder[i].RefreshKey(i);
         Array.Sort(_drawOrder, 0, _drawCount);
+        Rectangle worldView = Camera.GetVisibleWorldBounds(viewport);
         PrepareFarmDrawOrder();
         int propIndex = 0;
         int farmIndex = 0;
@@ -427,8 +459,10 @@ internal sealed class DemoScene : IScene
             bool drawProp = farmIndex >= _farmDrawCount
                 || (propIndex < _drawCount
                     && _drawOrder[propIndex].CompareTo(_farmDrawOrder[farmIndex]) <= 0);
-            if (drawProp) _drawOrder[propIndex++].Draw(_renderer, _propAssets.Texture, _farmingTexture);
-            else _farmDrawOrder[farmIndex++].Draw(_renderer, _propAssets.Texture, _farmingTexture);
+            if (drawProp) _drawOrder[propIndex++].Draw(_renderer, _propAssets.Texture, _farmingTexture,
+                _area.Renderer, worldView);
+            else _farmDrawOrder[farmIndex++].Draw(_renderer, _propAssets.Texture, _farmingTexture,
+                _area.Renderer, worldView);
         }
         _renderer.EndPass();
         _renderer.BeginWorld(Camera, RenderLayer.Foreground);
@@ -534,20 +568,14 @@ internal sealed class DemoScene : IScene
         }
 
         // 6. Persistir no estado autoritativo
-        if (!_areaState.TryAdd(definitionId, targetTile, out PlacedObjectState? created)) return false;
+        if (!_areaState.TryAdd(definitionId, targetTile, out _)) return false;
 
         // 7. Atualizar colisão imediata
         _collisionGrid.AddObstacle(targetTile, footprintTiles);
         InvalidateNpcNavigation();
 
-        // 8. Atualizar lista de renderização com capacidade controlada
-        if (_drawCount == _drawOrder.Length)
-        {
-            Array.Resize(ref _drawOrder, Math.Max(_drawOrder.Length * 2, 4));
-        }
-        var pixelPos = new Vector2(targetTile.X * tileSize, targetTile.Y * tileSize);
-        var placement = new MapAssets.PropPlacement(created!.Id, pixelPos, def);
-        _drawOrder[_drawCount++] = new DrawItem(null, placement);
+        // 8. Atualizar a faixa estática a partir do estado autoritativo
+        RebuildStaticDrawItems();
 
         return true;
     }
@@ -571,20 +599,7 @@ internal sealed class DemoScene : IScene
 
         _collisionGrid.RemoveObstacle(target.TilePosition, footprintTiles);
         InvalidateNpcNavigation();
-
-        for (int i = 0; i < _drawCount; i++)
-        {
-            if (_drawOrder[i].Prop is { } prop && string.Equals(prop.Id, removed.Id, StringComparison.Ordinal))
-            {
-                int remaining = _drawCount - i - 1;
-                if (remaining > 0)
-                {
-                    Array.Copy(_drawOrder, i + 1, _drawOrder, i, remaining);
-                }
-                _drawOrder[--_drawCount] = default;
-                break;
-            }
-        }
+        RebuildStaticDrawItems();
 
         return true;
     }
@@ -678,6 +693,7 @@ internal sealed class DemoScene : IScene
         public DepthSortKey Key;
         public readonly DemoCharacter? Character;
         public readonly MapAssets.PropPlacement? Prop;
+        public readonly MapAssets.DepthElement? Depth;
         public readonly FarmSlot Farm;
         public readonly int FarmFrame;
         public readonly bool IsFarm;
@@ -687,6 +703,18 @@ internal sealed class DemoScene : IScene
             Key = default;
             Character = character;
             Prop = prop;
+            Depth = null;
+            Farm = default;
+            FarmFrame = -1;
+            IsFarm = false;
+        }
+
+        public DrawItem(MapAssets.DepthElement depth)
+        {
+            Key = default;
+            Character = null;
+            Prop = null;
+            Depth = depth;
             Farm = default;
             FarmFrame = -1;
             IsFarm = false;
@@ -697,6 +725,7 @@ internal sealed class DemoScene : IScene
             Key = default;
             Character = null;
             Prop = null;
+            Depth = null;
             Farm = farm;
             FarmFrame = frame;
             IsFarm = true;
@@ -707,6 +736,14 @@ internal sealed class DemoScene : IScene
             if (IsFarm)
             {
                 Key = new DepthSortKey(Farm.FeetY, Farm.Id, sequence: sequence);
+                return;
+            }
+
+            if (Depth is not null)
+            {
+                // A camada inteira é uma unidade: a base fica no fim da linha mais baixa,
+                // independente do topo da imagem ou do zoom.
+                Key = new DepthSortKey(Depth.FeetY, Depth.Id, sequence: sequence);
                 return;
             }
 
@@ -723,13 +760,28 @@ internal sealed class DemoScene : IScene
 
         public readonly int CompareTo(DrawItem other) => DepthSort.Compare(Key, other.Key);
 
-        public readonly void Draw(SpriteRenderer renderer, Texture2D propTexture, Texture2D farmTexture)
+        public readonly void Draw(SpriteRenderer renderer, Texture2D propTexture, Texture2D farmTexture,
+            TileMapRenderer mapRenderer, Rectangle worldView)
         {
             if (IsFarm)
             {
                 FarmAtlasCell cell = FarmingAtlas.GetCell(FarmFrame);
                 renderer.DrawSprite(farmTexture, Farm.Position, Color.White,
                     new Rectangle(cell.X, cell.Y, cell.Width, cell.Height));
+                return;
+            }
+
+            if (Depth is MapAssets.DepthElement depth)
+            {
+                // Culling pela área visual completa: a copa pode continuar visível com a
+                // base fora da viewport. Células fora da área não são enviadas ao batch.
+                if (!depth.IsVisible(worldView)) return;
+                for (int i = 0; i < depth.Cells.Count; i++)
+                {
+                    MapAssets.DepthCell cell = depth.Cells[i];
+                    if (cell.Bounds.Intersects(worldView))
+                        mapRenderer.DrawTileCell(renderer, depth.Layer, cell.Column, cell.Row);
+                }
                 return;
             }
 
@@ -750,11 +802,15 @@ internal sealed class DemoScene : IScene
     private void FollowPlayer()
     {
         // Mantém o personagem abaixo do painel sem alterar o contrato de câmera da engine.
-        var anchor = new Vector2(_configuration.Rendering.InternalWidth * 0.5f, _configuration.Rendering.InternalHeight * 0.8f);
-        var maximum = new Vector2(Math.Max(0, _area.Map.PixelSize.X - _configuration.Rendering.InternalWidth),
-            Math.Max(0, _area.Map.PixelSize.Y - _configuration.Rendering.InternalHeight));
-        Camera.Position = Vector2.Clamp(_player.Entity.Position - anchor, Vector2.Zero, maximum);
+        Point internalSize = GetInternalSize();
+        Vector2 visible = Camera.GetVisibleWorldSize(internalSize);
+        var anchor = new Vector2(visible.X * 0.5f, visible.Y * 0.8f);
+        Camera.Position = _player.Entity.Position - anchor;
+        Camera.ClampToWorld(_area.Map.PixelSize.ToVector2(), internalSize);
     }
+
+    private Point GetInternalSize() =>
+        new(_configuration.Rendering.InternalWidth, _configuration.Rendering.InternalHeight);
 
     private void OnDeviceReset(object? sender, EventArgs e) => _markerInvalid = true;
 

@@ -13,6 +13,8 @@
     "scalingMode": "integer"
   },
   "tileSize": 16,
+  "worldZoomPercent": 100,
+  "uiScalePercent": 100,
   "cameraSpeed": 60,
   "diagnosticsVisible": true,
   "logDiagnostics": true,
@@ -65,6 +67,7 @@
     "sleepHint": "X/clique direito: dormir.",
     "sleepPromptTitle": "Dormir até amanhã?",
     "sleepPromptHint": "X/Enter: confirmar | Esc: cancelar",
+    "uiScaleLabel": "Escala da interface",
     "sleepSucceeded": "Você dormiu. Um novo dia começou às 6h.",
     "collapseSucceeded": "Você desmaiou às 2h e acordou em casa."
   },

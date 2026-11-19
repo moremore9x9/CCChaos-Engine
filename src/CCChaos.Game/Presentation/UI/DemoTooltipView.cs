@@ -39,9 +39,9 @@ internal static class DemoTooltipView
         int textHeight = (int)MathF.Ceiling(MathF.Max(labelSize.Y, quantitySize.Y));
         var size = new Point(labelWidth + Gap + quantityWidth + Padding * 2, textHeight + Padding * 2);
         Rectangle bounds = state.IsMenuOpen
-            ? DemoTooltipPlacement.Calculate(pointer, size, state.InternalBounds, Offset)
+            ? DemoTooltipPlacement.Calculate(pointer, size, state.LogicalBounds, Offset)
             : DemoTooltipPlacement.CalculateAbove(state.HotbarLayout.GetBounds(index), size,
-                state.HotbarBounds, state.InternalBounds);
+                state.HotbarBounds, state.LogicalBounds);
         renderer.DrawRectangle(bounds, BackgroundColor);
         DrawBorder(renderer, bounds, BorderColor);
         var labelPosition = new Vector2(bounds.X + Padding, bounds.Y + Padding);

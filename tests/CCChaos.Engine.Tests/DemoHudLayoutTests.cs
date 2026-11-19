@@ -1,3 +1,4 @@
+using CCChaos.Engine.Rendering;
 using CCChaos.Game;
 using Microsoft.Xna.Framework;
 using Xunit;
@@ -13,7 +14,7 @@ public sealed class DemoHudLayoutTests
     {
         DemoHudLayout layout = DemoHudLayout.Create(InternalSize);
 
-        Assert.Equal(new Rectangle(0, 0, 480, 270), layout.InternalBounds);
+        Assert.Equal(new Rectangle(0, 0, 480, 270), layout.LogicalBounds);
         Assert.Equal(new Rectangle(4, 4, 472, 18), layout.HintStripBounds);
         Assert.Equal(26, layout.HeaderTop);
         Assert.Equal(new Rectangle(4, 26, 472, 68), layout.GetHeaderBounds(diagnosticsVisible: false));
@@ -27,7 +28,7 @@ public sealed class DemoHudLayoutTests
     public void HudElementsNeverOverlapInsideScreen()
     {
         DemoHudLayout layout = DemoHudLayout.Create(InternalSize);
-        Rectangle screen = layout.InternalBounds;
+        Rectangle screen = layout.LogicalBounds;
         Rectangle strip = layout.HintStripBounds;
         Rectangle headerCompact = layout.GetHeaderBounds(diagnosticsVisible: false);
         Rectangle headerDiag = layout.GetHeaderBounds(diagnosticsVisible: true);
@@ -52,9 +53,9 @@ public sealed class DemoHudLayoutTests
 
         Assert.Equal(new Point(8, 6), layout.GetHintStripTextPosition());
         Assert.Equal(new Point(8, 30), layout.GetHeaderTextPosition(DemoHudLayout.HeaderTitleOffsetY));
-        Assert.Equal(new Point(8, 46), layout.GetHeaderTextPosition(DemoHudLayout.HeaderInstructionsOffsetY));
-        Assert.Equal(new Point(8, 82), layout.GetHeaderTextPosition(DemoHudLayout.HeaderAudioOffsetY));
-        Assert.Equal(new Point(8, 98), layout.GetHeaderTextPosition(DemoHudLayout.HeaderDiagnosticsOffsetY));
+        Assert.Equal(new Point(8, 46), layout.GetHeaderTextPosition(layout.HeaderInstructionsOffsetY));
+        Assert.Equal(new Point(8, 82), layout.GetHeaderTextPosition(layout.HeaderAudioOffsetY));
+        Assert.Equal(new Point(8, 98), layout.GetHeaderTextPosition(layout.HeaderDiagnosticsOffsetY));
     }
 
     [Fact]
@@ -71,5 +72,64 @@ public sealed class DemoHudLayoutTests
         Assert.True(DemoGame.ScriptedDiagnosticsVisible);
         Assert.False(DemoGame.ResolveDiagnosticsVisible(scriptedMode: false));
         Assert.True(DemoGame.ResolveDiagnosticsVisible(scriptedMode: true));
+    }
+
+    public static IEnumerable<object[]> UiScales()
+    {
+        for (int percent = 75; percent <= 150; percent += 5)
+        {
+            yield return [percent];
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(UiScales))]
+    public void HudFitsEveryValidUiScaleInsideTheLogicalViewport(int percent)
+    {
+        Point logicalSize = UiScaleTransform.FromPercent(percent).GetLogicalSize(InternalSize);
+        var instructions = new[] { "WASD: mover", "E: menu", "F12: diagnósticos" };
+        DemoHudLayout layout = DemoHudLayout.Create(logicalSize, instructions, 12, 7);
+
+        Assert.Equal(logicalSize, layout.LogicalSize);
+        Assert.True(layout.LogicalBounds.Contains(layout.HintStripBounds));
+        Assert.True(layout.LogicalBounds.Contains(layout.GetHeaderBounds(diagnosticsVisible: false)));
+        Assert.True(layout.LogicalBounds.Contains(layout.GetHeaderBounds(diagnosticsVisible: true)));
+        Assert.True(layout.LogicalBounds.Contains(layout.HotbarBounds));
+        Assert.False(layout.HintStripBounds.Intersects(layout.HotbarBounds));
+        Assert.False(layout.GetHeaderBounds(diagnosticsVisible: true).Intersects(layout.HotbarBounds));
+        Assert.True(layout.HotbarBounds.Bottom <= logicalSize.Y);
+    }
+
+    [Fact]
+    public void HighScaleCompactsAudioAndDiagnosticsBeforeTheHotbar()
+    {
+        Point logicalSize = UiScaleTransform.FromPercent(150).GetLogicalSize(InternalSize);
+        var instructions = new[]
+        {
+            "WASD: mover | Shift: correr",
+            "Clique esq./C: usar",
+            "Clique dir./X: interagir",
+            "E/Esc: menu | roda: hotbar",
+            "F2/F4: escala/câmera",
+            "F5/F9: salvar/carregar | F12: diagnósticos",
+            "F10: sair",
+        };
+
+        DemoHudLayout layout = DemoHudLayout.Create(logicalSize, instructions, 12, 7);
+
+        Assert.Equal(7, layout.InstructionLines.Count);
+        Assert.False(layout.ShowAudioLine);
+        Assert.InRange(layout.VisibleDiagnosticsLineCount, 1, 7);
+        Assert.True(layout.GetHeaderBounds(diagnosticsVisible: true).Bottom <= layout.HotbarBounds.Top);
+        Assert.True(layout.LogicalBounds.Contains(layout.GetHeaderBounds(diagnosticsVisible: true)));
+    }
+
+    [Fact]
+    public void TooManyInstructionLinesAreRejectedInsteadOfOverlappingTheHotbar()
+    {
+        Point logicalSize = UiScaleTransform.FromPercent(150).GetLogicalSize(InternalSize);
+        string[] instructions = Enumerable.Repeat("linha de instrução", 10).ToArray();
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => DemoHudLayout.Create(logicalSize, instructions, 12, 7));
     }
 }

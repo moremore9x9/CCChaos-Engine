@@ -84,6 +84,47 @@ public sealed class TiledMapTests
     }
 
     [Fact]
+    public void ParsesOptionalDepthModeAndKeepsLegacyLayersFlat()
+    {
+        JsonObject data = MapTestData.Create();
+        data["layers"]![0]!["properties"] = JsonNode.Parse(
+            """[{"name":"renderLayer","type":"string","value":"background"}]""");
+        JsonNode sorted = data["layers"]![0]!.DeepClone();
+        sorted["name"] = "Conditional";
+        sorted["properties"] = JsonNode.Parse("""
+            [{"name":"renderLayer","type":"string","value":"world"},
+             {"name":"depthMode","type":"string","value":"feet"}]
+            """);
+        JsonNode flat = data["layers"]![0]!.DeepClone();
+        flat["name"] = "ExplicitFlat";
+        flat["properties"] = JsonNode.Parse("""[{"name":"depthMode","type":"string","value":"flat"}]""");
+        data["layers"]!.AsArray().Add(sorted);
+        data["layers"]!.AsArray().Add(flat);
+
+        TileMap map = MapTestData.Read(data);
+
+        Assert.False(map.Layers[0].IsDepthSorted);
+        Assert.True(map.Layers[1].IsDepthSorted);
+        Assert.Equal(RenderLayer.World, map.Layers[1].RenderLayer);
+        Assert.False(map.Layers[2].IsDepthSorted);
+    }
+
+    [Theory]
+    [InlineData("\"sorted\"")]
+    [InlineData("\"F\"")]
+    [InlineData("true")]
+    public void RejectsInvalidDepthMode(string jsonValue)
+    {
+        JsonObject data = MapTestData.Create();
+        data["layers"]![0]!["properties"] = JsonNode.Parse(
+            $$"""[{"name":"depthMode","value":{{jsonValue}}}]""");
+
+        InvalidDataException exception = Assert.Throws<InvalidDataException>(() => MapTestData.Read(data));
+
+        Assert.Contains("depthMode", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void RetainsOwnedPropertiesAndObjectsWithoutClosingCallerStream()
     {
         JsonObject data = MapTestData.Create();
@@ -120,6 +161,31 @@ public sealed class TiledMapTests
     {
         TileMap map = MapTestData.Read(MapTestData.Create(96, 64));
         Assert.Equal(new Rectangle(left, top, columns, rows), map.GetVisibleTileBounds(new Vector2(x, y), new Point(width, height)));
+    }
+
+    [Theory]
+    [InlineData(0, 0, 640, 360, 0, 0, 40, 23)]
+    [InlineData(100, 100, 240, 135, 6, 6, 16, 9)]
+    public void CullsUsingWorldSpaceViewportForCameraZoom(int x, int y, float width, float height,
+        int left, int top, int columns, int rows)
+    {
+        TileMap map = MapTestData.Read(MapTestData.Create(96, 64));
+
+        Assert.Equal(new Rectangle(left, top, columns, rows),
+            map.GetVisibleTileBounds(new Vector2(x, y), new Vector2(width, height)));
+    }
+
+    [Theory]
+    [InlineData(0f, 270f)]
+    [InlineData(480f, 0f)]
+    [InlineData(float.NaN, 270f)]
+    [InlineData(float.PositiveInfinity, 270f)]
+    public void RejectsInvalidWorldSpaceViewport(float width, float height)
+    {
+        TileMap map = MapTestData.Read(MapTestData.Create(96, 64));
+
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            map.GetVisibleTileBounds(Vector2.Zero, new Vector2(width, height)));
     }
 
     [Theory]

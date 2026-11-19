@@ -9,6 +9,7 @@ using CCChaos.Engine.Persistence;
 using CCChaos.Engine.Rendering;
 using CCChaos.Engine.Scenes;
 using CCChaos.Engine.Simulation;
+using CCChaos.Engine.UI;
 using CCChaos.Engine.World;
 using CCChaos.Game.Calendar;
 using CCChaos.Game.Farming;
@@ -43,6 +44,9 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
     private string _audioText = string.Empty;
     private string? _notification;
     private TimeSpan _notificationRemaining;
+    private string _hintDisplay = string.Empty;
+    private string? _hintSource;
+    private int _hintWidth = -1;
     private bool _diagnosticBoundaryReached;
     private int _sceneIndex;
     private SpriteRenderer? _renderer;
@@ -71,6 +75,8 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
     private TimeSpan _collapseRetryRemaining;
     private string _calendarText = string.Empty;
     private long _calendarBlock = -1;
+    private string[] _diagnosticsLines = [];
+    private int _diagnosticsLineCount;
     private const long DiagnosticBoundaryTicks = TimeSpan.TicksPerHour;
     private static readonly TimeSpan CollapseRetryDelay = TimeSpan.FromSeconds(1);
 
@@ -118,7 +124,9 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
         _frameLimit = performanceRun?.FrameLimit ?? frameLimit;
         _keyboardSource = new KeyboardInputSource<DemoAction>(configuration.Bindings);
         _mouseSource = new MouseInputSource<DemoAction>(configuration.MouseBindings);
-        _uiState = new DemoUiState(new Point(configuration.Rendering.InternalWidth, configuration.Rendering.InternalHeight));
+        _uiState = new DemoUiState(
+            new Point(configuration.Rendering.InternalWidth, configuration.Rendering.InternalHeight),
+            configuration.UiScalePercent);
         // A fonte alternativa é emprestada e permite exercitar o host com input determinístico, sem simular teclas do desktop.
         var physicalInput = new CompositeInputSource<DemoAction>(_keyboardSource, _mouseSource);
         _input = new ActionInput<DemoAction>(inputSource ?? physicalInput);
@@ -154,7 +162,9 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
     {
         // Content possui fonte e atlas compartilhados; as cenas apenas os emprestam e possuem sua textura procedural.
         _font = Content.Load<SpriteFont>("Fonts/Diagnostics");
+        _diagnosticsLineCount = _configuration.Text.DiagnosticsFormat.Split('\n').Length;
         _dialogue = new DemoDialogue(_font, _configuration);
+        RebuildUiScale(_configuration.UiScalePercent);
         _dialogues = DialogueCatalog.Load(_font, _dialogue);
         _playerAssets = PlayerAssets.Load(Content);
         _propAssets = PropAssets.Load(Content);
@@ -196,6 +206,7 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
         if (!loadedSavedScene) ResetSimulationScheduler();
         RefreshCalendarText(force: true);
         _diagnosticsText.Append(_configuration.Text.WarmingUp);
+        _diagnosticsLines = [_diagnosticsText.ToString()];
         _lastGen0 = GC.CollectionCount(0);
         _lastGen1 = GC.CollectionCount(1);
         _lastGen2 = GC.CollectionCount(2);
@@ -241,13 +252,27 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
         bool modalActive = dialogueOpen || menuWasOpen || menuOpen || sleepPromptOpen || _collapseBlocked;
 
         Point cursor = default;
-        bool hasCursor = !dialogueOpen && !sleepPromptOpen && TryGetInternalCursor(out cursor);
+        bool pointerLayoutCurrent = IsPresentationLayoutCurrent();
+        bool hasCursor = !dialogueOpen && !sleepPromptOpen && pointerLayoutCurrent
+            && TryGetLogicalCursor(out cursor);
         _uiState.UpdateHover(sceneActive && hasCursor ? cursor : null);
         if (sceneActive && !dialogueOpen && !sleepPromptOpen && !_collapseBlocked)
         {
             if (menuOpen)
             {
-                if (hasCursor && _mouseSource.WasLeftPressed) _uiState.TrySelectMenu(cursor);
+                if (hasCursor && _mouseSource.WasLeftPressed)
+                {
+                    // O rodapé de escala consome o clique uma única vez. A nova geometria só é
+                    // usada no próximo update; este clique nunca é reinterpretado nem chega ao mundo.
+                    if (_uiState.TryGetMenuScaleAction(cursor, out int scaleDelta))
+                    {
+                        if (scaleDelta != 0) TryAdjustUiScale(scaleDelta);
+                    }
+                    else
+                    {
+                        _uiState.TrySelectMenu(cursor);
+                    }
+                }
             }
             else
             {
@@ -384,24 +409,34 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
         long allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
 
         SpriteRenderer renderer = _renderer!;
-        var presentation = GraphicsDevice.PresentationParameters;
-        Rectangle clientBounds = Window.ClientBounds;
-        var display = clientBounds.Width <= 0 || clientBounds.Height <= 0
-            ? default
-            : new DisplayMetrics(presentation.BackBufferWidth, presentation.BackBufferHeight);
+        DisplayMetrics display = GetDisplayMetrics();
         if (renderer.BeginFrame(display, new Color(20, 24, 32), Color.Black))
         {
             _scenes.Draw();
-            renderer.BeginUi();
+            renderer.BeginUi(_uiState.UiScale.Scale);
             DemoHudLayout hud = _uiState.HudLayout;
             renderer.DrawRectangle(hud.GetHeaderBounds(_diagnosticsVisible), new Color(0, 0, 0, 210));
             DrawHudText(renderer, _configuration.Text.Heading, hud.GetHeaderTextPosition(DemoHudLayout.HeaderTitleOffsetY), Color.White);
             DrawCalendarText(renderer, hud);
-            DrawHudText(renderer, _configuration.Text.Instructions, hud.GetHeaderTextPosition(DemoHudLayout.HeaderInstructionsOffsetY), Color.LightGray);
-            DrawHudText(renderer, _audioText, hud.GetHeaderTextPosition(DemoHudLayout.HeaderAudioOffsetY), Color.LightBlue);
-            if (_diagnosticsVisible)
+            Point instructionsPosition = hud.GetHeaderTextPosition(hud.HeaderInstructionsOffsetY);
+            for (int index = 0; index < hud.InstructionLines.Count; index++)
             {
-                DrawHudText(renderer, _diagnosticsText, hud.GetHeaderTextPosition(DemoHudLayout.HeaderDiagnosticsOffsetY), Color.LightGreen);
+                DrawHudText(renderer, hud.InstructionLines[index],
+                    new Point(instructionsPosition.X, instructionsPosition.Y + index * hud.LineSpacing), Color.LightGray);
+            }
+            if (hud.ShowAudioLine)
+            {
+                DrawHudText(renderer, _audioText, hud.GetHeaderTextPosition(hud.HeaderAudioOffsetY), Color.LightBlue);
+            }
+            if (_diagnosticsVisible && hud.VisibleDiagnosticsLineCount > 0)
+            {
+                Point diagnosticsPosition = hud.GetHeaderTextPosition(hud.HeaderDiagnosticsOffsetY);
+                int count = Math.Min(hud.VisibleDiagnosticsLineCount, _diagnosticsLines.Length);
+                for (int index = 0; index < count; index++)
+                {
+                    DrawHudText(renderer, _diagnosticsLines[index],
+                        new Point(diagnosticsPosition.X, diagnosticsPosition.Y + index * hud.LineSpacing), Color.LightGreen);
+                }
             }
 
             if (_scenes.Current is DemoScene scene && !_dialogue!.IsOpen)
@@ -411,10 +446,10 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
                     renderer.DrawRectangle(hud.HintStripBounds, new Color(0, 0, 0, 210));
                     string status = _gameplayInput.WaitingForRelease ? _configuration.Text.DialogueReleaseHint
                         : _notificationRemaining > TimeSpan.Zero ? _notification! : scene.StatusText;
-                    DrawHudText(renderer, status, hud.GetHintStripTextPosition(), Color.White);
+                    DrawHintText(renderer, hud, status);
                 }
                 DemoHotbarView.Draw(renderer, _font!, _uiState, _farmingAssets!.Texture);
-                DemoMenuView.Draw(renderer, _font!, _uiState, _farmingAssets.Texture);
+                DemoMenuView.Draw(renderer, _font!, _uiState, _farmingAssets.Texture, _configuration.Text);
                 DemoTooltipView.Draw(renderer, _font!, _uiState);
                 DemoSleepPromptView.Draw(renderer, _font!, _uiState, _configuration.Text);
             }
@@ -446,12 +481,61 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
     {
         if (_calendarText.Length == 0) return;
         SpriteFont font = _font!;
-        float right = hud.InternalBounds.Right - DemoHudLayout.EdgeMargin - DemoHudLayout.HeaderTextInsetX;
+        float right = hud.LogicalBounds.Right - DemoHudLayout.EdgeMargin - DemoHudLayout.HeaderTextInsetX;
         float left = right - font.MeasureString(_calendarText).X;
         Point title = hud.GetHeaderTextPosition(DemoHudLayout.HeaderTitleOffsetY);
         float minimum = title.X + font.MeasureString(_configuration.Text.Heading).X + 8;
         renderer.DrawText(font, _calendarText,
             new Vector2(MathF.Round(MathF.Max(left, minimum)), title.Y), Color.White);
+    }
+
+    /// <summary>
+    /// A dica ocupa uma única linha na barra fixa. Em escalas maiores ela é truncada com
+    /// reticências uma única vez por mudança de texto/largura, sem medir a cada frame.
+    /// </summary>
+    private void DrawHintText(SpriteRenderer renderer, DemoHudLayout hud, string text)
+    {
+        int width = hud.HintStripBounds.Width - DemoHudLayout.HintStripTextInsetX * 2;
+        if (!string.Equals(_hintSource, text, StringComparison.Ordinal) || _hintWidth != width)
+        {
+            _hintSource = text;
+            _hintWidth = width;
+            _hintDisplay = FitSingleLine(text, width);
+        }
+
+        DrawHudText(renderer, _hintDisplay, hud.GetHintStripTextPosition(), Color.White);
+    }
+
+    private string FitSingleLine(string text, float maxWidth)
+    {
+        SpriteFont font = _font!;
+        if (string.IsNullOrEmpty(text) || font.MeasureString(text).X <= maxWidth)
+        {
+            return text;
+        }
+
+        const string Ellipsis = "...";
+        float ellipsisWidth = font.MeasureString(Ellipsis).X;
+        if (maxWidth <= ellipsisWidth)
+        {
+            return string.Empty;
+        }
+
+        int low = 0;
+        int high = text.Length;
+        while (low < high)
+        {
+            int middle = (low + high + 1) / 2;
+            if (font.MeasureString(text[..middle]).X + ellipsisWidth <= maxWidth) low = middle;
+            else high = middle - 1;
+        }
+
+        if (low > 0 && low < text.Length && char.IsLowSurrogate(text[low]) && char.IsHighSurrogate(text[low - 1]))
+        {
+            low--;
+        }
+
+        return low == 0 ? Ellipsis : string.Concat(text.AsSpan(0, low), Ellipsis);
     }
 
     private void DrawHudText(SpriteRenderer renderer, string text, Point position, Color color) =>
@@ -486,6 +570,7 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
             _configuration.Text.SceneNames[_sceneIndex], _sceneResources.ActiveScenes, _sceneResources.Textures,
             _scenes.TransitionCount - 1,
             activeScene?.FreeCamera == true ? _configuration.Text.FreeCameraLabel : _configuration.Text.FollowCameraLabel, _sceneResources.Entities);
+        _diagnosticsLines = _diagnosticsText.ToString().Split('\n');
         if (_configuration.LogDiagnostics)
         {
             Console.WriteLine(_diagnosticsText.ToString());
@@ -507,7 +592,8 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
         int index = sceneIndex ?? _sceneIndex;
         WorldState owner = worldState ?? _worldState;
         return new DemoScene(GraphicsDevice, _renderer!, _configuration, _input, _mouseSource,
-            GetWindowClientSize, IsMouseInputConsumedByUi, _sceneResources, _playerAssets!, _propAssets!,
+            GetWindowClientSize, IsMouseInputConsumedByUi, IsPresentationLayoutCurrent,
+            _sceneResources, _playerAssets!, _propAssets!,
             roster ?? _npcRoster!, _maps[index], spawn ?? _configuration.InitialSpawn, RequestAreaTransition,
             TryOpenDialogue, RequestSleep, owner.GetOrCreate(_maps[index].Id), _farmingAssets!.Texture,
             farming ?? _farming!, GetSelectedItemId, state);
@@ -781,20 +867,95 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
         return new Point(bounds.Width, bounds.Height);
     }
 
+    private DisplayMetrics GetDisplayMetrics()
+    {
+        Rectangle clientBounds = Window.ClientBounds;
+        if (clientBounds.Width <= 0 || clientBounds.Height <= 0) return default;
+
+        var presentation = GraphicsDevice.PresentationParameters;
+        return new DisplayMetrics(presentation.BackBufferWidth, presentation.BackBufferHeight);
+    }
+
+    private bool IsPresentationLayoutCurrent() => _renderer!.IsLayoutCurrent(GetDisplayMetrics());
+
     private bool IsMouseInputConsumedByUi(Vector2 windowPosition, Point windowSize) =>
         DemoUiPointer.IsConsumedByUi(_renderer!.Layout, _uiState.HudLayout, windowPosition, windowSize,
             _dialogue!.IsOpen, _uiState.IsMenuOpen, _diagnosticsVisible, _scenes.Current is DemoScene,
-            _uiState.MenuBounds, _uiState.IsSleepPromptOpen);
+            _uiState.MenuBounds, _uiState.IsSleepPromptOpen, _uiState.UiScale.Scale);
 
-    private bool TryGetInternalCursor(out Point cursor)
+    /// <summary>
+    /// Converte o ponteiro físico para coordenadas lógicas da UI. O mundo continua usando a
+    /// conversão interna da câmera; esta escala nunca participa do targeting.
+    /// </summary>
+    private bool TryGetLogicalCursor(out Point cursor)
     {
         cursor = default;
-        if (!_renderer!.Layout.TryWindowToInternal(_mouseSource.Position, GetWindowClientSize(), out Vector2 internalPosition))
+        if (!_uiState.UiScale.TryWindowToLogical(_renderer!.Layout, _mouseSource.Position, GetWindowClientSize(),
+            out Vector2 logicalPosition))
         {
             return false;
         }
 
-        cursor = new Point((int)MathF.Floor(internalPosition.X), (int)MathF.Floor(internalPosition.Y));
+        cursor = new Point((int)MathF.Floor(logicalPosition.X), (int)MathF.Floor(logicalPosition.Y));
+        return true;
+    }
+
+    /// <summary>
+    /// Reconstrói toda a geometria dependente da escala: instruções quebradas, HUD, caixa de
+    /// diálogo e catálogo. A publicação é feita somente depois de todas as validações passarem.
+    /// </summary>
+    private void RebuildUiScale(int uiScalePercent)
+    {
+        if (_dialogue?.IsOpen == true)
+        {
+            throw new InvalidOperationException("A escala da interface não pode mudar durante uma conversa.");
+        }
+
+        UiScaleTransform scale = UiScaleTransform.FromPercent(uiScalePercent);
+        var internalSize = new Point(_configuration.Rendering.InternalWidth, _configuration.Rendering.InternalHeight);
+        Point logicalSize = scale.GetLogicalSize(internalSize);
+        IReadOnlyList<string> instructions = WrapInstructions(logicalSize);
+        DemoHudLayout layout = DemoHudLayout.Create(logicalSize, instructions, _font!.LineSpacing, _diagnosticsLineCount);
+
+        var dialogue = new DemoDialogue(_font, _configuration);
+        dialogue.RebuildLayout(logicalSize);
+        _dialogues?.Relayout(_font, dialogue);
+        _dialogue = dialogue;
+        _uiState.ApplyLayout(layout, uiScalePercent);
+    }
+
+    /// <summary>
+    /// Mantém as linhas autoradas em 100% ou em viewports mais largas; abaixo da largura interna,
+    /// quebra cada parágrafo pela largura lógica disponível.
+    /// </summary>
+    private IReadOnlyList<string> WrapInstructions(Point logicalSize)
+    {
+        string normalized = _configuration.Text.Instructions.Replace("\r\n", "\n", StringComparison.Ordinal)
+            .Replace('\r', '\n');
+        if (logicalSize.X >= _configuration.Rendering.InternalWidth)
+        {
+            return normalized.Split('\n');
+        }
+
+        float maxWidth = logicalSize.X - DemoHudLayout.EdgeMargin * 2 - DemoHudLayout.HeaderTextInsetX;
+        var lines = new List<string>();
+        foreach (string paragraph in normalized.Split('\n'))
+        {
+            lines.AddRange(TextWrapper.Wrap(paragraph, maxWidth, text => _font!.MeasureString(text).X));
+        }
+
+        return lines.AsReadOnly();
+    }
+
+    private bool TryAdjustUiScale(int delta)
+    {
+        int next = Math.Clamp(_uiState.UiScalePercent + delta, DemoUiScale.MinPercent, DemoUiScale.MaxPercent);
+        if (next == _uiState.UiScalePercent)
+        {
+            return false;
+        }
+
+        RebuildUiScale(next);
         return true;
     }
 

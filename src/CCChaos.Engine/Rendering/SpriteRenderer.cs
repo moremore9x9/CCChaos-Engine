@@ -26,6 +26,16 @@ public sealed class SpriteRenderer : IDisposable
 
     public PresentationLayout Layout { get; private set; }
 
+    /// <summary>
+    /// Compara o layout do último frame desenhado com o que seria usado agora. Quando falso,
+    /// o host deve evitar ações de ponteiro até o próximo desenho publicar o novo layout.
+    /// </summary>
+    public bool IsLayoutCurrent(DisplayMetrics display)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        return PresentationLayout.Calculate(_internalSize, display, _scalingMode).Equals(Layout);
+    }
+
     public ScalingMode ScalingMode
     {
         get => _scalingMode;
@@ -100,7 +110,11 @@ public sealed class SpriteRenderer : IDisposable
         _state = PassState.World;
     }
 
-    public void BeginUi()
+    /// <summary>
+    /// Inicia o passe de UI. scale converte coordenadas lógicas da UI para a resolução interna;
+    /// o passe de mundo e a câmera não são alterados. O valor 1 preserva a geometria histórica.
+    /// </summary>
+    public void BeginUi(float scale = 1f)
     {
         RequireState(PassState.Frame);
         if (_uiStarted)
@@ -108,7 +122,13 @@ public sealed class SpriteRenderer : IDisposable
             throw new InvalidOperationException("O passe UI já foi executado neste frame.");
         }
 
-        _spriteBatch.Begin(samplerState: SamplerState.PointClamp);
+        if (!float.IsFinite(scale) || scale <= 0f)
+        {
+            throw new ArgumentOutOfRangeException(nameof(scale), "A escala da UI deve ser finita e positiva.");
+        }
+
+        _spriteBatch.Begin(samplerState: SamplerState.PointClamp,
+            transformMatrix: scale == 1f ? null : Matrix.CreateScale(scale, scale, 1f));
         _uiStarted = true;
         _state = PassState.Ui;
     }

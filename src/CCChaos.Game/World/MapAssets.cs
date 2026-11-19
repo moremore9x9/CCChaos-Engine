@@ -1,6 +1,7 @@
 using System.Text.Json;
 using CCChaos.Engine.Collision;
 using CCChaos.Engine.Maps;
+using CCChaos.Engine.Rendering;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Content;
 using Microsoft.Xna.Framework.Graphics;
@@ -21,6 +22,7 @@ internal sealed class MapAssets
     public IReadOnlyList<Transition> Transitions => _definition.Transitions;
     public IReadOnlyList<NpcDefinition> Npcs => _definition.Npcs;
     public IReadOnlyList<PropPlacement> Props => _definition.Props;
+    public IReadOnlyList<DepthElement> DepthElements => _definition.DepthElements;
     public IReadOnlyDictionary<string, Vector2> Spawns => _definition.Spawns;
     public Vector2? SleepPoint => _definition.SleepPoint;
 
@@ -83,11 +85,14 @@ internal sealed class MapAssets
         public IReadOnlyList<Transition> Transitions { get; }
         public IReadOnlyList<NpcDefinition> Npcs { get; }
         public IReadOnlyList<PropPlacement> Props { get; }
+
+        /// <summary>Camadas originais com depthMode=feet, cada uma tratada como uma unidade visual.</summary>
+        public IReadOnlyList<DepthElement> DepthElements { get; }
         public Vector2? SleepPoint { get; }
 
         private Definition(string id, string sourcePath, TileMap map, Dictionary<string, Vector2> spawns,
-            Transition[] transitions, NpcDefinition[] npcs, PropPlacement[] props, Vector2? sleepPoint,
-            int tileSize)
+            Transition[] transitions, NpcDefinition[] npcs, PropPlacement[] props, DepthElement[] depthElements,
+            Vector2? sleepPoint, int tileSize)
         {
             Id = id;
             SourcePath = sourcePath;
@@ -97,6 +102,7 @@ internal sealed class MapAssets
             Transitions = Array.AsReadOnly(transitions);
             Npcs = Array.AsReadOnly(npcs);
             Props = Array.AsReadOnly(props);
+            DepthElements = Array.AsReadOnly(depthElements);
             SleepPoint = sleepPoint;
         }
 
@@ -130,6 +136,7 @@ internal sealed class MapAssets
             if (map.TileSize != new Point(expectedTileSize))
                 throw new InvalidDataException("O tile do mapa não corresponde ao tileSize configurado.");
             TerrainSemantics.Validate(map, sourcePath);
+            DepthElement[] depthElements = ReadDepthElements(map, expectedTileSize, sourcePath);
             var spawns = new Dictionary<string, Vector2>(StringComparer.Ordinal);
             var transitions = new List<Transition>();
             var npcs = new List<NpcDefinition>();
@@ -215,7 +222,60 @@ internal sealed class MapAssets
                     if (transition.Region.Intersects(sleep, playerSize))
                         throw new InvalidDataException($"Ponto de sono sobrepõe o gatilho '{transition.Region.Name}'.");
             return new Definition(RequiredText(map.Properties, "mapId"), sourcePath, map, spawns,
-                transitions.ToArray(), npcs.ToArray(), props.ToArray(), sleepPoint, expectedTileSize);
+                transitions.ToArray(), npcs.ToArray(), props.ToArray(), depthElements, sleepPoint, expectedTileSize);
+        }
+
+        /// <summary>
+        /// Interpreta a convenção opcional depthMode=feet: cada camada é uma composição visual
+        /// única, ancorada na base da linha mais baixa. A camada de terreno e o primeiro plano
+        /// permanente continuam fora dessa lista.
+        /// </summary>
+        private static DepthElement[] ReadDepthElements(TileMap map, int tileSize, string sourcePath)
+        {
+            TileLayer terrain = TerrainSemantics.RequireTerrainLayer(map);
+            var elements = new List<DepthElement>();
+            var names = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < map.Layers.Count; i++)
+            {
+                TileLayer layer = map.Layers[i];
+                if (!layer.IsDepthSorted) continue;
+                if (ReferenceEquals(layer, terrain))
+                    throw new InvalidDataException(
+                        $"Mapa '{sourcePath}': a camada de terreno '{layer.Name}' não pode declarar depthMode=feet.");
+                if (!layer.Visible || layer.Opacity == 0) continue;
+                if (layer.RenderLayer != RenderLayer.World)
+                    throw new InvalidDataException(
+                        $"Mapa '{sourcePath}': a camada '{layer.Name}' com depthMode=feet deve usar renderLayer=world.");
+                if (!names.Add(layer.Name))
+                    throw new InvalidDataException(
+                        $"Mapa '{sourcePath}': camada com depthMode=feet repetida: '{layer.Name}'.");
+
+                var cells = new List<DepthCell>();
+                int minColumn = int.MaxValue;
+                int minRow = int.MaxValue;
+                int maxColumn = -1;
+                int maxRow = -1;
+                for (int row = 0; row < layer.Height; row++)
+                    for (int column = 0; column < layer.Width; column++)
+                    {
+                        if (layer.GetTile(column, row) == 0) continue;
+                        cells.Add(new DepthCell(column, row,
+                            new Rectangle(column * tileSize, row * tileSize, tileSize, tileSize)));
+                        minColumn = Math.Min(minColumn, column);
+                        minRow = Math.Min(minRow, row);
+                        maxColumn = Math.Max(maxColumn, column);
+                        maxRow = Math.Max(maxRow, row);
+                    }
+                if (cells.Count == 0)
+                    throw new InvalidDataException(
+                        $"Mapa '{sourcePath}': a camada '{layer.Name}' declara depthMode=feet sem células.");
+
+                var bounds = new Rectangle(minColumn * tileSize, minRow * tileSize,
+                    (maxColumn - minColumn + 1) * tileSize, (maxRow - minRow + 1) * tileSize);
+                elements.Add(new DepthElement($"depth:{layer.Name}", layer, (maxRow + 1) * tileSize,
+                    bounds, cells.ToArray()));
+            }
+            return elements.ToArray();
         }
 
         internal static IReadOnlyList<LinkError> FindLinkErrors(IReadOnlyList<Definition> maps, string initialSpawn,
@@ -311,4 +371,32 @@ internal sealed class MapAssets
     internal sealed record NpcDefinition(string Id, Vector2 Position, float PatrolDistance, float PatrolSpeed, string ResponseText, string DialogueId);
     internal sealed record PropPlacement(string Id, Vector2 Position, PropAssets.PropDefinition Definition,
         string? DialogueId = null);
+
+    /// <summary>Uma célula da composição, com bounds próprios para culling e ordem interna estável.</summary>
+    internal readonly record struct DepthCell(int Column, int Row, Rectangle Bounds);
+
+    /// <summary>
+    /// Composição autorada de uma camada condicional. Todas as células compartilham a mesma
+    /// âncora, portanto o ator nunca aparece entre partes da mesma copa/parede.
+    /// </summary>
+    internal sealed class DepthElement
+    {
+        public string Id { get; }
+        public TileLayer Layer { get; }
+        public int FeetY { get; }
+        public Rectangle VisualBounds { get; }
+        public IReadOnlyList<DepthCell> Cells { get; }
+
+        internal DepthElement(string id, TileLayer layer, int feetY, Rectangle visualBounds, DepthCell[] cells)
+        {
+            Id = id;
+            Layer = layer;
+            FeetY = feetY;
+            VisualBounds = visualBounds;
+            Cells = Array.AsReadOnly(cells);
+        }
+
+        /// <summary>Culling pela área visual inteira, não apenas pela célula de apoio.</summary>
+        public bool IsVisible(Rectangle worldView) => VisualBounds.Intersects(worldView);
+    }
 }

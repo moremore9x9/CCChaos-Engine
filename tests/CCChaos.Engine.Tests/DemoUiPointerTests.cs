@@ -21,6 +21,23 @@ public sealed class DemoUiPointerTests
         DemoUiPointer.IsConsumedByUi(Layout(), Hud, new Vector2(internalPosition.X * 2, internalPosition.Y * 2),
             WindowSize, dialogueOpen, menuOpen, diagnosticsVisible, sceneActive, menuBounds, sleepPromptOpen);
 
+    private static DemoHudLayout HudAt(int percent)
+    {
+        Point logical = UiScaleTransform.FromPercent(percent).GetLogicalSize(InternalSize);
+        return DemoHudLayout.Create(logical, new[] { "WASD: mover", "E: menu", "F12: diagnósticos" }, 12, 7);
+    }
+
+    private static bool ConsumedAtScale(int percent, Point logicalPosition, bool menuOpen = false,
+        Rectangle menuBounds = default)
+    {
+        PresentationLayout layout = Layout();
+        UiScaleTransform transform = UiScaleTransform.FromPercent(percent);
+        Vector2 windowPosition = layout.InternalToScreen(transform.ToInternal(logicalPosition.ToVector2()));
+        return DemoUiPointer.IsConsumedByUi(layout, HudAt(percent), windowPosition, WindowSize,
+            dialogueOpen: false, menuOpen: menuOpen, diagnosticsVisible: false, sceneActive: true,
+            menuBounds: menuBounds, uiScale: transform.Scale);
+    }
+
     [Fact]
     public void DialogueOpenConsumesEveryClickEvenOutsideThePresentation()
     {
@@ -171,5 +188,46 @@ public sealed class DemoUiPointerTests
     public void HotbarRemainsConsumedWhileTheMenuIsOpen()
     {
         Assert.True(Consumed(new Point(100, 240), menuOpen: true, menuBounds: Menu));
+    }
+
+    [Fact]
+    public void ScaledHeaderAndHotbarUseLogicalGeometry()
+    {
+        DemoHudLayout layout = HudAt(150);
+        Point firstSlot = layout.HotbarLayout.GetBounds(0).Center;
+        Point lastSlot = layout.HotbarLayout.GetBounds(11).Center;
+
+        Assert.True(ConsumedAtScale(150, new Point(4, 26)));
+        Assert.False(ConsumedAtScale(150, new Point(3, 26)));
+        Assert.True(ConsumedAtScale(150, firstSlot));
+        Assert.True(ConsumedAtScale(150, lastSlot));
+        Assert.False(ConsumedAtScale(150, new Point(layout.HotbarBounds.Left - 1, firstSlot.Y)));
+    }
+
+    [Fact]
+    public void ScaledMenuPanelConsumesItsLogicalBoundsAndNotTheOutside()
+    {
+        var state = new DemoUiState(new Point(480, 270), 150);
+        Assert.True(state.OpenMenu());
+        Point inside = state.MenuBounds.Center;
+        Point outside = new(state.MenuBounds.Left - 1, state.MenuBounds.Bottom + 1);
+
+        Assert.True(ConsumedAtScale(150, inside, menuOpen: true, menuBounds: state.MenuBounds));
+        Assert.False(ConsumedAtScale(150, outside, menuOpen: true, menuBounds: state.MenuBounds));
+    }
+
+    [Fact]
+    public void LetterboxStillConsumesAtNonDefaultUiScale()
+    {
+        PresentationLayout layout = PresentationLayout.Calculate(
+            InternalSize, new DisplayMetrics(803, 487), ScalingMode.Integer);
+        DemoHudLayout hud = HudAt(150);
+
+        Assert.True(DemoUiPointer.IsConsumedByUi(layout, hud, new Vector2(5, 5), new Point(803, 487),
+            dialogueOpen: false, menuOpen: false, diagnosticsVisible: false, sceneActive: true,
+            menuBounds: Rectangle.Empty, uiScale: 1.5f));
+        Assert.False(DemoUiPointer.IsConsumedByUi(layout, hud, new Vector2(170, 110), new Point(803, 487),
+            dialogueOpen: false, menuOpen: false, diagnosticsVisible: false, sceneActive: true,
+            menuBounds: Rectangle.Empty, uiScale: 1.5f));
     }
 }

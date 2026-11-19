@@ -183,4 +183,137 @@ public sealed class DemoConfigurationTests
 
         Assert.False(anyUiActionHeld);
     }
+
+    [Fact]
+    public void WorldZoomDefaultsTo100WhenAbsent()
+    {
+        JsonObject root = JsonNode.Parse(CurrentSettings())!.AsObject();
+        Assert.True(root.Remove("worldZoomPercent"));
+
+        Assert.Equal(100, ReadSettings(root.ToJsonString()).WorldZoomPercent);
+    }
+
+    [Theory]
+    [InlineData(75)]
+    [InlineData(100)]
+    [InlineData(125)]
+    [InlineData(200)]
+    public void WorldZoomAcceptsConfiguredSteps(int percent)
+    {
+        JsonObject root = JsonNode.Parse(CurrentSettings())!.AsObject();
+        root["worldZoomPercent"] = percent;
+
+        Assert.Equal(percent, ReadSettings(root.ToJsonString()).WorldZoomPercent);
+    }
+
+    [Theory]
+    [InlineData(70)]
+    [InlineData(205)]
+    [InlineData(0)]
+    [InlineData(-100)]
+    [InlineData(72)]
+    [InlineData(101)]
+    [InlineData(199)]
+    public void WorldZoomRejectsOutOfRangeOrOffStepValues(int percent)
+    {
+        JsonObject root = JsonNode.Parse(CurrentSettings())!.AsObject();
+        root["worldZoomPercent"] = percent;
+
+        Assert.Throws<JsonException>(() => ReadSettings(root.ToJsonString()));
+    }
+
+    [Theory]
+    [InlineData("\"100\"")]
+    [InlineData("100.5")]
+    [InlineData("1e20")]
+    public void WorldZoomRejectsWrongTypeOrOverflow(string jsonValue)
+    {
+        JsonObject root = JsonNode.Parse(CurrentSettings())!.AsObject();
+        root["worldZoomPercent"] = JsonNode.Parse(jsonValue);
+
+        Assert.Throws<JsonException>(() => ReadSettings(root.ToJsonString()));
+    }
+
+    [Fact]
+    public void CurrentSettingsKeepWorldZoomAt100()
+    {
+        Assert.Equal(100, CurrentConfiguration().WorldZoomPercent);
+    }
+
+    private static string SettingsWithUiScaleLiteral(string literal) =>
+        CurrentSettings().Replace("\"uiScalePercent\": 100", $"\"uiScalePercent\": {literal}",
+            StringComparison.Ordinal);
+
+    [Fact]
+    public void UiScaleDefaultsTo100WhenAbsent()
+    {
+        JsonObject root = JsonNode.Parse(CurrentSettings())!.AsObject();
+        Assert.True(root.Remove("uiScalePercent"));
+
+        Assert.Equal(100, ReadSettings(root.ToJsonString()).UiScalePercent);
+    }
+
+    public static IEnumerable<object[]> UiScalePercents()
+    {
+        for (int percent = 75; percent <= 150; percent += 5)
+        {
+            yield return [percent];
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(UiScalePercents))]
+    public void UiScaleAcceptsConfiguredSteps(int percent)
+    {
+        JsonObject root = JsonNode.Parse(CurrentSettings())!.AsObject();
+        root["uiScalePercent"] = percent;
+
+        Assert.Equal(percent, ReadSettings(root.ToJsonString()).UiScalePercent);
+    }
+
+    [Theory]
+    [InlineData(70)]
+    [InlineData(151)]
+    [InlineData(0)]
+    [InlineData(-5)]
+    [InlineData(101)]
+    [InlineData(155)]
+    public void UiScaleRejectsOutOfRangeOrOffStepValues(int percent)
+    {
+        JsonObject root = JsonNode.Parse(CurrentSettings())!.AsObject();
+        root["uiScalePercent"] = percent;
+
+        Assert.Throws<JsonException>(() => ReadSettings(root.ToJsonString()));
+    }
+
+    [Theory]
+    [InlineData("null")]
+    [InlineData("\"100\"")]
+    [InlineData("true")]
+    [InlineData("100.5")]
+    [InlineData("1e20")]
+    [InlineData("999999999999999999999")]
+    public void UiScaleRejectsWrongTypeNullOrOverflow(string literal)
+    {
+        Assert.Throws<JsonException>(() => ReadSettings(SettingsWithUiScaleLiteral(literal)));
+    }
+
+    [Fact]
+    public void UiScaleAndWorldZoomRemainIndependent()
+    {
+        JsonObject root = JsonNode.Parse(CurrentSettings())!.AsObject();
+        root["uiScalePercent"] = 75;
+        root["worldZoomPercent"] = 200;
+
+        DemoConfiguration configuration = ReadSettings(root.ToJsonString());
+
+        Assert.Equal(75, configuration.UiScalePercent);
+        Assert.Equal(200, configuration.WorldZoomPercent);
+    }
+
+    [Fact]
+    public void CurrentSettingsKeepUiScaleAt100()
+    {
+        Assert.Equal(100, CurrentConfiguration().UiScalePercent);
+    }
 }

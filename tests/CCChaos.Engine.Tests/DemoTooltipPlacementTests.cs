@@ -1,3 +1,4 @@
+using CCChaos.Engine.Rendering;
 using CCChaos.Game;
 using Microsoft.Xna.Framework;
 using Xunit;
@@ -112,6 +113,28 @@ public sealed class DemoTooltipPlacementTests
         Assert.True(lastBounds.Right <= Screen.Right - DemoTooltipPlacement.ScreenMargin);
         Assert.False(firstBounds.Intersects(layout.HotbarBounds));
         Assert.False(lastBounds.Intersects(layout.HotbarBounds));
+    }
+
+    [Fact]
+    public void CalculateAboveClampsAtTheHighUiScaleLogicalViewport()
+    {
+        var screen = new Rectangle(0, 0, 320, 180);
+        Point logicalSize = UiScaleTransform.FromPercent(150).GetLogicalSize(new Point(480, 270));
+        DemoHudLayout layout = DemoHudLayout.Create(logicalSize,
+            new[] { "WASD: mover", "E: menu", "F12: diagnósticos" }, 12, 7);
+        var size = new Point(150, 20);
+
+        Rectangle first = DemoTooltipPlacement.CalculateAbove(layout.HotbarLayout.GetBounds(0), size,
+            layout.HotbarBounds, screen);
+        Rectangle last = DemoTooltipPlacement.CalculateAbove(layout.HotbarLayout.GetBounds(11), size,
+            layout.HotbarBounds, screen);
+
+        Assert.Equal(layout.HotbarBounds.Top - DemoTooltipPlacement.ScreenMargin, first.Bottom);
+        Assert.Equal(first.Bottom, last.Bottom);
+        Assert.True(screen.Contains(first));
+        Assert.True(screen.Contains(last));
+        Assert.False(first.Intersects(layout.HotbarBounds));
+        Assert.False(last.Intersects(layout.HotbarBounds));
     }
 
     [Fact]

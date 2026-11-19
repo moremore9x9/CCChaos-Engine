@@ -31,18 +31,22 @@ public sealed class TileMapRenderer
     /// <summary>
     /// Desenha somente células visíveis no passe World já aberto para a camada informada.
     /// Preserva a ordem do arquivo dentro desse grupo e retorna o número de tiles desenhados.
+    /// Camadas com <see cref="TileLayer.IsDepthSorted"/> ficam fora do passe plano e são
+    /// desenhadas pelo chamador, célula a célula, na lista ordenada por profundidade.
     /// </summary>
     public int DrawLayer(SpriteRenderer renderer, Camera2D camera, Point viewportSize, RenderLayer renderLayer)
     {
         ArgumentNullException.ThrowIfNull(renderer);
         ArgumentNullException.ThrowIfNull(camera);
         if (!Enum.IsDefined(renderLayer)) throw new ArgumentOutOfRangeException(nameof(renderLayer));
-        Rectangle bounds = _map.GetVisibleTileBounds(camera.DrawPosition, viewportSize);
+        Vector2 visibleWorldSize = camera.GetVisibleWorldSize(viewportSize);
+        Rectangle bounds = _map.GetVisibleTileBounds(camera.DrawPosition, visibleWorldSize);
         int drawn = 0;
         for (int i = 0; i < _map.Layers.Count; i++)
         {
             TileLayer layer = _map.Layers[i];
-            if (!layer.Visible || layer.Opacity == 0 || layer.RenderLayer != renderLayer) continue;
+            if (!layer.Visible || layer.Opacity == 0 || layer.IsDepthSorted
+                || layer.RenderLayer != renderLayer) continue;
             Color tint = Color.White * layer.Opacity;
             for (int row = bounds.Top; row < bounds.Bottom; row++)
                 for (int column = bounds.Left; column < bounds.Right; column++)
@@ -57,5 +61,32 @@ public sealed class TileMapRenderer
                 }
         }
         return drawn;
+    }
+
+    /// <summary>
+    /// Desenha uma única célula da camada informada no passe World já aberto. Usado somente por
+    /// camadas condicionais, cuja posição na composição é decidida pelo jogo. Uma célula vazia,
+    /// camada oculta ou opacidade zero não produz desenho.
+    /// </summary>
+    public bool DrawTileCell(SpriteRenderer renderer, TileLayer layer, int column, int row)
+    {
+        ArgumentNullException.ThrowIfNull(renderer);
+        ArgumentNullException.ThrowIfNull(layer);
+        if (!Owns(layer)) throw new ArgumentException("A camada não pertence a este mapa.", nameof(layer));
+        if (!layer.Visible || layer.Opacity == 0) return false;
+        uint gid = layer.GetTile(column, row);
+        int setIndex = _map.GetTileSetIndex(gid);
+        if (setIndex < 0) return false;
+        TileSet set = _map.TileSets[setIndex];
+        renderer.DrawSprite(_textures[setIndex], new Vector2(column * _map.TileSize.X, row * _map.TileSize.Y),
+            Color.White * layer.Opacity, set.Sheet.GetFrameRectangle((int)(gid - set.FirstGlobalId)));
+        return true;
+    }
+
+    private bool Owns(TileLayer layer)
+    {
+        for (int i = 0; i < _map.Layers.Count; i++)
+            if (ReferenceEquals(_map.Layers[i], layer)) return true;
+        return false;
     }
 }

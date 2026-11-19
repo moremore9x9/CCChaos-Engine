@@ -21,13 +21,18 @@ internal static class DemoMenuView
     private static readonly Color SelectedBorderColor = new(255, 210, 96, 255);
     private static readonly Color LabelColor = Color.White;
     private static readonly Color QuantityColor = new(215, 215, 215, 255);
+    private static readonly Color DisabledColor = new(24, 24, 24, 200);
+    private static readonly Color DisabledBorderColor = new(70, 70, 70, 255);
+    private static readonly Color DisabledLabelColor = new(105, 105, 105, 255);
 
-    public static void Draw(SpriteRenderer renderer, SpriteFont font, DemoUiState state, Texture2D atlas)
+    public static void Draw(SpriteRenderer renderer, SpriteFont font, DemoUiState state, Texture2D atlas,
+        DemoText text)
     {
         ArgumentNullException.ThrowIfNull(renderer);
         ArgumentNullException.ThrowIfNull(font);
         ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(atlas);
+        ArgumentNullException.ThrowIfNull(text);
         if (!state.IsMenuOpen)
         {
             return;
@@ -56,6 +61,35 @@ internal static class DemoMenuView
             renderer.DrawText(font, entry.Label, new Vector2(bounds.X + 2, bounds.Y + 19), LabelColor);
             renderer.DrawText(font, entry.Quantity, new Vector2(bounds.X + 20, bounds.Y + 19), QuantityColor);
         }
+
+        DrawScaleControl(renderer, font, state, text);
+    }
+
+    /// <summary>
+    /// Rodapé compacto do menu com o percentual e botões de passo. O desenho usa as mesmas
+    /// regiões publicadas pelo estado para hit testing; não mede texto por frame.
+    /// </summary>
+    private static void DrawScaleControl(SpriteRenderer renderer, SpriteFont font, DemoUiState state, DemoText text)
+    {
+        Rectangle footer = state.MenuScaleBounds;
+        renderer.DrawRectangle(new Rectangle(footer.X, footer.Y - 2, footer.Width, 1), BorderColor);
+        renderer.DrawText(font, text.UiScaleLabel, new Vector2(footer.X, footer.Y), LabelColor);
+        DrawScaleButton(renderer, font, state.MenuScaleMinusBounds, "-", state.CanDecreaseUiScale,
+            state.PointerPosition);
+        DrawScaleButton(renderer, font, state.MenuScalePlusBounds, "+", state.CanIncreaseUiScale,
+            state.PointerPosition);
+        renderer.DrawText(font, state.UiScaleText,
+            new Vector2(state.MenuScaleValueBounds.X + 2, state.MenuScaleValueBounds.Y + 2), LabelColor);
+    }
+
+    private static void DrawScaleButton(SpriteRenderer renderer, SpriteFont font, Rectangle bounds, string label,
+        bool enabled, Point? pointer)
+    {
+        bool hovered = enabled && pointer is Point position && bounds.Contains(position);
+        renderer.DrawRectangle(bounds, enabled ? hovered ? HoverColor : SlotColor : DisabledColor);
+        DrawBorder(renderer, bounds, enabled ? BorderColor : DisabledBorderColor, 1);
+        renderer.DrawText(font, label, new Vector2(bounds.X + 4, bounds.Y + 2),
+            enabled ? LabelColor : DisabledLabelColor);
     }
 
     private static void DrawBorder(SpriteRenderer renderer, Rectangle bounds, Color color, int thickness)

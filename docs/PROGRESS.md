@@ -1,5 +1,146 @@
 # Progresso
 
+## Fidelidade 5.0 — Lote 5C: escala independente da interface — 19/11/2026
+
+Este lote executou somente o 5C: adicionar escala independente da interface, de **75% a 150% em passos de 5%**, com controle no menu existente, preservando a resolução interna **480×270**, o zoom do mundo do 5A e a oclusão autorada do 5B. O trabalho permanece **não commitado**; `HEAD` é `5d931bd` (Lotes 1–4), a última tag aceita continua `phase-17`, e nenhum commit, tag ou push foi criado. `AGENTS.md` e `docs/.obsidian/` continuam não rastreados e intocados. A Fase 18 não foi iniciada.
+
+### Configuração e contrato
+
+- `Data/settings.json` ganhou `uiScalePercent`, inteiro de **75 a 150 em passos de 5**, com ausência equivalendo a **100**. Tipo errado, `null`, overflow, valor fora da faixa ou fora do passo falham com `JsonException`; não há normalização silenciosa. O campo é independente de `worldZoomPercent`, que continua em 75–200 e altera somente a câmera/mundo.
+- A escala é aplicada na inicialização a partir da configuração. O controle do menu altera apenas a sessão: `settings.json` e `save.json` não são reescritos, e reiniciar restaura o valor autorado. Não foi criada tela de opções, persistência nova ou atalho global.
+- O render target interno continua **480×270**. O mundo segue `world → Camera2D.Zoom → interno`; a UI segue `lógica → uiScale → interno`; o ponteiro faz `janela → interno (apresentação) → lógico (UI)`. Nenhum caminho de UI altera câmera, culling, targeting, farming, calendário, NPCs ou composição final.
+- Tamanhos lógicos: **640×360** em 75%, **480×270** em 100%, **384×216** em 125% e **320×180** em 150%. A divisão usa `Floor` e mantém todas as coordenadas lógicas dentro do render target; bordas de retângulo continuam half-open.
+
+### Engine e Game
+
+- A Engine ganhou `UiScaleTransform` (`Scale`, `FromPercent`, `GetLogicalSize`, `ToInternal`, `ToLogical` e `TryWindowToLogical`). A conversão de janela reutiliza `PresentationLayout.TryWindowToInternal` e só então divide pela escala da UI; letterbox e coordenadas inválidas continuam rejeitados antes da escala. `SpriteRenderer.BeginUi(float scale)` abre o passe de UI com a transformação, sem segundo renderer, câmera ou target.
+- `DemoUiState` valida o percentual, mantém a transformação, o tamanho lógico, o texto `NN%` e a geometria do HUD/menu. `DemoHudLayout` recebe o tamanho lógico; `DemoGame` re-quebra as instruções para a largura lógica e reconstrói HUD, diálogo e catálogo fora do draw. `DemoDialogue` pagina no espaço lógico; `DemoTooltipView` usa `LogicalBounds`; `DemoUiPointer` usa a mesma inversa do desenho.
+- Em 150%, a hotbar mantém os 12 slots, o menu mantém a grade 4×3, o tooltip abre acima da barra, o diálogo/calendário/F12/prompt de sono cabem na viewport e a barra de dicas trunca com `...`. O truncamento é cacheado por texto/largura e não mede a fonte a cada frame. O áudio do cabeçalho pode ser omitido e os diagnósticos compactados para preservar a hotbar.
+- O menu existente ganhou o rodapé **“Escala da interface”** com `−`, valor e `+`. Cada clique ajusta **5 pontos**; os botões ficam desabilitados em 75/150, sem wrap, repetição por botão mantido ou dupla ativação. O clique é consumido uma única vez, a nova geometria só vale no update seguinte e ponteiro/hover são limpos. O controle exige menu aberto e não atua durante diálogo ou prompt de sono. Não há novo atalho global; `F2` continua alternando somente `integer`/`fit`.
+- Em 100%, a geometria histórica do HUD é preservada; a partir de 125%, o menu compacta slot/gap/padding para continuar acima da hotbar. A hotbar, o menu e os controles usam a mesma geometria lógica para desenho e hit testing.
+
+### Ownership
+
+| Componente | Local | Decisão | Justificativa |
+|---|---|---|---|
+| Transformação lógica/interna e inversa do ponteiro | Engine (`UiScaleTransform`) | NEW | matemática genérica de UI, sem conhecimento de menu ou HUD |
+| Passe de UI escalado | Engine (`SpriteRenderer.BeginUi`) | EXTEND | reutiliza o batch e o render target existentes |
+| Apresentação e letterbox | Engine (`PresentationLayout`) | KEEP | continua sendo a única conversão janela → interno |
+| Validação/default de `uiScalePercent` | Game (`DemoConfiguration`, `DemoUiScale`) | NEW | política de configuração do jogo |
+| Geometria lógica, reflow e hit testing | Game (`DemoUiState`, `DemoHudLayout`) | EXTEND | HUD, menu, tooltip e modal pertencem ao jogo |
+| Rodapé de escala e consumo do clique | Game (`DemoMenuView`, `DemoGame`) | EXTEND | reutiliza o menu modal e o gate de input existentes |
+| Câmera, zoom do mundo, culling, save | existentes | KEEP | nenhum contrato novo necessário |
+
+A Engine não referencia o Game. Não foram criados segundo renderer, segunda câmera, segundo `UiManager`, render target adicional ou schema de save.
+
+### Verificação executada
+
+- **Builds:** Debug e Release com **0 warnings e 0 erros**.
+- **Testes:** `dotnet test --solution CCChaos.sln -c Debug --no-build` e o equivalente Release passaram com **905/905** em cada configuração, 0 falhas e 0 skips. A baseline do 5B era 780; o 5C acrescentou 125 casos: as 16 escalas válidas, configuração inválida/tipo/overflow, independência de `worldZoomPercent`, 803×487 em `integer`/`fit`, round-trip e bordas half-open, layout/click em 75–150, menu compacto, limites do controle, clique consumido uma vez, truncamento de dica e preservação de câmera/mundo.
+- **Conteúdo:** `--validate-content src/CCChaos.Game` passou com **0 erros e 0 avisos**.
+- **Smoke 100%:** `--frames 180 --save-directory /tmp/opencode/ccchaos-5c-debug-100` terminou com código 0, **188 updates / 180 frames** e recursos **0/0/0** após o descarte.
+- **Smoke 150%:** execução isolada de uma cópia da saída Debug com `uiScalePercent = 150` terminou com código 0, **188 updates / 180 frames** e recursos **0/0/0**. O smoke prova inicialização, reflow e encerramento sem exceção; não prova a aparência.
+- **Perfil:** `--profile 1800` em Release, com save isolado, completou **1.800 frames / 1.826 updates** nos quatro cenários (`dialogue` 182/180, `walking` 324/322, `collision` 82/81, `camera` 81/81), **0 bytes de alocação no draw** em todos e **344 bytes** no update de `walking`; recursos **0/0/0** após o descarte. O resultado não é benchmark universal.
+- **Reexecução final da retomada (19/11/2026):** builds Debug/Release 0 warnings/0 erros; **905/905** testes em ambas as configurações; `--validate-content` na origem e na saída compilada com **0 erros/0 avisos**; smokes 100% e 150% com **187 updates / 180 frames** e **0/0/0**; perfil 1.800 frames com **1.825 updates** (`dialogue` 182/179, `walking` 324/322, `collision` 82/82, `camera` 81/81), 0 bytes no draw e 344 bytes no update de `walking`. As diferenças de ±1 em updates/draws são variação de execução, não regressão.
+- **Não executado:** `--scene-cycles` (o lote não altera ativação/descarte de cenas nem criação de recursos), inspeção visual manual, áudio, input físico e Windows/Android.
+
+### Limitações e próximo passo
+
+- A aparência em 75/125/150%, a legibilidade dos textos re-quebrados, o menu compacto, o clique nos botões `−`/`+`, F2/resize e a troca de área dependem de aceite manual. Checklist: hotbar e menu sem sobreposição em 150%; tooltip e diálogo dentro da viewport; `−`/`+` ajustando 5 pontos e parando nos limites; clique não atravessando para o mundo; zoom do mundo e escala da UI independentes.
+- A escala é **somente de sessão** quando alterada pelo menu. O valor autorado em `settings.json` é lido na inicialização; não há gravação automática, tela de opções ou atalho dedicado.
+- Próximo passo permitido: aguardar aceite do Lote 5C. Não iniciar a Fase 18 sem autorização.
+
+## Fidelidade 5.0 — Lote 5B: profundidade autorada e oclusão condicional — 19/11/2026
+
+Este lote executou somente o 5B: fazer uma camada autorada do mapa participar da oclusão condicional por posição, preservando o primeiro plano permanente, a ordenação da Fase 10 e o zoom do 5A. O trabalho permanece **não commitado**; `HEAD` é `5d931bd` (Lotes 1–4), a última tag aceita continua `phase-17`, e nenhum commit, tag ou push foi criado. O 5A não commitado foi preservado; `AGENTS.md` e `docs/.obsidian/` continuam não rastreados e intocados. 5C e a Fase 18 não foram iniciados.
+
+### Lacuna e correção
+
+- A árvore runtime já alternava profundidade e o `Foreground` já era fixo, mas nenhum elemento **autorado no mapa** participava da lista ordenável. O Pátio ganhou a camada original `GardenHedge` (6 células de `treeCanopyOverlay`, 3×2, em `(16..18, 10..11)`), marcada com `depthMode: "feet"` e `renderLayer: "world"`.
+- A camada é uma única unidade visual: âncora `FeetY = 192` (base da linha mais baixa), `Id = "depth:GardenHedge"` e bounds visuais `(256, 160, 48, 32)`. Jogador/NPC usam o `FeetY` existente; quem está ao norte/atrás é desenhado antes e fica coberto, quem está ao sul/à frente é desenhado depois e cobre a camada.
+- `TileMapRenderer.DrawLayer` pula camadas `IsDepthSorted`, portanto a camada não é desenhada duas vezes. `DrawTileCell` desenha cada célula no passe `World` já aberto, na posição decidida pelo jogo. A ordem interna é row-major e o grupo nunca é intercalado com um ator.
+- O `Foreground` existente (`Overhang`) permanece fixo e fora da lista dinâmica: continua sendo desenhado após o mundo, independentemente do Y do ator. Nenhuma colisão, footprint, água, farming, portal, spawn, agenda de NPC, targeting ou save foi alterado; `DemoSaveData` não ganhou campos.
+- O culling do elemento usa os bounds visuais completos, não apenas a linha de apoio: a copa pode continuar visível com a base fora da viewport. Células fora da área visual não são enviadas ao batch. A câmera, o zoom e o culling genérico de tiles continuam os do 5A.
+- `DemoScene` separa uma faixa estática (`_staticDrawOrder`: jogador, props autorados, objetos persistidos e elementos de profundidade) da faixa de trabalho (`_drawOrder`), copiada a cada frame e completada somente com NPCs ativos. Inserção/remoção de objeto reconstrói a faixa estática; transição, F9 e roster não deixam itens obsoletos. O array é reutilizado, sem LINQ ou buffer por frame.
+- Convenção opcional: `depthMode` aceita `flat` (padrão) ou `feet`; `feet` exige `renderLayer=world`, não pode ser a camada de terreno, precisa ter nome único e ao menos uma célula. Runtime (`MapAssets.Definition.Read`) e `--validate-content` usam a mesma leitura; mapas sem o metadado continuam válidos.
+
+### Ownership
+
+| Componente | Local | Decisão | Justificativa |
+|---|---|---|---|
+| Leitura de `depthMode` e flag `IsDepthSorted` | Engine (`TiledMapReader`, `TileLayer`) | EXTEND | metadado genérico de camada, sem semântica de gameplay |
+| Exclusão do passe plano e desenho por célula | Engine (`TileMapRenderer`) | EXTEND | evita duplicação e permite ao chamador ordenar a composição |
+| Culling visual em espaço de mundo | Engine (`Camera2D.GetVisibleWorldBounds`) | KEEP | já entregue no 5A e suficiente para elementos altos |
+| Chave e comparação de profundidade | Engine (`DepthSortKey`, `DepthSort`) | KEEP | `FeetY`/`Id`/`PartIndex`/`Sequence` já atendem |
+| Convenção, âncora, bounds e validação da camada | Game (`MapAssets`) | NEW | autoria e regra de apresentação pertencem ao jogo |
+| Composição do buffer e culling do elemento | Game (`DemoScene`) | EXTEND | reutiliza `DrawItem` e a ordenação existentes |
+| Camada original `GardenHedge` | Game (`Courtyard.tmj`) | NEW conteúdo | composição com tiles originais, sem colisão ou gameplay novo |
+| Câmera/zoom, save, farming, roster | existentes | KEEP | nenhum contrato novo necessário |
+
+A Engine não referencia o Game. Não foram criados segundo renderer, segundo sort, `DepthManager`, render target ou schema de save.
+
+### Verificação executada
+
+- **Builds:** Debug e Release com **0 warnings e 0 erros**.
+- **Testes:** `dotnet test --solution CCChaos.sln -c Debug --no-build` e o equivalente Release passaram com **780/780** em cada configuração, 0 falhas e 0 skips. A baseline do 5A era 763; o 5B acrescentou 17 casos: leitura da camada como unidade, âncora/bounds/células, culling visual, ordenação antes/depois do ator em 100/125/200%, empate determinístico, ausência de metadado, rejeição de terreno/`renderLayer` inválido, `depthMode` inválido e viewport em espaço de mundo.
+- **Conteúdo:** `--validate-content src/CCChaos.Game` (Debug) e `--validate-content` na saída compilada Release passaram com **0 erros e 0 avisos**.
+- **Smoke:** `--frames 180 --save-directory /tmp/opencode/ccchaos-5b-debug-smoke` terminou com código 0, **221 updates / 180 frames** e recursos **0/0/0** após o descarte. O primeiro intervalo registrou 9,4 s por recuperação de atraso na inicialização; os intervalos finais ficaram em ~59,5 FPS. Não é benchmark de frame time.
+- **Perfil:** a primeira execução de `--profile 1800` (Release, save isolado) abortou no roteiro por não atingir diálogo/câmera livre sob throttling (FPS 6,9–21,9), reproduzindo a fragilidade já registrada no 5A. A repetição isolada completou **1.800 frames / 1.817 updates** com os quatro cenários (dialogue 182/181, walking 324/322, collision 82/81, camera 81/80), **0 bytes de alocação no draw**, 344 bytes no update de `walking` e recursos **0/0/0**. O resultado não é benchmark universal.
+- **Não executado:** `--scene-cycles` (o lote não altera ativação/descarte de cenas nem criação de recursos), inspeção visual manual, áudio, input físico e Windows/Android.
+
+### Limitações e próximo passo
+
+- A aparência da cobertura, a leitura da âncora em 100/125/200%, F2/F4, a troca Pátio/Room e `P`/`Delete` dependem de aceite manual. Checklist: jogador/NPC atrás e à frente da `GardenHedge`; `Overhang` cobrindo mesmo ao sul; árvore da Fase 10; zoom 100/125/200; troca de área; inserção/remoção de objeto sem item fantasma.
+- O `depthMode=feet` é uma convenção de renderização; não cria colisão, terreno cultivável, portal ou interação. Camadas ocultas ou com opacidade zero não entram na lista. Não há animação, máscara por pixel, oclusão por silhueta nem suporte a GID flipado.
+- Próximo passo permitido: aguardar aceite do Lote 5B. Não iniciar 5C nem a Fase 18 sem autorização.
+
+## Fidelidade 5.0 — Lote 5A: zoom do mundo, câmera e precisão do ponteiro — 19/11/2026
+
+Este lote executou somente a etapa 5A autorizada: adicionar zoom real do mundo, independente da UI, sobre a câmera e o pipeline existentes. O trabalho está **não commitado**; `HEAD` é `5d931bd` (Lotes 1–4), a última tag aceita continua `phase-17`, e nenhum commit, tag ou push foi criado. `AGENTS.md` e `docs/.obsidian/` permanecem não rastreados e intocados. 5B, 5C e a Fase 18 não foram iniciados.
+
+### Configuração e runtime
+
+- `Data/settings.json` ganhou `worldZoomPercent`, inteiro de **75 a 200 em passos de 5**, com ausência equivalendo a **100**. Presença inválida (fora da faixa, fora do passo, tipo errado ou overflow) falha com `JsonException`; não há normalização silenciosa nem arquivo/tela/persistência de save novos.
+- `DemoConfiguration.WorldZoomPercent` é aplicado no construtor de cada `DemoScene` como `Camera.Zoom = percent / 100f`. Cada transição de área, sono/despertar e F9 cria uma cena nova e, portanto, uma câmera nova com o zoom configurado, sem herdar centro/limites da área anterior. A API `Camera2D.Zoom` é pública e alterável em runtime para o futuro 5C, sem atalho de teclado neste lote.
+- O zoom não altera `WorldState`, farming, calendário, roster de NPCs nem o schema/versão do save. Nenhum recurso de renderização é recriado por variação de zoom.
+
+### Câmera, enquadramento e desenho
+
+- `Camera2D` agora expõe `Zoom` (finito e positivo; 1 = 100%), `GetVisibleWorldSize` (`InternalSize / Zoom`) e `ClampToWorld`. A matriz do passe de mundo é `Translation(-DrawPosition) * Scale(Zoom)`; `WorldToInternal` e `InternalToWorld` usam exatamente a mesma transformação e o mesmo `DrawPosition` arredondado.
+- `ClampToWorld` impede a exposição das bordas em mapas maiores que a área visível, centraliza mapas menores com deslocamento negativo estável e trata o caso de dimensões exatamente iguais sem intervalo invertido, `NaN` ou infinito. O clamp é aplicado tanto no seguimento do jogador quanto na câmera livre (F4).
+- `TileMap.GetVisibleTileBounds` ganhou sobrecarga em pixels do mundo, usada por `TileMapRenderer` com `Camera.GetVisibleWorldSize`; o culling acompanha o zoom sem duplicar fórmulas no Game.
+- `SpriteRenderer` publica `Layout` no draw e expõe `IsLayoutCurrent`. Em resize/F2, `DemoGame` e `DemoScene` bloqueiam hover e ações de ponteiro enquanto o layout desenhado diverge do atual, de modo que um clique nunca usa uma transformação diferente da imagem do frame. `TryWindowToInternal` continua rejeitando letterbox e coordenadas inválidas; o targeting usa `Camera.InternalToWorld` e o alcance continua em coordenadas de mundo.
+- O passe de UI não recebe câmera: HUD, hotbar, menu, diálogo, tooltips e prompt de sono continuam em 480×270 e não são afetados pelo zoom.
+
+### Ownership
+
+| Componente | Local | Decisão | Justificativa |
+|---|---|---|---|
+| Zoom, área visível e clamp da câmera | Engine (`Camera2D`) | EXTEND | transformação genérica compartilhada por desenho, culling e targeting |
+| Culling de tiles em espaço de mundo | Engine (`TileMap`, `TileMapRenderer`) | EXTEND | a API só aceitava viewport interna fixa; não havia mecanismo equivalente |
+| Snapshot de layout para input | Engine (`SpriteRenderer.IsLayoutCurrent`) | EXTEND | evita corrida entre layout desenhado e ponteiro sem novo renderizador |
+| Aplicação do percentual e intervalo de câmera | Game (`DemoConfiguration`, `DemoScene`) | EXTEND | política de configuração e enquadramento é do jogo |
+| Gate de ponteiro durante resize/F2 | Game (`DemoGame`, `DemoScene`) | NEW | usa o snapshot da Engine; não cria serviço de câmera |
+| Render target, passes e UI | Engine existente | KEEP | nenhum pipeline paralelo ou UI Scale foi introduzido |
+
+A Engine não referencia o Game. Não foram criados `ZoomManager`, `CameraService`, segundo relógio, segundo renderizador ou menu de opções.
+
+### Verificação executada
+
+- **Builds:** Debug e Release com **0 warnings e 0 erros**.
+- **Testes:** `dotnet test --solution CCChaos.sln -c Debug --no-build` e o equivalente Release passaram com **763/763** em cada configuração. A baseline era 705; o lote acrescentou 58 casos: validação/default do `worldZoomPercent`, projeção e inversa em 75/100/125/200%, `integer`/`fit`, janela 803×487, culling em espaço de mundo, limites para mapa maior/menor/igual, alvos por mouse com zoom, letterbox/alcance e rejeição de zoom inválido.
+- **Conteúdo:** `--validate-content src/CCChaos.Game` (Debug) e `--validate-content` sobre a saída compilada Release passaram com **0 erros e 0 avisos**.
+- **Smoke 100%:** `--frames 180 --save-directory /tmp/opencode/ccchaos-5a-debug-100` terminou com código 0, **180 frames** e recursos **0/0/0** após o descarte. O log registrou 5.351 updates e FPS 1,0 por recuperação de atraso/throttling na inicialização; não é benchmark de frame time.
+- **Smoke 200%:** execução isolada de uma cópia da saída Debug com `worldZoomPercent = 200` terminou com código 0, **186 updates / 180 frames**, câmera em **120,100** contra **0,0** na execução a 100%, recursos **0/0/0** e FPS ~59,8 no intervalo final. A diferença de câmera é compatível com a área visível menor (240×135), mas o smoke não prova a aparência.
+- **Perfil:** a primeira tentativa de `--profile 1800` abortou no roteiro (`walking`); uma cópia limpa do HEAD reproduziu falha do mesmo roteiro em outro cenário, indicando fragilidade de foco/roteiro preexistente. Uma segunda tentativa isolada completou **1.800 frames** com os quatro cenários, ~59 FPS, atualizações/draws sem alocação medida exceto 344 bytes no update de `walking`. O resultado não é benchmark universal.
+- **Não executado:** `--scene-cycles` (o lote não cria/descarta cenas nem recursos por zoom), inspeção visual manual de 75/125/200% e teste físico de mouse/teclado/áudio. Windows e Android não foram testados.
+
+### Limitações e próximo passo
+
+- A seleção do mesmo alvo visível em zooms fracionários está coberta por testes puros de projeção/inversa; a confirmação visual e a sensação de movimento com zoom fracionário dependem de aceite manual. Não há promessa de pixel-perfect em 5% steps.
+- `F2` continua apenas alternando `integer`/`fit`; `F4` continua a câmera livre; roda, `+`/`-`, F6–F8 e o gameplay dos Lotes 1–4 não foram remapeados.
+- Próximo passo permitido: aguardar aceite do Lote 5A. Não iniciar 5B (camadas/oclusão), 5C (escala de UI) nem Fase 18 sem autorização.
+
 ## Fidelidade 5.0 — Lote 4: agenda de NPCs, presença lógica e travessia entre áreas — 19/11/2026
 
 Este lote executou a quarta etapa autorizada do **Programa de Fidelidade 5.0**: dar aos NPCs uma agenda diária orientada a dados, manter uma única fonte lógica de presença independente da cena ativa e permitir travessia válida entre Pátio e Sala de teste usando a navegação e os portais existentes. O trabalho continua **não commitado**; `HEAD` permanece `534b420`, a última tag aceita continua `phase-17`, e nenhum commit, tag ou push foi criado. Os Lotes 1–3 foram preservados. `AGENTS.md` e `docs/.obsidian/` continuam não rastreados e fora do escopo.

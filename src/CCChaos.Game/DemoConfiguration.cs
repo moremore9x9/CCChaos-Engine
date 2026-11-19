@@ -24,6 +24,8 @@ internal sealed class DemoConfiguration
     public required Dictionary<DemoAction, MouseButton> MouseBindings { get; init; }
     public required DemoText Text { get; init; }
     public required DemoAudioSettings Audio { get; init; }
+    public int WorldZoomPercent { get; init; } = 100;
+    public int UiScalePercent { get; init; } = 100;
     public bool DiagnosticsVisible { get; init; } = true;
     public bool LogDiagnostics { get; init; } = true;
 
@@ -66,6 +68,14 @@ internal sealed class DemoConfiguration
             throw new JsonException("O tamanho de tile deve ser positivo e caber na resolução interna.");
         }
 
+        if (configuration.WorldZoomPercent is < 75 or > 200 || configuration.WorldZoomPercent % 5 != 0)
+        {
+            throw new JsonException("worldZoomPercent deve estar entre 75 e 200, em passos de 5.");
+        }
+        if (!DemoUiScale.IsValid(configuration.UiScalePercent))
+        {
+            throw new JsonException("uiScalePercent deve estar entre 75 e 150, em passos de 5.");
+        }
         if (!float.IsFinite(configuration.CameraSpeed) || configuration.CameraSpeed <= 0)
         {
             throw new JsonException("A velocidade da câmera deve ser finita e positiva.");
@@ -150,6 +160,7 @@ internal sealed class DemoText
     public required string SleepHint { get; init; }
     public required string SleepPromptTitle { get; init; }
     public required string SleepPromptHint { get; init; }
+    public required string UiScaleLabel { get; init; }
     public required string SleepSucceeded { get; init; }
     public required string CollapseSucceeded { get; init; }
 
@@ -163,7 +174,7 @@ internal sealed class DemoText
             LoadSucceeded, SaveMissing, SaveInvalid, SaveUnsupported, SaveReadFailed, SimulationBoundaryReached,
             TemporalMarkerPending, TemporalMarkerReached, TemporalMarkerNotification, FarmingDayNotification,
             DateFormat, CalendarFormat, SleepHint, SleepPromptTitle, SleepPromptHint, SleepSucceeded,
-            CollapseSucceeded })
+            CollapseSucceeded, UiScaleLabel })
         {
             if (string.IsNullOrWhiteSpace(value))
             {

@@ -4,9 +4,9 @@
 Metadados do Documento:
 - Projeto: CCChaos Engine
 - Finalidade: Guia técnico oficial para desenvolvimento de jogos 2D sobre a CCChaos Engine
-- Última Fase Automatizada: Fidelidade 5.0 — Lote 4 (agenda de NPCs, presença lógica e travessia entre áreas; não commitado)
+- Última Fase Automatizada: Fidelidade 5.0 — Lote 5C (escala independente da interface; não commitado)
 - Última Fase Aceita: Fase 17 (tag: phase-17)
-- Revisão Git de Referência: HEAD `534b420`; lotes 1–4 não commitados sobre `phase-17`
+- Revisão Git de Referência: HEAD `5d931bd`; lotes 1–4 e etapas 5A–5C não commitados sobre `phase-17`
 - Data de Publicação: Novembro de 2026
 - Última Revisão: 19/11/2026
 - Escopo: Guia completo para desenvolvedores de jogos (C#, .NET 10, MonoGame 3.8.6 DesktopGL), capítulos 1–20
@@ -138,7 +138,7 @@ A tabela abaixo resume a infraestrutura verificada automaticamente até a Fase 1
 | Ciclo de vida e cenas | **Implementado e verificado** | `SceneManager`, `IScene`, transições deferidas e ownership de cenas. |
 | Renderização 2D | **Implementado e verificado** | `SpriteRenderer`, resolução interna, `ScalingMode.Integer`/`Fit`, câmera, passes Background/World/Foreground. |
 | Profundidade e sprites altos | **Implementado e verificado** | `DepthSortKey`, `DepthSort`, props com área visual separada do footprint e sobreposição pelo passe `Foreground`. |
-| Mapas Tiled | **Parcial** | Subset estrito de `.tmj` ortogonal finito; sem grupos, base64, tilesets externos, polígonos ou templates. Propriedades de camada/tile são preservadas e o jogo interpreta `layerRole`, `terrain`, `farmable`, `diggable` e `checkDialogueId`. |
+| Mapas Tiled | **Parcial** | Subset estrito de `.tmj` ortogonal finito; sem grupos, base64, tilesets externos, polígonos ou templates. Propriedades de camada/tile são preservadas e o jogo interpreta `layerRole`, `terrain`, `farmable`, `diggable`, `depthMode` e `checkDialogueId`. |
 | Colisão | **Implementado e verificado** | `TileCollision` com sweep por eixo e `DynamicObstacleGrid` para obstáculos de runtime. |
 | Entidades e interação | **Implementado e verificado** | Primitivas `Entity`, `EntityCollection`, `EntityState`, `InteractionQuery`; não há ECS nem física de entidades. |
 | Navegação de NPCs | **Implementado e verificado automaticamente (14E + lote 4)** | BFS determinística em quatro direções sobre `ICollisionSource`, seguimento cardinal e integração 1×1 tile; o lote 4 acrescentou destinos de agenda e travessia direta por portal, sem navmesh, A* ou pegadas maiores. |
@@ -332,7 +332,7 @@ A engine está dividida nos seguintes namespaces:
 O jogo consumidor organiza suas classes de forma orientada a composição. Desde o lote 1 da Fidelidade 5.0, os arquivos estão agrupados por responsabilidade sem alteração de namespaces (`CCChaos.Game` e `CCChaos.Game.Farming`):
 - `Program.cs`: Ponto de entrada CLI, análise de argumentos (`--frames`, `--profile`, etc.) e inicialização.
 - `DemoGame.cs`: Subclasse de `Microsoft.Xna.Framework.Game`, dona do ciclo de vida, content e instâncias principais.
-- `DemoConfiguration.cs`: leitura e validação de `Data/settings.json`, incluindo bindings de teclado/mouse e `runSpeedMultiplier`.
+- `DemoConfiguration.cs`: leitura e validação de `Data/settings.json`, incluindo bindings de teclado/mouse, `runSpeedMultiplier`, `worldZoomPercent` (75–200 em passos de 5, padrão 100) e `uiScalePercent` (75–150 em passos de 5, padrão 100).
 - `Gameplay/DemoScene.cs`: Implementação de `IScene` com a lógica interativa da área atual (movimento, corrida, ações contextuais, colocação/remoção, colisão e diálogo).
 - `Gameplay/DemoCharacter.cs` e `Gameplay/Npc/`: composição de `Entity`, poses visuais, patrulha com navegação BFS e resposta.
 - `Gameplay/Input/`: `DemoAction` e `DemoGameplayBarrier`; o enum define as intenções lógicas e a barreira classifica ações mantidas.
@@ -345,7 +345,7 @@ O jogo consumidor organiza suas classes de forma orientada a composição. Desde
 - `Diagnostics/`: `SceneResourceCounts`, `SceneStressCheck` e `DemoPerformanceRun`; contadores de recursos, validação de ciclos de cena e roteiro de perfil, não APIs da engine.
 - `ContentValidation/`: validação headless do conteúdo autorado e da CLI `--validate-content`.
 - `Data/`: Dados brutos em formato JSON copiados para o diretório de saída:
-  - `settings.json`: Configurações de janela, renderização, velocidades, bindings e textos.
+  - `settings.json`: Configurações de janela, renderização (incluindo `worldZoomPercent` e `uiScalePercent`), velocidades, bindings e textos.
   - `dialogue.json`: Conversas de NPCs estruturadas por falas e páginas.
   - `props.json`: Metadados visuais e footprints de obstáculos/árvores.
   - `player-animation.json`: Clips e temporizações da animação do personagem.
@@ -683,7 +683,7 @@ A classe `CCChaos.Engine.Rendering.Camera2D` gerencia o ponto de visão do jogad
 O enum `RenderLayer` estabelece a ordem determinística de composição do mundo:
 1. `RenderLayer.Background`: Terreno base, água, grama, pisos e detalhes rasteiros desenhados abaixo de todas as entidades.
 2. `RenderLayer.World`: Personagens, NPCs, objetos colocados, árvores e estruturas verticais sujeitas à ordenação de profundidade Y.
-3. `RenderLayer.Foreground`: Copas de construções, telhados, detalhes aéreos e elementos desenhados depois do passe `World`, por cima das entidades. Não há máscara de oclusão: a sobreposição é apenas a ordem dos passes; a demo não usa esse passe para esconder personagens.
+3. `RenderLayer.Foreground`: Copas de construções, telhados, detalhes aéreos e elementos desenhados depois do passe `World`, por cima das entidades. É o **primeiro plano permanente**: cobre o ator mesmo quando ele está ao sul e não participa da ordenação por Y. Elementos que devem alternar entre frente e trás não vão para este passe; usam uma camada `depthMode: "feet"` na lista ordenada do passe `World` (6.7 e 16.11).
 
 ### 6.7 Ordenação Determinística de Profundidade por Y (`DepthSortKey` e `DepthSort`)
 Um dos problemas clássicos em jogos top-down no estilo *Stardew Valley* é o ordenamento de sprites no passe `RenderLayer.World`. Um personagem caminhando ao redor de uma árvore de 48 pixels de altura deve ser desenhado atrás da folhagem quando estiver acima de sua base, e à frente da árvore quando estiver abaixo de suas raízes.
@@ -753,7 +753,9 @@ for (int i = 0; i < _drawCount; i++)
 }
 ```
 
-A versão real da demo está em `DemoScene.Draw`: `_drawOrder` é preenchido com jogador, NPCs, props autorados e props colocados; cada item recalcula sua `DepthSortKey` com `FeetY`, `Id` e `Sequence`, e a fatia é ordenada com `Array.Sort(_drawOrder, 0, _drawCount)`. O `Sequence` é o índice atual no buffer e serve apenas como desempate estável.
+Camadas autoradas também podem participar da ordenação. A convenção opcional `depthMode: "feet"` transforma uma camada original em um `MapAssets.DepthElement`: a camada inteira recebe um `FeetY` na base da linha mais baixa e um `Id` estável (`depth:<nome>`), e suas células são desenhadas juntas por `TileMapRenderer.DrawTileCell`. Assim, uma copa/parede não é intercalada com o mesmo ator. `TileMapRenderer.DrawLayer` pula a camada para não desenhá-la duas vezes. O culling usa o retângulo visual completo, não apenas a linha de apoio. Detalhes de autoria em 16.11.
+
+A versão real da demo está em `DemoScene.Draw`: `_staticDrawOrder` contém jogador, props autorados, objetos persistidos e elementos de profundidade; `_drawOrder` é preenchido por cópia a cada frame e recebe somente NPCs ativos. Cada item recalcula sua `DepthSortKey` com `FeetY`, `Id` e `Sequence`, e a fatia é ordenada com `Array.Sort(_drawOrder, 0, _drawCount)`. O `Sequence` é o índice atual no buffer e serve apenas como desempate estável.
 
 ### 6.8 Prevenção Contra Sangramento de Pixels (Pixel Bleeding)
 O sangramento de pixels ocorre quando bordas de sprites vizinhos em um atlas gráfico vazam durante a renderização. A demo combina três proteções:
@@ -773,7 +775,7 @@ A engine integra nativamente suporte a mapas criados no editor [Tiled Map Editor
 Para garantir estabilidade, segurança e ausência de alocações desnecessárias, a engine suporta um **subset estrito e validado** do formato:
 - **Mapas:** Orientação ortogonal (`orthogonal`), ordem de desenho `right-down`, dimensões positivas e mapas finitos (mapas infinitos são explicitamente rejeitados).
 - **Tilesets:** Atlas embutidos regulares, com `tilewidth` e `tileheight` idênticos aos do mapa. O primeiro `firstgid` deve ser 1; as faixas de GIDs de múltiplos tilesets não podem se sobrepor, mas podem ter lacunas. Tilesets externos (`.tsx`) não são suportados.
-- **Camadas de Tiles (`TileLayer`):** Array simples de inteiros com Global IDs (GIDs), onde 0 indica célula vazia. Suporte a `visible` e `opacity` (0.0 a 1.0). Propriedade customizada string `renderLayer` aceitando `"background"`, `"world"` ou `"foreground"`. Propriedades adicionais da camada são preservadas em `TileLayer.Properties`.
+- **Camadas de Tiles (`TileLayer`):** Array simples de inteiros com Global IDs (GIDs), onde 0 indica célula vazia. Suporte a `visible` e `opacity` (0.0 a 1.0). Propriedade customizada string `renderLayer` aceitando `"background"`, `"world"` ou `"foreground"`. A propriedade opcional `depthMode` aceita `"flat"` (padrão) ou `"feet"`; a Engine expõe `TileLayer.IsDepthSorted`, mas a âncora e a composição são interpretadas pelo jogo (16.11). Propriedades adicionais da camada são preservadas em `TileLayer.Properties`.
 - **Metadados de terreno:** A demo usa `layerRole: "terrain"` para identificar a camada de terreno. Tiles do atlas podem declarar `terrain` (string), `farmable` (bool) e `diggable` (bool); a Engine apenas entrega os valores tipados por `GetTileProperties` e a interpretação pertence ao jogo. Detalhes em 16.10.
 - **Colisão nos Tiles:** Propriedade booleana `solid` definida nos tilesets. Células sólidas formam uma grade unificada de colisão estática.
 - **Camadas de Objetos (`MapObject`):** Pontos e retângulos sem rotação, com IDs positivos, nomes, tipos e propriedades customizadas (`string`, `bool`, `int`, `float`).
@@ -806,6 +808,8 @@ Rectangle bounds = map.GetVisibleTileBounds(camera.DrawPosition, viewportSize);
 ```
 - Apenas as células de tiles contidas dentro do campo de visão da câmera são iteradas e enviadas para desenho.
 - O método inclui tiles parcialmente visíveis nas bordas da tela.
+- Com zoom, o renderer usa a sobrecarga em pixels do mundo (`Camera.GetVisibleWorldSize`), de modo que o culling acompanha a área efetivamente visível.
+- Elementos altos ordenados usam `Camera.GetVisibleWorldBounds` e são cortados pelos **bounds visuais completos**, não apenas pela linha de apoio; a copa pode continuar visível com a base fora da viewport.
 - O retorno do método `DrawLayer` informa exatamente a quantidade de tiles desenhados naquele passe.
 
 ### 7.5 Portais, Transições e Spawns
@@ -832,7 +836,8 @@ O jogo valida os vínculos antes da primeira cena: o destino precisa estar regis
 | Flags de transformação de GID | **Não suportado** | As quatro flags superiores são rejeitadas. |
 | Propriedades `string`, `bool`, `int`, `float` | **Suportado** | Valores ficam disponíveis como `JsonElement`; `solid` precisa ser `bool`. |
 | Camada lógica `renderLayer` | **Suportado** | `background` (padrão), `world` ou `foreground`. |
-| Propriedades de camada e tile | **Suportado como dados** | Preservadas em `TileLayer.Properties`/`TileMap.GetTileProperties`; `layerRole`, `terrain`, `farmable` e `diggable` são interpretados pelo jogo. |
+| Profundidade condicional `depthMode` | **Suportado** | `flat` (padrão) ou `feet`; a Engine expõe `IsDepthSorted`, o jogo valida e ordena a composição (16.11). |
+| Propriedades de camada e tile | **Suportado como dados** | Preservadas em `TileLayer.Properties`/`TileMap.GetTileProperties`; `layerRole`, `terrain`, `farmable`, `diggable` e `depthMode` são interpretados pelo jogo. |
 | `checkDialogueId` em props | **Convenção do jogo** | A Engine não interpreta; `MapAssets` valida a referência contra `Data/dialogue.json` e `CheckAction` abre o diálogo. |
 
 Para o processo de criação: edite o mapa no Tiled, exporte como JSON (`.tmj`), mantenha o tileset embutido, marque os tiles sólidos com a propriedade `solid`, adicione `mapId` na raiz e registre o arquivo em `mapFiles` no `settings.json`. O jogo copia `Data/**` para a saída; não é necessário passar `.tmj` pelo MGCB. A engine não instala nem executa o Tiled: a conformidade é validada pelo leitor e pelos testes.
@@ -1916,6 +1921,51 @@ O footprint do prop precisa coincidir com `Data/props.json` e ser sólido no map
 
 A região de farming, o estado persistente de solo/cultivos, o calendário, o sono e o save não são alterados por esse metadado. `--validate-content` confere camada de terreno, propriedades, regiões de farmland e `checkDialogueId`; execute-o após editar mapas ou props.
 
+### 16.11 Oclusão Condicional por Camada Autorada — Fidelidade 5.0 Lote 5B
+Uma camada Tiled original pode alternar entre frente e trás dos atores sem virar um objeto runtime. Para isso, declare `renderLayer: "world"` e `depthMode: "feet"`:
+
+```json
+{
+  "name": "GardenHedge",
+  "type": "tilelayer",
+  "properties": [
+    { "name": "renderLayer", "type": "string", "value": "world" },
+    { "name": "depthMode", "type": "string", "value": "feet" }
+  ]
+}
+```
+
+Regras práticas:
+- A camada inteira é uma unidade visual. O `FeetY` é a base da linha mais baixa com célula; o `Id` é `depth:<nome>`. Não divida copa/parede/telhado em partes que possam intercalar com o mesmo ator.
+- `feet` exige `renderLayer: "world"`, não pode ser a camada de terreno, precisa de nome único e ao menos uma célula. `flat` é o padrão e mantém o desenho plano.
+- `TileMapRenderer.DrawLayer` pula a camada; `DemoScene` a insere em `_staticDrawOrder` e desenha as células com `DrawTileCell` no passe `World`. Não desenhe a mesma camada no passe fixo.
+- O culling usa o retângulo visual completo; a base pode sair da viewport sem sumir a copa.
+- O primeiro plano permanente (`Foreground`) continua fora da lista ordenada e cobre o ator em qualquer Y.
+- A convenção é só de renderização: não altera colisão, `solid`, `terrain`, `farmable`, `diggable`, portais, spawns, farming, agenda ou save. GIDs flipados continuam fora do subset.
+- `--validate-content` e o runtime compartilham `MapAssets.Definition.Read`; mapas sem `depthMode` continuam válidos.
+
+Exemplo atual: `Courtyard.tmj` tem `GardenHedge` com 6 células originais em `(16..18, 10..11)`, `FeetY = 192`; `Overhang` permanece `foreground`.
+
+### 16.12 Escala Independente da Interface — Fidelidade 5.0 Lote 5C
+
+A UI pode ser ampliada ou reduzida sem tocar no mundo. Configure `uiScalePercent` em `Data/settings.json`:
+
+```json
+{
+  "worldZoomPercent": 100,
+  "uiScalePercent": 150
+}
+```
+
+- Valores válidos: inteiros de **75 a 150 em passos de 5**; ausência equivale a **100**. Tipo errado, `null`, overflow, fora da faixa ou fora do passo falham com `JsonException`.
+- `uiScalePercent` e `worldZoomPercent` são independentes. O primeiro muda somente HUD, hotbar, menu, tooltip, diálogo, calendário e prompt de sono; o segundo muda somente a câmera/mundo.
+- A resolução interna continua **480×270**. A UI lógica mede 640×360 em 75%, 480×270 em 100%, 384×216 em 125% e 320×180 em 150%.
+- O passe de UI usa `SpriteRenderer.BeginUi(scale)`. A conversão do ponteiro é `janela → interno → lógico`; não converta o cursor diretamente com a câmera para hit testing de UI.
+- Em 150%, a hotbar mantém 12 slots e o menu 4×3. O menu compacta slot/gap/padding para não cobrir a hotbar; a barra de dicas trunca com `...`; o cabeçalho pode omitir áudio e reduzir diagnósticos.
+- Com o menu aberto, clique em `−`/`+` no rodapé “Escala da interface” para ajustar 5 pontos por clique. Os botões ficam desabilitados em 75/150; não há wrap nem repetição por botão mantido. O clique é consumido pelo menu e a nova geometria só vale no update seguinte.
+- A mudança feita no menu é **somente de sessão**: `settings.json` e `save.json` não são reescritos. `F2` continua alternando apenas `integer`/`fit`; não há atalho global para a escala da UI.
+- Não crie segunda câmera, segundo renderer, `UiManager` ou render target para escalar a UI. Use `UiScaleTransform` para a matemática e mantenha uma única geometria lógica compartilhada por desenho e hit testing.
+
 ---
 
 ## Capítulo 17: Testes, Perfil e Diagnóstico
@@ -1923,23 +1973,23 @@ A região de farming, o estado persistente de solo/cultivos, o calendário, o so
 > **Status:** **implementado e verificado** para a suíte atual, builds, smoke, ciclos e perfil da demo. **Parcial** para CI remoto e validação headless de gráficos, que não existem.
 
 ### 17.1 Estratégia de Testes
-A suíte atual tem **684 casos** em **51 arquivos de teste** do projeto `tests/CCChaos.Engine.Tests`, usando xUnit v3 4.0.2 sobre Microsoft Testing Platform. Os testes cobrem lógica pura da engine e não instanciam `Game`, `GraphicsDevice`, `SpriteBatch` ou áudio — por isso rodam em qualquer terminal, inclusive sem display.
+A suíte atual tem **905 casos** em **52 arquivos de teste** do projeto `tests/CCChaos.Engine.Tests`, usando xUnit v3 4.0.2 sobre Microsoft Testing Platform. Os testes cobrem lógica pura da engine e não instanciam `Game`, `GraphicsDevice`, `SpriteBatch` ou áudio — por isso rodam em qualquer terminal, inclusive sem display.
 
 | Área | Arquivo(s) representativos | O que é verificado |
 |---|---|---|
 | Input | `ActionInputTests`, `GameplayInputGateTests`, `MouseInputSourceTests`, `DemoConfigurationTests` | bordas, aliases, direção, barreira modal, roda, botões e bindings contextuais |
-| Câmera e apresentação | `Camera2DTests`, `PresentationLayoutTests` | coordenadas, escala inteira/fit, barras |
+| Câmera e apresentação | `Camera2DTests`, `PresentationLayoutTests`, `UiScaleTransformTests` | coordenadas, escala inteira/fit, barras, escala lógica da UI, 803×487 e round-trip do ponteiro |
 | Colisão | `TileCollisionTests`, `DynamicObstacleGridTests` | sweep, tunneling, contato, contagem de bloqueadores |
 | Navegação | `GridPathfinderTests`, `GridPathFollowerTests`, `NpcPatrolNavigatorTests`, `NpcPlacementProtectionTests` | BFS determinística, status, waypoints, seguimento cardinal, validação 1×1 e proteção de corredor `P`/`Delete` |
 | Agenda de NPCs | `NpcScheduleTests`, `DemoSaveDataTests`, `DemoSaveValidationTests`, `ContentValidatorTests` | partidas/variantes, `facing`, NPC sem agenda, travessia/continuação por spawn, roster fora da cena, restore de área e validação compartilhada |
-| Mapas | `TiledMapTests` | subset, erros, propriedades, GIDs |
+| Mapas | `TiledMapTests`, `MapDepthTests` | subset, erros, propriedades, GIDs, `depthMode`, composição condicional, âncora, culling visual |
 | Validação de conteúdo | `ContentStructureTests`, `ContentValidatorTests`, `ContentValidationCommandTests` | estrutura dos dados, referências semânticas, assets, determinismo, CLI e códigos de saída |
 | Entidades | `EntityTests`, `InteractionQueryTests` | identidade, coleção, alcance, desempate |
 | Cenas | `SceneManagerTests` | ordem de transição, ownership, reentrância e descarte de cena pendente |
 | Calendário/tempo | `GameCalendarTests`, `DemoSaveDataCalendarTests` | 6h–26h, blocos de 10 min, estações/ano, plano de sono/colapso, candidato noturno, scheduler descartado, versão e migração de save |
 | Renderização/ordenação | `DepthSortTests`, `SpriteSheetTests` | chave determinística, geometria do atlas |
 | Diálogo/UI | `DialogueSessionTests`, `TextWrapperTests` | páginas, Unicode, largura |
-| UI de slots | `SlotGridLayoutTests`, `SlotSelectionTests`, `DemoUiStateTests`, `DemoUiPointerTests`, `DemoTooltipPlacementTests` | geometria, hit testing, clamp/wrap, menu modal, hotbar, tooltip e consumo de ponteiro |
+| UI de slots | `SlotGridLayoutTests`, `SlotSelectionTests`, `DemoUiStateTests`, `DemoUiPointerTests`, `DemoTooltipPlacementTests` | geometria, hit testing, clamp/wrap, menu modal, hotbar, tooltip, consumo de ponteiro, escala 75–150 e controle do menu |
 | Farming | `FarmingContentTests`, `FarmingDomainTests`, `FarmingIntegrationTests`, `FarmingPersistenceTests`, `FarmingWorkloadTests` | catálogos e atlas, inventário de 12 slots, crescimento/regrowth, dias, save/load, legado, limites, rejeição de corrupção, frames visuais e carga de 24 células |
 | Persistência | `JsonSaveStoreTests`, `WorldStateTests` | envelope, versão, limites, preservação do slot e restauração |
 | Diagnósticos | `FrameDiagnosticsTests` | contadores e janelas |
@@ -2147,14 +2197,14 @@ O objetivo é “zero alocações no caminho medido quando nada muda”, não �
 
 ## Capítulo 19: Limitações Atuais e Roadmap de Desenvolvimento
 
-> **Status:** `phase-17` é a última tag aceita. A Fase 17 foi implementada e verificada automaticamente: o Stage 17A concluiu a fundação de farming, o Stage 17B integrou inventário real, ações, renderização e save ao jogo, o Stage 17C fechou persistência, legado, limites e reconciliação de áreas inativas, e o Stage 17D executou a regressão completa, a carga de 24 células e a documentação. Em 17/11/2026, o proprietário aceitou formalmente os controles atuais e o avanço natural de dia como desvio documentado (D066), e a fase foi encerrada com a tag anotada `phase-17` (D067). F5/F9 interativo, a inspeção visual de farming e as checklists manuais não foram executados pelo agente; consulte o [PROGRESS.md](PROGRESS.md).
+> **Status:** `phase-17` é a última tag aceita. A Fase 17 foi implementada e verificada automaticamente: o Stage 17A concluiu a fundação de farming, o Stage 17B integrou inventário real, ações, renderização e save ao jogo, o Stage 17C fechou persistência, legado, limites e reconciliação de áreas inativas, e o Stage 17D executou a regressão completa, a carga de 24 células e a documentação. Em 17/11/2026, o proprietário aceitou formalmente os controles atuais e o avanço natural de dia como desvio documentado (D066), e a fase foi encerrada com a tag anotada `phase-17` (D067). Os lotes 5A (zoom do mundo) e 5B (oclusão condicional autorada) da Fidelidade 5.0 estão implementados e **não commitados**; consulte o [PROGRESS.md](PROGRESS.md). F5/F9 interativo, a inspeção visual de farming e as checklists manuais não foram executados pelo agente.
 
 ### 19.1 Matriz de Estado
 | Área | Status | Limite principal |
 |---|---|---|
 | Cenas e lifecycle | **Implementado e verificado** | Uma cena ativa, uma pendente; sem stack, transição animada ou carregamento assíncrono |
 | Renderização 2D | **Implementado e verificado** | Sem shaders, luzes, partículas, pós-processamento ou sorting global |
-| Profundidade/ordenação | **Implementado e verificado** | Ordenação é responsabilidade do jogo; a engine fornece `DepthSortKey`/`DepthSort`. Não há máscara de oclusão; o passe `Foreground` apenas desenha por cima |
+| Profundidade/ordenação | **Implementado e verificado** | Ordenação é responsabilidade do jogo; a engine fornece `DepthSortKey`/`DepthSort` e `TileLayer.IsDepthSorted`. O 5B adiciona oclusão condicional autorada (`depthMode: "feet"`); o passe `Foreground` permanece fixo. Sem máscara por pixel, silhueta ou animação |
 | Mapas Tiled | **Parcial** | Subset estrito; sem grupos, base64, `.tsx`, polígonos, templates, offsets ou parallax |
 | Colisão | **Implementado e verificado** | Grade binária; sem física, rampas, one-way, camadas ou colisão entre entidades |
 | Entidades | **Implementado e verificado** | Identidade/posição/coleção; sem ECS, hierarquia, componentes genéricos ou IA |

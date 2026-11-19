@@ -1,4 +1,5 @@
 using System.Globalization;
+using CCChaos.Engine.Rendering;
 using CCChaos.Game;
 using CCChaos.Game.Farming;
 using Microsoft.Xna.Framework;
@@ -168,8 +169,8 @@ public sealed class DemoUiStateTests
         Assert.Equal(new Point(32, 32), state.MenuLayout.SlotSize);
         Assert.Equal(4, state.MenuLayout.Gap);
         Assert.Equal(new Rectangle(170, 83, 140, 104), state.MenuLayout.Bounds);
-        Assert.Equal(new Rectangle(162, 75, 156, 120), state.MenuBounds);
-        Assert.Equal(new Rectangle(0, 0, 480, 270), state.InternalBounds);
+        Assert.Equal(new Rectangle(162, 75, 156, 154), state.MenuBounds);
+        Assert.Equal(new Rectangle(0, 0, 480, 270), state.LogicalBounds);
         Assert.False(state.MenuBounds.Intersects(state.HotbarBounds));
     }
 
@@ -329,10 +330,162 @@ public sealed class DemoUiStateTests
         DemoUiState state = NewState();
 
         Assert.Equal(new Rectangle(100, 106, 280, 58), state.SleepPromptBounds);
-        Assert.True(state.InternalBounds.Contains(state.SleepPromptBounds));
+        Assert.True(state.LogicalBounds.Contains(state.SleepPromptBounds));
         Assert.False(state.SleepPromptBounds.Intersects(state.HintStripBounds));
         Assert.False(state.SleepPromptBounds.Intersects(state.HotbarBounds));
         // O overlay de diagnósticos é opcional e pode se sobrepor ao modal; o cabeçalho compacto não.
         Assert.False(state.SleepPromptBounds.Intersects(state.HudLayout.GetHeaderBounds(diagnosticsVisible: false)));
+    }
+
+    public static IEnumerable<object[]> UiScales()
+    {
+        for (int percent = 75; percent <= 150; percent += 5)
+        {
+            yield return [percent];
+        }
+    }
+
+    private static Point Center(Rectangle bounds) =>
+        new(bounds.X + bounds.Width / 2, bounds.Y + bounds.Height / 2);
+
+    private static DemoHudLayout LayoutFor(int percent, params string[] lines)
+    {
+        Point logicalSize = UiScaleTransform.FromPercent(percent).GetLogicalSize(new Point(480, 270));
+        return DemoHudLayout.Create(logicalSize,
+            lines.Length == 0 ? new[] { "WASD: mover", "E: menu", "F12: diagnósticos" } : lines, 12, 7);
+    }
+
+    [Theory]
+    [MemberData(nameof(UiScales))]
+    public void EveryUiScaleKeepsHotbarMenuAndScaleControlsInsideTheViewport(int percent)
+    {
+        var state = new DemoUiState(new Point(480, 270), percent);
+        Point logicalSize = UiScaleTransform.FromPercent(percent).GetLogicalSize(new Point(480, 270));
+
+        Assert.Equal(percent, state.UiScalePercent);
+        Assert.Equal(logicalSize, state.LogicalSize);
+        Assert.Equal(12, state.HotbarLayout.Count);
+        Assert.True(state.LogicalBounds.Contains(state.HotbarBounds));
+        Assert.True(state.OpenMenu());
+        Assert.True(state.LogicalBounds.Contains(state.MenuBounds));
+        Assert.True(state.MenuBounds.Bottom <= state.HotbarBounds.Top);
+        Assert.True(state.MenuBounds.Contains(state.MenuLayout.Bounds));
+        Assert.True(state.MenuBounds.Contains(state.MenuScaleBounds));
+        Assert.True(state.MenuBounds.Contains(state.MenuScaleMinusBounds));
+        Assert.True(state.MenuBounds.Contains(state.MenuScaleValueBounds));
+        Assert.True(state.MenuBounds.Contains(state.MenuScalePlusBounds));
+        Assert.True(state.LogicalBounds.Contains(state.SleepPromptBounds));
+    }
+
+    [Fact]
+    public void MenuCompactsAtHighScaleInsteadOfCoveringTheHotbar()
+    {
+        var normal = new DemoUiState(new Point(480, 270), 100);
+        var compact = new DemoUiState(new Point(480, 270), 150);
+
+        Assert.Equal(new Point(32, 32), normal.MenuLayout.SlotSize);
+        Assert.True(compact.MenuLayout.SlotSize.X < normal.MenuLayout.SlotSize.X);
+        Assert.True(compact.MenuBounds.Bottom <= compact.HotbarBounds.Top);
+        Assert.True(normal.MenuBounds.Bottom <= normal.HotbarBounds.Top);
+    }
+
+    [Fact]
+    public void ApplyLayoutPreservesSelectionsInventoryAndOpenMenu()
+    {
+        var state = new DemoUiState(new Point(480, 270));
+        ItemCatalog items = FarmingTestData.Items();
+        Inventory inventory = Inventory.CreateStarting(items);
+        state.RefreshInventory(inventory, items);
+        Assert.True(state.TrySelectHotbar(new Point(220, 245)));
+        Assert.True(state.OpenMenu());
+        Assert.True(state.TrySelectMenu(new Point(220, 135)));
+
+        state.ApplyLayout(LayoutFor(150), 150);
+
+        Assert.Equal(150, state.UiScalePercent);
+        Assert.Equal("150%", state.UiScaleText);
+        Assert.Equal(new Point(320, 180), state.LogicalSize);
+        Assert.Equal(5, state.HotbarSelection.Index);
+        Assert.Equal(5, state.MenuSelection.Index);
+        Assert.True(state.IsMenuOpen);
+        Assert.Null(state.PointerPosition);
+        Assert.Equal(-1, state.HoveredHotbarIndex);
+        Assert.Equal(-1, state.HoveredMenuIndex);
+        Assert.Equal(12, state.MenuLayout.Count);
+        Assert.True(state.MenuBounds.Bottom <= state.HotbarBounds.Top);
+    }
+
+    [Fact]
+    public void MenuScaleControlStopsAtTheDocumentedBoundsAndConsumesClicks()
+    {
+        var low = new DemoUiState(new Point(480, 270), 75);
+        Assert.True(low.OpenMenu());
+        Assert.False(low.CanDecreaseUiScale);
+        Assert.True(low.CanIncreaseUiScale);
+        Assert.True(low.TryGetMenuScaleAction(Center(low.MenuScaleMinusBounds), out int lowMinus));
+        Assert.Equal(0, lowMinus);
+        Assert.True(low.TryGetMenuScaleAction(Center(low.MenuScalePlusBounds), out int lowPlus));
+        Assert.Equal(DemoUiScale.Step, lowPlus);
+        Assert.True(low.TryGetMenuScaleAction(Center(low.MenuScaleValueBounds), out int lowValue));
+        Assert.Equal(0, lowValue);
+
+        var high = new DemoUiState(new Point(480, 270), 150);
+        Assert.True(high.OpenMenu());
+        Assert.True(high.CanDecreaseUiScale);
+        Assert.False(high.CanIncreaseUiScale);
+        Assert.True(high.TryGetMenuScaleAction(Center(high.MenuScaleMinusBounds), out int highMinus));
+        Assert.Equal(-DemoUiScale.Step, highMinus);
+        Assert.True(high.TryGetMenuScaleAction(Center(high.MenuScalePlusBounds), out int highPlus));
+        Assert.Equal(0, highPlus);
+    }
+
+    [Fact]
+    public void MenuScaleHitboxesUseHalfOpenEdgesAndStayInsideTheFooter()
+    {
+        var state = new DemoUiState(new Point(480, 270), 150);
+        Assert.True(state.OpenMenu());
+        Rectangle minus = state.MenuScaleMinusBounds;
+
+        Assert.True(state.TryGetMenuScaleAction(new Point(minus.Left, minus.Top), out int inside));
+        Assert.Equal(-DemoUiScale.Step, inside);
+        Assert.True(state.TryGetMenuScaleAction(new Point(minus.Right, minus.Top), out int rightEdge));
+        Assert.Equal(0, rightEdge);
+        Assert.True(state.TryGetMenuScaleAction(new Point(minus.Left, minus.Bottom - 1), out int bottomInside));
+        Assert.Equal(-DemoUiScale.Step, bottomInside);
+        Assert.False(state.TryGetMenuScaleAction(new Point(state.MenuScaleBounds.Left, state.MenuScaleBounds.Bottom),
+            out _));
+    }
+
+    [Fact]
+    public void ScaleChangeClearsHoverAndPointerFromThePreviousGeometry()
+    {
+        var state = new DemoUiState(new Point(480, 270));
+        Assert.True(state.OpenMenu());
+        Point oldPlus = Center(state.MenuScalePlusBounds);
+        state.UpdateHover(oldPlus);
+        Assert.NotNull(state.PointerPosition);
+        Assert.True(state.TryGetMenuScaleAction(oldPlus, out int delta));
+        Assert.Equal(DemoUiScale.Step, delta);
+
+        state.ApplyLayout(LayoutFor(150), 150);
+
+        Assert.Null(state.PointerPosition);
+        Assert.Equal(-1, state.HoveredMenuIndex);
+        Assert.True(state.IsMenuOpen);
+        Assert.Equal("150%", state.UiScaleText);
+        // O ponto do clique antigo não pertence à nova geometria; o evento já consumido não
+        // pode ser reinterpretado como um segundo ajuste.
+        Assert.False(state.TryGetMenuScaleAction(oldPlus, out int repeated));
+        Assert.Equal(0, repeated);
+    }
+
+    [Fact]
+    public void ScaleControlRequiresAnOpenMenuAndIsBlockedBySleepPrompt()
+    {
+        var state = new DemoUiState(new Point(480, 270), 100);
+
+        Assert.False(state.TryGetMenuScaleAction(Center(state.MenuScalePlusBounds), out _));
+        Assert.True(state.OpenSleepPrompt());
+        Assert.False(state.TryGetMenuScaleAction(Center(state.MenuScalePlusBounds), out _));
     }
 }
