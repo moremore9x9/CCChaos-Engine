@@ -144,6 +144,62 @@ public sealed class SimulationSchedulerTests
     }
 
     [Fact]
+    public void DiscardDueDropsDueEventsWithoutExecutingAndKeepsFutureOnes()
+    {
+        var scheduler = new SimulationScheduler();
+        int executed = 0;
+        scheduler.Schedule(10, _ => executed++);
+        scheduler.Schedule(20, _ => executed++);
+        scheduler.Schedule(30, _ => executed++);
+
+        int discarded = scheduler.DiscardDue(20);
+
+        Assert.Equal(2, discarded);
+        Assert.Equal(0, executed);
+        Assert.Equal(20, scheduler.CurrentTimeTicks);
+        Assert.Equal(1, scheduler.PendingCount);
+
+        SimulationDispatchResult due = scheduler.ProcessDue(30);
+
+        Assert.Equal(1, due.DispatchedCount);
+        Assert.Equal(1, executed);
+    }
+
+    [Fact]
+    public void DiscardDueKeepsEventAtTheExactNextDayBoundary()
+    {
+        var scheduler = new SimulationScheduler();
+        var executed = new List<long>();
+        scheduler.Schedule(100, due => executed.Add(due));
+        scheduler.Schedule(200, due => executed.Add(due));
+
+        scheduler.DiscardDue(199);
+        SimulationDispatchResult boundary = scheduler.ProcessDue(200);
+
+        Assert.Equal(1, boundary.DispatchedCount);
+        Assert.Equal(new long[] { 200 }, executed);
+    }
+
+    [Fact]
+    public void DiscardDueRejectsBackwardNegativeAndReentrantCalls()
+    {
+        var scheduler = new SimulationScheduler(50);
+        Assert.Throws<ArgumentOutOfRangeException>(() => scheduler.DiscardDue(-1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => scheduler.DiscardDue(49));
+        Assert.Equal(50, scheduler.CurrentTimeTicks);
+
+        scheduler.Schedule(60, _ =>
+        {
+            Assert.Throws<InvalidOperationException>(() => scheduler.DiscardDue(60));
+        });
+        Assert.Equal(1, scheduler.ProcessDue(60).DispatchedCount);
+        Assert.Equal(0, scheduler.PendingCount);
+
+        Assert.Equal(0, scheduler.DiscardDue(60));
+        Assert.Equal(60, scheduler.CurrentTimeTicks);
+    }
+
+    [Fact]
     public void PausedClockDoesNotCrossScheduledBoundaryUntilResumed()
     {
         var clock = new SimulationClock();

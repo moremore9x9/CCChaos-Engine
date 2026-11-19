@@ -17,8 +17,8 @@
   "diagnosticsVisible": true,
   "logDiagnostics": true,
   "text": {
-    "heading": "CCChaos Engine - Fase 17D",
-    "instructions": "WASD/setas: mover | E/Enter: conversar | Tab: área | Q/R: hotbar | I: menu\nP: colocar | X: remover | G: ferramenta | H: plantar | N: colher\nClique esquerdo: inspecionar | F4: câmera | F5: salvar | F9: carregar | Esc: sair",
+    "heading": "CCChaos Engine - Fidelity 5.0",
+    "instructions": "WASD: mover | Shift: correr | Clique esq./C: usar | Clique dir./X: interagir\n1-0/-/= ou roda: hotbar | E/Esc: menu | P: colocar | Del: remover | F1: inspecionar\nF2: escala | F3: área | F4: câmera | F5/F9: salvar/carregar | F12: diagnósticos | F10: sair",
     "warmingUp": "Inicializando diagnósticos...",
     "diagnosticsFormat": "FPS: {0:F1} | UPS: {1:F1}\nIntervalo entre frames: {2:F2} ms\nCPU update: {3:F3} ms | draw: {4:F3} ms\nAlocações update/draw no intervalo: {5}/{6} bytes\nGC no intervalo (gen 0/1/2): {7}/{8}/{9}\nCâmera: {10:0}, {11:0} ({17}) | Escala: {12}\nCena: {13} | Cenas/texturas: {14}/{15} | Entidades: {18} | Trocas: {16}",
     "integerScaleLabel": "inteira",
@@ -29,13 +29,21 @@
       "Pátio",
       "Sala de teste"
     ],
-    "interactionHint": "E/Enter: interagir com o NPC destacado.",
-    "noInteractionHint": "Aproxime-se do NPC para interagir (F4: câmera).",
+    "seasonNames": [
+      "Primavera",
+      "Verão",
+      "Outono",
+      "Inverno"
+    ],
+    "dateFormat": "{0} {1}, Ano {2}",
+    "calendarFormat": "{0} | {1}",
+    "interactionHint": "X/clique direito: interagir com NPC, placa ou cama.",
+    "noInteractionHint": "Aproxime-se de um NPC, placa ou da cama para interagir (X ou clique direito).",
     "targetInspectionFormat": "Alvo inspecionado: tile ({0}, {1}) | entidade: {2} | objeto: {3}",
     "placedObjectIdentityFormat": "{0} [{1}]",
     "noTargetLabel": "nenhum",
-    "dialogueAdvanceHint": "E/Enter/Espaço: avançar | Esc: fechar",
-    "dialogueCloseHint": "E/Enter/Espaço: encerrar | Esc: fechar",
+    "dialogueAdvanceHint": "E/Enter/Espaço ou clique: avançar | Esc: fechar",
+    "dialogueCloseHint": "E/Enter/Espaço ou clique: encerrar | Esc: fechar",
     "dialoguePageFormat": "{0}/{1}",
     "dialogueReleaseHint": "Solte as teclas e botões para retomar o jogo.",
     "audioFormat": "F6/F7: música {0:P0} / efeitos {1:P0} | F8: {2}",
@@ -53,9 +61,15 @@
     "temporalMarkerPending": "Pátio: marcador aguarda duas horas simuladas.",
     "temporalMarkerReached": "Pátio: marcador temporal avançou.",
     "temporalMarkerNotification": "O marcador temporal do Pátio avançou.",
-    "farmingDayNotification": "Novo dia {0}. Os cultivos regados avançaram."
+    "farmingDayNotification": "Novo dia {0}. Os cultivos regados avançaram.",
+    "sleepHint": "X/clique direito: dormir.",
+    "sleepPromptTitle": "Dormir até amanhã?",
+    "sleepPromptHint": "X/Enter: confirmar | Esc: cancelar",
+    "sleepSucceeded": "Você dormiu. Um novo dia começou às 6h.",
+    "collapseSucceeded": "Você desmaiou às 2h e acordou em casa."
   },
   "playerSpeed": 90,
+  "runSpeedMultiplier": 1.5,
   "bindings": {
     "moveLeft": [
       "a",
@@ -73,8 +87,11 @@
       "s",
       "down"
     ],
+    "sprint": [
+      "leftShift"
+    ],
     "exit": [
-      "escape"
+      "f10"
     ],
     "toggleScaling": [
       "f2"
@@ -86,22 +103,24 @@
       "f4"
     ],
     "switchScene": [
-      "tab"
+      "f3"
     ],
-    "interact": [
-      "e",
-      "enter"
+    "checkAction": [
+      "x"
     ],
     "advanceDialogue": [
       "e",
       "enter",
       "space"
     ],
+    "cancelDialogue": [
+      "escape"
+    ],
     "placeObject": [
       "p"
     ],
     "removeObject": [
-      "x"
+      "delete"
     ],
     "saveGame": [
       "f5"
@@ -118,27 +137,67 @@
     "toggleMute": [
       "f8"
     ],
+    "inspectTarget": [
+      "f1"
+    ],
     "hotbarPrevious": [
-      "q"
+      "oemMinus"
     ],
     "hotbarNext": [
-      "r"
+      "oemPlus"
+    ],
+    "hotbarSlot1": [
+      "d1",
+      "numPad1"
+    ],
+    "hotbarSlot2": [
+      "d2",
+      "numPad2"
+    ],
+    "hotbarSlot3": [
+      "d3",
+      "numPad3"
+    ],
+    "hotbarSlot4": [
+      "d4",
+      "numPad4"
+    ],
+    "hotbarSlot5": [
+      "d5",
+      "numPad5"
+    ],
+    "hotbarSlot6": [
+      "d6",
+      "numPad6"
+    ],
+    "hotbarSlot7": [
+      "d7",
+      "numPad7"
+    ],
+    "hotbarSlot8": [
+      "d8",
+      "numPad8"
+    ],
+    "hotbarSlot9": [
+      "d9",
+      "numPad9"
+    ],
+    "hotbarSlot10": [
+      "d0",
+      "numPad0"
     ],
     "toggleMenu": [
-      "i"
+      "e",
+      "escape"
     ],
-    "useFarmingTool": [
-      "g"
-    ],
-    "plantSeed": [
-      "h"
-    ],
-    "harvestCrop": [
-      "n"
+    "useTool": [
+      "c"
     ]
   },
   "mouseBindings": {
-    "selectTarget": "left"
+    "useTool": "left",
+    "checkAction": "right",
+    "inspectTarget": "middle"
   },
   "mapFiles": [
     "Maps/Courtyard.tmj",

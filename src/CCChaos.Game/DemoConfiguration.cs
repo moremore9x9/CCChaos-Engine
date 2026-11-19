@@ -15,6 +15,7 @@ internal sealed class DemoConfiguration
     public required int TileSize { get; init; }
     public required float CameraSpeed { get; init; }
     public required float PlayerSpeed { get; init; }
+    public required float RunSpeedMultiplier { get; init; }
     public required float InteractionRange { get; init; }
     public required float InteractionResponseSeconds { get; init; }
     public required string[] MapFiles { get; init; }
@@ -73,6 +74,10 @@ internal sealed class DemoConfiguration
         {
             throw new JsonException("A velocidade do personagem deve ser finita e positiva.");
         }
+        if (!float.IsFinite(configuration.RunSpeedMultiplier) || configuration.RunSpeedMultiplier <= 0)
+        {
+            throw new JsonException("runSpeedMultiplier deve ser finito e positivo.");
+        }
         KeyboardInputSource<DemoAction>.ValidateBindings(configuration.Bindings);
         MouseInputSource<DemoAction>.ValidateBindings(configuration.MouseBindings);
         if (!float.IsFinite(configuration.InteractionRange) || configuration.InteractionRange < 0
@@ -114,6 +119,9 @@ internal sealed class DemoText
     public required string FollowCameraLabel { get; init; }
     public required string FreeCameraLabel { get; init; }
     public required string[] SceneNames { get; init; }
+    public required string[] SeasonNames { get; init; }
+    public required string DateFormat { get; init; }
+    public required string CalendarFormat { get; init; }
     public required string InteractionHint { get; init; }
     public required string NoInteractionHint { get; init; }
     public required string TargetInspectionFormat { get; init; }
@@ -139,6 +147,11 @@ internal sealed class DemoText
     public required string TemporalMarkerReached { get; init; }
     public required string TemporalMarkerNotification { get; init; }
     public required string FarmingDayNotification { get; init; }
+    public required string SleepHint { get; init; }
+    public required string SleepPromptTitle { get; init; }
+    public required string SleepPromptHint { get; init; }
+    public required string SleepSucceeded { get; init; }
+    public required string CollapseSucceeded { get; init; }
 
     public void Validate()
     {
@@ -148,7 +161,9 @@ internal sealed class DemoText
             DialogueAdvanceHint, DialogueCloseHint, DialoguePageFormat, DialogueReleaseHint,
             AudioFormat, AudioActive, AudioMuted, AudioUnavailable, SaveSucceeded, SaveFailed,
             LoadSucceeded, SaveMissing, SaveInvalid, SaveUnsupported, SaveReadFailed, SimulationBoundaryReached,
-            TemporalMarkerPending, TemporalMarkerReached, TemporalMarkerNotification, FarmingDayNotification })
+            TemporalMarkerPending, TemporalMarkerReached, TemporalMarkerNotification, FarmingDayNotification,
+            DateFormat, CalendarFormat, SleepHint, SleepPromptTitle, SleepPromptHint, SleepSucceeded,
+            CollapseSucceeded })
         {
             if (string.IsNullOrWhiteSpace(value))
             {
@@ -157,8 +172,12 @@ internal sealed class DemoText
         }
         if (SceneNames is null || SceneNames.Length < 2 || Array.Exists(SceneNames, string.IsNullOrWhiteSpace))
             throw new JsonException("A demonstração precisa de ao menos dois nomes de cenas válidos.");
+        if (SeasonNames is null || SeasonNames.Length != 4 || Array.Exists(SeasonNames, string.IsNullOrWhiteSpace))
+            throw new JsonException("São necessários quatro nomes de estação válidos.");
 
         // Rejeita placeholders inválidos antes de abrir uma janela.
+        _ = string.Format(CultureInfo.InvariantCulture, DateFormat, SeasonNames[0], 1, 1);
+        _ = string.Format(CultureInfo.InvariantCulture, CalendarFormat, SeasonNames[0], "06:00");
         _ = string.Format(CultureInfo.InvariantCulture, DiagnosticsFormat,
             0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "", "", 0, 0, 0, "", 0);
         _ = string.Format(CultureInfo.InvariantCulture, TargetInspectionFormat, 0, 0, "", "", "");

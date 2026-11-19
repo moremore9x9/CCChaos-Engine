@@ -15,6 +15,8 @@ internal sealed class DemoUiState
     public const int MenuGap = 4;
     public const int MenuPadding = 8;
     public const int MenuColumns = 4;
+    public const int SleepPromptWidth = 280;
+    public const int SleepPromptHeight = 58;
 
     public DemoHudLayout HudLayout { get; }
     public Point InternalSize => HudLayout.InternalSize;
@@ -30,6 +32,8 @@ internal sealed class DemoUiState
     public SlotSelection MenuSelection { get; }
     public int HoveredMenuIndex { get; private set; } = -1;
     public bool IsMenuOpen { get; private set; }
+    public bool IsSleepPromptOpen { get; private set; }
+    public Rectangle SleepPromptBounds { get; }
     public Point? PointerPosition { get; private set; }
 
     private readonly DemoHotbarEntry[] _entries = new DemoHotbarEntry[DemoHotbarContent.SlotCount];
@@ -59,6 +63,11 @@ internal sealed class DemoUiState
             new Point(MenuSlotSize, MenuSlotSize), MenuGap, MenuColumns, DemoHotbarContent.SlotCount);
         MenuBounds = new Rectangle(panelX, panelY, panelWidth, panelHeight);
         MenuSelection = new SlotSelection(DemoHotbarContent.SlotCount);
+
+        int sleepWidth = Math.Min(SleepPromptWidth, internalSize.X - 16);
+        int sleepHeight = SleepPromptHeight;
+        SleepPromptBounds = new Rectangle((internalSize.X - sleepWidth) / 2,
+            (internalSize.Y - sleepHeight) / 2, sleepWidth, sleepHeight);
     }
 
     /// <summary>
@@ -84,11 +93,27 @@ internal sealed class DemoUiState
 
     public bool MoveHotbar(int delta) => HotbarSelection.Move(delta, SlotSelectionPolicy.Wrap);
 
+    /// <summary>Seleciona diretamente um slot já validado pelo layout da hotbar.</summary>
+    public bool SelectHotbar(int index)
+    {
+        if (index < 0 || index >= HotbarLayout.Count)
+        {
+            return false;
+        }
+
+        return HotbarSelection.Select(index);
+    }
+
     /// <summary>Atualiza o hover da superfície ativa; menu aberto desabilita o hover da hotbar.</summary>
     public void UpdateHover(Point? cursor)
     {
         PointerPosition = cursor;
-        if (IsMenuOpen)
+        if (IsSleepPromptOpen)
+        {
+            HoveredHotbarIndex = -1;
+            HoveredMenuIndex = -1;
+        }
+        else if (IsMenuOpen)
         {
             HoveredHotbarIndex = -1;
             HoveredMenuIndex = cursor.HasValue ? MenuLayout.HitTest(cursor.Value) : -1;
@@ -114,7 +139,7 @@ internal sealed class DemoUiState
     /// </summary>
     public bool TrySelectHotbar(Point cursor)
     {
-        if (IsMenuOpen || !HotbarBounds.Contains(cursor))
+        if (IsMenuOpen || IsSleepPromptOpen || !HotbarBounds.Contains(cursor))
         {
             return false;
         }
@@ -138,7 +163,7 @@ internal sealed class DemoUiState
     /// <summary>Abre o menu no primeiro slot; a seleção do menu não é persistente entre aberturas.</summary>
     public bool OpenMenu()
     {
-        if (IsMenuOpen)
+        if (IsMenuOpen || IsSleepPromptOpen)
         {
             return false;
         }
@@ -164,6 +189,31 @@ internal sealed class DemoUiState
     }
 
     public bool ToggleMenu() => IsMenuOpen ? CloseMenu() : OpenMenu();
+
+    /// <summary>Abre a confirmação de sono; o menu e o sono nunca ficam ativos ao mesmo tempo.</summary>
+    public bool OpenSleepPrompt()
+    {
+        if (IsSleepPromptOpen || IsMenuOpen)
+        {
+            return false;
+        }
+
+        IsSleepPromptOpen = true;
+        HoveredHotbarIndex = -1;
+        HoveredMenuIndex = -1;
+        return true;
+    }
+
+    public bool CloseSleepPrompt()
+    {
+        if (!IsSleepPromptOpen)
+        {
+            return false;
+        }
+
+        IsSleepPromptOpen = false;
+        return true;
+    }
 
     /// <summary>
     /// Move a seleção do menu em uma direção. O horizontal para na borda da linha e o vertical
@@ -210,7 +260,7 @@ internal sealed class DemoUiState
     /// </summary>
     public bool TrySelectMenu(Point cursor)
     {
-        if (!IsMenuOpen || !MenuBounds.Contains(cursor))
+        if (!IsMenuOpen || IsSleepPromptOpen || !MenuBounds.Contains(cursor))
         {
             return false;
         }

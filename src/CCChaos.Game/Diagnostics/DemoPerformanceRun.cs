@@ -41,8 +41,8 @@ internal sealed class DemoPerformanceRun : IInputSource<DemoAction>
         DemoAction? action = CycleTick switch
         {
             0 => DemoAction.SwitchScene,
-            120 => DemoAction.Interact,
-            240 => DemoAction.Exit,
+            120 => DemoAction.CheckAction,
+            240 => DemoAction.CancelDialogue,
             >= 246 and <= 365 or >= 606 and <= 725 => DemoAction.MoveLeft,
             >= 366 and <= 605 or >= 727 and <= 846 => DemoAction.MoveRight,
             726 or 847 => DemoAction.ToggleCamera,

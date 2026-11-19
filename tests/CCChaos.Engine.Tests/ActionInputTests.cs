@@ -66,6 +66,34 @@ public sealed class ActionInputTests
     }
 
     [Fact]
+    public void DuplicatePhysicalBindingsYieldOneLogicalEdgeUntilAllSourcesRelease()
+    {
+        var keyboard = new FakeSource<TestAction>();
+        var mouse = new FakeSource<TestAction>();
+        var input = new ActionInput<TestAction>(new CompositeInputSource<TestAction>(keyboard, mouse));
+        keyboard.Held.Add(TestAction.Left);
+        mouse.Held.Add(TestAction.Left);
+
+        input.Update();
+        Assert.True(input.IsPressed(TestAction.Left));
+        Assert.True(input.IsHeld(TestAction.Left));
+
+        input.Update();
+        Assert.False(input.IsPressed(TestAction.Left));
+        Assert.True(input.IsHeld(TestAction.Left));
+
+        keyboard.Held.Clear();
+        input.Update();
+        Assert.True(input.IsHeld(TestAction.Left));
+        Assert.False(input.IsReleased(TestAction.Left));
+
+        mouse.Held.Clear();
+        input.Update();
+        Assert.False(input.IsHeld(TestAction.Left));
+        Assert.True(input.IsReleased(TestAction.Left));
+    }
+
+    [Fact]
     public void SuppressionBlocksHeldActionsUntilAllDevicesAreReleased()
     {
         var source = new FakeSource<TestAction>();

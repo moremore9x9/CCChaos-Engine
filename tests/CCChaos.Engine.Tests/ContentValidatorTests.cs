@@ -68,6 +68,33 @@ public sealed class ContentValidatorTests
         throw new InvalidOperationException($"Objeto '{name}' não encontrado no mapa de teste.");
     }
 
+    private static JsonObject FindTileLayer(JsonObject map, string name)
+    {
+        foreach (JsonNode? layer in map["layers"]!.AsArray())
+        {
+            if (layer?["type"]?.GetValue<string>() != "tilelayer"
+                || layer["name"]?.GetValue<string>() != name) continue;
+            return layer.AsObject();
+        }
+        throw new InvalidOperationException($"Camada de tiles '{name}' não encontrada no mapa de teste.");
+    }
+
+    private static void RemoveMapObject(JsonObject map, string name)
+    {
+        foreach (JsonNode? layer in map["layers"]!.AsArray())
+        {
+            if (layer?["type"]?.GetValue<string>() != "objectgroup") continue;
+            JsonArray objects = layer["objects"]!.AsArray();
+            for (int index = objects.Count - 1; index >= 0; index--)
+                if (objects[index]?["name"]?.GetValue<string>() == name)
+                {
+                    objects.RemoveAt(index);
+                    return;
+                }
+        }
+        throw new InvalidOperationException($"Objeto '{name}' não encontrado no mapa de teste.");
+    }
+
     private static void SetProperty(JsonObject owner, string name, JsonNode value)
     {
         foreach (JsonNode? property in owner["properties"]!.AsArray())
@@ -103,6 +130,90 @@ public sealed class ContentValidatorTests
         Assert.Equal(0, report.ErrorCount);
         Assert.Equal(0, report.WarningCount);
         Assert.Empty(report.Diagnostics);
+    }
+
+    [Fact]
+    public void MissingScheduleFileIsReported()
+    {
+        string root = CreateFixture();
+        try
+        {
+            File.Delete(FixturePath(root, "Data/schedules.json"));
+            ContentValidationReport report = ContentValidator.Validate(root);
+
+            ContentDiagnostic diagnostic = Assert.Single(report.Diagnostics);
+            Assert.Equal("Data/schedules.json", diagnostic.Path);
+            Assert.Contains("ausente", diagnostic.Message, StringComparison.Ordinal);
+        }
+        finally
+        {
+            DeleteFixture(root);
+        }
+    }
+
+    [Fact]
+    public void ScheduleDepartureOutsideTheTenMinuteGridIsReported()
+    {
+        string root = CreateFixture();
+        try
+        {
+            JsonObject schedules = ReadJsonFixture(root, "Data/schedules.json");
+            schedules["npcs"]![0]!["default"]![1]!["time"] = "09:05";
+            WriteFixture(root, "Data/schedules.json", schedules.ToJsonString());
+
+            ContentValidationReport report = ContentValidator.Validate(root);
+
+            Assert.Contains(report.Diagnostics, item => item.Path == "Data/schedules.json"
+                && item.Message.Contains("10 minutos", StringComparison.Ordinal));
+        }
+        finally
+        {
+            DeleteFixture(root);
+        }
+    }
+
+    [Fact]
+    public void ScheduleInvalidFacingIsReported()
+    {
+        string root = CreateFixture();
+        try
+        {
+            JsonObject schedules = ReadJsonFixture(root, "Data/schedules.json");
+            schedules["npcs"]![0]!["default"]![0]!["facing"] = "diagonal";
+            WriteFixture(root, "Data/schedules.json", schedules.ToJsonString());
+
+            ContentValidationReport report = ContentValidator.Validate(root);
+
+            Assert.Contains(report.Diagnostics, item => item.Path == "Data/schedules.json"
+                && item.Message.Contains("facing", StringComparison.Ordinal));
+        }
+        finally
+        {
+            DeleteFixture(root);
+        }
+    }
+
+    [Fact]
+    public void ScheduleTargetOnPortalIsReportedByTheSharedValidator()
+    {
+        string root = CreateFixture();
+        try
+        {
+            JsonObject schedules = ReadJsonFixture(root, "Data/schedules.json");
+            schedules["npcs"]![0]!["default"]![0]!["tileX"] = 25;
+            schedules["npcs"]![0]!["default"]![0]!["tileY"] = 13;
+            WriteFixture(root, "Data/schedules.json", schedules.ToJsonString());
+
+            ContentValidationReport report = ContentValidator.Validate(root);
+
+            Assert.Contains(report.Diagnostics, item => item.Path == "Data/schedules.json"
+                && item.Name!.EndsWith(".tile", StringComparison.Ordinal)
+                && item.Message.Contains("portal", StringComparison.Ordinal));
+        }
+        finally
+        {
+            DeleteFixture(root);
+        }
     }
 
     [Fact]
@@ -728,6 +839,55 @@ public sealed class ContentValidatorTests
     }
 
     [Fact]
+    public void MissingPropDialogueReferenceIsReported()
+    {
+        string root = CreateFixture();
+        try
+        {
+            JsonObject courtyard = ReadJsonFixture(root, "Data/Maps/Courtyard.tmj");
+            SetProperty(FindMapObject(courtyard, "gardenSign"), "checkDialogueId", "missing");
+            WriteFixture(root, "Data/Maps/Courtyard.tmj", courtyard.ToJsonString());
+
+            ContentValidationReport report = ContentValidator.Validate(root);
+
+            ContentDiagnostic diagnostic = Assert.Single(report.Diagnostics);
+            Assert.Equal("Data/Maps/Courtyard.tmj", diagnostic.Path);
+            Assert.Equal("checkDialogueId", diagnostic.Name);
+            Assert.Contains("missing", diagnostic.Message, StringComparison.Ordinal);
+        }
+        finally
+        {
+            DeleteFixture(root);
+        }
+    }
+
+    [Fact]
+    public void FarmlandOverNonFarmableTerrainIsReported()
+    {
+        string root = CreateFixture();
+        try
+        {
+            JsonObject courtyard = ReadJsonFixture(root, "Data/Maps/Courtyard.tmj");
+            JsonObject ground = FindTileLayer(courtyard, "Ground");
+            int width = courtyard["width"]!.GetValue<int>();
+            // GID 5 é o caminho de terra: transitável, mas o terreno autorado não é farmável.
+            ground["data"]![20 * width + 12] = 5;
+            WriteFixture(root, "Data/Maps/Courtyard.tmj", courtyard.ToJsonString());
+
+            ContentValidationReport report = ContentValidator.Validate(root);
+
+            ContentDiagnostic diagnostic = Assert.Single(report.Diagnostics);
+            Assert.Equal("Data/farmland.json", diagnostic.Path);
+            Assert.Contains("sem terreno farmável", diagnostic.Message, StringComparison.Ordinal);
+            Assert.Contains("(12, 20)", diagnostic.Message, StringComparison.Ordinal);
+        }
+        finally
+        {
+            DeleteFixture(root);
+        }
+    }
+
+    [Fact]
     public void MissingPropDefinitionIsReported()
     {
         string root = CreateFixture();
@@ -944,9 +1104,9 @@ public sealed class ContentValidatorTests
             });
             ContentValidationReport report = ContentValidator.Validate(root);
 
-            ContentDiagnostic diagnostic = Assert.Single(report.Diagnostics);
+            ContentDiagnostic diagnostic = Assert.Single(report.Diagnostics,
+                item => item.Message.Contains("portal", StringComparison.Ordinal));
             Assert.Equal("Data/farmland.json", diagnostic.Path);
-            Assert.Contains("portal", diagnostic.Message, StringComparison.Ordinal);
         }
         finally
         {
@@ -969,9 +1129,9 @@ public sealed class ContentValidatorTests
             });
             ContentValidationReport report = ContentValidator.Validate(root);
 
-            ContentDiagnostic diagnostic = Assert.Single(report.Diagnostics);
+            ContentDiagnostic diagnostic = Assert.Single(report.Diagnostics,
+                item => item.Message.Contains("spawn", StringComparison.Ordinal));
             Assert.Equal("Data/farmland.json", diagnostic.Path);
-            Assert.Contains("spawn", diagnostic.Message, StringComparison.Ordinal);
         }
         finally
         {
@@ -994,9 +1154,9 @@ public sealed class ContentValidatorTests
             });
             ContentValidationReport report = ContentValidator.Validate(root);
 
-            ContentDiagnostic diagnostic = Assert.Single(report.Diagnostics);
+            ContentDiagnostic diagnostic = Assert.Single(report.Diagnostics,
+                item => item.Message.Contains("NPC", StringComparison.Ordinal));
             Assert.Equal("Data/farmland.json", diagnostic.Path);
-            Assert.Contains("NPC", diagnostic.Message, StringComparison.Ordinal);
         }
         finally
         {
@@ -1039,6 +1199,53 @@ public sealed class ContentValidatorTests
             ContentDiagnostic diagnostic = Assert.Single(report.Diagnostics);
             Assert.Equal("Data/farmland.json", diagnostic.Path);
             Assert.Contains("não existe entre os mapas", diagnostic.Message, StringComparison.Ordinal);
+        }
+        finally
+        {
+            DeleteFixture(root);
+        }
+    }
+
+    [Fact]
+    public void FarmlandDayLengthMustMatchTheCalendarAuthority()
+    {
+        string root = CreateFixture();
+        try
+        {
+            JsonObject farmland = ReadJsonFixture(root, "Data/farmland.json");
+            farmland["dayLengthWorldTicks"] = 23 * TimeSpan.TicksPerHour;
+            WriteFixture(root, "Data/farmland.json", farmland.ToJsonString());
+
+            ContentValidationReport report = ContentValidator.Validate(root);
+
+            ContentDiagnostic diagnostic = Assert.Single(report.Diagnostics);
+            Assert.Equal("Data/farmland.json", diagnostic.Path);
+            Assert.Equal("dayLengthWorldTicks", diagnostic.Name);
+            Assert.Contains("não corresponde ao calendário", diagnostic.Message, StringComparison.Ordinal);
+        }
+        finally
+        {
+            DeleteFixture(root);
+        }
+    }
+
+    [Fact]
+    public void MissingSleepPointIsReported()
+    {
+        string root = CreateFixture();
+        try
+        {
+            JsonObject room = ReadJsonFixture(root, "Data/Maps/Room.tmj");
+            RemoveMapObject(room, "sleep");
+            WriteFixture(root, "Data/Maps/Room.tmj", room.ToJsonString());
+
+            ContentValidationReport report = ContentValidator.Validate(root);
+
+            ContentDiagnostic diagnostic = Assert.Single(report.Diagnostics);
+            // A ausência do ponto de sono é um erro do conjunto de mapas; o diagnóstico é
+            // atribuído ao primeiro mapa carregado, não ao mapa que perdeu o objeto.
+            Assert.Equal("sleep", diagnostic.Name);
+            Assert.Contains("ponto de sono", diagnostic.Message, StringComparison.Ordinal);
         }
         finally
         {

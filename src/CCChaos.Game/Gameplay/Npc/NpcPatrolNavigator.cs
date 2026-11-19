@@ -28,9 +28,10 @@ internal sealed class NpcPatrolNavigator
         Aligning,
         Following,
         Blocked,
+        Arrived,
     }
 
-    private readonly ICollisionSource _collision;
+    private ICollisionSource _collision;
     private readonly Vector2 _size;
     private readonly Point _tileSize;
     private readonly Point _startTile;
@@ -40,6 +41,8 @@ internal sealed class NpcPatrolNavigator
     private Mode _mode = Mode.Planning;
     private bool _towardEnd = true;
     private bool _replanPending = true;
+    private Point? _directDestination;
+    private bool _arrived;
 
     /// <summary>Último status retornado pela busca; nulo antes do primeiro planejamento.</summary>
     public GridPathStatus? LastPathStatus { get; private set; }
@@ -49,6 +52,12 @@ internal sealed class NpcPatrolNavigator
 
     /// <summary>Indica que o último planejamento não encontrou rota válida.</summary>
     public bool IsBlocked => _mode == Mode.Blocked;
+
+    /// <summary>Destino explícito de agenda; nulo no modo de patrulha autorado.</summary>
+    public Point? DirectDestination => _directDestination;
+
+    /// <summary>Verdadeiro após completar o destino explícito.</summary>
+    public bool HasArrived => _arrived;
 
     /// <summary>Próximo waypoint da rota atual, ou nulo quando não há rota ativa.</summary>
     public Point? NextWaypoint => _follower?.CurrentWaypoint;
@@ -118,12 +127,65 @@ internal sealed class NpcPatrolNavigator
     }
 
     /// <summary>
+    /// Define um destino explícito de agenda. A patrulha autorada permanece intacta para
+    /// <see cref="Reset"/> e para os NPCs que continuarem sem agenda.
+    /// </summary>
+    public void GoTo(Point destination)
+    {
+        _directDestination = destination;
+        _arrived = false;
+        _follower = null;
+        _replanPending = true;
+        _mode = Mode.Planning;
+    }
+
+    /// <summary>Descarta o destino explícito e volta ao comportamento de patrulha.</summary>
+    public void ClearDestination()
+    {
+        _directDestination = null;
+        _arrived = false;
+        _follower = null;
+        _replanPending = true;
+        _mode = Mode.Planning;
+    }
+
+    /// <summary>
+    /// Fixa o NPC no tile informado sem planejar rota. É usado quando a agenda o posiciona
+    /// (ou o restaura) fora da patrulha autorada e ele deve permanecer ali até a próxima partida.
+    /// </summary>
+    public void HoldAt(Point destination)
+    {
+        _directDestination = destination;
+        _arrived = true;
+        _follower = null;
+        _replanPending = false;
+        _mode = Mode.Arrived;
+    }
+
+    /// <summary>
+    /// Troca a fonte de colisão ao ativar outra cena da mesma área lógica. A rota é descartada,
+    /// mas o destino explícito é preservado para ser replanejado na nova grade.
+    /// </summary>
+    public void Rebind(ICollisionSource collision)
+    {
+        ArgumentNullException.ThrowIfNull(collision);
+        if (collision.TileSize != _tileSize)
+            throw new ArgumentException("A nova fonte deve usar o mesmo tamanho de tile.", nameof(collision));
+        _collision = collision;
+        _follower = null;
+        if (_arrived) return;
+        _replanPending = true;
+        _mode = Mode.Planning;
+    }
+
+    /// <summary>
     /// Descarta a rota planejada. A próxima chamada de <see cref="Advance"/> executa uma nova busca,
     /// o que mantém o custo de BFS fora do caminho por frame.
     /// </summary>
     public void Invalidate()
     {
         _follower = null;
+        _arrived = false;
         _replanPending = true;
         _mode = Mode.Planning;
     }
@@ -131,6 +193,8 @@ internal sealed class NpcPatrolNavigator
     /// <summary>Reinicia a orientação e a rota para o estado transitório inicial.</summary>
     public void Reset()
     {
+        _directDestination = null;
+        _arrived = false;
         Invalidate();
         _towardEnd = true;
         LastPathStatus = null;
@@ -143,7 +207,7 @@ internal sealed class NpcPatrolNavigator
         PlanCount++;
 
         Point origin = ToTile(position);
-        Point destination = _towardEnd ? _endTile : _startTile;
+        Point destination = _directDestination ?? (_towardEnd ? _endTile : _startTile);
         GridPathResult result = GridPathfinder.FindPath(_collision, origin, destination, new Point(1, 1));
         LastPathStatus = result.Status;
 
@@ -280,6 +344,15 @@ internal sealed class NpcPatrolNavigator
 
     private void CompleteLeg()
     {
+        if (_directDestination.HasValue)
+        {
+            _arrived = true;
+            _follower = null;
+            _replanPending = false;
+            _mode = Mode.Arrived;
+            return;
+        }
+
         _towardEnd = !_towardEnd;
         _replanPending = true;
         _mode = Mode.Planning;

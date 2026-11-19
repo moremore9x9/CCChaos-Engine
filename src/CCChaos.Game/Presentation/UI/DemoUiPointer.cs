@@ -13,9 +13,10 @@ internal static class DemoUiPointer
     /// <summary>Retorna true quando o clique pertence à UI e não deve alcançar o mundo.</summary>
     public static bool IsConsumedByUi(PresentationLayout layout, DemoHudLayout hudLayout, Vector2 windowPosition,
         Point windowSize, bool dialogueOpen, bool menuOpen, bool diagnosticsVisible, bool sceneActive,
-        Rectangle menuBounds)
+        Rectangle menuBounds, bool sleepPromptOpen = false)
     {
-        if (dialogueOpen || !layout.TryWindowToInternal(windowPosition, windowSize, out Vector2 internalPosition))
+        if (dialogueOpen || sleepPromptOpen
+            || !layout.TryWindowToInternal(windowPosition, windowSize, out Vector2 internalPosition))
         {
             return true;
         }

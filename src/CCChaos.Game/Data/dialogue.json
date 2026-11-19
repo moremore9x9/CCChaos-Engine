@@ -17,6 +17,14 @@
         "A caixa usa a resolução interna e permanece fixa enquanto o mundo aparece atrás dela. O texto respeita a largura disponível e pode ocupar várias páginas.",
         "Quando quiser voltar ao pátio, encerre a conversa e caminhe até o portal azul. Até já!"
       ]
+    },
+    {
+      "id": "courtyard.gardenSign",
+      "speaker": "Placa do jardim",
+      "lines": [
+        "Jardim do pátio. Use a enxada no solo farmável, regue com o regador e plante uma semente da hotbar.",
+        "X ou clique direito examina a placa e colhe cultivos maduros; o mesmo terreno autorado também limita onde árvores podem ser colocadas."
+      ]
     }
   ]
 }

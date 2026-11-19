@@ -10,19 +10,33 @@ namespace CCChaos.Engine.Input;
 public sealed class MouseInputSource<TAction> : IInputSource<TAction>, IMouseInputState where TAction : struct, Enum
 {
     private readonly Dictionary<TAction, MouseButton> _bindings = new();
+    private readonly Func<MouseState> _readState;
     private MouseState _current;
     private MouseState _previous;
+    private int _wheelDelta;
 
     public bool Enabled { get; set; } = true;
 
     public MouseInputSource(IReadOnlyDictionary<TAction, MouseButton> bindings)
+        : this(bindings, static () => Mouse.GetState())
+    {
+    }
+
+    /// <summary>
+    /// Permite ao host fornecer uma leitura determinística ou específica de plataforma.
+    /// O delegado é chamado exatamente uma vez por <see cref="Poll"/> enquanto a fonte está habilitada.
+    /// </summary>
+    public MouseInputSource(IReadOnlyDictionary<TAction, MouseButton> bindings, Func<MouseState> readState)
     {
         ArgumentNullException.ThrowIfNull(bindings);
+        ArgumentNullException.ThrowIfNull(readState);
         ValidateBindings(bindings);
         foreach (var (action, button) in bindings)
         {
             _bindings.Add(action, button);
         }
+
+        _readState = readState;
     }
 
     public static void ValidateBindings(IReadOnlyDictionary<TAction, MouseButton> bindings)
@@ -40,7 +54,8 @@ public sealed class MouseInputSource<TAction> : IInputSource<TAction>, IMouseInp
     public void Poll()
     {
         _previous = _current;
-        _current = Enabled ? Mouse.GetState() : default;
+        _current = Enabled ? _readState() : default;
+        _wheelDelta = Enabled ? _current.ScrollWheelValue - _previous.ScrollWheelValue : 0;
     }
 
     public bool IsDown(TAction action)
@@ -69,9 +84,20 @@ public sealed class MouseInputSource<TAction> : IInputSource<TAction>, IMouseInp
 
     public Vector2 Delta => new(_current.X - _previous.X, _current.Y - _previous.Y);
 
+    public int WheelDelta => _wheelDelta;
+
     public bool IsLeftDown => _current.LeftButton == ButtonState.Pressed;
 
     public bool IsRightDown => _current.RightButton == ButtonState.Pressed;
+
+    public bool WasLeftPressed => IsPressed(_current.LeftButton, _previous.LeftButton);
+
+    public bool WasRightPressed => IsPressed(_current.RightButton, _previous.RightButton);
+
+    public bool WasMiddlePressed => IsPressed(_current.MiddleButton, _previous.MiddleButton);
+
+    private static bool IsPressed(ButtonState current, ButtonState previous) =>
+        current == ButtonState.Pressed && previous == ButtonState.Released;
 }
 
 /// <summary>

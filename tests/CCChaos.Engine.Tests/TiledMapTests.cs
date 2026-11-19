@@ -36,6 +36,38 @@ public sealed class TiledMapTests
     }
 
     [Fact]
+    public void RetainsLayerPropertiesAndResolvesTileMetadataByGid()
+    {
+        JsonObject data = MapTestData.Create();
+        data["layers"]![0]!["properties"] = JsonNode.Parse("""
+            [{"name":"layerRole","type":"string","value":"terrain"},
+             {"name":"active","type":"bool","value":true}]
+            """);
+        data["layers"]![0]!["data"]![3 * 8 + 2] = 2;
+        JsonNode detail = data["layers"]![0]!.DeepClone();
+        detail["name"] = "Detail";
+        detail["properties"] = JsonNode.Parse("""[{"name":"layerRole","type":"string","value":"detail"}]""");
+        detail["data"]![3 * 8 + 2] = 1;
+        data["layers"]!.AsArray().Add(detail);
+        TileMap map = MapTestData.Read(data);
+
+        Assert.Equal("terrain", map.Layers[0].Properties["layerRole"].GetString());
+        Assert.True(map.Layers[0].Properties["active"].GetBoolean());
+        Assert.Equal("detail", map.Layers[1].Properties["layerRole"].GetString());
+
+        IReadOnlyDictionary<string, JsonElement> solid = map.GetTileProperties(map.Layers[0], 2, 3);
+        Assert.True(solid["solid"].GetBoolean());
+        Assert.Empty(map.GetTileProperties(map.Layers[0], 0, 0));
+        Assert.Empty(map.GetTileProperties(map.Layers[1], 2, 3));
+        Assert.Throws<ArgumentNullException>(() => map.GetTileProperties(null!, 0, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => map.GetTileProperties(map.Layers[0], -1, 0));
+        TileMap other = MapTestData.Read(MapTestData.Create());
+        Assert.Throws<ArgumentException>(() => map.GetTileProperties(other.Layers[0], 0, 0));
+        var properties = Assert.IsAssignableFrom<IDictionary<string, JsonElement>>(map.Layers[0].Properties);
+        Assert.Throws<NotSupportedException>(() => properties.Clear());
+    }
+
+    [Fact]
     public void KeepsHiddenCollisionAndMapsExplicitLogicalLayers()
     {
         JsonObject data = MapTestData.Create();

@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Text.Json;
 using CCChaos.Engine.Maps;
+using CCChaos.Game.Calendar;
 using CCChaos.Game.Farming;
 using Microsoft.Xna.Framework;
 
@@ -30,10 +31,14 @@ internal static class ContentValidator
         PlayerReadResult? player = ValidatePlayerAnimation(report, dataDirectory);
         HashSet<string>? dialogueIds = ValidateDialogue(report, dataDirectory);
         FarmingReadResult? farming = ValidateFarming(report, dataDirectory);
+        NpcScheduleCatalog? schedules = ReadJsonFile(report, dataDirectory, "schedules.json",
+            "cada NPC autorado deve ter um default e as partidas devem avançar em blocos de 10 minutos entre 06:00 e 26:00.",
+            NpcScheduleCatalog.ReadDocument);
         List<MapDocument> maps = configuration is null ? [] : ValidateMaps(report, dataDirectory, configuration);
         ValidateAssetReferences(report, root, props, player, maps, farming);
         if (configuration is not null && props is not null && player is not null)
-            ValidateMapSemantics(report, maps, configuration, props.Definitions, player.FrameSize, dialogueIds, farming);
+            ValidateMapSemantics(report, maps, configuration, props.Definitions, player.FrameSize, dialogueIds,
+                farming, schedules);
         return report;
     }
 
@@ -349,7 +354,7 @@ internal static class ContentValidator
 
     private static void ValidateMapSemantics(ContentValidationReport report, List<MapDocument> maps,
         DemoConfiguration configuration, Dictionary<string, PropAssets.PropDefinition> props, Point playerSize,
-        HashSet<string>? dialogueIds, FarmingReadResult? farming)
+        HashSet<string>? dialogueIds, FarmingReadResult? farming, NpcScheduleCatalog? schedules)
     {
         var definitions = new List<MapAssets.Definition>(maps.Count);
         var tilesBySource = new Dictionary<string, TileMap>(StringComparer.Ordinal);
@@ -371,31 +376,63 @@ internal static class ContentValidator
             catch (Exception exception) when (exception is InvalidDataException or ArgumentException)
             {
                 report.Error(document.DisplayPath, null, null, exception.Message,
-                    "os objetos visíveis devem respeitar o contrato de spawn, transição, NPC e prop do runtime.");
+                    "o terreno autorado e os objetos visíveis devem respeitar o contrato do runtime.");
                 complete = false;
             }
         }
 
         if (dialogueIds is not null)
             foreach (MapAssets.Definition definition in definitions)
+            {
                 foreach (MapAssets.NpcDefinition npc in definition.Npcs)
                     if (!dialogueIds.Contains(npc.DialogueId))
                         report.Error(definition.SourcePath, null, "dialogueId",
                             $"O NPC '{npc.Id}' referencia o diálogo '{npc.DialogueId}', que não está definido em Data/dialogue.json.",
                             "todo dialogueId de NPC deve existir no catálogo.");
+                foreach (MapAssets.PropPlacement prop in definition.Props)
+                    if (prop.DialogueId is string dialogueId && !dialogueIds.Contains(dialogueId))
+                        report.Error(definition.SourcePath, null, "checkDialogueId",
+                            $"O prop '{prop.Id}' referencia o diálogo '{dialogueId}', que não está definido em Data/dialogue.json.",
+                            "todo checkDialogueId de prop deve existir no catálogo.");
+            }
 
         if (farming is not null && complete)
             ValidateFarmland(report, farming.Farmland, definitions, tilesBySource, configuration.TileSize, playerSize);
 
         if (!complete) return;
-        foreach (MapAssets.LinkError error in MapAssets.Definition.FindLinkErrors(definitions, configuration.InitialSpawn))
-            report.Error(error.Path, null, error.Name, error.Message, error.Requirement);
+
+        // Uma topologia de mapas inválida impede validar rotas de agenda com sentido; relatar
+        // os erros de link primeiro evita uma cascata de diagnósticos derivados.
+        IReadOnlyList<MapAssets.LinkError> linkErrors = MapAssets.Definition.FindLinkErrors(
+            definitions, configuration.InitialSpawn, requireSleepPoint: true);
+        if (linkErrors.Count > 0)
+        {
+            foreach (MapAssets.LinkError error in linkErrors)
+                report.Error(error.Path, null, error.Name, error.Message, error.Requirement);
+            return;
+        }
+
+        if (schedules is not null)
+        {
+            foreach (NpcScheduleError error in NpcScheduleValidator.Validate(schedules, definitions,
+                farming?.Farmland))
+            {
+                report.Error("Data/schedules.json", null, error.Name, error.Message, error.Requirement);
+            }
+        }
     }
 
     private static void ValidateFarmland(ContentValidationReport report, FarmlandCatalog farmland,
         List<MapAssets.Definition> maps, IReadOnlyDictionary<string, TileMap> tilesBySource, int tileSize,
         Point playerSize)
     {
+        if (farmland.DayLengthWorldTicks != GameCalendar.DayLengthTicks)
+        {
+            report.Error("Data/farmland.json", null, "dayLengthWorldTicks",
+                $"O comprimento do dia do farmland ({farmland.DayLengthWorldTicks} ticks) não corresponde ao calendário do jogo ({GameCalendar.DayLengthTicks} ticks).",
+                "dayLengthWorldTicks deve ser igual a 24 horas simuladas para que a agricultura use a única autoridade temporal.");
+        }
+
         for (int index = 0; index < farmland.Regions.Count; index++)
         {
             FarmRegionDefinition region = farmland.Regions[index];
@@ -419,19 +456,32 @@ internal static class ContentValidator
 
             int solidCount = 0;
             Point firstSolid = default;
+            int nonFarmableCount = 0;
+            Point firstNonFarmable = default;
             for (int y = region.TileY; y < region.TileY + region.Height; y++)
             {
                 for (int x = region.TileX; x < region.TileX + region.Width; x++)
                 {
-                    if (!tileMap.IsSolid(x, y)) continue;
-                    if (solidCount == 0) firstSolid = new Point(x, y);
-                    solidCount++;
+                    if (tileMap.IsSolid(x, y))
+                    {
+                        if (solidCount == 0) firstSolid = new Point(x, y);
+                        solidCount++;
+                    }
+                    else if (!TerrainSemantics.IsFarmable(tileMap, x, y))
+                    {
+                        if (nonFarmableCount == 0) firstNonFarmable = new Point(x, y);
+                        nonFarmableCount++;
+                    }
                 }
             }
             if (solidCount > 0)
                 report.Error("Data/farmland.json", null, name,
                     $"A região '{region.Id}' contém {solidCount} tile(s) de terreno sólido; o primeiro é ({firstSolid.X}, {firstSolid.Y}).",
                     "o farmland deve estar livre de colisão estática.");
+            if (nonFarmableCount > 0)
+                report.Error("Data/farmland.json", null, name,
+                    $"A região '{region.Id}' contém {nonFarmableCount} tile(s) sem terreno farmável; o primeiro é ({firstNonFarmable.X}, {firstNonFarmable.Y}).",
+                    "todo tile da região deve usar um terreno autorado com farmable=true.");
 
             var regionBounds = new Rectangle(region.TileX * tileSize, region.TileY * tileSize,
                 region.Width * tileSize, region.Height * tileSize);

@@ -9,7 +9,7 @@
   "tilewidth": 16,
   "tileheight": 16,
   "nextlayerid": 5,
-  "nextobjectid": 5,
+  "nextobjectid": 6,
   "properties": [
     {
       "name": "mapId",
@@ -39,12 +39,67 @@
       ],
       "tiles": [
         {
+          "id": 0,
+          "properties": [
+            {
+              "name": "terrain",
+              "type": "string",
+              "value": "grass"
+            },
+            {
+              "name": "farmable",
+              "type": "bool",
+              "value": true
+            },
+            {
+              "name": "diggable",
+              "type": "bool",
+              "value": true
+            }
+          ]
+        },
+        {
+          "id": 1,
+          "properties": [
+            {
+              "name": "terrain",
+              "type": "string",
+              "value": "woodFloor"
+            },
+            {
+              "name": "farmable",
+              "type": "bool",
+              "value": false
+            },
+            {
+              "name": "diggable",
+              "type": "bool",
+              "value": false
+            }
+          ]
+        },
+        {
           "id": 2,
           "properties": [
             {
               "name": "solid",
               "type": "bool",
               "value": true
+            },
+            {
+              "name": "terrain",
+              "type": "string",
+              "value": "stone"
+            },
+            {
+              "name": "farmable",
+              "type": "bool",
+              "value": false
+            },
+            {
+              "name": "diggable",
+              "type": "bool",
+              "value": false
             }
           ]
         },
@@ -55,6 +110,101 @@
               "name": "solid",
               "type": "bool",
               "value": true
+            },
+            {
+              "name": "terrain",
+              "type": "string",
+              "value": "woodWall"
+            },
+            {
+              "name": "farmable",
+              "type": "bool",
+              "value": false
+            },
+            {
+              "name": "diggable",
+              "type": "bool",
+              "value": false
+            }
+          ]
+        },
+        {
+          "id": 4,
+          "properties": [
+            {
+              "name": "terrain",
+              "type": "string",
+              "value": "dirtPath"
+            },
+            {
+              "name": "farmable",
+              "type": "bool",
+              "value": false
+            },
+            {
+              "name": "diggable",
+              "type": "bool",
+              "value": true
+            }
+          ]
+        },
+        {
+          "id": 5,
+          "properties": [
+            {
+              "name": "terrain",
+              "type": "string",
+              "value": "water"
+            },
+            {
+              "name": "farmable",
+              "type": "bool",
+              "value": false
+            },
+            {
+              "name": "diggable",
+              "type": "bool",
+              "value": false
+            }
+          ]
+        },
+        {
+          "id": 6,
+          "properties": [
+            {
+              "name": "terrain",
+              "type": "string",
+              "value": "treeCanopy"
+            },
+            {
+              "name": "farmable",
+              "type": "bool",
+              "value": false
+            },
+            {
+              "name": "diggable",
+              "type": "bool",
+              "value": false
+            }
+          ]
+        },
+        {
+          "id": 7,
+          "properties": [
+            {
+              "name": "terrain",
+              "type": "string",
+              "value": "treeCanopyOverlay"
+            },
+            {
+              "name": "farmable",
+              "type": "bool",
+              "value": false
+            },
+            {
+              "name": "diggable",
+              "type": "bool",
+              "value": false
             }
           ]
         }
@@ -77,6 +227,11 @@
           "name": "renderLayer",
           "type": "string",
           "value": "background"
+        },
+        {
+          "name": "layerRole",
+          "type": "string",
+          "value": "terrain"
         }
       ],
       "data": [
@@ -417,6 +572,33 @@
               "name": "propId",
               "type": "string",
               "value": "tree"
+            }
+          ]
+        },
+        {
+          "id": 5,
+          "name": "gardenSign",
+          "type": "prop",
+          "x": 304,
+          "y": 240,
+          "width": 16,
+          "height": 16,
+          "visible": true,
+          "properties": [
+            {
+              "name": "entityId",
+              "type": "string",
+              "value": "sign.courtyard"
+            },
+            {
+              "name": "propId",
+              "type": "string",
+              "value": "sign"
+            },
+            {
+              "name": "checkDialogueId",
+              "type": "string",
+              "value": "courtyard.gardenSign"
             }
           ]
         }

@@ -196,6 +196,26 @@ public sealed class DemoSaveDataTests : IDisposable
         Assert.Equal(["id", "x", "y"], entityFields);
     }
 
+    [Fact]
+    public void NpcStateWritesAreaIdOnlyWhenTheActorIsOutsideTheSavedArea()
+    {
+        var options = new JsonSerializerOptions
+        {
+            PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        };
+        var active = new DemoNpc.State(new EntityState("courtyard.greeter", 272, 208), 4);
+        var away = new DemoNpc.State(new EntityState("courtyard.greeter", 224, 208), 4)
+        {
+            AreaId = "room",
+        };
+
+        using JsonDocument activeDocument = JsonDocument.Parse(JsonSerializer.Serialize(active, options));
+        using JsonDocument awayDocument = JsonDocument.Parse(JsonSerializer.Serialize(away, options));
+
+        Assert.False(activeDocument.RootElement.TryGetProperty("areaId", out _));
+        Assert.Equal("room", awayDocument.RootElement.GetProperty("areaId").GetString());
+    }
+
     public void Dispose()
     {
         if (Directory.Exists(_directory)) Directory.Delete(_directory, recursive: true);

@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using CCChaos.Engine.Input;
 using CCChaos.Game;
 using Microsoft.Xna.Framework.Input;
 using Xunit;
@@ -31,33 +32,53 @@ public sealed class DemoConfigurationTests
     private static DemoConfiguration CurrentConfiguration() => ReadSettings(CurrentSettings());
 
     [Fact]
-    public void HotbarPreviousAndNextUseQAndRAndMenuUsesI()
+    public void StardewDefaultsMapMovementToolCheckAndSprint()
     {
         DemoConfiguration configuration = CurrentConfiguration();
 
-        Assert.Equal(new[] { Keys.Q }, configuration.Bindings[DemoAction.HotbarPrevious]);
-        Assert.Equal(new[] { Keys.R }, configuration.Bindings[DemoAction.HotbarNext]);
-        Assert.Equal(new[] { Keys.I }, configuration.Bindings[DemoAction.ToggleMenu]);
+        Assert.Equal(new[] { Keys.W, Keys.Up }, configuration.Bindings[DemoAction.MoveUp]);
+        Assert.Equal(new[] { Keys.C }, configuration.Bindings[DemoAction.UseTool]);
+        Assert.Equal(new[] { Keys.X }, configuration.Bindings[DemoAction.CheckAction]);
+        Assert.Equal(new[] { Keys.LeftShift }, configuration.Bindings[DemoAction.Sprint]);
+        Assert.Equal(MouseButton.Left, configuration.MouseBindings[DemoAction.UseTool]);
+        Assert.Equal(MouseButton.Right, configuration.MouseBindings[DemoAction.CheckAction]);
+        Assert.Equal(1.5f, configuration.RunSpeedMultiplier);
     }
 
     [Fact]
-    public void FarmingActionsUseGAndHAndNWithoutCollisions()
+    public void MenuAndHotbarUseStardewDefaults()
     {
         DemoConfiguration configuration = CurrentConfiguration();
 
-        Assert.Equal(new[] { Keys.G }, configuration.Bindings[DemoAction.UseFarmingTool]);
-        Assert.Equal(new[] { Keys.H }, configuration.Bindings[DemoAction.PlantSeed]);
-        Assert.Equal(new[] { Keys.N }, configuration.Bindings[DemoAction.HarvestCrop]);
-        Assert.Contains("{0}", configuration.Text.FarmingDayNotification);
+        Assert.Equal(new[] { Keys.E, Keys.Escape }, configuration.Bindings[DemoAction.ToggleMenu]);
+        Assert.Equal(new[] { Keys.Escape }, configuration.Bindings[DemoAction.CancelDialogue]);
+        Assert.Equal(new[] { Keys.OemMinus }, configuration.Bindings[DemoAction.HotbarPrevious]);
+        Assert.Equal(new[] { Keys.OemPlus }, configuration.Bindings[DemoAction.HotbarNext]);
+        Assert.Equal(new[] { Keys.D1, Keys.NumPad1 }, configuration.Bindings[DemoAction.HotbarSlot1]);
+        Assert.Equal(new[] { Keys.D0, Keys.NumPad0 }, configuration.Bindings[DemoAction.HotbarSlot10]);
     }
 
     [Fact]
-    public void DiagnosticsToggleUsesF12AndF3IsUnbound()
+    public void DiagnosticsAndDeveloperShortcutsDoNotCollideWithGameplay()
     {
         DemoConfiguration configuration = CurrentConfiguration();
 
         Assert.Equal(new[] { Keys.F12 }, configuration.Bindings[DemoAction.ToggleDiagnostics]);
-        Assert.All(configuration.Bindings.Values, keys => Assert.DoesNotContain(Keys.F3, keys));
+        Assert.Equal(new[] { Keys.F3 }, configuration.Bindings[DemoAction.SwitchScene]);
+        Assert.Equal(new[] { Keys.P }, configuration.Bindings[DemoAction.PlaceObject]);
+        Assert.Equal(new[] { Keys.Delete }, configuration.Bindings[DemoAction.RemoveObject]);
+    }
+
+    [Fact]
+    public void RunSpeedMultiplierIsRequiredAndMustBePositive()
+    {
+        JsonObject missing = JsonNode.Parse(CurrentSettings())!.AsObject();
+        Assert.True(missing.Remove("runSpeedMultiplier"));
+        Assert.Throws<JsonException>(() => ReadSettings(missing.ToJsonString()));
+
+        JsonObject invalid = JsonNode.Parse(CurrentSettings())!.AsObject();
+        invalid["runSpeedMultiplier"] = 0;
+        Assert.Throws<JsonException>(() => ReadSettings(invalid.ToJsonString()));
     }
 
     [Theory]
@@ -79,8 +100,8 @@ public sealed class DemoConfigurationTests
         DemoConfiguration configuration = CurrentConfiguration();
         var allowed = new HashSet<(DemoAction First, DemoAction Second, Keys Key)>
         {
-            (DemoAction.Interact, DemoAction.AdvanceDialogue, Keys.E),
-            (DemoAction.Interact, DemoAction.AdvanceDialogue, Keys.Enter),
+            (DemoAction.AdvanceDialogue, DemoAction.ToggleMenu, Keys.E),
+            (DemoAction.CancelDialogue, DemoAction.ToggleMenu, Keys.Escape),
         };
 
         foreach ((DemoAction action, Keys[] keys) in configuration.Bindings)
@@ -119,6 +140,10 @@ public sealed class DemoConfigurationTests
 
         Assert.Contains(DemoAction.HotbarPrevious, held);
         Assert.Contains(DemoAction.HotbarNext, held);
+        Assert.Contains(DemoAction.HotbarSlot1, held);
+        Assert.Contains(DemoAction.HotbarSlot10, held);
+        Assert.Contains(DemoAction.UseTool, held);
+        Assert.Contains(DemoAction.CheckAction, held);
     }
 
     [Fact]

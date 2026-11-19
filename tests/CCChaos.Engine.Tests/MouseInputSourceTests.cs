@@ -117,6 +117,69 @@ public sealed class MouseInputSourceTests
     }
 
     [Fact]
+    public void ProvidedStateExposesWheelDeltaAndButtonPressEdges()
+    {
+        var state = new MouseState(10, 20, 0, ButtonState.Released, ButtonState.Released,
+            ButtonState.Released, ButtonState.Released, ButtonState.Released);
+        var source = new MouseInputSource<TestMouseAction>(new Dictionary<TestMouseAction, MouseButton>
+        {
+            [TestMouseAction.LeftClick] = MouseButton.Left,
+            [TestMouseAction.RightClick] = MouseButton.Right,
+        }, () => state);
+
+        source.Poll();
+        Assert.Equal(0, source.WheelDelta);
+        Assert.False(source.WasLeftPressed);
+        Assert.False(source.WasRightPressed);
+        Assert.False(source.WasMiddlePressed);
+
+        state = new MouseState(10, 20, 120, ButtonState.Pressed, ButtonState.Pressed,
+            ButtonState.Pressed, ButtonState.Released, ButtonState.Released);
+        source.Poll();
+        Assert.Equal(120, source.WheelDelta);
+        Assert.True(source.WasLeftPressed);
+        Assert.True(source.WasRightPressed);
+        Assert.True(source.WasMiddlePressed);
+        Assert.True(source.IsDown(TestMouseAction.LeftClick));
+        Assert.True(source.IsDown(TestMouseAction.RightClick));
+
+        source.Poll();
+        Assert.Equal(0, source.WheelDelta);
+        Assert.False(source.WasLeftPressed);
+        Assert.False(source.WasRightPressed);
+        Assert.False(source.WasMiddlePressed);
+
+        state = new MouseState(10, 20, 0, ButtonState.Released, ButtonState.Released,
+            ButtonState.Released, ButtonState.Released, ButtonState.Released);
+        source.Poll();
+        Assert.Equal(-120, source.WheelDelta);
+        Assert.False(source.IsDown(TestMouseAction.LeftClick));
+        Assert.False(source.IsDown(TestMouseAction.RightClick));
+    }
+
+    [Fact]
+    public void DisabledProvidedStateClearsWheelAndPressEdges()
+    {
+        var state = new MouseState(10, 20, 240, ButtonState.Pressed, ButtonState.Pressed,
+            ButtonState.Pressed, ButtonState.Released, ButtonState.Released);
+        var source = new MouseInputSource<TestMouseAction>(new Dictionary<TestMouseAction, MouseButton>
+        {
+            [TestMouseAction.LeftClick] = MouseButton.Left,
+        }, () => state)
+        {
+            Enabled = false,
+        };
+
+        source.Poll();
+        Assert.Equal(0, source.WheelDelta);
+        Assert.False(source.WasLeftPressed);
+        Assert.False(source.WasRightPressed);
+        Assert.False(source.WasMiddlePressed);
+        Assert.False(source.IsLeftDown);
+        Assert.False(source.IsRightDown);
+    }
+
+    [Fact]
     public void ActionInput_CanCombineWithMouseSource()
     {
         var mouseSource = new MouseInputSourceBuilder<TestMouseAction>()
@@ -192,6 +255,8 @@ public sealed class MouseInputSourceTests
         private readonly bool _enabled;
         private int _x, _y;
         private ButtonState _left = ButtonState.Released, _right = ButtonState.Released, _middle = ButtonState.Released;
+        private ButtonState _lastLeft = ButtonState.Released, _lastRight = ButtonState.Released, _lastMiddle = ButtonState.Released;
+        private bool _leftPressedEdge, _rightPressedEdge, _middlePressedEdge;
         private int _lastX, _lastY;
 
         public FakeMouseInputSource(Dictionary<TAction, MouseButton> bindings, bool enabled)
@@ -202,8 +267,12 @@ public sealed class MouseInputSourceTests
 
         public Vector2 Position => new(_x, _y);
         public Vector2 Delta { get; private set; }
+        public int WheelDelta => 0;
         public bool IsLeftDown => _left == ButtonState.Pressed;
         public bool IsRightDown => _right == ButtonState.Pressed;
+        public bool WasLeftPressed => _leftPressedEdge;
+        public bool WasRightPressed => _rightPressedEdge;
+        public bool WasMiddlePressed => _middlePressedEdge;
 
         public void SetState(MouseDeviceState state)
         {
@@ -218,10 +287,16 @@ public sealed class MouseInputSourceTests
         {
             // Calculate delta BEFORE updating _lastX
             Delta = new Vector2(_x - _lastX, _y - _lastY);
+            _leftPressedEdge = _left == ButtonState.Pressed && _lastLeft == ButtonState.Released;
+            _rightPressedEdge = _right == ButtonState.Pressed && _lastRight == ButtonState.Released;
+            _middlePressedEdge = _middle == ButtonState.Pressed && _lastMiddle == ButtonState.Released;
 
             // Update last to current
             _lastX = _x;
             _lastY = _y;
+            _lastLeft = _left;
+            _lastRight = _right;
+            _lastMiddle = _middle;
 
             if (!_enabled)
             {

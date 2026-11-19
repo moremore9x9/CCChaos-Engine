@@ -82,6 +82,20 @@ public sealed class DemoUiStateTests
     }
 
     [Fact]
+    public void NumberKeysSelectHotbarSlotsDirectly()
+    {
+        DemoUiState state = NewState();
+
+        Assert.True(state.SelectHotbar(9));
+        Assert.Equal(9, state.HotbarSelection.Index);
+        Assert.False(state.SelectHotbar(-1));
+        Assert.False(state.SelectHotbar(state.HotbarLayout.Count));
+        Assert.Equal(9, state.HotbarSelection.Index);
+        Assert.True(state.SelectHotbar(0));
+        Assert.Equal(0, state.HotbarSelection.Index);
+    }
+
+    [Fact]
     public void ClickConsumesTheWholeBarButSelectsOnlyASlot()
     {
         DemoUiState state = NewState();
@@ -281,5 +295,44 @@ public sealed class DemoUiStateTests
 
         Assert.False(state.TrySelectHotbar(new Point(220, 245)));
         Assert.Equal(0, state.HotbarSelection.Index);
+    }
+
+    [Fact]
+    public void SleepPromptIsExclusiveWithMenuAndBlocksHotbarAndTooltips()
+    {
+        DemoUiState state = NewState();
+        Assert.True(state.TrySelectHotbar(new Point(220, 245)));
+        Assert.Equal(5, state.HotbarSelection.Index);
+
+        Assert.True(state.OpenSleepPrompt());
+        Assert.True(state.IsSleepPromptOpen);
+        Assert.False(state.OpenMenu());
+        Assert.False(state.OpenSleepPrompt());
+        Assert.False(state.TrySelectHotbar(new Point(220, 245)));
+        Assert.False(state.TrySelectMenu(new Point(220, 135)));
+        Assert.Equal(5, state.HotbarSelection.Index);
+
+        state.UpdateHover(new Point(220, 135));
+        Assert.Equal(-1, state.HoveredHotbarIndex);
+        Assert.Equal(-1, state.HoveredMenuIndex);
+        Assert.Equal(-1, state.TooltipIndex);
+        Assert.Equal(new Point(220, 135), state.PointerPosition);
+
+        Assert.True(state.CloseSleepPrompt());
+        Assert.False(state.IsSleepPromptOpen);
+        Assert.True(state.OpenMenu());
+    }
+
+    [Fact]
+    public void SleepPromptBoundsSitInsideTheInternalResolutionWithoutCoveringHudBars()
+    {
+        DemoUiState state = NewState();
+
+        Assert.Equal(new Rectangle(100, 106, 280, 58), state.SleepPromptBounds);
+        Assert.True(state.InternalBounds.Contains(state.SleepPromptBounds));
+        Assert.False(state.SleepPromptBounds.Intersects(state.HintStripBounds));
+        Assert.False(state.SleepPromptBounds.Intersects(state.HotbarBounds));
+        // O overlay de diagnósticos é opcional e pode se sobrepor ao modal; o cabeçalho compacto não.
+        Assert.False(state.SleepPromptBounds.Intersects(state.HudLayout.GetHeaderBounds(diagnosticsVisible: false)));
     }
 }

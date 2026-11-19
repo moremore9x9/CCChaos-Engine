@@ -35,6 +35,21 @@ public sealed class SceneManager : IDisposable
         _pending = next;
     }
 
+    /// <summary>
+    /// Descarta sem ativar a cena pendente, se houver. A cena foi transferida ao gerenciador em
+    /// <see cref="RequestChange"/> e é liberada aqui; a cena ativa permanece inalterada.
+    /// </summary>
+    public bool DiscardPendingChange()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        RequireOutsideCallback();
+        IScene? pending = _pending;
+        _pending = null;
+        if (pending is null) return false;
+        pending.Dispose();
+        return true;
+    }
+
     public void Update(TimeSpan elapsed)
     {
         RequireOutsideCallback();

@@ -1,5 +1,321 @@
 # Progresso
 
+## Fidelidade 5.0 — Lote 4: agenda de NPCs, presença lógica e travessia entre áreas — 19/11/2026
+
+Este lote executou a quarta etapa autorizada do **Programa de Fidelidade 5.0**: dar aos NPCs uma agenda diária orientada a dados, manter uma única fonte lógica de presença independente da cena ativa e permitir travessia válida entre Pátio e Sala de teste usando a navegação e os portais existentes. O trabalho continua **não commitado**; `HEAD` permanece `534b420`, a última tag aceita continua `phase-17`, e nenhum commit, tag ou push foi criado. Os Lotes 1–3 foram preservados. `AGENTS.md` e `docs/.obsidian/` continuam não rastreados e fora do escopo.
+
+A referência funcional foi a agenda de Stardew Valley: horário como **partida**, variantes por estação/dia, fallback documentado e presença contínua do NPC enquanto a cena não está carregada. A demo implementou essas regras sobre os próprios contratos e não copiou código, dados, sprites, mapas, diálogos ou áudio do jogo original.
+
+### Agenda autorada e seleção
+
+- `Data/schedules.json` é copiado para a saída pelo item `Data/**` já existente. O documento exige um `default` não vazio por NPC e aceita variantes exatas de estação/dia.
+- `courtyard.greeter` tem sete compromissos no default, cobrindo permanência, deslocamento dentro do Pátio, viagem para a Sala de teste, permanência/deslocamento na Sala e retorno ao Pátio. `room.greeter` também possui agenda própria; não foi criado um NPC novo nem um segundo ator para representar a mesma pessoa.
+- A variante real é **Primavera, dia 5**, com sete entradas para `courtyard.greeter`, incluindo uma estadia inicial no jardim, deslocamento no Pátio, viagem à Sala, permanência e retorno ao jardim. Nos outros dias o `default` é usado sem erro.
+- `NpcScheduleCatalog` valida a forma: horário `HH:MM`, primeira entrada exatamente 06:00, horários estritamente crescentes, blocos de dez minutos e janela de 06:00 a 26:00; `commitment` aceita `stay`, `visit` ou `travel`; `facing` é obrigatório e aceita `up`, `down`, `left` ou `right`. Horário é **partida**, não chegada.
+- A seleção ignora o ano e usa a chave exata `estação:dia`; uma variante ausente cai no `default`. Default ausente/vazio, variante duplicada, estação inválida, dia fora de 1–28 ou entrada malformada são erros de conteúdo. Referências de área, alvo e rota são validadas separadamente contra os mapas.
+
+### Roster lógico e projeção de cena
+
+- `NpcRoster` é a fonte lógica única, pertencente ao processo/`DemoGame`. Ele constrói um `DemoNpc` por definição autorada, com runner de agenda próprio quando existe definição em `schedules.json`, e sobrevive à troca de cena. NPC sem agenda continua no roster e preserva a patrulha legada.
+- `NpcScheduleRunner` mantém o dia selecionado, a última entrada aplicada e o contador de partidas. `Initialize` posiciona o cursor no instante restaurado sem repetir o passado; `Restart` reinicia no começo de um novo dia; `Advance` devolve **todas** as partidas atravessadas desde a chamada anterior. O runner conclui o dia sem perder entradas quando um update grande cruza vários horários.
+- `NpcRoster.Advance` aplica cada entrada devida em ordem. O último compromisso define o estado físico final; caminhos intermediários não são mantidos como estado obsoleto.
+- `DemoScene` recebe o roster, mantém um array fixo de atores e projeta somente os que estão na área corrente. `SyncNpcActivation` adiciona/remove a mesma `Entity` do ator na `EntityCollection` e ajusta os contadores de recursos; não há cópia de NPC por cena. `EntityCount` reflete entidades ativas, e `scene-cycles`/perfil continuam comparando o contador dinâmico.
+- O ator fora da área não é atualizado fisicamente na cena, mas continua tendo sua agenda avançada. Ao voltar à área ativa, é o mesmo objeto lógico que reaparece, na posição reconciliada.
+
+### Travessia, navegação e presença fora da tela
+
+- `NpcTravelPlanner` resolve somente uma viagem **direta** entre áreas autoradas: procura um portal de saída cujo `targetMap` coincide, valida uma célula livre do portal por BFS a partir do tile atual e exige que o `targetSpawn` exista no mapa de destino. Não foi criado A*, navmesh, mapa de navegação paralelo ou rota multi-hop.
+- `DemoNpc` usa o `NpcPatrolNavigator` existente. Foram acrescentados `GoTo`, `ClearDestination`, `Rebind`, `HoldAt`, `HasArrived` e `DirectDestination`, sem um segundo navegador. Um ator ativo caminha até o portal pela BFS; ao chegar, troca a área lógica, entra no **spawn de destino** e mantém o tile da agenda como destino pendente. A próxima sincronização o desativa na origem; quando a cena de destino é projetada, o mesmo ator continua do spawn até o alvo por BFS.
+- Um ator inativo que precisa mudar de área é reconciliado por teleporte/hold no estado lógico, porque não há simulação visual fora da cena. Se o destino já é a área ativa, ele entra pelo spawn do portal e continua por BFS até o tile da agenda; se não é, permanece no destino lógico até a projeção.
+- `Deactivate` conclui uma viagem pendente no spawn de destino em vez de deixar o ator reaparecer no portal de origem. `HoldAt` fixa a presença sem inventar uma patrulha; `ResetForNewDay` restaura a primeira presença da agenda. Para NPCs sem agenda, o reset mantém a patrulha autorada em vez de fixá-los em `HoldAt`.
+- A orientação (`facing`) é aplicada quando o ator alcança o destino final, inclusive após a continuação a partir do spawn; chegadas por teleporte/hold também aplicam a direção autorada. A caminhada não aplica a direção da agenda antes da chegada.
+- O NPC ativo continua sujeito ao comportamento existente: ele para perto do jogador/resposta, usa a mesma colisão dinâmica e invalida a rota após `P`/`Delete`. Não há colisão entre NPCs, avoidance ou prioridade de passagem.
+
+### Save, restauração e sono
+
+- O envelope `JsonSaveStore` permanece na versão **1** e `DemoSaveData.CalendarVersion` permanece **1**. Não houve bump nem migração de save.
+- `Npcs` passa a representar o roster lógico completo. `DemoNpc.State` ganhou `AreaId` opcional, serializado somente quando difere da área ativa; com valor nulo o JSON mantém exatamente `entity` + `interactionCount`, preservando o formato anterior.
+- A validação aceita saves legados que contenham somente os NPCs da área ativa; os atores ausentes são restaurados na posição autorada. Ela exige os NPCs da área ativa, rejeita ID duplicado/desconhecido, área inexistente e posição obstruída. Áreas inativas podem estar ausentes do array.
+- A restauração aplica a posição e a área salvas (inclusive quando o ator está fora da área ativa) e inicializa o cursor da agenda **sem** disparar partidas passadas. A posição salva continua autoritativa até a próxima partida. Se o save foi gravado no meio de uma travessia, o compromisso corrente reconcilia a área lógica; caso contrário, a área salva é preservada. NPCs sem agenda mantêm a patrulha legada ao voltar à cena.
+- O fluxo de sono/colapso do Lote 2 continua único e atômico: cria um `NpcRoster` candidato no instante do despertar, reinicia a agenda no começo do dia, captura o estado, valida o `DemoSaveData` inteiro, grava e só então publica relógio, farming, roster e cena. Falha de gravação preserva o estado vivo e o último save íntegro.
+- O cursor da agenda, a rota, o temporizador de resposta e a área transitória de uma viagem não são serializados; são reconstruídos deterministicamente. O contador `InteractionCount` e a semântica de `EntityState` foram preservados.
+
+### Validação compartilhada
+
+- `NpcScheduleCatalog.ReadDocument` e `NpcScheduleValidator.Validate` são usados tanto por `DemoGame.LoadContent` quanto por `ContentValidator`/`--validate-content`. O runtime lança o primeiro erro formatado; a CLI acumula diagnósticos com caminho, nome, mensagem e requisito.
+- O validador exige que todo `npcId` de agenda exista em um único mapa, mas **não** exige que todo NPC autorado tenha agenda; sem definição, o ator conserva a patrulha legada. Ele confere alvo dentro do mapa, não sólido, fora de prop autorado, portal, spawn, ponto de sono, farmland e área protegida de outro NPC, além do `facing` obrigatório.
+- A primeira entrada deve ser `stay` na área autorada e alcançável por BFS a partir da posição do NPC. Mudanças na mesma área exigem rota BFS; mudanças entre áreas exigem `travel`, portal direto e rota BFS tanto até o portal quanto do spawn de chegada até o alvo.
+- Erros de topologia de mapas são relatados primeiro e interrompem a validação de rotas, evitando uma cascata de diagnósticos derivados. `Data/schedules.json` ausente é erro de conteúdo.
+- A agenda autorada atual passa com **0 erros e 0 avisos**; testes negativos cobrem horário fora da grade, `facing` ausente ou inválido, alvo em portal, área inexistente, arquivo ausente e referências inválidas.
+
+### Ownership
+
+| Componente | Local | Decisão | Justificativa |
+|---|---|---|---|
+| Catálogo, variantes e parser de agenda | Game (`Gameplay/Npc/NpcScheduleCatalog`) | NEW | formato e seleção são política de gameplay |
+| Cursor e entrega de partidas | Game (`Gameplay/Npc/NpcScheduleRunner`) | NEW | semântica de partida, salto e fallback é do jogo |
+| Roster lógico e restore | Game (`Gameplay/Npc/NpcRoster`) | NEW | presença/ownership do processo, não da cena |
+| Ator, viagem e hold | Game (`Gameplay/Npc/DemoNpc`) | EXTEND | reutiliza `NpcPatrolNavigator` e colisão existentes |
+| Resolução de portal | Game (`Gameplay/Npc/NpcTravelPlanner`) | NEW | usa `GridPathfinder` da Engine; não cria navegação paralela |
+| Validação de referências | Game (`Gameplay/Npc/NpcScheduleValidator`) | NEW | compartilhada por runtime e conteúdo |
+| BFS e seguimento | Engine (`GridPathfinder`, `GridPathFollower`) | KEEP | capacidade genérica já suficiente |
+| Colisão, entidades, cena e clock | Engine existente | KEEP | nenhum contrato novo necessário |
+| Projeção/ativação por área | Game (`Gameplay/DemoScene`) | EXTEND | roster é a autoridade; cena apenas apresenta |
+| Save e validação de roster | Game (`Persistence/DemoSaveData`) | EXTEND | extensão aditiva mínima e compatibilidade legada |
+
+A Engine **não** recebeu agenda, NPC, área lógica ou portal. A responsabilidade é específica do jogo; `GridPathfinder` já oferecia a busca necessária. Nenhum arquivo foi movido neste lote.
+
+### Verificação executada
+
+- **Builds:** `dotnet build CCChaos.sln -c Debug --no-restore -m:1` e o equivalente Release concluíram com **0 warnings e 0 erros**.
+- **Testes:** `dotnet test --solution CCChaos.sln -c Debug --no-build` e o equivalente Release passaram com **705 testes aprovados, 0 falhas e 0 skips** em cada configuração. A baseline era 684; o lote acrescentou 21 casos de agenda, variante/fallback, blocos de 10 minutos, salto grande, `facing`, NPC sem agenda, travessia/continuação por spawn, roster, presença fora da cena, serialização/restauração de `AreaId`, save legado e validação de conteúdo.
+- **Conteúdo:** `--validate-content src/CCChaos.Game` em Debug e `--validate-content` na saída compilada Release passaram com **0 erros e 0 avisos**.
+- **Smoke Debug:** `--frames 180 --save-directory /tmp/opencode/ccchaos-lote4-debug-final2` terminou com código 0, **190 updates / 180 frames** e recursos **0/0/0** após o descarte. Uma execução anterior na mesma sessão registrou 2306/180 updates por recuperação de atraso na inicialização; o smoke não é benchmark de frame time.
+- **Smoke Release:** `--frames 180 --save-directory /tmp/opencode/ccchaos-lote4-release-final` terminou com código 0, **187 updates / 180 frames** e recursos **0/0/0** após o descarte.
+- **Ciclos:** `--scene-cycles 1000 --save-directory /tmp/opencode/ccchaos-lote4-cycles-final` concluiu **1.000/1.000 transições**, **1.065 updates / 953 frames**, recursos **0/0/0** após o descarte; os logs servem como prova de transição/recursos, não como benchmark isolado.
+- **Perfil:** não foi reexecutado neste lote. Não há alegação nova de frame time ou de zero alocação no update; a evidência de perfil do Lote 3 permanece histórica e não é reapresentada como medição do Lote 4.
+- **Limitações:** a caminhada/travessia visual, o áudio, a confirmação física de sono, F5/F9 interativos, Windows e Android não foram executados pelo agente. Os testes e o smoke provam contratos e ciclo de vida, não a aparência final.
+
+### Diferenças restantes e limites
+
+- A agenda cobre os dois NPCs atuais, com `facing` por compromisso, e é recorrente por estação/dia; o ano é ignorado. NPCs sem definição continuam na patrulha legada. Não há clima, festivais, aniversários, relações, condições sociais, cutscenes ou comandos de agenda.
+- A travessia é **direta** por um portal autorado; não há roteamento multi-hop entre áreas nem horários de trânsito compartilhados. Os mapas atuais possuem apenas Pátio e Sala de teste.
+- O NPC ativo conclui a mudança lógica de área ao alcançar o portal e entra pelo spawn de destino; a caminhada final até o tile da agenda ocorre quando a cena de destino é projetada. Não foi criada animação de entrada/saída, fila de portal ou colisão entre NPCs.
+- `stay` e `visit` são intenções de autoria; o deslocamento físico usa a mesma BFS quando o tile muda. A agenda não bloqueia o jogador nem reserva o alvo depois da chegada.
+- A posição salva é autoritativa até a próxima partida; se o jogador salvar durante uma caminhada, a rota não é retomada, apenas o compromisso corrente é reconciliado.
+- A inspeção visual da agenda em execução, o áudio, F5/F9, Windows e Android permanecem pendentes de verificação manual.
+
+### Próximo passo permitido
+
+Aguardar autorização explícita do proprietário para o próximo lote. Não iniciar o Lote 5 nem a Fase 18, não criar tag, não commitar e não fazer push. As diferenças acima ficam registradas como limites, não como autorização para corrigi-las nesta sessão.
+
+## Fidelidade 5.0 — Lote 3: terreno autorado, ocupação e interação de mapa — 18/11/2026
+
+Este lote executou a terceira etapa autorizada do **Programa de Fidelidade 5.0**: aproximar mapas, localizações, terreno cultivável e interações contextuais do comportamento funcional de Stardew Valley, sem reimplementar os Lotes 1/2, sem criar uma segunda infraestrutura no Game e sem alterar o schema de save. O trabalho continua **não commitado**; `HEAD` permanece `534b420`, a última tag aceita continua `phase-17`, e nenhum commit, tag ou push foi criado. Os Lotes 1 e 2 foram preservados. `AGENTS.md` e `docs/.obsidian/` continuam não rastreados e fora do escopo.
+
+### Fatos de referência consultados
+
+- A página [Modding:Maps](https://stardewvalleywiki.com/Modding:Maps) foi usada para distinguir `Passable T` em `Back`/`Buildings` da propriedade `Diggable T`, que documenta a atuação da enxada e o plantio. A demo não copiou o formato de mapas do jogo original; usou o subset Tiled já existente.
+- A página [Modding:Trigger actions](https://stardewvalleywiki.com/Modding:Trigger_actions) foi usada para distinguir `Action` (interação/clique) de `TouchAction` (contato). A demo manteve portais por contato e a placa por `CheckAction`, sem criar um interpretador genérico de ações.
+- O comportamento implementado é uma aproximação funcional da demo, não uma alegação de equivalência completa. Não foram copiados código, sprites, mapas, diálogos, áudio nem outros assets de Stardew Valley.
+
+### Engine: leitura genérica de propriedades
+
+- `TileLayer.Properties` expõe as propriedades autoradas da camada como `IReadOnlyDictionary<string, JsonElement>`, sem interpretar gameplay.
+- `TileMap.GetTileProperties(layer, column, row)` resolve as propriedades tipadas do tile pelo GID da camada, rejeita uma camada que não pertence ao mapa e retorna a coleção vazia para célula vazia. A interpretação de `terrain`, `farmable`, `diggable` e `checkDialogueId` permanece no Game.
+- `TiledMapReader` preserva as propriedades de camada já aceitas pelo subset Tiled. Nenhum conceito de farming, diálogo ou conteúdo entrou na Engine.
+- A extensão é genérica e tem testes em `TiledMapTests`; a Engine continua sem referência a `CCChaos.Game`.
+
+### Game: semântica de terreno e validação compartilhada
+
+- `World/TerrainSemantics` exige exatamente uma camada com `layerRole = "terrain"`. Ausência, tipo inválido ou duas camadas com o papel falham com contexto.
+- Cada tile não vazio precisa declarar `terrain` (string não vazia). `farmable` e `diggable` são opcionais, assumem `false` e precisam ser bool; `farmable: true` exige `diggable: true`.
+- `TerrainCell.Passable` é derivado de `TileMap.IsSolid` apenas para leitura combinada; ele não substitui `ICollisionSource`, `TileCollision` nem a consulta de ocupação. Célula sólida não é farmável nem escavável.
+- `MapAssets.Definition.Read` aplica a validação no carregamento, e `ContentValidator` reutiliza a mesma leitura para a região `courtyard.garden`. Não existe parser paralelo de Tiled nem cópia da semântica no validador.
+- `Diggable` permanece **metadado**: a enxada atual continua restrita à região `courtyard.garden` e a células `farmable`. Um caminho `diggable` não é plantável nem amplia a área da enxada.
+
+### Mapas, placa e prioridade de interação
+
+- `Courtyard.tmj` e `Room.tmj` declaram a camada `Ground` com `layerRole: "terrain"`. O tileset embutido tipa `grass`, `woodFloor`, `stone`, `woodWall`, `dirtPath` e `water`; a região `courtyard.garden` (`x=12..17`, `y=20..23`) continua farmável.
+- O Pátio autora a placa `sign.courtyard` em `(19,15)`, com footprint sólido, `checkDialogueId: "courtyard.gardenSign"`, não removível e sem estado persistido. O diálogo é resolvido por `Data/dialogue.json`.
+- `CheckAction` mantém prioridade determinística: NPC no alvo, cultivo/farmland, prop autorado com diálogo, ponto de sono e, por fim, o NPC mais próximo para o teclado. A placa reutiliza `TargetResolver`, a barreira de input e o diálogo existentes; cada ramo encerra a ação.
+- Portais continuam por **contato** (interseção no Update), enquanto placa e cama usam **checagem contextual**. Não foi criado um sistema universal de `TouchAction`.
+- O fluxo de sono do Lote 2 não foi alterado: ponto `(19,11)`/pixel `(304,176)`, cama `48×16` em `(304,192)`, spawn `wake` coincidente e confirmação modal. A placa não ocupa o ponto de sono.
+
+### Persistência, validação e compatibilidade
+
+- O schema de save permanece o mesmo: envelope `JsonSaveStore` versão 1, `DemoSaveData.CalendarVersion = 1` e `Farming` opcional. O Lote 3 **não** adiciona terreno persistido, não muda a versão e não cria migração.
+- A validação do candidato continua rejeitando objetos salvos sobre terreno sólido (incluindo footprints de props), farmland, corredor de NPC, portal, spawn ou jogador. O novo metadado não mudou esse contrato.
+- `layerRole` e `terrain` em célula não vazia são **obrigatórios**. Um mapa anterior ao lote, sem esses campos, é rejeitado; apenas `farmable`/`diggable` têm default `false`. A frase “mapas legados continuam carregando” vale somente para a ausência das capacidades opcionais, não para a ausência da camada de terreno.
+- A placa ocupa o footprint sólido em `(19–21, 12–15)`. Um save legado que tenha o jogador, um NPC ou um objeto colocado nessa área pode ser rejeitado pela validação do candidato; não foi criada migração específica para esse caso.
+
+### Ownership
+
+| Componente | Local | Decisão | Justificativa |
+|---|---|---|---|
+| Leitura de camadas/GIDs e propriedades de tile | Engine (`TileLayer`, `TileMap`) | EXTEND | API tipada e testada; lacuna genérica real |
+| Formato Tiled e subset | Engine (`TiledMapReader`) | KEEP | nenhum formato novo; parser único |
+| Semântica de terreno do jogo | Game (`World/TerrainSemantics`) | NEW | `layerRole`/`terrain`/`farmable`/`diggable`, validação e consultas |
+| Parsing/validação de objetos e props | Game (`World/MapAssets`) | EXTEND | `checkDialogueId`, `FindPropAt`, validação de terreno |
+| Região de farming e regras de plantio | Game (`Gameplay/Farming`) | KEEP | nenhuma regra agrícola movida |
+| Uso contextual e prioridade | Game (`Gameplay/DemoScene`) | EXTEND | placa, cama, NPC, cultivo e portal reutilizam a infraestrutura |
+| Colisão, estado mundial e save | Engine/Game existentes | KEEP | contratos da Fase 11 e do Lote 2 preservados |
+| Validação de conteúdo | Game (`ContentValidation`) | EXTEND | runtime e validador compartilham `TerrainSemantics` |
+
+Nenhum arquivo foi movido neste lote. A Engine recebeu apenas a extensão de leitura; o Game manteve o ownership de terreno, farming, conteúdo e interação. Não foram criadas pastas vazias, stubs, ECS, framework de UI ou assets proprietários.
+
+### Verificação executada
+
+- **Builds:** `dotnet build CCChaos.sln -c Debug --no-restore -m:1` e o equivalente Release concluíram com **0 warnings e 0 erros**.
+- **Testes:** `dotnet test --solution CCChaos.sln -c Debug --no-build` e o equivalente Release passaram com **684 testes aprovados, 0 falhas e 0 skips** em cada configuração. A baseline era 669; o lote acrescentou metadados de camada/tile, semântica de terreno, região farmável, defaults opcionais, rejeição de bool inválido e referência `checkDialogueId`.
+- **Conteúdo:** `--validate-content src/CCChaos.Game` e `--validate-content` na saída compilada passaram com **0 erros e 0 avisos**, código 0.
+- **Smoke isolado:** `--frames 180 --save-directory /tmp/opencode/ccchaos-lote3-final-save` terminou com código 0, **193 updates / 180 frames**, **352/0 bytes** de alocação update/draw e contadores de cena/textura/entidade em **0/0/0** após o descarte. Log em `/tmp/opencode/ccchaos-lote3-final-smoke.log`.
+- **Perfil isolado:** a execução válida anterior terminou com código 0, **1.800 frames**, quatro cenários amostrados e **0 bytes de alocação no draw**; o cenário de câmera registrou um frame máximo anômalo de ~1.001 ms. Uma repetição posterior foi executada com o jogo em segundo plano, sob throttling de **1 FPS / 30 UPS**, e falhou no cenário `walking` com `O roteiro do perfil não produziu movimento livre` após 9 trocas de cena. O proprietário esclareceu que a queda de FPS decorre de o jogo rodar em segundo plano enquanto a máquina é usada para outras tarefas; essa execução é **ambiental e não é evidência de regressão do Lote 3**. O caminho e o bloco sólido já existiam no `HEAD`. Uma nova repetição foi interrompida ao confirmar o mesmo 1 FPS, sem produzir linhas `PROFILE`. Logs em `/tmp/opencode/ccchaos-lote3-final-profile.log` e `/tmp/opencode/ccchaos-lote3-reprofile.log`.
+- **Ciclos de cena:** `--scene-cycles 1000 --save-directory <tmp>` concluiu **1.000/1.000 transições**, com contadores **0/0/0** após o descarte; os logs dessa execução foram usados apenas como prova de transição/recursos, não como benchmark isolado.
+- **Limitações:** a inspeção visual da placa e do terreno, o áudio, a confirmação física do sono, Windows e Android não foram executados pelo agente. O perfil não é uma prova de jogabilidade manual; a repetição em segundo plano não é apresentada como evidência, por limitação ambiental de FPS.
+
+### Diferenças restantes com Stardew Valley
+
+- A água do Pátio em `(25,13)–(26,14)` é **passável** na colisão estática atual, embora o metadado declare `terrain: "water"`. Stardew trata água como intransponível; corrigir isso exige decidir entre marcar o tile como sólido ou criar uma regra de terreno, com impacto em mapas e saves.
+- `diggable` é validado e exposto, mas a enxada continua restrita à região `courtyard.garden` e a `farmable`. Não há preparo de solo fora da região, mesmo em caminho `diggable`.
+- A camada de terreno e `terrain` são contratos obrigatórios; mapas legados sem eles não carregam. Não há migração de autoria de mapas.
+- A placa é a única interação autorada nova. Não há placas genéricas, `TouchAction` universal, cutscenes, comandos arbitrários ou remoção de props autorados.
+- O novo footprint sólido da placa pode invalidar um save legado que ocupasse a área; não há migração específica.
+- A inspeção visual, o áudio, o input físico de sono, Windows e Android permanecem pendentes de aceite manual.
+
+### Próximo passo permitido
+
+Aguardar autorização explícita do proprietário para o próximo lote. Não iniciar o Lote 4 nem a Fase 18, não criar tag, não commitar e não fazer push. A passabilidade da água fica registrada como diferença, não como autorização para corrigi-la nesta sessão. A falha de perfil em segundo plano é ambiental; a execução válida anterior permanece como evidência.
+
+## Fidelidade 5.0 — Lote 2: calendário 6h–2h, sono, agricultura noturna e migração temporal — 17/11/2026
+
+Este lote executou a segunda etapa autorizada do **Programa de Fidelidade 5.0**: substituir o tempo contínuo de 24 h por um dia ativo de Stardew-like, com calendário de quatro estações, sono voluntário contextual, desmaio às 2h, processamento noturno da agricultura, reconciliação de áreas inativas, save/migração e apresentação compacta. O trabalho continua **não commitado**; HEAD permanece `534b420`, a última tag aceita continua `phase-17`, e nenhum commit, tag ou push foi criado. O Lote 1 foi preservado. `AGENTS.md` e `docs/.obsidian/` continuam não rastreados e fora do escopo.
+
+### Fatos de referência consultados
+
+- A página [Day Cycle](https://stardewvalleywiki.com/Day_Cycle) descreve o dia comum das 6h às 2h, o desmaio às 2h, o sono antecipado e a passagem de dez minutos de jogo por sete segundos reais em condições normais. A página [Seasons](https://stardewvalleywiki.com/Seasons) descreve quatro estações de 28 dias e a passagem de Inverno 28 para Primavera 1 do ano seguinte.
+- A página [Crops](https://stardewvalleywiki.com/Crops) foi usada para as regras de crescimento dependente de água, regrowth e colheita; [Modding:Crop data](https://stardewvalleywiki.com/Modding:Crop_data) e [Modding:Modder_Guide/Game_Fundamentals](https://stardewvalleywiki.com/Modding:Modder_Guide/Game_Fundamentals) foram consultados para distinguir dados documentados de inferência sobre a arquitetura interna. A página [Saves](https://stardewvalleywiki.com/Saves) foi usada como referência de que o save comum ocorre na transição diária, não como prova do formato interno do jogo original.
+- O comportamento implementado é uma aproximação funcional da demo, não uma alegação de equivalência completa. Não foram copiados código, sprites, mapas, diálogos ou áudio de Stardew Valley.
+
+### Modelo temporal e calendário
+
+- `SimulationClock.WorldTicks` continua sendo a única autoridade temporal. Zero representa **Primavera 1, Ano 1, 06:00**. O índice do dia é `WorldTicks / 24h`; a janela jogável vai de 06:00 a 26:00 (20 h simuladas). O despertar ocorre sempre no próximo limite de 24 h, portanto às 06:00 do dia seguinte; o resto racional do clock é zerado no despertar.
+- A taxa `600/7` foi preservada: dez minutos simulados por sete segundos reais, com resto fracionário. O tempo só avança no `Update` de gameplay; `Draw` não altera o relógio. Menus, diálogo, prompt de sono e bloqueio de colapso pausam o avanço.
+- `GameCalendar` deriva data e horário sem conhecer cena, textura ou `GraphicsDevice`. O horário é quantizado em blocos de dez minutos por aritmética inteira — `06:50 → 07:00`, `23:50 → 24:00`, `25:50 → 26:00` — e não por soma sobre um número `HHMM`. `GameDate` converte o índice absoluto em ano/estação/dia: quatro estações de 28 dias, com Inverno 28 seguido de Primavera 1 do ano seguinte.
+- Os três componentes puros ficam em `Gameplay/Calendar/`: `GameCalendar`, `GameDate` e `DayTransitionPlanner`. Não existe segundo relógio, calendário paralelo ou contador independente de estação/ano.
+
+### Sono, desmaio e transição diária
+
+- O ponto de sono foi autorado no mapa **Room**: tile `(19,11)`, pixel `(304,176)`. O spawn de despertar usa o mesmo ponto e o mapa declara a cama como prop de `48×16` em `(304,192)`, sobre os tiles sólidos `(19–21,12)`. `MapAssets` valida o vínculo entre ponto de sono, spawn `wake` e mapa; `--validate-content` exige o ponto.
+- `CheckAction` (clique direito ou `X`) a até `interactionRange` (24 px) do ponto abre a confirmação modal. Não foi criada tecla obrigatória de dormir. Confirmar usa `CheckAction` ou `AdvanceDialogue` (`X`/clique direito, `E`/`Enter`/`Espaço`); `Esc` cancela sem alterar data, relógio ou agricultura. O menu e o prompt de sono são mutuamente exclusivos, e o ponteiro é consumido pelo modal.
+- O sono é aceito em qualquer instante jogável, inclusive depois da meia-noite. O desmaio é devido a partir de 26:00 e não permite um instante jogável em 26:10.
+- Os dois caminhos usam o mesmo `TryStartDayTransition`, protegido por `_transitionInProgress` e pela barreira de gameplay. A ordem é: bloquear gameplay; preparar um `FarmingSession` candidato a partir de uma cópia restaurada; calcular o despertar; montar jogador/NPCs/câmera/áreas no DTO candidato; validar o candidato inteiro; gravar no slot existente; somente então publicar relógio, agricultura e cena. Nada da sessão viva é mutado antes da gravação bem-sucedida.
+- `PublishWakeScene` descarta uma troca de cena ainda pendente em vez de ativá-la, suprime o input até todos os dispositivos serem liberados e ativa a cena de despertar com tempo zero; o primeiro update dessa cena é ignorado para não repetir a borda de `CheckAction` que confirmou o sono.
+- Falha de gravação no sono antecipado mantém o prompt aberto para nova tentativa. Falha no colapso mantém o gameplay bloqueado e repete a transição após um segundo real, sem avançar o dia nem duplicar crescimento. A última gravação íntegra permanece no disco porque `JsonSaveStore` publica por arquivo temporário e renomeação.
+- `SimulationScheduler.DiscardDue` descarta callbacks vencidos até `wake - 1` sem executá-los, preservando eventos exatamente no início do novo dia e os posteriores. O load reconstrói o scheduler no tempo restaurado; não há segunda fila temporal no Game.
+
+### Agricultura noturna e áreas inativas
+
+- O dia do plantio não conta como noite completa: o crescimento só é aplicado no limite de fim de dia. Um cultivo de quatro dias plantado e regado no dia 1 amadurece no dia 5 após quatro noites elegíveis. Uma rega vale no máximo um passo de crescimento e é consumida nesse limite; solo seco não cresce nem mata o cultivo. `LastProcessedDay` impede reprocessar o mesmo dia, e a preparação repetida a partir da mesma sessão viva é idempotente.
+- `FarmingState.AdvanceToDay` percorre todas as áreas persistidas em uma passagem, inclusive aquelas cuja cena não está carregada. A cena é apenas apresentação; o estado autoritativo continua em `FarmingSession`. Regrowth e colheita foram preservados, e o processamento noturno não concede itens.
+- As definições atuais de `crops.json` não declaram estações; por isso não foi inventada morte sazonal nem destruição automática de cultivos. A lacuna está registrada como diferença restante.
+
+### Save, migração e UI
+
+- O envelope JSON continua na versão **1**. `DemoSaveData` ganhou `CalendarVersion`; o valor atual é **1** e `WorldTime` continua no mesmo DTO. Saves legados sem o campo são versão **0** e passam por `MigrateCalendar` uma única vez no load: o horário intradiário é limitado ao último instante jogável do mesmo dia, o dia e o dia processado pelo farming são preservados e os cursores temporais de área são limitados ao novo instante. A migração é idempotente. Save legado sem farming permanece versão 0 e tolerante, mas o horário também é limitado.
+- A validação do calendário atual exige horário jogável, farming presente e `LastProcessedDay` não superior ao dia do relógio. A validação completa continua rejeitando área, jogador, NPCs, objetos e props inconsistentes. F5/F9 continuam usando o mesmo `JsonSaveStore` e o mesmo slot; não há arquivo de calendário separado, autosave paralelo ou bump do envelope.
+- O cabeçalho desenha data e horário compactos na linha do título, alinhados à direita e atualizados somente quando o bloco de dez minutos muda. O prompt de sono reutiliza `DemoUiState`, o pixel branco, a fonte e o passe de UI existentes. Hotbar, menu, tooltip, HUD, F12, foco modal e consumo de ponteiro foram preservados.
+- Em runtime, um save de teste no dia 3 às 25:59 foi carregado, sofreu desmaio e acordou no dia 4 às 06:00, com `LastProcessedDay=4`, água consumida e fase do cultivo avançando de 0 para 1. A repetição do load manteve o arquivo byte a byte idêntico (mesmo SHA-256) e não duplicou crescimento. Um save legado `calendarVersion=0` no dia 2 às 22h foi migrado, sofreu colapso para o dia 3 às 06:00 e foi reescrito como versão 1, com apenas um passo de crescimento. Um teste com o diretório de save somente leitura registrou três falhas de escrita, manteve o estado bloqueado e, após restaurar a permissão, gravou uma única vez o dia seguinte, com um único passo de crescimento.
+
+### Ownership e auditoria de pastas
+
+- **Engine:** `SimulationScheduler.DiscardDue` é a menor extensão genérica para descartar eventos vencidos sem executar callbacks; `SceneManager.DiscardPendingChange` libera com segurança uma cena pendente que não deve ser ativada quando o despertar prevalece. Ambas têm testes próprios. `SimulationClock`, `JsonSaveStore`, `SimulationScheduler.ProcessDue` e `SceneManager.RequestChange` mantiveram suas semânticas.
+- **Game:** calendário, regras de sono/desmaio, plano de transição, candidato de agricultura, DTO/migração e apresentação. Nenhuma regra de farming ou calendário foi movida para a Engine; a Engine continua sem referência a `CCChaos.Game`.
+- **DemoGame:** continua coordenando sessão, cena, save e input; a aritmética de calendário, o plano de fim de dia, a preparação do candidato e a migração foram extraídos para componentes com limite real. Não foi feita refatoração geral da classe.
+
+| Área | Situação verificada | Decisão |
+|---|---|---|
+| `Gameplay/Farming` | Módulo puro já existente; passou a ser preparado em cópia candidata e processado no limite de dia | KEEP |
+| `Gameplay/Calendar` | Necessidade real de agrupar data, aritmética e plano de transição; não existia | NEW |
+| `World` | Já possui `MapAssets`/`PropAssets`; ganhou parsing/validação de sono e despertar | EXTEND |
+| `Persistence` | Já possui `DemoSaveData`/`JsonSaveStore`; ganhou versão de calendário e migração | EXTEND |
+| `Presentation/UI` | Já possui estado/ponteiro/vistas; ganhou prompt de sono e texto compacto | EXTEND |
+| `Presentation/Rendering` | Nenhuma mudança necessária; cama reutiliza `Props.png` e a ordenação existente | KEEP |
+| `Diagnostics` | Nenhuma mudança necessária; `DiscardDue`/transição não alteram o contrato de perfil | KEEP |
+| Engine temporal | Clock e scheduler genéricos já existiam; faltava descarte de eventos vencidos | EXTEND |
+| Engine de cenas | `SceneManager` já possuía transição pendente; faltava descartá-la com segurança | EXTEND |
+
+Nenhum arquivo foi movido neste lote. A raiz de `CCChaos.Game` continua com `Program.cs`, `DemoGame.cs`, `DemoConfiguration.cs` e o `.csproj`; `Gameplay/Calendar/` contém apenas os três componentes puros, e `Presentation/UI/DemoSleepPromptView.cs` é a única vista nova. Não foram criadas pastas vazias, stubs, ECS, framework de UI ou assets proprietários.
+
+### Verificação executada
+
+- **Builds:** Debug e Release concluíram com **0 warnings e 0 erros** (`dotnet build CCChaos.sln -c <config> --no-restore -m:1`).
+- **Testes:** `dotnet test --solution CCChaos.sln -c Debug --no-build` e o equivalente Release passaram com **669 testes aprovados, 0 falhas e 0 skips** em cada configuração. A baseline informada era 636; o lote acrescentou calendário, datas, plano de transição, candidato noturno, descarte no scheduler, versão/migração de save, descarte de cena pendente, prompt de sono e validações de conteúdo.
+- **Conteúdo:** `--validate-content` passou com **0 erros e 0 avisos** nas saídas compiladas Debug e Release. A validação exige ponto de sono, vínculo de despertar e `dayLengthWorldTicks` de 24 h no farmland.
+- **Smoke isolado:** `--frames 180 --save-directory /tmp/opencode/ccchaos-lote2-save-smoke-final` terminou com código 0, **188 updates / 180 frames** e contadores de cena/textura/entidade em **0/0/0**. Log em `/tmp/opencode/ccchaos-lote2-smoke-final.log`.
+- **Perfil isolado:** `--profile 1800 --save-directory /tmp/opencode/ccchaos-lote2-save-profile` terminou com código 0, **1.826 updates / 1.800 frames**, quatro cenários e **0 bytes de alocação no draw** em todos eles. Log em `/tmp/opencode/ccchaos-lote2-profile.log`.
+- **Ciclos de cena:** `--scene-cycles 1000 --save-directory /tmp/opencode/ccchaos-lote2-save-cycles` concluiu **1.000/1.000 transições após o aquecimento**, **1.073 updates / 333 frames** e contadores **0/0/0** após o descarte; o cenário registrou alocação no update (~948 KB na amostra final) e 488 bytes no draw, sem ser benchmark isolado. Log em `/tmp/opencode/ccchaos-lote2-cycles.log`.
+- **Runtime de colapso:** save isolado no dia 3 às 25:59; desmaio, despertar no dia 4 às 06:00, `LastProcessedDay=4`, água consumida e um passo de crescimento. Log em `/tmp/opencode/ccchaos-lote2-collapse-run.log`.
+- **Retry seguro:** diretório somente leitura, três falhas de escrita registradas e retry bem-sucedido após restaurar permissão; o dia e o crescimento avançaram exatamente uma vez. Log em `/tmp/opencode/ccchaos-lote2-retry.log`.
+- **Migração legada:** save `calendarVersion=0` no dia 2 às 22h carregado, migrado e colapsado para o dia 3 às 06:00; arquivo reescrito como `calendarVersion=1`, farming no dia 3 e um passo de crescimento. Log em `/tmp/opencode/ccchaos-lote2-legacy.log`.
+- **Reload:** o mesmo save foi carregado novamente por 300 frames e permaneceu byte a byte idêntico (SHA-256), sem crescimento duplicado. Log em `/tmp/opencode/ccchaos-lote2-reload.log`.
+- **Limitações:** a confirmação de sono por input físico não foi verificada em runtime; a tentativa com XTEST não entregou teclas ao processo por foco/janela, então não há alegação de verificação manual do prompt ou do clique na cama. O caminho de colapso exercita a mesma transição e o mesmo processamento noturno em runtime. Inspeção visual, áudio, Windows e Android continuam não executados. Nenhum save pessoal foi tocado.
+
+### Diferenças restantes com Stardew Valley
+
+- Não há custo financeiro, hospital, energia/health, penalidade de desmaio ou escolha de local de despertar; o despertar é fixo na cama da Room.
+- Não há clima, chuva, estações aplicadas aos cultivos, fertilizantes, qualidade, sprinklers, sorte diária, festivais, TV, correio, lojas ou agendas completas de NPC. As definições atuais de cultivo não declaram estação, então a morte sazonal não foi implementada.
+- O sono é um ponto único autorado; não há cama móvel, múltiplas camas, casa evolutiva ou animação de dormir. O prompt tem confirmação/cancelamento textual, sem arte dedicada.
+- O calendário não tem feriados, aniversários, clima previsto ou histórico; a UI mostra apenas data e horário compactos.
+- Menus e modais pausam o tempo, mas não há todas as exceções de velocidade temporal de eventos/cutscenes do jogo original.
+
+### Próximo passo permitido
+
+Aguardar autorização explícita do proprietário para o próximo lote. Não iniciar o Lote 3 nem a Fase 18, não criar tag, não commitar e não fazer push. A confirmação interativa do sono e as inspeções visuais/áudio permanecem pendentes de aceite manual.
+
+## Fidelidade 5.0 — Lote 1: controles contextuais, seam de input e organização segura do Game — 17/11/2026
+
+Este lote executou a primeira etapa autorizada do **Programa de Fidelidade 5.0**. O objetivo foi aproximar o esquema padrão de PC de Stardew Valley sem iniciar a Fase 18: adotar `UseTool`/`CheckAction` contextuais, completar a infraestrutura de mouse da Engine apenas onde havia lacuna genérica, reorganizar mecanicamente `CCChaos.Game` e verificar o conjunto com save isolado. O trabalho está **não commitado**; HEAD permanece `534b420`, a última tag aceita continua `phase-17` e nenhum commit, push ou tag foi criado. `AGENTS.md` e `docs/.obsidian/` continuam não rastreados e fora do escopo.
+
+### Fatos de referência consultados
+
+- A página [Controls](https://stardewvalleywiki.com/Controls) descreve o esquema de PC: WASD/setas para mover, clique esquerdo ou `C` para usar a ferramenta, clique direito ou `X` para checar/interagir, `E`/`Esc` para menu, `1`–`0`, `-`/`+` e roda do mouse para a hotbar, e `Left Shift` para correr. A página [Options](https://stardewvalleywiki.com/Options) foi usada apenas como referência de categorias de opções e escala de UI.
+- O comportamento implementado é uma aproximação funcional para a demo atual, não uma alegação de equivalência completa. `Tab` para linhas adicionais de inventário, diário e mapa continuam ausentes; por isso não foram mapeados.
+
+### Modelo de ações adotado
+
+- `DemoAction` agora possui `UseTool`, `CheckAction`, `InspectTarget`, `Sprint`, `CancelDialogue` e `HotbarSlot1`–`HotbarSlot10`. As ações antigas `Interact`, `SelectTarget`, `UseFarmingTool`, `PlantSeed` e `HarvestCrop` foram removidas; a máscara de `DemoGameplayBarrier` foi reclassificada por completo.
+- `UseTool` resolve o item selecionado: enxada prepara, regador rega e semente planta. `CheckAction` prioriza um NPC no tile alvo e, na ausência dele, colhe um cultivo maduro. Nenhuma das duas ações remove objetos colocados; `P` continua colocando e `Delete` continua removendo apenas objetos de runtime.
+- Mouse usa o alvo do cursor (`TargetResolver.GetCursorTarget`); teclado usa o alvo direcional (`GetDirectionalTarget`). Clique esquerdo/direito continua passando pela mesma barreira de borda do composto teclado/mouse, e cliques consumidos pela UI não alcançam o mundo.
+- Atalhos de desenvolvimento não conflitantes: `F3` troca de área, `F10` sai, `F1`/botão do meio inspecionam, `F12` alterna diagnósticos, `F2` alterna escala, `F4` alterna câmera, `F5`/`F9` salvam/carregam. `Esc` fecha o menu; durante diálogo, `Esc` cancela e `E`/`Enter`/`Espaço`/cliques avançam.
+- `HotbarSlot1`–`HotbarSlot10` selecionam diretamente os dez primeiros slots; `-`/`+` movem com wrap e a roda do mouse percorre a hotbar. `Tab`, `F` e `M` permanecem sem binding para não sugerir inventário multi-linha, diário ou mapa inexistentes.
+
+### Alterações na Engine
+
+- `MouseInputSource<TAction>` passou a expor `WheelDelta`, `WasLeftPressed`, `WasRightPressed` e `WasMiddlePressed`, além de um construtor que aceita `Func<MouseState>` para leitura determinística em testes.
+- `IMouseInputState` documenta o contrato reutilizável de posição, roda e bordas de botão. Nenhum tipo de farming, inventário ou NPC foi movido para a Engine; `CompositeInputSource`, `ActionInput` e `GameplayInputGate` continuaram sendo o mecanismo compartilhado.
+- A suíte da Engine cobre roda, bordas de botão, fonte desabilitada, provider determinístico e binding físico duplicado produzindo uma única borda lógica até todos os dispositivos liberarem.
+
+### Organização mecânica do Game
+
+- `Gameplay/Input/`: `DemoAction`, `DemoGameplayBarrier`.
+- `Gameplay/Npc/`: `DemoNpc`, `DialogueCatalog`, `NpcPatrolNavigator`, `NpcPlacementProtection`.
+- `Gameplay/Farming/`: os 17 arquivos do módulo de farming, antes em `src/CCChaos.Game/Farming/`.
+- `World/`: `MapAssets`, `PropAssets`.
+- `Presentation/UI/`: diálogo, hotbar, menu, HUD, tooltip e ponteiro.
+- `Presentation/Rendering/`: `PlayerAssets`; `Presentation/Audio/`: `DemoAudio`.
+- `Persistence/`: `DemoSaveData`, `DesktopStorageLocation`.
+- `Diagnostics/`: `DemoPerformanceRun`, `SceneResourceCounts`, `SceneStressCheck`.
+
+Os namespaces foram preservados (`CCChaos.Game` e `CCChaos.Game.Farming`), assim como classes, APIs e comportamento. `git mv` foi usado nos arquivos rastreados; a mudança é mecânica e separável do diff de comportamento.
+
+### Verificação executada
+
+- **Builds:** `dotnet build CCChaos.sln -c Debug --no-restore -m:1` e o equivalente Release concluíram com **0 warnings e 0 erros**.
+- **Testes:** `dotnet test --solution CCChaos.sln -c Debug --no-build` e Release passaram com **636 testes aprovados, 0 falhas e 0 skips** em cada configuração. O total subiu de 631 para 636 com os testes de roda/bordas, bindings, seleção direta de hotbar e binding físico duplicado.
+- **Conteúdo:** `--validate-content` passou com **0 erros e 0 avisos** na origem, na saída Debug e na saída Release.
+- **Smoke isolado:** `--frames 180 --save-directory <tmp>` terminou com código 0, **200 updates / 180 frames** e contadores de cena/textura/entidade em **0/0/0** após o descarte. Log em `/tmp/opencode/ccchaos-smoke.log`.
+- **Perfil isolado:** `--profile 1800 --save-directory <tmp>` terminou com código 0, **1.825 updates / 1.800 frames**, os quatro cenários amostrados e **0 bytes de alocação no draw** em todos eles. O cenário de caminhada registrou ~111 KB de alocação no update e o de câmera ~55 KB, consistente com a navegação BFS/atualização já documentada. Log em `/tmp/opencode/ccchaos-profile.log`.
+- **Ciclos de cena:** `--scene-cycles 1000 --save-directory <tmp>` terminou com código 0, **1.064 transições**, **1.091 updates / 183 frames** e contadores **0/0/0** após o descarte. A amostra final registrou ~130 KB no update e 488 bytes no draw; não é benchmark isolado. Log em `/tmp/opencode/ccchaos-cycles.log`.
+- **Limitações:** inspeção visual, áudio e interação manual não foram executados pelo agente. Não houve execução em Windows ou Android. O smoke e o perfil usam saves temporários isolados; nenhum save pessoal foi tocado.
+
+### Backlog compacto de diferenças (Fidelidade 5.0)
+
+| ID | Stardew (referência) | CCChaos atual | Desvio | Owner | Prioridade | Verificação | Status |
+|---|---|---|---|---|---|---|---|
+| FID-01 | [Time](https://stardewvalleywiki.com/Time) e [Day Cycle](https://stardewvalleywiki.com/Day_Cycle) | `SimulationClock` + calendário 6h–2h, sono/colapso e processamento noturno implementados no Lote 2 | Sem clima, festivais, penalidades de desmaio ou estações aplicadas aos cultivos | Game (política sobre o clock) | Média | Testes de fronteira, sono, migração de save e runtime | Parcial |
+| FID-02 | [Inventory](https://stardewvalleywiki.com/Inventory) | 12 slots em uma linha; `Tab` sem binding | Sem linhas adicionais, baús ou organização por `Tab` | Game + primitivas de UI da Engine | Alta, somente em lote próprio | Layout, seleção, ponteiro e save | Bloqueado por escopo |
+| FID-03 | [Quests](https://stardewvalleywiki.com/Quests) e [World Map](https://stardewvalleywiki.com/World_Map) | Nenhum diário ou mapa; `F`/`M` sem binding | Funcionalidade ausente, não apenas atalho | Game | Média | Só quando houver conteúdo real | Não iniciado |
+| FID-04 | [Schedule data](https://stardewvalleywiki.com/Modding:Schedule_data) | NPC patrulha uma rota fixa por BFS | Sem agenda por hora, destino ou condições | Game | Média | Testes determinísticos de agenda e navegação | Aberto |
+| FID-05 | [Crops](https://stardewvalleywiki.com/Crops) | Till/water/plant/harvest, regrowth e calendário 6h–2h | Sem estações aplicadas, clima, fertilizante, qualidade, sprinklers, lojas ou evolução de ferramentas | Game | Média/Alta | Conteúdo + regras + persistência | Parcial |
+| FID-06 | [Tools](https://stardewvalleywiki.com/Tools) | `CheckAction` cobre NPC, cultivo maduro, placa autorada e cama; `UseTool` cobre enxada, regador e semente | Sem objetos de mundo genéricos, forrageamento ou remoção de props autorados | Game | Média | Testes de ação contextual | Parcial |
+| FID-07 | [Options](https://stardewvalleywiki.com/Options) | Escala interna fixa 480×270 com `integer`/`fit` | Sem escala de UI configurável ou acessibilidade visual | Engine/Game | Baixa | Layout + inspeção manual | Aberto |
+| FID-08 | [Controls](https://stardewvalleywiki.com/Controls) | Teclado + mouse; gamepad não mapeado | Esquema de PC aproximado, sem controle/gamepad equivalente | Engine | Baixa | Mapeamento e testes por dispositivo | Aberto |
+
+### Próximo passo permitido
+
+Aguardar autorização explícita do proprietário para o próximo lote. Não iniciar a Fase 18, não implementar `Tab`/diário/mapa sem decisão de escopo, não criar tag e não realizar commit ou push.
+
 ## Fase 17D — Regressão completa, carga de farming, documentação e prontidão para aceite — 17/11/2026
 
 O Stage 17D executou a regressão final da Fase 17 sobre o estado real do repositório: HEAD `0dc9cd7`, `phase-16` como última tag aceita e todo o trabalho dos Stages 17A/17B/17C não commitado. Nenhum arquivo de implementação de farming foi refeito nesta etapa. O escopo incluiu builds Debug/Release, suíte completa nas duas configurações, validação de conteúdo na origem e nas saídas compiladas, smoke gráfico, perfil de 1800 frames, 1.000 transições de cena, uma carga representativa de 24 células cultivadas e a documentação do estado final. O 17D em si **não** cria tag, commit ou push; o aceite formal e a integração Git posteriores estão registrados na D067.

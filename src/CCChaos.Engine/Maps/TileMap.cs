@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.Text.Json;
 using CCChaos.Engine.Collision;
 using Microsoft.Xna.Framework;
@@ -7,6 +8,9 @@ namespace CCChaos.Engine.Maps;
 /// <summary>Mapa finito imutável em pixels, sem recursos gráficos ou comportamento de jogo.</summary>
 public sealed class TileMap : ICollisionSource
 {
+    private static readonly IReadOnlyDictionary<string, JsonElement> EmptyTileProperties =
+        new ReadOnlyDictionary<string, JsonElement>(new Dictionary<string, JsonElement>());
+
     private readonly bool[] _solid;
     public int Width { get; }
     public int Height { get; }
@@ -47,6 +51,28 @@ public sealed class TileMap : ICollisionSource
     /// <summary>O exterior do mapa é sólido, impedindo sair do mundo por uma consulta à grade.</summary>
     public bool IsSolid(int column, int row) => (uint)column >= (uint)Width || (uint)row >= (uint)Height
         || _solid[row * Width + column];
+
+    /// <summary>
+    /// Propriedades do tile na camada indicada. Uma célula vazia retorna a coleção vazia;
+    /// a camada deve pertencer a este mapa. A interpretação das propriedades pertence ao jogo.
+    /// </summary>
+    public IReadOnlyDictionary<string, JsonElement> GetTileProperties(TileLayer layer, int column, int row)
+    {
+        ArgumentNullException.ThrowIfNull(layer);
+        bool belongs = false;
+        for (int i = 0; i < Layers.Count; i++)
+        {
+            if (!ReferenceEquals(Layers[i], layer)) continue;
+            belongs = true;
+            break;
+        }
+        if (!belongs) throw new ArgumentException("A camada não pertence a este mapa.", nameof(layer));
+        uint globalId = layer.GetTile(column, row);
+        if (globalId == 0) return EmptyTileProperties;
+        int setIndex = GetTileSetIndex(globalId);
+        TileSet set = TileSets[setIndex];
+        return set.GetTileProperties((int)(globalId - set.FirstGlobalId));
+    }
 
     /// <summary>Retorna -1 para GID zero; rejeita IDs não definidos, incluindo flags de transformação.</summary>
     public int GetTileSetIndex(uint globalId)

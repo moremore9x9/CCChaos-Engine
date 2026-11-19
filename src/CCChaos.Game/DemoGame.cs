@@ -1,13 +1,16 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Text;
+using System.Text.Json;
 using CCChaos.Engine.Diagnostics;
+using CCChaos.Engine.Entities;
 using CCChaos.Engine.Input;
 using CCChaos.Engine.Persistence;
 using CCChaos.Engine.Rendering;
 using CCChaos.Engine.Scenes;
 using CCChaos.Engine.Simulation;
 using CCChaos.Engine.World;
+using CCChaos.Game.Calendar;
 using CCChaos.Game.Farming;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -52,6 +55,8 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
     private FarmingSession? _farming;
     private DemoDialogue? _dialogue;
     private DialogueCatalog? _dialogues;
+    private NpcScheduleCatalog? _schedules;
+    private NpcRoster? _npcRoster;
     private MapAssets[] _maps = [];
     private MapAssets.Transition? _pendingAreaTransition;
     private bool _diagnosticsVisible;
@@ -61,7 +66,28 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
     private int _lastGen0;
     private int _lastGen1;
     private int _lastGen2;
+    private bool _collapseBlocked;
+    private bool _transitionInProgress;
+    private TimeSpan _collapseRetryRemaining;
+    private string _calendarText = string.Empty;
+    private long _calendarBlock = -1;
     private const long DiagnosticBoundaryTicks = TimeSpan.TicksPerHour;
+    private static readonly TimeSpan CollapseRetryDelay = TimeSpan.FromSeconds(1);
+
+    /// <summary>Teclas numéricas 1–0 mapeadas para os dez primeiros slots da hotbar, na ordem.</summary>
+    private static readonly DemoAction[] SlotActions =
+    [
+        DemoAction.HotbarSlot1,
+        DemoAction.HotbarSlot2,
+        DemoAction.HotbarSlot3,
+        DemoAction.HotbarSlot4,
+        DemoAction.HotbarSlot5,
+        DemoAction.HotbarSlot6,
+        DemoAction.HotbarSlot7,
+        DemoAction.HotbarSlot8,
+        DemoAction.HotbarSlot9,
+        DemoAction.HotbarSlot10,
+    ];
 
     public long DrawCount { get; private set; }
     public long UpdateCount { get; private set; }
@@ -140,9 +166,25 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
         for (int i = 0; i < _maps.Length; i++)
             _maps[i] = MapAssets.Load(Content, _configuration.MapFiles[i], _configuration.TileSize,
                 _playerAssets.Sheet.FrameSize.ToVector2(), _propAssets);
-        MapAssets.ValidateLinks(_maps, _configuration.InitialSpawn);
+        MapAssets.ValidateLinks(_maps, _configuration.InitialSpawn, requireSleepPoint: true);
         foreach (MapAssets area in _maps)
+        {
             foreach (MapAssets.NpcDefinition npc in area.Npcs) _ = _dialogues.Get(npc.DialogueId);
+            foreach (MapAssets.PropPlacement prop in area.Props)
+                if (prop.DialogueId is string dialogueId) _ = _dialogues.Get(dialogueId);
+        }
+        _schedules = NpcScheduleCatalog.Load();
+        IReadOnlyList<NpcScheduleError> scheduleErrors = NpcScheduleValidator.Validate(_schedules,
+            Array.ConvertAll(_maps, map => map.Data), _farmingAssets.Farmland);
+        if (scheduleErrors.Count > 0)
+        {
+            NpcScheduleError error = scheduleErrors[0];
+            throw new InvalidDataException(
+                $"Agenda inválida em 'Data/schedules.json' ({error.Name}): {error.Message} Requisito: {error.Requirement}");
+        }
+        _npcRoster = new NpcRoster(MapDefinitions(), _schedules, _playerAssets,
+            _configuration.InteractionRange, TimeSpan.FromSeconds(_configuration.InteractionResponseSeconds),
+            _simulationClock.WorldTicks);
         _renderer = new SpriteRenderer(GraphicsDevice, _configuration.Rendering);
         _audio = DemoAudio.Load(Content, _configuration.Audio);
         RefreshAudioText();
@@ -152,6 +194,7 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
         bool loadedSavedScene = _sceneCheck is null && _performanceRun is null && LoadSavedScene(notifyMissing: false);
         if (!loadedSavedScene) _scenes.RequestChange(CreateScene());
         if (!loadedSavedScene) ResetSimulationScheduler();
+        RefreshCalendarText(force: true);
         _diagnosticsText.Append(_configuration.Text.WarmingUp);
         _lastGen0 = GC.CollectionCount(0);
         _lastGen1 = GC.CollectionCount(1);
@@ -187,54 +230,85 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
 
         bool dialogueOpen = _dialogue!.IsOpen;
         bool sceneActive = _scenes.Current is DemoScene;
+        bool sleepPromptOpen = _uiState.IsSleepPromptOpen;
         bool menuWasOpen = _uiState.IsMenuOpen;
-        if (!dialogueOpen && sceneActive && _input.IsPressed(DemoAction.ToggleMenu))
+        if (!dialogueOpen && !sleepPromptOpen && !_collapseBlocked && sceneActive
+            && _input.IsPressed(DemoAction.ToggleMenu))
+        {
             _uiState.ToggleMenu();
+        }
         bool menuOpen = _uiState.IsMenuOpen;
-        bool modalActive = dialogueOpen || menuWasOpen || menuOpen;
+        bool modalActive = dialogueOpen || menuWasOpen || menuOpen || sleepPromptOpen || _collapseBlocked;
 
         Point cursor = default;
-        bool hasCursor = !dialogueOpen && TryGetInternalCursor(out cursor);
+        bool hasCursor = !dialogueOpen && !sleepPromptOpen && TryGetInternalCursor(out cursor);
         _uiState.UpdateHover(sceneActive && hasCursor ? cursor : null);
-        if (sceneActive && !dialogueOpen)
+        if (sceneActive && !dialogueOpen && !sleepPromptOpen && !_collapseBlocked)
         {
             if (menuOpen)
             {
-                if (hasCursor && _input.IsPressed(DemoAction.SelectTarget)) _uiState.TrySelectMenu(cursor);
+                if (hasCursor && _mouseSource.WasLeftPressed) _uiState.TrySelectMenu(cursor);
             }
             else
             {
                 if (_input.IsPressed(DemoAction.HotbarPrevious)) _uiState.MoveHotbar(-1);
                 if (_input.IsPressed(DemoAction.HotbarNext)) _uiState.MoveHotbar(1);
-                if (hasCursor && _input.IsPressed(DemoAction.SelectTarget)) _uiState.TrySelectHotbar(cursor);
+                for (int index = 0; index < SlotActions.Length; index++)
+                {
+                    if (_input.IsPressed(SlotActions[index])) _uiState.SelectHotbar(index);
+                }
+
+                int wheelSteps = _mouseSource.WheelDelta / 120;
+                if (wheelSteps != 0) _uiState.MoveHotbar(-wheelSteps);
+                if (hasCursor && _mouseSource.WasLeftPressed) _uiState.TrySelectHotbar(cursor);
             }
         }
 
         bool gameplayEnabled = _gameplayInput.Update(modalActive, AnyGameplayActionHeld());
         if (gameplayEnabled) _simulationClock.Resume();
         else _simulationClock.Pause();
+
+        bool dayTransitionHandled = false;
+        if (sleepPromptOpen)
+        {
+            if (_input.IsPressed(DemoAction.CancelDialogue))
+            {
+                _uiState.CloseSleepPrompt();
+            }
+            else if (_input.IsPressed(DemoAction.CheckAction) || _input.IsPressed(DemoAction.AdvanceDialogue))
+            {
+                dayTransitionHandled = TryStartDayTransition(voluntarySleep: true);
+            }
+        }
+        else if (_collapseBlocked)
+        {
+            _collapseRetryRemaining = gameTime.ElapsedGameTime >= _collapseRetryRemaining
+                ? TimeSpan.Zero
+                : _collapseRetryRemaining - gameTime.ElapsedGameTime;
+            if (_collapseRetryRemaining == TimeSpan.Zero)
+            {
+                dayTransitionHandled = TryStartDayTransition(voluntarySleep: false);
+                if (!dayTransitionHandled) _collapseRetryRemaining = CollapseRetryDelay;
+            }
+        }
+
         if (dialogueOpen)
         {
-            if (_input.IsPressed(DemoAction.Exit)) _dialogue.Close();
-            else if (_input.IsPressed(DemoAction.AdvanceDialogue)) _dialogue.Advance();
+            if (_input.IsPressed(DemoAction.CancelDialogue)) _dialogue.Close();
+            else if (_input.IsPressed(DemoAction.AdvanceDialogue)
+                || _input.IsPressed(DemoAction.CheckAction)
+                || _input.IsPressed(DemoAction.UseTool)) _dialogue.Advance();
         }
         else if (menuOpen)
         {
-            if (_input.IsPressed(DemoAction.Exit))
-            {
-                _uiState.CloseMenu();
-            }
-            else
-            {
-                int horizontal = _input.IsPressed(DemoAction.MoveLeft) ? -1
-                    : _input.IsPressed(DemoAction.MoveRight) ? 1 : 0;
-                int vertical = _input.IsPressed(DemoAction.MoveUp) ? -1
-                    : _input.IsPressed(DemoAction.MoveDown) ? 1 : 0;
-                if (vertical != 0) _uiState.MoveMenu(0, vertical);
-                else if (horizontal != 0) _uiState.MoveMenu(horizontal, 0);
-            }
+            int horizontal = _input.IsPressed(DemoAction.MoveLeft) ? -1
+                : _input.IsPressed(DemoAction.MoveRight) ? 1 : 0;
+            int vertical = _input.IsPressed(DemoAction.MoveUp) ? -1
+                : _input.IsPressed(DemoAction.MoveDown) ? 1 : 0;
+            if (vertical != 0) _uiState.MoveMenu(0, vertical);
+            else if (horizontal != 0) _uiState.MoveMenu(horizontal, 0);
         }
-        if (gameplayEnabled)
+        if (gameplayEnabled && !dayTransitionHandled && !_collapseBlocked && !_uiState.IsSleepPromptOpen)
         {
             if (_input.IsHeld(DemoAction.Exit)) Exit();
             bool loaded = _sceneCheck is null && _scenes.Current is not null
@@ -255,28 +329,45 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
                 _scenes.RequestChange(CreateScene(transition.TargetSpawn));
             }
             _simulationClock.Advance(gameTime.ElapsedGameTime);
-            AdvanceFarmingDay();
-            SimulationDispatchResult dispatch = _simulationScheduler.ProcessDue(_simulationClock.WorldTicks);
-            if (dispatch.HasMoreDueEvents)
-                throw new InvalidOperationException("Há mais eventos temporais devidos que o limite por update permite processar.");
-            _scenes.Update(gameTime.ElapsedGameTime);
-            _uiState.RefreshInventory(_farming!.Inventory, _farming.Items);
-            if (_scenes.Current is DemoScene progressScene
-                && DemoTemporalProgression.Reconcile(progressScene.AreaState, _simulationClock.WorldTicks))
+            if (DayTransitionPlanner.RequiresCollapse(_simulationClock.WorldTicks))
             {
-                Notify(_configuration.Text.TemporalMarkerNotification);
+                _pendingAreaTransition = null;
+                dayTransitionHandled = true;
+                if (!TryStartDayTransition(voluntarySleep: false))
+                {
+                    _collapseBlocked = true;
+                    _collapseRetryRemaining = CollapseRetryDelay;
+                }
             }
-            if (!loaded && _sceneCheck is null && !_pendingAreaTransition.HasValue && !dialogueOpen
-                && _input.IsPressed(DemoAction.SaveGame) && _scenes.Current is DemoScene scene)
+            else
             {
-                DemoSaveData state = scene.CaptureState(_audio.Settings, _worldState, _simulationClock.CaptureState());
-                _ = state.Validate(_maps, _playerAssets!.Sheet.FrameSize.ToVector2(), _propAssets!,
-                    _simulationClock, _farmingAssets!.Farmland);
-                SaveWriteResult result = _saveStore.Save(state);
-                Notify(result.Succeeded ? _configuration.Text.SaveSucceeded : _configuration.Text.SaveFailed, result.Error);
+                SimulationDispatchResult dispatch = _simulationScheduler.ProcessDue(_simulationClock.WorldTicks);
+                if (dispatch.HasMoreDueEvents)
+                    throw new InvalidOperationException("Há mais eventos temporais devidos que o limite por update permite processar.");
+                _scenes.Update(gameTime.ElapsedGameTime);
+                if (_scenes.Current is DemoScene npcScene)
+                    _npcRoster!.Advance(_simulationClock.WorldTicks, npcScene.AreaId);
+                _uiState.RefreshInventory(_farming!.Inventory, _farming.Items);
+                if (_scenes.Current is DemoScene progressScene
+                    && DemoTemporalProgression.Reconcile(progressScene.AreaState, _simulationClock.WorldTicks))
+                {
+                    Notify(_configuration.Text.TemporalMarkerNotification);
+                }
+                if (!loaded && _sceneCheck is null && !_pendingAreaTransition.HasValue && !dialogueOpen
+                    && _input.IsPressed(DemoAction.SaveGame) && _scenes.Current is DemoScene scene)
+                {
+                    DemoSaveData state = scene.CaptureState(_audio.Settings, _worldState,
+                        _simulationClock.CaptureState(), _npcRoster!.CaptureStates(scene.AreaId));
+                    _ = state.Validate(_maps, _playerAssets!.Sheet.FrameSize.ToVector2(), _propAssets!,
+                        _simulationClock, _farmingAssets!.Farmland);
+                    SaveWriteResult result = _saveStore.Save(state);
+                    Notify(result.Succeeded ? _configuration.Text.SaveSucceeded : _configuration.Text.SaveFailed, result.Error);
+                }
             }
         }
-        _sceneCheck?.Observe(_scenes.TransitionCount - 1, _sceneResources, _maps[_sceneIndex].Npcs.Count + 1);
+        RefreshCalendarText(force: false);
+        int expectedEntities = (_scenes.Current as DemoScene)?.EntityCount ?? 0;
+        _sceneCheck?.Observe(_scenes.TransitionCount - 1, _sceneResources, expectedEntities);
         UpdateCount++;
         base.Update(gameTime);
 
@@ -305,6 +396,7 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
             DemoHudLayout hud = _uiState.HudLayout;
             renderer.DrawRectangle(hud.GetHeaderBounds(_diagnosticsVisible), new Color(0, 0, 0, 210));
             DrawHudText(renderer, _configuration.Text.Heading, hud.GetHeaderTextPosition(DemoHudLayout.HeaderTitleOffsetY), Color.White);
+            DrawCalendarText(renderer, hud);
             DrawHudText(renderer, _configuration.Text.Instructions, hud.GetHeaderTextPosition(DemoHudLayout.HeaderInstructionsOffsetY), Color.LightGray);
             DrawHudText(renderer, _audioText, hud.GetHeaderTextPosition(DemoHudLayout.HeaderAudioOffsetY), Color.LightBlue);
             if (_diagnosticsVisible)
@@ -314,7 +406,7 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
 
             if (_scenes.Current is DemoScene scene && !_dialogue!.IsOpen)
             {
-                if (!_uiState.IsMenuOpen)
+                if (!_uiState.IsMenuOpen && !_uiState.IsSleepPromptOpen)
                 {
                     renderer.DrawRectangle(hud.HintStripBounds, new Color(0, 0, 0, 210));
                     string status = _gameplayInput.WaitingForRelease ? _configuration.Text.DialogueReleaseHint
@@ -324,6 +416,7 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
                 DemoHotbarView.Draw(renderer, _font!, _uiState, _farmingAssets!.Texture);
                 DemoMenuView.Draw(renderer, _font!, _uiState, _farmingAssets.Texture);
                 DemoTooltipView.Draw(renderer, _font!, _uiState);
+                DemoSleepPromptView.Draw(renderer, _font!, _uiState, _configuration.Text);
             }
             _dialogue!.Draw(renderer);
             renderer.EndPass();
@@ -346,6 +439,19 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
         {
             Exit();
         }
+    }
+
+    /// <summary>Desenha data/horário compactos alinhados à direita na linha do título.</summary>
+    private void DrawCalendarText(SpriteRenderer renderer, DemoHudLayout hud)
+    {
+        if (_calendarText.Length == 0) return;
+        SpriteFont font = _font!;
+        float right = hud.InternalBounds.Right - DemoHudLayout.EdgeMargin - DemoHudLayout.HeaderTextInsetX;
+        float left = right - font.MeasureString(_calendarText).X;
+        Point title = hud.GetHeaderTextPosition(DemoHudLayout.HeaderTitleOffsetY);
+        float minimum = title.X + font.MeasureString(_configuration.Text.Heading).X + 8;
+        renderer.DrawText(font, _calendarText,
+            new Vector2(MathF.Round(MathF.Max(left, minimum)), title.Y), Color.White);
     }
 
     private void DrawHudText(SpriteRenderer renderer, string text, Point position, Color color) =>
@@ -391,17 +497,20 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
         _intervalStarted = now;
     }
 
+    private MapAssets.Definition[] MapDefinitions() => Array.ConvertAll(_maps, map => map.Data);
+
     private DemoScene CreateScene(string? spawn = null, DemoSaveData? state = null,
-        WorldState? worldState = null, int? sceneIndex = null, FarmingSession? farming = null)
+        WorldState? worldState = null, int? sceneIndex = null, FarmingSession? farming = null,
+        NpcRoster? roster = null)
     {
         _uiState.CloseMenu();
         int index = sceneIndex ?? _sceneIndex;
         WorldState owner = worldState ?? _worldState;
         return new DemoScene(GraphicsDevice, _renderer!, _configuration, _input, _mouseSource,
             GetWindowClientSize, IsMouseInputConsumedByUi, _sceneResources, _playerAssets!, _propAssets!,
-            _maps[index], spawn ?? _configuration.InitialSpawn, RequestAreaTransition, TryOpenDialogue,
-            owner.GetOrCreate(_maps[index].Id), _farmingAssets!.Texture, farming ?? _farming!,
-            GetSelectedItemId, state);
+            roster ?? _npcRoster!, _maps[index], spawn ?? _configuration.InitialSpawn, RequestAreaTransition,
+            TryOpenDialogue, RequestSleep, owner.GetOrCreate(_maps[index].Id), _farmingAssets!.Texture,
+            farming ?? _farming!, GetSelectedItemId, state);
     }
 
     private string? GetSelectedItemId()
@@ -412,18 +521,6 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
             : null;
     }
 
-    private void AdvanceFarmingDay()
-    {
-        FarmingSession farming = _farming!;
-        long day = FarmingCalendar.DayIndex(_simulationClock.WorldTicks, farming.Farmland.DayLengthWorldTicks);
-        if (day <= farming.LastProcessedDay) return;
-
-        farming.AdvanceToDay(day);
-        _uiState.RefreshInventory(farming.Inventory, farming.Items);
-        Notify(string.Format(CultureInfo.InvariantCulture, _configuration.Text.FarmingDayNotification,
-            day + 1));
-    }
-
     /// <summary>
     /// Valida e prepara uma sessão restaurada sem tocar na sessão ativa. Saves legados começam no
     /// dia atual, e um save atrasado aplica apenas os limites de crescimento ainda pendentes.
@@ -431,9 +528,144 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
     private FarmingSession RestoreFarming(DemoSaveData data)
     {
         FarmingAssets assets = _farmingAssets!;
-        long day = FarmingCalendar.DayIndex(data.WorldTime.WorldTicks, assets.Farmland.DayLengthWorldTicks);
         return FarmingSession.RestoreForWorldDay(data.Farming, assets.Items, assets.Crops,
-            assets.Farmland, assets.Messages, day);
+            assets.Farmland, assets.Messages, GameCalendar.DayIndex(data.WorldTime.WorldTicks));
+    }
+
+    /// <summary>
+    /// Ponto de sono contextual: só abre o modal quando o gameplay está liberado e o instante é
+    /// jogável. A confirmação não cria uma tecla de sono; reutiliza CheckAction/AdvanceDialogue.
+    /// </summary>
+    private bool RequestSleep()
+    {
+        if (_sceneCheck is not null || _performanceRun is not null
+            || _dialogue!.IsOpen || _uiState.IsMenuOpen || _uiState.IsSleepPromptOpen
+            || _collapseBlocked || _pendingAreaTransition.HasValue
+            || !DayTransitionPlanner.CanSleep(_simulationClock.WorldTicks))
+        {
+            return false;
+        }
+
+        return _uiState.OpenSleepPrompt();
+    }
+
+    /// <summary>
+    /// Executa a única transição de fim de dia. Sono e colapso compartilham o mesmo caminho:
+    /// prepara um candidato a partir do estado vivo, valida, grava e só então publica relógio,
+    /// farming e cena. Falhas preservam o estado vivo e o último save íntegro.
+    /// </summary>
+    private bool TryStartDayTransition(bool voluntarySleep)
+    {
+        if (_transitionInProgress) return false;
+
+        long worldTicks = _simulationClock.WorldTicks;
+        if (voluntarySleep ? !DayTransitionPlanner.CanSleep(worldTicks)
+            : !DayTransitionPlanner.RequiresCollapse(worldTicks))
+        {
+            return false;
+        }
+
+        _transitionInProgress = true;
+        try
+        {
+            DayTransitionPlan plan = voluntarySleep
+                ? DayTransitionPlanner.PlanSleep(worldTicks)
+                : DayTransitionPlanner.PlanCollapse(worldTicks);
+            int sleepIndex = Array.FindIndex(_maps, map => map.SleepPoint.HasValue);
+            if (sleepIndex < 0)
+            {
+                Notify(_configuration.Text.SaveInvalid, "Nenhum mapa declara ponto de sono.");
+                return false;
+            }
+
+            MapAssets wakeMap = _maps[sleepIndex];
+            FarmingSession candidateFarming;
+            DemoScene? wakeScene = null;
+            NpcRoster? candidateRoster = null;
+            DemoSaveData candidate;
+            try
+            {
+                candidateFarming = plan.PrepareFarming(_farming!);
+                Vector2 wake = wakeMap.GetSpawn(MapAssets.WakeSpawnName);
+                candidateRoster = new NpcRoster(MapDefinitions(), _schedules!, _playerAssets!,
+                    _configuration.InteractionRange,
+                    TimeSpan.FromSeconds(_configuration.InteractionResponseSeconds), plan.WakeWorldTicks);
+                DemoNpc.State[] npcs = candidateRoster.CaptureStates(wakeMap.Id);
+
+                candidate = DemoSaveData.Capture(wakeMap.Id,
+                    new EntityState("player", wake.X, wake.Y), npcs, _audio!.Settings, _worldState,
+                    plan.CreateClockState(_simulationClock.CaptureState()),
+                    candidateFarming.State.CaptureState(), DemoSaveData.CurrentCalendarVersion);
+                _ = candidate.Validate(_maps, _playerAssets!.Sheet.FrameSize.ToVector2(), _propAssets!,
+                    _simulationClock, _farmingAssets!.Farmland);
+                wakeScene = CreateScene(spawn: MapAssets.WakeSpawnName, state: candidate,
+                    sceneIndex: sleepIndex, farming: candidateFarming, roster: candidateRoster);
+            }
+            catch (Exception exception) when (exception is InvalidDataException or ArgumentException)
+            {
+                wakeScene?.Dispose();
+                Notify(_configuration.Text.SaveInvalid, $"Transição de dia inválida: {exception.Message}");
+                return false;
+            }
+
+            SaveWriteResult result = _saveStore.Save(candidate);
+            if (!result.Succeeded)
+            {
+                wakeScene.Dispose();
+                Notify(_configuration.Text.SaveFailed, result.Error);
+                return false;
+            }
+
+            // Publicação somente depois da gravação bem-sucedida. O descarte do scheduler
+            // não altera o estado salvo e é feito antes da troca de cena.
+            _npcRoster = candidateRoster;
+            _simulationScheduler.DiscardDue(plan.DiscardThroughTicks);
+            if (plan.DiscardThroughTicks >= DiagnosticBoundaryTicks) _diagnosticBoundaryReached = true;
+            _simulationClock.RestoreState(candidate.WorldTime);
+            _farming = candidateFarming;
+            _sceneIndex = sleepIndex;
+            _collapseBlocked = false;
+            _collapseRetryRemaining = TimeSpan.Zero;
+            _uiState.CloseSleepPrompt();
+            _uiState.RefreshInventory(candidateFarming.Inventory, candidateFarming.Items);
+            PublishWakeScene(wakeScene!);
+            RefreshCalendarText(force: true);
+            Notify(voluntarySleep ? _configuration.Text.SleepSucceeded : _configuration.Text.CollapseSucceeded);
+            return true;
+        }
+        finally
+        {
+            _transitionInProgress = false;
+        }
+    }
+
+    /// <summary>
+    /// Publica a cena de despertar. Uma troca pedida no mesmo update ainda não ativada é descartada
+    /// sem executar a cena antiga: o SceneManager aceita apenas uma transição por vez e o despertar
+    /// prevalece. Em seguida a cena nova é ativada com tempo zero; seu primeiro update é ignorado.
+    /// </summary>
+    private void PublishWakeScene(DemoScene wakeScene)
+    {
+        _input.SuppressUntilAllReleased();
+        _suppressInputUntilRelease = true;
+        _scenes.DiscardPendingChange();
+        _pendingAreaTransition = null;
+        _scenes.RequestChange(wakeScene);
+        _scenes.Update(TimeSpan.Zero);
+    }
+
+    /// <summary>
+    /// Recalcula o texto compacto do cabeçalho apenas quando o bloco exibido muda. O calendário
+    /// é derivado do relógio; a apresentação não possui data autoritativa própria.
+    /// </summary>
+    private void RefreshCalendarText(bool force)
+    {
+        long block = GameCalendar.DisplayBlockIndex(_simulationClock.WorldTicks);
+        if (!force && block == _calendarBlock) return;
+
+        _calendarBlock = block;
+        _calendarText = GameCalendar.Format(_simulationClock.WorldTicks, _configuration.Text.SeasonNames,
+            _configuration.Text.DateFormat, _configuration.Text.CalendarFormat);
     }
 
     private bool LoadSavedScene(bool notifyMissing = true)
@@ -444,32 +676,43 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
             int index;
             (SimulationClock Clock, WorldState World) restoredState;
             FarmingSession restoredFarming;
+            NpcRoster? restoredRoster = null;
+            DemoSaveData data;
             try
             {
-                index = result.Value!.Validate(_maps, _playerAssets!.Sheet.FrameSize.ToVector2(), _propAssets!,
+                // Migração única do calendário contínuo legado antes de qualquer validação cursorial.
+                data = result.Value!.MigrateCalendar();
+                index = data.Validate(_maps, _playerAssets!.Sheet.FrameSize.ToVector2(), _propAssets!,
                     _simulationClock, _farmingAssets!.Farmland);
-                restoredState = result.Value.CreateRestoredState(_simulationClock);
-                restoredFarming = RestoreFarming(result.Value);
+                restoredState = data.CreateRestoredState(_simulationClock);
+                restoredFarming = RestoreFarming(data);
+                restoredRoster = new NpcRoster(MapDefinitions(), _schedules!, _playerAssets!,
+                    _configuration.InteractionRange,
+                    TimeSpan.FromSeconds(_configuration.InteractionResponseSeconds));
+                restoredRoster.RestoreStates(data.Npcs, data.AreaId, data.WorldTime.WorldTicks);
             }
-            catch (Exception exception) when (exception is ArgumentException or InvalidDataException)
+            catch (Exception exception) when (exception is ArgumentException or InvalidDataException
+                or InvalidOperationException)
             {
                 Notify(_configuration.Text.SaveInvalid, $"Save inválido '{_saveStore.FilePath}': {exception.Message}");
                 return false;
             }
 
-            DemoScene nextScene = CreateScene(state: result.Value, worldState: restoredState.World, sceneIndex: index,
-                farming: restoredFarming);
+            DemoScene nextScene = CreateScene(state: data, worldState: restoredState.World, sceneIndex: index,
+                farming: restoredFarming, roster: restoredRoster);
             _scenes.RequestChange(nextScene);
             _sceneIndex = index;
             _worldState = restoredState.World;
             _simulationClock = restoredState.Clock;
             _farming = restoredFarming;
+            _npcRoster = restoredRoster;
             ResetSimulationScheduler();
             _pendingAreaTransition = null;
             _uiState.ResetHotbar();
             _uiState.RefreshInventory(restoredFarming.Inventory, restoredFarming.Items);
-            _audio!.Apply(result.Value!.Audio);
+            _audio!.Apply(data.Audio);
             RefreshAudioText();
+            RefreshCalendarText(force: true);
             Notify(_configuration.Text.LoadSucceeded);
             return true;
         }
@@ -513,10 +756,11 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
         _audio!.Settings.MusicVolume, _audio.Settings.EffectsVolume, !_audio.IsAvailable ? _configuration.Text.AudioUnavailable
             : _audio.Settings.Muted ? _configuration.Text.AudioMuted : _configuration.Text.AudioActive);
 
-    private bool TryOpenDialogue(DemoNpc npc)
+    private bool TryOpenDialogue(string dialogueId)
     {
-        if (_pendingAreaTransition.HasValue || _dialogue!.IsOpen || _uiState.IsMenuOpen || _sceneCheck is not null) return false;
-        _dialogue.Open(_dialogues!.Get(npc.DialogueId));
+        if (_pendingAreaTransition.HasValue || _dialogue!.IsOpen || _uiState.IsMenuOpen
+            || _uiState.IsSleepPromptOpen || _collapseBlocked || _sceneCheck is not null) return false;
+        _dialogue.Open(_dialogues!.Get(dialogueId));
         _audio!.PlayInteraction();
         return true;
     }
@@ -540,7 +784,7 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
     private bool IsMouseInputConsumedByUi(Vector2 windowPosition, Point windowSize) =>
         DemoUiPointer.IsConsumedByUi(_renderer!.Layout, _uiState.HudLayout, windowPosition, windowSize,
             _dialogue!.IsOpen, _uiState.IsMenuOpen, _diagnosticsVisible, _scenes.Current is DemoScene,
-            _uiState.MenuBounds);
+            _uiState.MenuBounds, _uiState.IsSleepPromptOpen);
 
     private bool TryGetInternalCursor(out Point cursor)
     {

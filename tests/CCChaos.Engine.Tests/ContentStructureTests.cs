@@ -429,15 +429,34 @@ public sealed class ContentStructureTests
 
         Assert.Equal("courtyard", courtyard.Id);
         Assert.Equal(new Vector2(240, 208), courtyard.GetSpawn("start"));
+        Assert.Null(courtyard.SleepPoint);
         MapAssets.Transition transition = Assert.Single(courtyard.Transitions);
         Assert.Equal("room", transition.TargetMap);
         Assert.Equal("start", transition.TargetSpawn);
         MapAssets.NpcDefinition npc = Assert.Single(courtyard.Npcs);
         Assert.Equal("courtyard.greeter", npc.Id);
         Assert.Equal("courtyard.greeting", npc.DialogueId);
-        MapAssets.PropPlacement prop = Assert.Single(courtyard.Props);
-        Assert.Equal("tree.courtyard", prop.Id);
-        Assert.Empty(MapAssets.Definition.FindLinkErrors([courtyard, room], "start"));
+        MapAssets.PropPlacement prop = Assert.Single(courtyard.Props, candidate => candidate.Id == "tree.courtyard");
+        Assert.Null(prop.DialogueId);
+        MapAssets.PropPlacement sign = Assert.Single(courtyard.Props, candidate => candidate.Id == "sign.courtyard");
+        Assert.Equal("courtyard.gardenSign", sign.DialogueId);
+        Assert.Equal(sign, courtyard.FindPropAt(new Point(19, 15)));
+        Assert.Null(courtyard.FindPropAt(new Point(19, 16)));
+
+        Assert.Equal("room", room.Id);
+        Assert.Equal(new Vector2(304, 176), room.SleepPoint);
+        Assert.Equal(room.SleepPoint, room.GetSpawn(MapAssets.WakeSpawnName));
+        MapAssets.PropPlacement bed = Assert.Single(room.Props, candidate => candidate.Id == "bed.room");
+        Assert.Equal(new Vector2(304, 192), bed.Position);
+        for (int column = 19; column <= 21; column++)
+            Assert.True(room.Map.IsSolid(column, 12));
+        Assert.False(room.Map.IsSolid(19, 11));
+        Assert.Empty(MapAssets.Definition.FindLinkErrors([courtyard, room], "start",
+            requireSleepPoint: true));
+        MapAssets.LinkError missingSleep = Assert.Single(
+            MapAssets.Definition.FindLinkErrors([courtyard], "start", requireSleepPoint: true),
+            error => error.Name == "sleep");
+        Assert.Contains("ponto de sono", missingSleep.Message, StringComparison.Ordinal);
     }
 
     [Fact]

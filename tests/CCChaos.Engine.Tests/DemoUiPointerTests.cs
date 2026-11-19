@@ -16,9 +16,10 @@ public sealed class DemoUiPointerTests
         InternalSize, new DisplayMetrics(WindowSize.X, WindowSize.Y), ScalingMode.Integer);
 
     private static bool Consumed(Point internalPosition, bool dialogueOpen = false, bool menuOpen = false,
-        bool diagnosticsVisible = false, bool sceneActive = true, Rectangle menuBounds = default) =>
+        bool diagnosticsVisible = false, bool sceneActive = true, Rectangle menuBounds = default,
+        bool sleepPromptOpen = false) =>
         DemoUiPointer.IsConsumedByUi(Layout(), Hud, new Vector2(internalPosition.X * 2, internalPosition.Y * 2),
-            WindowSize, dialogueOpen, menuOpen, diagnosticsVisible, sceneActive, menuBounds);
+            WindowSize, dialogueOpen, menuOpen, diagnosticsVisible, sceneActive, menuBounds, sleepPromptOpen);
 
     [Fact]
     public void DialogueOpenConsumesEveryClickEvenOutsideThePresentation()
@@ -29,6 +30,21 @@ public sealed class DemoUiPointerTests
         Assert.True(DemoUiPointer.IsConsumedByUi(letterboxed, Hud, new Vector2(5, 5), new Point(960, 600),
             dialogueOpen: true, menuOpen: false, diagnosticsVisible: false, sceneActive: true,
             menuBounds: Menu));
+    }
+
+    [Fact]
+    public void SleepPromptConsumesEveryClickEvenOutsideTheHud()
+    {
+        Assert.True(Consumed(new Point(200, 130), sleepPromptOpen: true));
+        Assert.True(Consumed(new Point(3, 3), sleepPromptOpen: true));
+        Assert.True(Consumed(new Point(200, 220), sleepPromptOpen: true));
+        Assert.True(Consumed(new Point(200, 240), sleepPromptOpen: true));
+
+        PresentationLayout letterboxed = PresentationLayout.Calculate(
+            InternalSize, new DisplayMetrics(960, 600), ScalingMode.Integer);
+        Assert.True(DemoUiPointer.IsConsumedByUi(letterboxed, Hud, new Vector2(5, 5), new Point(960, 600),
+            dialogueOpen: false, menuOpen: false, diagnosticsVisible: false, sceneActive: true,
+            menuBounds: Menu, sleepPromptOpen: true));
     }
 
     [Fact]

@@ -8,6 +8,22 @@
       "height": 48,
       "footprintWidth": 16,
       "footprintHeight": 16
+    },
+    "bed": {
+      "sourceX": 16,
+      "sourceY": 0,
+      "width": 48,
+      "height": 16,
+      "footprintWidth": 48,
+      "footprintHeight": 16
+    },
+    "sign": {
+      "sourceX": 32,
+      "sourceY": 16,
+      "width": 16,
+      "height": 16,
+      "footprintWidth": 16,
+      "footprintHeight": 16
     }
   }
 }

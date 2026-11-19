@@ -100,7 +100,8 @@ public static class TiledMapReader
                                 _ => throw new InvalidDataException("renderLayer deve ser background, world ou foreground."),
                             };
                         }
-                        layers.Add(new TileLayer(name, width, height, renderLayer, visible, opacity, tiles));
+                        layers.Add(new TileLayer(name, width, height, renderLayer, visible, opacity, tiles,
+                            properties));
                     }
                     else if (type == "objectgroup")
                     {

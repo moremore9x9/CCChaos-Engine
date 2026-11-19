@@ -38,42 +38,56 @@ internal sealed class DemoCharacter
         if (direction != Vector2.Zero)
         {
             // A direção vertical vence na diagonal; sem movimento, mantém a última direção cardinal válida.
-            if (direction.Y < 0)
-            {
-                _walkClip = "walkUp";
-                _idleClip = "idleUp";
-                FacingDirection = new Point(0, -1);
-            }
-            else if (direction.Y > 0)
-            {
-                _walkClip = "walkDown";
-                _idleClip = "idleDown";
-                FacingDirection = new Point(0, 1);
-            }
-            else if (direction.X < 0)
-            {
-                _walkClip = "walkLeft";
-                _idleClip = "idleLeft";
-                FacingDirection = new Point(-1, 0);
-            }
-            else
-            {
-                _walkClip = "walkRight";
-                _idleClip = "idleRight";
-                FacingDirection = new Point(1, 0);
-            }
+            SetFacing(direction.Y < 0 ? new Point(0, -1)
+                : direction.Y > 0 ? new Point(0, 1)
+                : direction.X < 0 ? new Point(-1, 0)
+                : new Point(1, 0));
         }
         _animation.Play(_assets[moving ? _walkClip : _idleClip]);
         _animation.Update(elapsed);
     }
 
+    /// <summary>
+    /// Fixa a orientação sem exigir que a entidade esteja ativa. É usada quando a agenda define
+    /// a direção de chegada e o ator ainda será projetado na cena de destino.
+    /// </summary>
+    public void Face(Point direction)
+    {
+        if (direction == Point.Zero) return;
+        SetFacing(direction);
+        _animation.Play(_assets[_idleClip]);
+    }
+
     public void RestoreState(EntityState state)
     {
         Entity.RestoreState(state);
-        _idleClip = "idleDown";
-        _walkClip = "walkDown";
-        FacingDirection = new Point(0, 1);
+        SetFacing(new Point(0, 1));
         _animation.Play(_assets[_idleClip], restart: true);
+    }
+
+    private void SetFacing(Point direction)
+    {
+        if (direction.Y < 0)
+        {
+            _walkClip = "walkUp";
+            _idleClip = "idleUp";
+        }
+        else if (direction.Y > 0)
+        {
+            _walkClip = "walkDown";
+            _idleClip = "idleDown";
+        }
+        else if (direction.X < 0)
+        {
+            _walkClip = "walkLeft";
+            _idleClip = "idleLeft";
+        }
+        else
+        {
+            _walkClip = "walkRight";
+            _idleClip = "idleRight";
+        }
+        FacingDirection = direction;
     }
 
     public void Draw(SpriteRenderer renderer)

@@ -4,11 +4,11 @@
 Metadados do Documento:
 - Projeto: CCChaos Engine
 - Finalidade: Guia técnico oficial para desenvolvimento de jogos 2D sobre a CCChaos Engine
-- Última Fase Automatizada: Stage 17D
+- Última Fase Automatizada: Fidelidade 5.0 — Lote 4 (agenda de NPCs, presença lógica e travessia entre áreas; não commitado)
 - Última Fase Aceita: Fase 17 (tag: phase-17)
-- Revisão Git de Referência: commit de aceite da tag `phase-17`
+- Revisão Git de Referência: HEAD `534b420`; lotes 1–4 não commitados sobre `phase-17`
 - Data de Publicação: Novembro de 2026
-- Última Revisão: 17/11/2026
+- Última Revisão: 19/11/2026
 - Escopo: Guia completo para desenvolvedores de jogos (C#, .NET 10, MonoGame 3.8.6 DesktopGL), capítulos 1–20
 - Documento Mestre Normativo: CCChaos Engine Master Development Plan 3.0
 -->
@@ -138,21 +138,22 @@ A tabela abaixo resume a infraestrutura verificada automaticamente até a Fase 1
 | Ciclo de vida e cenas | **Implementado e verificado** | `SceneManager`, `IScene`, transições deferidas e ownership de cenas. |
 | Renderização 2D | **Implementado e verificado** | `SpriteRenderer`, resolução interna, `ScalingMode.Integer`/`Fit`, câmera, passes Background/World/Foreground. |
 | Profundidade e sprites altos | **Implementado e verificado** | `DepthSortKey`, `DepthSort`, props com área visual separada do footprint e sobreposição pelo passe `Foreground`. |
-| Mapas Tiled | **Parcial** | Subset estrito de `.tmj` ortogonal finito; sem grupos, base64, tilesets externos, polígonos ou templates. |
+| Mapas Tiled | **Parcial** | Subset estrito de `.tmj` ortogonal finito; sem grupos, base64, tilesets externos, polígonos ou templates. Propriedades de camada/tile são preservadas e o jogo interpreta `layerRole`, `terrain`, `farmable`, `diggable` e `checkDialogueId`. |
 | Colisão | **Implementado e verificado** | `TileCollision` com sweep por eixo e `DynamicObstacleGrid` para obstáculos de runtime. |
 | Entidades e interação | **Implementado e verificado** | Primitivas `Entity`, `EntityCollection`, `EntityState`, `InteractionQuery`; não há ECS nem física de entidades. |
-| Navegação de NPCs | **Implementado e verificado automaticamente (14E)** | BFS determinística em quatro direções sobre `ICollisionSource`, seguimento cardinal e integração 1×1 tile; sem navmesh, A* ou pegadas maiores. |
+| Navegação de NPCs | **Implementado e verificado automaticamente (14E + lote 4)** | BFS determinística em quatro direções sobre `ICollisionSource`, seguimento cardinal e integração 1×1 tile; o lote 4 acrescentou destinos de agenda e travessia direta por portal, sem navmesh, A* ou pegadas maiores. |
+| Agenda/presença de NPCs | **Implementado e verificado automaticamente (lote 4)** | Catálogo opcional em `Data/schedules.json` com `facing`, partidas em blocos de 10 min, variante estação/dia com fallback, roster lógico por processo, projeção por área, continuação pelo spawn de destino e save compatível com o formato anterior; NPC sem agenda mantém a patrulha. Sem clima, festivais, relações ou rota multi-hop. |
 | Input | **Implementado e verificado automaticamente** | Ações digitais, composição teclado/mouse, bordas, supressão até liberação e `GameplayInputGate`; gamepad/touch são planejados. |
 | Targeting espacial | **Implementado e verificado automaticamente** | `TargetResolver` para direção/cursor, tiles, entidades e objetos runtime; o proprietário confirmou a inspeção por mouse. A auditoria não reproduziu individualmente todos os casos manuais. |
-| Tempo de simulação | **Implementado e verificado automaticamente (13D)** | Clock persistido, scheduler one-shot e cursor por área; sem calendário ou avanço em background. |
+| Tempo de simulação | **Implementado e verificado automaticamente (13D + lote 2)** | Clock persistido, scheduler one-shot e cursor por área; calendário 6h–2h e transição diária são política do Game; sem avanço em background. |
 | Animação | **Implementado e verificado** | `SpriteSheet`, `AnimationClip`, `AnimationPlayer`; a escolha de poses pertence ao jogo. |
 | UI e diálogo | **Parcial** | `DialogueSession`, `TextWrapper`, diálogo linear, supressão modal e consumo de cliques do HUD; não há sistema de widgets ou escolhas. |
-| UI de apresentação e inventário | **Implementado e verificado automaticamente (17B/17C/17D)** | `SlotGridLayout`/`SlotSelection` na engine; hotbar, menu modal e tooltip da demo ligados ao inventário real de farming, com ações `G`/`H`/`N` e save embutido. A Fase 16 foi aceita como `phase-16` e a Fase 17 está aceita e tagueada como `phase-17`. |
+| UI de apresentação e inventário | **Implementado e verificado automaticamente (17B/17C/17D + Fidelidade 5.0)** | `SlotGridLayout`/`SlotSelection` na engine; hotbar, menu modal e tooltip da demo ligados ao inventário real de farming. Desde o lote 1 da Fidelidade 5.0, `UseTool`/`CheckAction` são contextuais e a hotbar aceita `1`–`0`, `-`/`+`, roda e clique. A Fase 16 foi aceita como `phase-16` e a Fase 17 como `phase-17`; os lotes 1–3 da Fidelidade 5.0 permanecem não commitados. |
 | Áudio | **Implementado e verificado** | `AudioChannel` sobre `SoundEffectInstance`; música/efeito da demo e fallback para ausência de hardware. |
 | Validação de conteúdo | **Implementado e verificado automaticamente (15E)** | Validação headless de JSON, mapas, referências de textura e vínculos semânticos; CLI `--validate-content`; não cobre assets fixos no código, `.mgcb`, dimensões de `.xnb`, formatos não-PNG ou `image` do tileset. |
 | Persistência | **Implementado e verificado** | `JsonSaveStore<T>` versionado, envelope estrito e publicação atômica no filesystem local. |
 | Estado de mundo | **Implementado e verificado** | `WorldState`, `AreaWorldState` e `PlacedObjectState` para objetos colocados em runtime. |
-| Gameplay de gênero | **Parcial (farming na demo, 17B/17C/17D)** | Farming existe em `CCChaos.Game.Farming`, com inventário de 12 slots, cultivos, dias e save persistente, legado e reconciliação de áreas inativas. Mining, combate, crafting, agenda de NPCs e progressão de mundo ainda não são APIs atuais. |
+| Gameplay de gênero | **Parcial (farming, terreno e interação na demo, 17B/17C/17D + lote 3)** | Farming existe em `CCChaos.Game.Farming`, com inventário de 12 slots, cultivos, dias e save persistente, legado e reconciliação de áreas inativas. O lote 3 acrescentou terreno autorado, `farmable`/`diggable` e placa contextual; o lote 4 acrescentou agenda simples e presença lógica de NPCs no jogo. Mining, combate, crafting e progressão de mundo ainda não são APIs atuais. |
 | Plataformas | **Parcial** | Linux executado; Windows apenas build/cross-publish; Android planejado. |
 
 O ponto mais importante para um novo desenvolvedor é a fronteira: a engine fornece **primitivas espaciais, de renderização, input, cenas e persistência**; as **regras de fazenda, combate, inventário e progressão pertencem ao jogo**. Os capítulos seguintes mostram como usar as primeiras sem inventar as segundas.
@@ -246,7 +247,7 @@ Todos os comandos devem ser executados a partir da raiz do repositório:
    dotnet build CCChaos.sln -c Release --no-restore -m:1
    ```
 
-3. **Executar a suíte completa de testes automatizados (631 testes):**
+3. **Executar a suíte completa de testes automatizados (684 testes):**
    ```bash
    dotnet test --solution CCChaos.sln -c Debug --no-build
    ```
@@ -294,6 +295,8 @@ Todos os comandos devem ser executados a partir da raiz do repositório:
 
 **Verificação automatizada da Fase 16E (16/11/2026):** build Debug e Release com **0 warnings e 0 erros**; **511 testes aprovados** em cada configuração, 0 falhas e 0 skips. A CLI `--validate-content` retornou `0` com **0 erros e 0 avisos** na raiz de origem e nas saídas compiladas Debug e Release. Smoke de 180 frames: **186 updates / 180 frames**, recursos 0/0/0. A repetição válida do perfil Release de 1800 frames encerrou com **1.825 updates / 1.800 frames**, recursos 0/0/0, GC 0/0/0 e `inactiveUpdates=0`; o draw mediu **0 bytes** nos quatro cenários e o update mediu 0/111.000/0/55.472 bytes. A primeira execução do perfil foi descartada por throttling (`inactiveUpdates=375`, picos próximos de 1 s) e não é evidência. 1000 transições concluíram **1.065 updates / 1.015 frames**, com recursos 0/0/0 no descarte e heap de 2.640.832 a 2.662.752 bytes. O perfil não abre menu nem tooltip, portanto o zero de draw cobre somente os quatro cenários instrumentados. Na época da 16E, a Fase 16 permanecia pendente de aceite formal; o aceite posterior do proprietário e a tag `phase-16` estão registrados em D061. F5/F9 interativo e a checklist manual da UI não foram executados pelo agente.
 
+**Verificação automatizada da Fidelidade 5.0 — Lote 1 (17/11/2026, não commitada):** build Debug e Release com **0 warnings e 0 erros**; **636 testes aprovados** em cada configuração, 0 falhas e 0 skips. A CLI `--validate-content` retornou `0` com **0 erros e 0 avisos** na origem e nas saídas Debug/Release. Smoke isolado de 180 frames: código 0, **200 updates / 180 frames**, recursos 0/0/0 no descarte. Perfil isolado de 1800 frames: código 0, **1.825 updates / 1.800 frames**, quatro cenários amostrados e **0 bytes de draw**; o update alocou cerca de 111 KB na caminhada e 55 KB na câmera, compatível com BFS/atualização preexistentes. `--scene-cycles 1000`: código 0, **1.064 transições**, **1.091 updates / 183 frames**, recursos 0/0/0. A inspeção visual, o áudio e a interação manual não foram executados; o novo esquema de controles ainda não foi aceito pelo proprietário.
+
 ---
 
 ## Capítulo 3: Estrutura do Projeto e Organização do Código
@@ -305,7 +308,7 @@ A solução `CCChaos.sln` possui três projetos bem definidos:
 |---|---|---|---|
 | `CCChaos.Engine` | `src/CCChaos.Engine/` | Biblioteca de Classes (`net10.0`) | Infraestrutura técnica reutilizável e agnóstica de gameplay |
 | `CCChaos.Game` | `src/CCChaos.Game/` | Executável (`net10.0`, DesktopGL) | Implementação concreta do jogo, cenas, assets e regras |
-| `CCChaos.Engine.Tests` | `tests/CCChaos.Engine.Tests/` | Projeto de Testes xUnit v3 | 631 testes cobrindo subsistemas, targeting, clock, scheduler, persistência temporal, navegação em grade, validação de conteúdo, farming, persistência/legado, UI de slots e layout do HUD |
+| `CCChaos.Engine.Tests` | `tests/CCChaos.Engine.Tests/` | Projeto de Testes xUnit v3 | 684 testes cobrindo subsistemas, targeting, clock, scheduler, persistência temporal, calendário/sono, navegação em grade, validação de conteúdo, farming, persistência/legado, terreno autorado, UI de slots, layout do HUD, roda/bordas de mouse e controles contextuais |
 
 ### 3.2 O Projeto `CCChaos.Engine`
 A engine está dividida nos seguintes namespaces:
@@ -316,7 +319,7 @@ A engine está dividida nos seguintes namespaces:
 - `CCChaos.Engine.Collision`: Consultas AABB contra a grade e colisão dinâmica (`ICollisionSource`, `TileCollision`, `DynamicObstacleGrid`).
 - `CCChaos.Engine.Diagnostics`: Acúmulo de estatísticas de CPU, taxa de quadros e alocações (`FrameDiagnostics`, `DiagnosticsSnapshot`).
 - `CCChaos.Engine.Entities`: Identidades espaciais, coleções ativas e consultas de interação (`Entity`, `EntityCollection`, `EntityState`, `InteractionQuery`).
-- `CCChaos.Engine.Input`: Entrada desacoplada por ações, teclado e controle de modais (`IInputSource<TAction>`, `ActionInput<TAction>`, `KeyboardInputSource<TAction>`, `GameplayInputGate`).
+- `CCChaos.Engine.Input`: Entrada desacoplada por ações, teclado, mouse e controle de modais (`IInputSource<TAction>`, `ActionInput<TAction>`, `KeyboardInputSource<TAction>`, `MouseInputSource<TAction>`, `IMouseInputState`, `CompositeInputSource<TAction>`, `GameplayInputGate`).
 - `CCChaos.Engine.Maps`: Carregamento e renderização de mapas Tiled JSON (`TileMap`, `TileSet`, `TileLayer`, `MapObject`, `TiledMapReader`, `TileMapRenderer`).
 - `CCChaos.Engine.Navigation`: BFS determinística em grade e seguimento cardinal de waypoints (`GridPathfinder`, `GridPathResult`, `GridPathStatus`, `GridPathFollower`, `GridPathFollowResult`).
 - `CCChaos.Engine.Persistence`: Armazenamento síncrono versionado com publicação atômica (`IStorageLocation`, `JsonSaveStore<T>`, `SaveLoadResult<T>`, `SaveWriteResult`).
@@ -326,22 +329,29 @@ A engine está dividida nos seguintes namespaces:
 - `CCChaos.Engine.World`: Estado autoritativo de modificações espaciais do mundo (`PlacedObjectState`, `AreaWorldState`, `WorldState`).
 
 ### 3.3 O Projeto `CCChaos.Game`
-O jogo consumidor organiza suas classes de forma orientada a composição:
+O jogo consumidor organiza suas classes de forma orientada a composição. Desde o lote 1 da Fidelidade 5.0, os arquivos estão agrupados por responsabilidade sem alteração de namespaces (`CCChaos.Game` e `CCChaos.Game.Farming`):
 - `Program.cs`: Ponto de entrada CLI, análise de argumentos (`--frames`, `--profile`, etc.) e inicialização.
 - `DemoGame.cs`: Subclasse de `Microsoft.Xna.Framework.Game`, dona do ciclo de vida, content e instâncias principais.
-- `DemoScene.cs`: Implementação de `IScene` com a lógica interativa da área atual (movimento, colocação/remoção de objetos, colisão e diálogo).
-- `DemoCharacter.cs` e `DemoNpc.cs`: Composição de `Entity`, poses visuais, patrulha com navegação BFS e resposta.
-- `DemoUiState.cs`, `DemoHotbarContent.cs`, `DemoHotbarView.cs`, `DemoMenuView.cs`, `DemoTooltipView.cs`, `DemoTooltipPlacement.cs` e `DemoUiPointer.cs`: estado transitório, derivação do inventário real, desenho e consumo de ponteiro da hotbar, do menu modal e do tooltip. As entradas vêm de `Inventory`; a geometria e a seleção continuam transitórias e não entram no save.
-- `Farming/`: módulo game-owned dos Stages 17B/17C/17D. `FarmingSession` coordena o estado persistente, as transações de ferramenta/plantio/colheita, os limites de dia e a reconciliação em lote; `FarmingAssets` carrega catálogos, mensagens e atlas; `FarmingVisuals` resolve os frames de solo/cultivo. `FarmingState`, `Inventory`, catálogos e DTOs permanecem puros e testáveis sem `Game`.
-- `DesktopStorageLocation.cs`: implementação do jogo para `IStorageLocation`, usando `LocalApplicationData/CCChaos/Demo` ou um diretório absoluto informado por `--save-directory`.
-- `SceneResourceCounts.cs`, `SceneStressCheck.cs` e `DemoPerformanceRun.cs`: contadores de recursos, validação de ciclos de cena e roteiro de perfil; são infraestrutura da demo, não APIs da engine.
+- `DemoConfiguration.cs`: leitura e validação de `Data/settings.json`, incluindo bindings de teclado/mouse e `runSpeedMultiplier`.
+- `Gameplay/DemoScene.cs`: Implementação de `IScene` com a lógica interativa da área atual (movimento, corrida, ações contextuais, colocação/remoção, colisão e diálogo).
+- `Gameplay/DemoCharacter.cs` e `Gameplay/Npc/`: composição de `Entity`, poses visuais, patrulha com navegação BFS e resposta.
+- `Gameplay/Input/`: `DemoAction` e `DemoGameplayBarrier`; o enum define as intenções lógicas e a barreira classifica ações mantidas.
+- `Gameplay/Calendar/`: componentes puros do ciclo diário do lote 2 da Fidelidade 5.0. `GameCalendar` deriva data/horário de `WorldTicks`, `GameDate` converte o dia absoluto em ano/estação/dia e `DayTransitionPlanner` calcula sono/colapso, o próximo despertar e a agricultura candidata. Não dependem de cena, gráficos, input ou save.
+- `Gameplay/Farming/`: módulo game-owned dos Stages 17B/17C/17D. `FarmingSession` coordena o estado persistente, as transações de ferramenta/plantio/colheita, os limites de dia e a reconciliação em lote; `FarmingAssets` carrega catálogos, mensagens e atlas; `FarmingVisuals` resolve os frames de solo/cultivo. `FarmingState`, `Inventory`, catálogos e DTOs permanecem puros e testáveis sem `Game`.
+- `World/`: `MapAssets` e `PropAssets`.
+- `Presentation/UI/`: estado transitório, derivação do inventário real, desenho e consumo de ponteiro da hotbar, do menu modal, do tooltip e do prompt de sono. As entradas vêm de `Inventory`; a geometria e a seleção continuam transitórias e não entram no save. O prompt de sono não possui data nem relógio próprios.
+- `Presentation/Rendering/`: `PlayerAssets`; `Presentation/Audio/`: `DemoAudio`.
+- `Persistence/`: `DemoSaveData` e `DesktopStorageLocation`; implementação do jogo para `IStorageLocation`, usando `LocalApplicationData/CCChaos/Demo` ou um diretório absoluto informado por `--save-directory`.
+- `Diagnostics/`: `SceneResourceCounts`, `SceneStressCheck` e `DemoPerformanceRun`; contadores de recursos, validação de ciclos de cena e roteiro de perfil, não APIs da engine.
+- `ContentValidation/`: validação headless do conteúdo autorado e da CLI `--validate-content`.
 - `Data/`: Dados brutos em formato JSON copiados para o diretório de saída:
   - `settings.json`: Configurações de janela, renderização, velocidades, bindings e textos.
   - `dialogue.json`: Conversas de NPCs estruturadas por falas e páginas.
   - `props.json`: Metadados visuais e footprints de obstáculos/árvores.
   - `player-animation.json`: Clips e temporizações da animação do personagem.
+  - `items.json`, `crops.json`, `farmland.json` e `farming-messages.json`: catálogos e mensagens do farming.
   - `Maps/`: Mapas ortogonais Tiled JSON (`Courtyard.tmj`, `Room.tmj`).
-- `Content/`: Pipeline MGCB contendo texturas originais (`Player.png`, `Terrain.png`, `Props.png`), áudios (`Music.wav`, `Interact.wav`) e fontes TrueType (`DejaVuSans.ttf`).
+- `Content/`: Pipeline MGCB contendo texturas originais (`Player.png`, `Terrain.png`, `Props.png`, `Farming.png`), áudios (`Music.wav`, `Interact.wav`) e fontes TrueType (`DejaVuSans.ttf`).
 
 ### 3.4 O Pipeline de Conteúdo (MGCB)
 Os assets binários (.xnb) são compilados utilizando a ferramenta oficial `MonoGame.Content.Builder.Task 3.8.6`, invocada automaticamente no momento do build:
@@ -763,7 +773,8 @@ A engine integra nativamente suporte a mapas criados no editor [Tiled Map Editor
 Para garantir estabilidade, segurança e ausência de alocações desnecessárias, a engine suporta um **subset estrito e validado** do formato:
 - **Mapas:** Orientação ortogonal (`orthogonal`), ordem de desenho `right-down`, dimensões positivas e mapas finitos (mapas infinitos são explicitamente rejeitados).
 - **Tilesets:** Atlas embutidos regulares, com `tilewidth` e `tileheight` idênticos aos do mapa. O primeiro `firstgid` deve ser 1; as faixas de GIDs de múltiplos tilesets não podem se sobrepor, mas podem ter lacunas. Tilesets externos (`.tsx`) não são suportados.
-- **Camadas de Tiles (`TileLayer`):** Array simples de inteiros com Global IDs (GIDs), onde 0 indica célula vazia. Suporte a `visible` e `opacity` (0.0 a 1.0). Propriedade customizada string `renderLayer` aceitando `"background"`, `"world"` ou `"foreground"`.
+- **Camadas de Tiles (`TileLayer`):** Array simples de inteiros com Global IDs (GIDs), onde 0 indica célula vazia. Suporte a `visible` e `opacity` (0.0 a 1.0). Propriedade customizada string `renderLayer` aceitando `"background"`, `"world"` ou `"foreground"`. Propriedades adicionais da camada são preservadas em `TileLayer.Properties`.
+- **Metadados de terreno:** A demo usa `layerRole: "terrain"` para identificar a camada de terreno. Tiles do atlas podem declarar `terrain` (string), `farmable` (bool) e `diggable` (bool); a Engine apenas entrega os valores tipados por `GetTileProperties` e a interpretação pertence ao jogo. Detalhes em 16.10.
 - **Colisão nos Tiles:** Propriedade booleana `solid` definida nos tilesets. Células sólidas formam uma grade unificada de colisão estática.
 - **Camadas de Objetos (`MapObject`):** Pontos e retângulos sem rotação, com IDs positivos, nomes, tipos e propriedades customizadas (`string`, `bool`, `int`, `float`).
 
@@ -804,7 +815,7 @@ A engine fornece apenas os objetos Tiled (`MapObject`); a interpretação de spa
 - **Gatilhos de Transição:** Retângulos com `Type = "transition"`. A demo lê duas propriedades string:
   - `targetMap`: o **`mapId`** de uma área registrada (ex.: `"room"`), não o nome do arquivo `.tmj`.
   - `targetSpawn`: o nome do ponto de spawn no mapa de destino.
-- **NPCs e props:** a demo também interpreta `Type = "npc"` e `Type = "prop"`, com propriedades próprias. A engine não conhece esses tipos.
+- **NPCs e props:** a demo também interpreta `Type = "npc"` e `Type = "prop"`, com propriedades próprias. A engine não conhece esses tipos. Props podem declarar `checkDialogueId`; a placa `gardenSign` usa esse campo e é acionada pelo `CheckAction` contextual, sem um interpretador genérico de ações.
 
 O jogo valida os vínculos antes da primeira cena: o destino precisa estar registrado, o spawn precisa existir, e o spawn não pode nascer sobre um portal. A classe `MapObject` expõe `Intersects(Vector2 position, Vector2 size)`, que verifica sobreposição de área estritamente positiva, evitando disparos falsos por mero contato tangencial de bordas. O portal é aplicado no próximo `Update` pelo `SceneManager`; a engine não implementa a transição.
 
@@ -821,6 +832,8 @@ O jogo valida os vínculos antes da primeira cena: o destino precisa estar regis
 | Flags de transformação de GID | **Não suportado** | As quatro flags superiores são rejeitadas. |
 | Propriedades `string`, `bool`, `int`, `float` | **Suportado** | Valores ficam disponíveis como `JsonElement`; `solid` precisa ser `bool`. |
 | Camada lógica `renderLayer` | **Suportado** | `background` (padrão), `world` ou `foreground`. |
+| Propriedades de camada e tile | **Suportado como dados** | Preservadas em `TileLayer.Properties`/`TileMap.GetTileProperties`; `layerRole`, `terrain`, `farmable` e `diggable` são interpretados pelo jogo. |
+| `checkDialogueId` em props | **Convenção do jogo** | A Engine não interpreta; `MapAssets` valida a referência contra `Data/dialogue.json` e `CheckAction` abre o diálogo. |
 
 Para o processo de criação: edite o mapa no Tiled, exporte como JSON (`.tmj`), mantenha o tileset embutido, marque os tiles sólidos com a propriedade `solid`, adicione `mapId` na raiz e registre o arquivo em `mapFiles` no `settings.json`. O jogo copia `Data/**` para a saída; não é necessário passar `.tmj` pelo MGCB. A engine não instala nem executa o Tiled: a conformidade é validada pelo leitor e pelos testes.
 
@@ -858,7 +871,7 @@ A classe `EntityCollection` é um contêiner ordenado com indexação rápida po
 ### 8.3 Composição de Personagens no Jogo
 A engine favorece composição sobre herança. No projeto do jogo:
 - `DemoCharacter`: Combina uma `Entity` com um `AnimationPlayer`, mantendo `FacingDirection` como um `Point` unitário — por exemplo `(0, 1)` para baixo, `(0, -1)` para cima, `(-1, 0)` para esquerda e `(1, 0)` para direita — e alternando entre poses de repouso (`Idle`) e caminhada (`Walk`).
-- `DemoNpc`: Compõe um `DemoCharacter` com lógica de patrulha em grade (BFS, seguimento cardinal e invalidação após P/X), detecção de alcance de interação e contadores persistentes de diálogos.
+- `DemoNpc`: Compõe um `DemoCharacter` com lógica de patrulha em grade (BFS, seguimento cardinal e invalidação após `P`/`Delete`), agenda opcional com destino e `facing`, detecção de alcance de interação e contadores persistentes de diálogos; sem agenda, mantém a patrulha legada.
 - `DemoCharacter.Move(ICollisionSource, Vector2)` aplica `TileCollision.Move` à `Entity`; a orientação não é um enum da engine, mas um estado do jogo derivado da direção do movimento.
 
 `FacingDirection` é usado pela demo para calcular a célula à frente do jogador ao colocar/remover props: parte do centro da AABB e soma o vetor unitário. Esse é um padrão do jogo, não uma API de direção da engine.
@@ -973,8 +986,10 @@ public enum MyGameAction
     MoveRight,
     MoveUp,
     MoveDown,
-    Interact,
+    CheckAction,
     UseTool,
+    InspectTarget,
+    Sprint,
     OpenInventory,
     Pause
 }
@@ -998,8 +1013,12 @@ Os bindings são tipicamente lidos a partir de um arquivo JSON de configuração
   "moveRight": ["d", "right"],
   "moveUp": ["w", "up"],
   "moveDown": ["s", "down"],
-  "interact": ["e", "enter"],
-  "advanceDialogue": ["e", "enter"]
+  "sprint": ["leftShift"],
+  "useTool": ["c"],
+  "checkAction": ["x"],
+  "inspectTarget": ["f1"],
+  "toggleMenu": ["e", "escape"],
+  "advanceDialogue": ["e", "enter", "space"]
 }
 ```
 A classe clona e valida os bindings na inicialização. Ações não definidas no enum, arrays vazios, `Keys.None` e valores de tecla inválidos são rejeitados com exceção explicativa. A propriedade `Enabled` permite desativar a captura; quando desabilitada, `Poll` usa um estado vazio e todas as ações ficam soltas. A demo ajusta `Enabled` a cada update conforme `Game.IsActive` e usa `SuppressUntilAllReleased` após ativação/resize, evitando ações presas de teclado ou mouse ao retomar.
@@ -1018,17 +1037,17 @@ bool gameplayEnabled = gate.Update(
 - O jogo chama `Update` **uma vez por update**, no início do frame e antes de processar as ações da UI.
 - Enquanto `modalActive` for verdadeiro, `WaitingForRelease` fica verdadeiro e o gate retorna `false`.
 - Quando o modal fecha, o gate continua retornando `false` até que `anyGameplayActionHeld` seja falso. O frame em que a última ação é liberada ainda pertence à barreira; a jogabilidade só retorna no update seguinte.
-- `anyGameplayActionHeld` é responsabilidade do jogo: a demo verifica as ações de movimento, interação, avanço de diálogo, troca de cena, câmera, seleção por mouse, colocação/remoção e save/load. Teclas/botões sem ação de gameplay não precisam entrar na lista.
+- `anyGameplayActionHeld` é responsabilidade do jogo: a demo verifica movimento, corrida, `UseTool`, `CheckAction`, inspeção, avanço/cancelamento de diálogo, troca de cena, câmera, seleção de hotbar, colocação/remoção e save/load. Teclas/botões sem ação de gameplay não precisam entrar na lista.
 
 O gate não conhece teclas, não lê input e não abre exceções: é apenas uma pequena máquina de estados testável. Ele é complementado pela checagem de foco e pela barreira geral até a liberação de todas as ações físicas.
 
-### 9.5 Mouse e targeting contextual — Fase 12
+### 9.5 Mouse, roda e targeting contextual — Fase 12 e Fidelidade 5.0
 
-`MouseInputSource<TAction>` traduz botões físicos e mantém a posição do cursor em coordenadas da janela; o binding atual associa clique esquerdo à ação `SelectTarget`. `ActionInput<TAction>` continua calculando pressed/held/released uma única vez para o composto teclado/mouse, portanto botão mantido não repete a inspeção.
+`MouseInputSource<TAction>` traduz botões físicos e mantém a posição do cursor em coordenadas da janela. Desde a Fidelidade 5.0, expõe `WheelDelta`, `WasLeftPressed`, `WasRightPressed` e `WasMiddlePressed`, além do contrato `IMouseInputState`; o construtor com `Func<MouseState>` permite leitura determinística nos testes. Na demo, `useTool` usa o botão esquerdo, `checkAction` o direito e `inspectTarget` o meio. `ActionInput<TAction>` continua calculando pressed/held/released uma única vez para o composto teclado/mouse, portanto botão mantido não repete a ação.
 
 `TargetResolver` pertence à cena/área ativa e oferece alvos direcionais e por cursor. O fluxo de cursor usa tamanho cliente, escala janela/backbuffer, rejeição de barras, resolução interna e a posição arredondada da câmera para obter coordenadas do mundo. Tile, entidade e objeto runtime são candidatos independentes; `TileTarget` é transitório e não autoriza mutações.
 
-A demo usa P/X no alvo cardinal e clique esquerdo para inspecionar entidade/objeto dentro do alcance. P/X conservam as validações e `AreaWorldState`; authored props em Tiled continuam não removíveis. O status de inspeção mostra tile e IDs, é formatado apenas ao selecionar e some ao perder validade/sair da cena. O jogo filtra cliques no diálogo, HUD e barra de dicas sem acrescentar um framework de UI. A implementação não adiciona ferramentas genéricas nem gameplay de gênero.
+A demo resolve `UseTool` e `CheckAction` de forma contextual. Mouse usa o alvo do cursor; teclado usa o tile cardinal à frente. `UseTool` decide entre ferramenta e semente pela categoria do item selecionado; `CheckAction` prioriza um NPC e, sem NPC, colhe um cultivo maduro. `P`/`Delete` continuam sendo os controles de desenvolvimento para colocação/remoção e conservam `AreaWorldState`; authored props no Tiled continuam não removíveis. `F1`/botão do meio inspecionam e mostram tile e IDs. O jogo filtra cliques no diálogo, HUD, hotbar, menu e letterbox sem criar um framework de UI. Alcance, ocupação, elegibilidade e mutação permanecem no Game; a implementação não adiciona ferramentas genéricas nem gameplay de gênero.
 
 ---
 
@@ -1166,7 +1185,7 @@ if (result.Status == GridPathStatus.Found)
 - `Found` devolve waypoints do primeiro passo após a origem até o destino; `AlreadyAtDestination` devolve rota vazia; `Unreachable`, `InvalidStart` e `InvalidDestination` são explícitos.
 - A API aceita somente pegada de 1×1 tile; outras dimensões lançam `NotSupportedException`. Não há occupancy por agente, custo, diagonal ou suavização.
 - `GridPathFollower` copia a rota e move somente em um eixo por segmento. Ele não consulta colisão, não altera o mundo e não replaneja; o chamador valida a próxima célula e aplica `TileCollision.Move`.
-- Cada busca aloca arrays transitórios O(células). Planeje sob demanda (início de perna, conclusão ou invalidação), não a cada frame. A demo usa `NpcPatrolNavigator` no jogo para compor BFS, seguimento, colisão e invalidação P/X.
+- Cada busca aloca arrays transitórios O(células). Planeje sob demanda (início de perna, conclusão ou invalidação), não a cada frame. A demo usa `NpcPatrolNavigator` no jogo para compor BFS, seguimento, colisão e invalidação `P`/`Delete`.
 
 ---
 
@@ -1292,7 +1311,7 @@ foreach (PlacedObjectState placed in areaState.GetAll())
 | Input, configuração, `SpriteRenderer`, assets de mapa | **Sim** | São campos do host e são emprestados às cenas. |
 | Objetos colocados em runtime | **Sim** | Ficam no `AreaWorldState` e são recriados visualmente/fisicamente na nova cena. |
 | Posição exata do jogador | **Não** | A nova cena nasce no spawn de destino; só o save/load restaura a posição capturada. |
-| Contadores de interação dos NPCs, timers e animação | **Não** | São estado interno de `DemoNpc`/`DemoCharacter`; uma nova cena cria novos NPCs. O save/load restaura o contador persistido. |
+| Contadores de interação dos NPCs, timers e animação | **Não** | São estado interno de `DemoNpc`/`DemoCharacter`; a cena projeta o mesmo ator do roster do processo, sem criar uma segunda cópia. O save/load restaura o contador persistido e a área lógica. |
 | Textura procedural do marcador | **Não** | É recurso próprio da cena e é descartada em `Dispose`. |
 
 Se o seu jogo precisar que posição, inventário ou progresso de NPC sobrevivam a uma transição sem save, coloque esses dados em um estado de sessão ownership do host — não em campos da cena descartável.
@@ -1310,6 +1329,7 @@ A engine estabelece uma divisão nítida entre dados brutos de configuração e 
 | **Definições de Props** | JSON UTF-8 | `src/CCChaos.Game/Data/props.json` | `System.Text.Json` | Copiado na compilação |
 | **Animações de Personagem** | JSON UTF-8 | `src/CCChaos.Game/Data/player-animation.json` | `System.Text.Json` | Copiado na compilação |
 | **Catálogo de Diálogos** | JSON UTF-8 | `src/CCChaos.Game/Data/dialogue.json` | `System.Text.Json` | Copiado na compilação |
+| **Catálogos de Farming** | JSON UTF-8 | `src/CCChaos.Game/Data/{items,crops,farmland,farming-messages}.json` | `System.Text.Json` | Copiado na compilação |
 | **Mapas Tiled** | JSON TMJ | `src/CCChaos.Game/Data/Maps/*.tmj` | `TiledMapReader` | Copiado na compilação |
 | **Texturas 2D** | PNG | `src/CCChaos.Game/Content/Textures/*.png` | MGCB $\to$ `.xnb` | Compilado via pipeline |
 | **Áudios e Efeitos** | WAV | `src/CCChaos.Game/Content/Audio/*.wav` | MGCB $\to$ `.xnb` | Compilado via pipeline |
@@ -1444,18 +1464,18 @@ Na resolução interna 480×270 (consolidada por `DemoHudLayout`):
 - Cabeçalho: `(4, 26, 472, H)` imediatamente abaixo da barra de dicas (`H = 68` compacto; `H = 180` com diagnósticos sob demanda via `F12`).
 - Hotbar: 12 slots de 22×22, gap 2, grade de 286×22 em `(97, 240)` e barra de 294×30 em `(93, 236)` (terminando em `y = 266`, margem de 4 px da base).
 - Menu: 12 slots de 32×32 em quatro colunas, gap 4 e padding 8, grade de 140×104 em `(170, 83)` e painel de 156×120 em `(162, 75)`.
-- O menu fecha em `Esc` antes de avaliar `Exit`; `Q`/`R` movem a hotbar; setas ou `WASD` movem a seleção do menu, que permanece na coluna no eixo vertical e para na borda da linha no eixo horizontal, sem wrap.
+- `E`/`Esc` alternam o menu e `F10` encerra somente com o gameplay liberado; `1`–`0`/numpad, `-`/`+`, roda do mouse e clique em slot selecionam a hotbar; setas ou `WASD` movem a seleção do menu, que permanece na coluna no eixo vertical e para na borda da linha no eixo horizontal, sem wrap.
 
 `DemoHotbarView`, `DemoMenuView`, `DemoTooltipView` e `DemoTooltipPlacement` desenham no passe de UI e calculam o tooltip. Tudo reutiliza o pixel branco, a `SpriteFont` de `Game.Content` e o atlas `Farming` já carregado; não há textura, fonte ou render target criado por frame. O tooltip da hotbar abre acima da barra via `DemoTooltipPlacement.CalculateAbove`, com a borda inferior 4 px acima do topo da barra e clamp às margens da tela; o tooltip do menu usa offset `(8,8)` com inversão e clamp. Ambos são somente leitura, não participam do hit testing e não consomem cliques.
 
 O foco modal usa `dialogue.IsOpen || menu.IsOpen` e mantém barrado o frame de fechamento do menu. `GameplayInputGate` exige a liberação das ações de gameplay antes de retomar. `TryOpenDialogue` rejeita a abertura com menu ativo. `DemoUiPointer` consome cliques no cabeçalho, barra de dicas e hotbar a partir de `DemoHudLayout`, e no painel do menu via `menuBounds`; com o menu aberto, a hotbar continua visível e consome cliques, mas não muda a seleção; tooltips não consomem nada.
 
-A Fase 16 deixou fora inventário real, itens, equipamento, slots de save, sistema genérico de widgets, escolhas de diálogo, ação de confirmação, teclas numéricas, mouse wheel e ícones texturizados. O Stage 17B acrescentou inventário real de farming, ícones do atlas, quantidades e ações `G`/`H`/`N`; o Stage 17C não alterou essa geometria, mas passou a persistir/restaurar o inventário com validação e legado; o Stage 17D confirmou hotbar/menu sincronizados durante a carga de 24 células. Continuam fora equipamento, slots de save na UI, widgets genéricos, escolhas de diálogo, confirmação, teclas numéricas e mouse wheel. A suíte cobre geometria, hit testing, seleção com clamp/wrap, transições do menu, tooltip, bindings, inventário real, persistência, workload e consumo de ponteiro.
+A Fase 16 deixou fora inventário real, itens, equipamento, slots de save, sistema genérico de widgets, escolhas de diálogo, ação de confirmação e ícones texturizados. O Stage 17B acrescentou inventário real de farming, ícones do atlas e quantidades; o Stage 17C passou a persistir/restaurar o inventário com validação e legado; o Stage 17D confirmou hotbar/menu sincronizados durante a carga de 24 células. O lote 1 da Fidelidade 5.0 acrescentou seleção direta por `1`–`0`/numpad, `-`/`+`, roda do mouse e clique em slot, além de `UseTool`/`CheckAction` contextuais. Continuam fora inventário multi-linha/`Tab`, equipamento, slots de save na UI, widgets genéricos, escolhas de diálogo, confirmação e arrastar-e-soltar. A suíte cobre geometria, hit testing, seleção com clamp/wrap, transições do menu, tooltip, bindings, inventário real, persistência, workload, roda/bordas de mouse e consumo de ponteiro.
 
 ### 13.6 Limitações Atuais da UI
 - Não há sistema genérico de widgets, layout flexível, foco por teclado ou árvore de elementos. A demo tem hotbar, menu modal e tooltip específicos, apoiados em geometria e seleção puras de slots.
 - Não há escolhas de diálogo, retratos, efeitos de texto ou histórico.
-- O inventário é real, mas limitado a 12 slots de farming; não há equipamento, slots de save, confirmação, teclas numéricas, mouse wheel ou arrastar-e-soltar.
+- O inventário é real, mas limitado a 12 slots de farming em uma linha; não há equipamento, slots de save, confirmação, inventário multi-linha/`Tab` ou arrastar-e-soltar.
 - `DialogueSession` é linear: páginas prontas, avanço e fechamento.
 - A caixa da demo é específica do jogo e não uma API reutilizável da engine.
 - Texto é desenhado com `SpriteFont`; não há rich text, markup ou ajuste de kerning entre glifos/linhas.
@@ -1537,7 +1557,7 @@ public interface IStorageLocation
     string DirectoryPath { get; }
 }
 ```
-`DesktopStorageLocation` **não faz parte da engine**: é uma classe interna do jogo (`src/CCChaos.Game/DesktopStorageLocation.cs`). Ela resolve o diretório padrão a partir de `Environment.SpecialFolder.LocalApplicationData`:
+`DesktopStorageLocation` **não faz parte da engine**: é uma classe interna do jogo (`src/CCChaos.Game/Persistence/DesktopStorageLocation.cs`). Ela resolve o diretório padrão a partir de `Environment.SpecialFolder.LocalApplicationData`:
 - **Linux:** `~/.local/share/CCChaos/Demo/`
 - **Windows:** `%LOCALAPPDATA%\CCChaos\Demo\`
 
@@ -1593,14 +1613,13 @@ internal sealed record DemoSaveData
     public required DemoNpc.State[] Npcs { get; init; }
     public required DemoAudioSettings Audio { get; init; }
     public AreaSaveData[]? Areas { get; init; } = [];
-}
-
-internal sealed record AreaSaveData
-{
-    public required string AreaId { get; init; }
-    public required PlacedObjectState[] PlacedObjects { get; init; }
+    public SimulationClockState WorldTime { get; init; }
+    public int CalendarVersion { get; init; }
+    public FarmingStateSaveData? Farming { get; init; }
 }
 ```
+
+`WorldTime` guarda `WorldTicks`, o resto racional e a taxa; `CalendarVersion=1` é o contrato atual e `0` representa o tempo contínuo legado. `Farming` é opcional para saves antigos, mas um objeto presente e malformado é rejeitado. O envelope do `JsonSaveStore` continua na versão 1; `CalendarVersion` é uma versão interna do contrato de calendário e não muda o envelope.
 
 O método `DemoSaveData.Validate` executa uma bateria de verificações antes de autorizar a restauração:
 - A área ativa precisa existir nos mapas registrados.
@@ -1608,21 +1627,26 @@ O método `DemoSaveData.Validate` executa uma bateria de verificações antes de
 - A quantidade e os IDs dos NPCs precisam corresponder exatamente aos NPCs autorados da área; cada posição precisa estar desbloqueada e o contador de interações não pode ser negativo.
 - Cada área em `Areas` precisa ter ID único e existente; cada objeto precisa ter ID único, definição conhecida, coordenadas dentro do mapa e pegada sem sobreposição com terreno sólido ou com outro objeto salvo.
 - Objetos da área ativa não podem sobrepor a posição salva do jogador.
+- Para `CalendarVersion=1`, o horário precisa estar na janela jogável, `Farming` precisa existir e `LastProcessedDay` não pode estar à frente do dia do relógio.
 - Se qualquer inconsistência for detectada, `LoadSavedScene` mostra a notificação de save inválido e mantém a sessão atual; a exceção não escapa para derrubar o jogo.
+
+`MigrateCalendar` roda uma única vez no load para saves `CalendarVersion=0`: limita o horário intradiário ao último instante jogável do mesmo dia, preserva o dia e o dia processado pelo farming e limita os cursores temporais de área ao novo instante. A operação é idempotente. Save legado sem farming continua versão 0 e tolerante, mas o horário também é limitado para não produzir um 26:10 jogável.
 
 `EntityState` contém apenas `Id`, `X` e `Y` — não guarda definição, textura, animação ou direção. Ao restaurar, `DemoCharacter` volta à pose `idleDown` e `FacingDirection = (0, 1)`; timers e progresso de animação são transitórios.
 
 ### 15.4 Fluxo de Save e Load na Demo
 - **Salvar (`F5`):** só é permitido quando não há diálogo aberto, transição de área pendente ou stress check em andamento. A cena captura jogador, NPCs, áudio e todas as áreas com objetos; `Validate` roda antes de `Save`; o resultado aparece na notificação.
-- **Carregar (`F9`):** lê o slot; se `Loaded` e `Validate` passar, limpa o `WorldState`, restaura as áreas, seleciona o mapa da área salva, pede uma nova cena com o estado capturado, aplica o áudio e notifica. Se o save estiver ausente, inválido, de versão incompatível ou com erro de I/O, a cena atual continua ativa.
-- **Inicialização:** fora dos modos de stress/perfil, `LoadContent` tenta carregar o save automaticamente; se não existir, começa uma nova partida. Um save inválido no início gera notificação, mas o jogo abre com a cena inicial.
+- **Fim de dia:** sono e colapso usam o mesmo fluxo não reentrante. O candidato de agricultura é preparado sobre uma cópia restaurada, o DTO é capturado no spawn de despertar e no próximo dia, a validação roda antes da escrita e somente após o sucesso o relógio/agricultura/cena são publicados. Falha de escrita mantém o estado vivo e o último arquivo íntegro; o retry não duplica crescimento.
+- **Carregar (`F9`):** lê o slot; se `Loaded`, migra o calendário e valida antes de limpar o `WorldState`, restaurar as áreas, selecionar o mapa da área salva, pedir uma nova cena com o estado capturado, aplicar o áudio e notificar. Se o save estiver ausente, inválido, de versão incompatível ou com erro de I/O, a cena atual continua ativa.
+- **Inicialização:** fora dos modos de stress/perfil, `LoadContent` tenta carregar o save automaticamente; se não existir, começa uma nova partida em Primavera 1, Ano 1, 06:00. Um save inválido no início gera notificação, mas o jogo abre com a cena inicial.
 - **Isolamento de testes:** `--save-directory <absoluto>` troca o slot; é assim que o smoke e os ciclos de cena evitam tocar no save do usuário.
 - **Formato:** JSON UTF-8 indentado, com nomes de propriedades em camelCase e envelope `version`/`data`.
 
 ### 15.5 Versionamento e Compatibilidade
-- A versão do envelope é **1**. A Fase 11 adicionou `Areas` como campo opcional, mantendo a versão 1; saves anteriores sem `Areas` continuam carregando e são tratados como mundo sem objetos colocados.
-- Não há migração automática entre versões. Se o schema mudar de forma incompatível, incremente `version`; saves antigos retornarão `UnsupportedVersion` e serão preservados no disco.
-- O schema do jogo é estrito: renomear ou remover um campo obrigatório invalida saves antigos. Campos novos precisam ser opcionais ou acompanhados de migração manual.
+- A versão do envelope é **1**. A Fase 11 adicionou `Areas` como campo opcional, mantendo a versão 1; saves anteriores sem `Areas` continuam carregando e são tratados como mundo sem objetos colocados. O Lote 2 adicionou `CalendarVersion`, também sem bump do envelope.
+- `CalendarVersion=0` (ausente) é migrado uma única vez para `1` quando há farming; o horário contínuo é limitado ao último instante jogável do mesmo dia. A migração não reescreve o arquivo até um save explícito ou a transição de fim de dia.
+- Não há migração automática entre versões do envelope. Se o schema mudar de forma incompatível, incremente `version`; saves antigos retornarão `UnsupportedVersion` e serão preservados no disco.
+- O schema do jogo é estrito: renomear ou remover um campo obrigatório invalida saves antigos. Campos novos precisam ser opcionais ou acompanhados de migração explícita.
 - A ordem dos objetos no array não é um contrato; a restauração usa IDs e coordenadas.
 
 ### 15.6 Limitações Atuais da Persistência
@@ -1638,7 +1662,7 @@ O método `DemoSaveData.Validate` executa uma bateria de verificações antes de
 
 ## Capítulo 16: Construindo Gameplay: Mecânicas no Estilo Stardew Valley
 
-> **Status:** **parcialmente implementado no jogo**. A engine oferece as primitivas descritas nos capítulos anteriores e continua **sem** API de farming, mineração, combate, crafting ou agenda de NPCs. Os Stages 17B/17C/17D implementaram farming e inventário de 12 slots em `CCChaos.Game.Farming`, persistidos no save da demo, com compatibilidade legada, limites, reconciliação de áreas inativas e carga de 24 células. As demais mecânicas deste capítulo permanecem conceituais.
+> **Status:** **parcialmente implementado no jogo**. A engine oferece as primitivas descritas nos capítulos anteriores e continua **sem** API de farming, mineração, combate, crafting ou agenda de NPCs. Os Stages 17B/17C/17D implementaram farming e inventário de 12 slots em `CCChaos.Game.Farming`, persistidos no save da demo, com compatibilidade legada, limites, reconciliação de áreas inativas e carga de 24 células. O lote 4 implementou no Game a agenda simples, o roster lógico e a travessia de NPCs, sem mover essa política para a engine. As demais mecânicas deste capítulo permanecem conceituais.
 
 ### 16.1 A Fronteira do Gameplay
 A regra prática é: se o conceito precisa de regras de jogo para existir, ele pertence ao jogo; se é uma primitiva espacial, de renderização, input, cena ou persistência, pode pertencer à engine.
@@ -1650,7 +1674,7 @@ A regra prática é: se o conceito precisa de regras de jogo para existir, ele p
 | Combater | `Entity`, `InteractionQuery`, animação, colisão de cenário | Vida, dano, invulnerabilidade, IA, hitboxes de ataque, morte |
 | Inventário | Primitivas de UI de slots e save genérico | Slots, pilhas, capacidade, transferência; a demo implementa 12 slots de farming |
 | Crafting | Nada específico | Receitas, estações, validação de ingredientes |
-| NPCs com rotina | `Entity`, mapas, diálogo, `WorldState`, `GridPathfinder` | Horários, agenda, relações, condições |
+| NPCs com rotina | `Entity`, mapas, diálogo, `WorldState`, `GridPathfinder` | Horários, agenda, relações, condições; a demo implementa agenda simples, roster e travessia |
 | Progressão de mundo | `WorldState` | Flags, desbloqueios, reputação, economia |
 
 A engine não deve aprender nomes como `Crop`, `Sword` ou `Quest`. `SimulationClock` fornece tempo monotônico, mas calendário e regras de progressão continuam no jogo. A navegação em grade 1×1 existe como primitiva da engine; extensões como navmesh, A*, custo por terreno ou pegadas maiores devem ser propostas com contrato e testes próprios, não escondidas dentro de uma classe de gameplay.
@@ -1672,7 +1696,9 @@ GameSession (host, sobrevive a transições)
 
 Se um dado precisa sobreviver a uma transição de área sem save, ele não pode morar em um campo de `DemoScene`/sua cena. Coloque-o no host e passe uma referência ou um snapshot para a cena.
 
-`SimulationClock` vive no host da sessão, mas sua primitiva fica em `CCChaos.Engine.Simulation`. Ele usa `long` ticks de 100 ns e razão inteira com resto acumulado; `DemoGame` avança o clock com o `ElapsedGameTime` do update que também atualiza a cena. O diálogo/modal pausa o mundo sem pausar UI ou desenho. `SimulationScheduler` oferece callbacks one-shot runtime com ordem determinística; callbacks não são salvos. O save v1 inclui o snapshot do clock e o último limite temporal processado por área, permitindo reconciliar o marcador do Pátio somente quando essa área fica ativa.
+`SimulationClock` vive no host da sessão, mas sua primitiva fica em `CCChaos.Engine.Simulation`. Ele usa `long` ticks de 100 ns e razão inteira com resto acumulado; `DemoGame` avança o clock com o `ElapsedGameTime` do update que também atualiza a cena. O diálogo, o menu e o prompt de sono pausam o mundo sem pausar UI ou desenho. `SimulationScheduler` oferece callbacks one-shot runtime com ordem determinística; callbacks não são salvos. O save v1 inclui o snapshot do clock, a versão do calendário, a agricultura e o último limite temporal processado por área.
+
+Desde o Lote 2, o calendário é derivado do mesmo clock: zero = Primavera 1, Ano 1, 06:00; o dia absoluto é `WorldTicks / 24h`; a janela jogável termina em 26:00 e o despertar ocorre no próximo múltiplo de 24 h. `GameCalendar`, `GameDate` e `DayTransitionPlanner` são puros e ficam no Game. Não crie um segundo clock nem contadores independentes de estação/ano.
 
 ### 16.3 Ordem de Atualização Recomendada
 A demo segue uma ordem explícita que evita ações residuais e transições no meio do frame:
@@ -1681,19 +1707,22 @@ A demo segue uma ordem explícita que evita ações residuais e transições no 
 1. Poll do input (uma vez)
 2. Foco/janela/áudio global
 3. Gate modal (GameplayInputGate)
-4. UI modal (diálogo) — se aberta
+4. UI modal (diálogo, menu ou prompt de sono) — se aberta
 5. Load (F9), quando permitido
 6. Ações de gameplay e pedidos de troca de cena/área
-7. SceneManager.Update (aplica a transição pendente e atualiza a cena ativa)
-8. Save (F5), depois da atualização da cena
-9. Notificações e diagnóstico
-10. Draw (passes Background → World → Foreground → UI)
+7. Fim de dia (sono/colapso): bloqueia, prepara candidato, valida, grava e publica
+8. SceneManager.Update (aplica a transição pendente e atualiza a cena ativa)
+9. Save (F5), depois da atualização da cena
+10. Notificações e diagnóstico
+11. Draw (passes Background → World → Foreground → UI)
 ```
 
 Adapte a ordem ao seu jogo, mas mantenha estas invariantes:
 - O input é amostrado **uma vez** por update; não chame `Poll` no meio da lógica.
 - A UI modal é processada antes do mundo e o gate bloqueia o frame de fechamento.
-- `RequestChange` só registra a troca; ela é aplicada no início do próximo `SceneManager.Update`, que pode ser o mesmo update do host.
+- `RequestChange` só registra a troca; ela é aplicada no início do próximo `SceneManager.Update`, que pode ser o mesmo update do host. O despertar descarta qualquer troca pendente com `DiscardPendingChange` e prevalece.
+- O fim de dia não muta a sessão viva antes da gravação; a agricultura é preparada em cópia e o relógio/cena só são publicados após o save validado.
+- Eventos do scheduler vencidos durante o sono são descartados por `DiscardDue`; eventos do próximo dia não são descartados.
 - O load é processado antes de `SceneManager.Update`; o save roda depois e é bloqueado quando há diálogo aberto ou transição de área pendente. Não presuma que o load esteja livre de uma transição pendente deixada por callback de cena.
 - O desenho não altera estado de gameplay.
 
@@ -1794,13 +1823,13 @@ if (result.Succeeded)
     state.SetTile("courtyard", 12, 20, result.Tile, crops, farmland);
 ```
 
-**Sessão e input.** `DemoGame` é dono de uma única `FarmingSession`, preservada nas trocas de área. `G` usa a ferramenta selecionada, `H` planta a semente selecionada e `N` colhe. A cena obtém o tile à frente com `TargetResolver.GetDirectionalTarget` e só aceita ações dentro de uma região autorada. Alvo ocupado por entidade/objeto colocado retorna `Blocked`; ferramenta/semente incompatível retorna `SelectTool`/`SelectSeed`; fora do farmland retorna `NotFarmland`. A mutação só ocorre após sucesso da transação pura. **Não há salto manual de dia:** o tempo avança naturalmente pela taxa `600/7`, cerca de 16,8 minutos reais por dia simulado. A especificação preferia `G` para o item selecionado, `H` para colheita e `N` para avançar o dia; a divergência está registrada na D066 e foi formalmente aceita pelo proprietário em 17/11/2026.
+**Sessão e input.** `DemoGame` é dono de uma única `FarmingSession`, preservada nas trocas de área. Desde a Fidelidade 5.0, `UseTool` resolve o item selecionado — enxada prepara, regador rega e semente planta — e `CheckAction` prioriza um NPC e, sem NPC, colhe um cultivo maduro. Mouse usa o alvo do cursor (`GetCursorTarget`) e teclado usa o tile à frente (`GetDirectionalTarget`); a cena só aceita ações dentro de uma região autorada. Alvo ocupado por entidade/objeto colocado retorna `Blocked`; ferramenta/semente incompatível retorna `SelectTool`/`SelectSeed`; fora do farmland retorna `NotFarmland`. A mutação só ocorre após sucesso da transação pura. Não há tecla de salto manual de dia: dormir na cama da Room ou o colapso às 2h encerram o dia pela transição única do Lote 2. O tempo normal continua na taxa `600/7` (dez minutos por sete segundos reais). O esquema anterior `G`/`H`/`N` e o desvio da Fase 17 permanecem históricos em D066; D068 registra o modelo contextual atual e D069 registra calendário/sono.
 
-**Dias e crescimento.** O dia tem `864000000000` ticks simulados, definido em `farmland.json`. `DemoGame.AdvanceFarmingDay` converte `SimulationClock.WorldTicks` em dia e chama `FarmingSession.AdvanceToDay`; desde o 17C, o salto é reconciliado em uma única passagem por célula, aplica no máximo um passo de crescimento por rega, consome a rega e processa todas as áreas persistidas, inclusive inativas. `LastProcessedDay` impede repetir o mesmo limite. O Cultivo A (`[1,1,2]`) tem colheita única; o Cultivo B (`[1,2,1]`, `regrowDays: 2`) volta a amadurecer.
+**Dias e crescimento.** O dia é ancorado às 6h e tem `864000000000` ticks simulados, definido em `farmland.json`; a janela jogável cobre 20 h e o despertar ocorre no próximo múltiplo de 24 h. `DayTransitionPlanner.PrepareFarming` restaura uma cópia da sessão viva e chama `FarmingSession.AdvanceToDay` até o dia do despertar. Desde o 17C, o salto é reconciliado em uma única passagem por célula, aplica no máximo um passo de crescimento por rega, consome a rega e processa todas as áreas persistidas, inclusive inativas. `LastProcessedDay` impede repetir o mesmo limite. O dia do plantio não conta antecipadamente; solo seco não cresce nem mata. O Cultivo A (`[1,1,2]`) tem colheita única; o Cultivo B (`[1,2,1]`, `regrowDays: 2`) volta a amadurecer. As definições atuais não declaram estações, então não há morte sazonal inventada.
 
 **Renderização.** `FarmingVisuals` escolhe solo seco/regado e frames de fase/regrowth. Solo é desenhado antes dos objetos; cultivos entram na mesma ordenação por pés/ID/sequência de personagens e props, com ID estável `farm:x,y`. O atlas `Farming` é emprestado do `ContentManager` e não há alocação por frame no caminho estável.
 
-**Save.** `DemoSaveData.Farming` é opcional e embutido no envelope v1; `null` representa save legado, enquanto um objeto presente e malformado é rejeitado. `FarmingSession.RestoreForWorldDay` cria a sessão no dia corrente para legado, concede o inventário inicial uma única vez, aplica limites atrasados e rejeita estado à frente do mundo. O DTO é validado antes de substituir a sessão; falhas preservam sessão e arquivo. O 17C mantém os limites de 12 slots, 32 áreas, 4.096 células e 1 MiB, e valida props sobre farmland também no save. A suíte atual tem **631 testes** em Debug e Release; o 17B foi verificado com 620, o 17C acrescentou as fixtures A–H e o 17D acrescentou a carga de 24 células, além de smoke, ciclos e perfis com save isolado.
+**Save.** `DemoSaveData.Farming` é opcional e embutido no envelope v1; `null` representa save legado, enquanto um objeto presente e malformado é rejeitado. `DemoSaveData.CalendarVersion` atual é 1; o load migra uma vez saves versão 0 limitando o horário ao mesmo dia. `FarmingSession.RestoreForWorldDay` cria a sessão no dia corrente para legado, concede o inventário inicial uma única vez, aplica limites atrasados e rejeita estado à frente do mundo. O DTO é validado antes de substituir a sessão; falhas preservam sessão e arquivo. O 17C mantém os limites de 12 slots, 32 áreas, 4.096 células e 1 MiB, e valida props sobre farmland também no save. A suíte atual tem **684 testes** em Debug e Release; o 17B foi verificado com 620, o 17C acrescentou as fixtures A–H, o 17D acrescentou a carga de 24 células, o lote 1 acrescentou controles/mouse, o lote 2 acrescentou calendário, sono/colapso, candidato noturno, migração e descarte de cena/scheduler, e o lote 3 acrescentou metadados de camada/tile, semântica de terreno, região farmável e referência de diálogo de prop.
 
 **Carga e desempenho.** `FarmingWorkloadTests` planta 12 células de cada cultivo nas 24 células de `courtyard.garden`, rega e avança quatro dias, colhe, verifica o regrowth do Cultivo B, atualiza a UI e faz round-trip de save. Em Debug, quatro limites de dia custaram 5,46 ms e a captura/restauração, 19,57 ms, com guarda de 5 s. A carga de runtime com save isolado cruzou o limite de dia e manteve 0 bytes de alocação no draw. O perfil padrão de 1800 frames passou na terceira tentativa, após duas falhas iniciais sob throttling próximo de 1 FPS, com 1.824 updates / 1.800 frames, 0 bytes de draw e 59,8 FPS.
 
@@ -1833,6 +1862,60 @@ A engine fornece o envelope e a publicação atômica, mas não sabe o que é um
 - [ ] A UI mostra feedback claro de sucesso/falha?
 - [ ] O comportamento foi exercitado com smoke/perfil quando altera o caminho por frame?
 
+### 16.10 Terreno Autorado e Interação de Mapa — Fidelidade 5.0 Lote 3
+O mapa Tiled pode expressar capacidades de terreno sem transformar o parser em um sistema de gameplay. A camada de terreno é declarada com a propriedade de camada `layerRole: "terrain"`; deve haver exatamente uma. Cada tile do tileset embutido declara `terrain` (string), `farmable` (bool, padrão `false`) e `diggable` (bool, padrão `false`). `solid` continua sendo a colisão estática da Engine.
+
+```json
+{
+  "name": "Ground",
+  "type": "tilelayer",
+  "properties": [
+    { "name": "layerRole", "type": "string", "value": "terrain" }
+  ]
+}
+```
+
+```json
+{
+  "id": 0,
+  "properties": [
+    { "name": "terrain", "type": "string", "value": "grass" },
+    { "name": "farmable", "type": "bool", "value": true },
+    { "name": "diggable", "type": "bool", "value": true }
+  ]
+}
+```
+
+Regras práticas:
+- `farmable` é uma capacidade do **tipo de tile**. A localização ainda decide: no jogo atual, a célula precisa pertencer a `courtyard.garden`. Um tile de grama fora da região não é plantável.
+- `diggable` é metadado de capacidade e não autoriza plantio. No gameplay atual, a enxada continua restrita à região `courtyard.garden` e a células `farmable`; um caminho de terra pode ser `diggable` sem ser `farmable`, mas a enxada não atua nele enquanto a área não for ampliada.
+- Célula sólida nunca é cultivável. `TerrainSemantics.IsFarmable` combina a propriedade autorada com a ausência de colisão estática.
+- Ausência de `farmable`/`diggable` é válida e assume `false` em um mapa que declare a camada de terreno. `layerRole` e `terrain` em célula não vazia são obrigatórios; um mapa legado sem esses campos é rejeitado.
+- `farmable: true` exige `diggable: true`; a validação rejeita a combinação invertida.
+- Não interprete `Passable` como uma flag universal. Use `TileCollision`/`ICollisionSource` para movimento e as regras do sistema para ocupação.
+
+Runtime e validação usam a mesma leitura (`TerrainSemantics` + `TileMap.GetTileProperties`). Para adicionar uma interação contextual, prefira um prop com `checkDialogueId` e dialogue definido em `Data/dialogue.json`:
+
+```json
+{
+  "name": "gardenSign",
+  "type": "prop",
+  "x": 304,
+  "y": 240,
+  "width": 16,
+  "height": 16,
+  "properties": [
+    { "name": "entityId", "type": "string", "value": "sign.courtyard" },
+    { "name": "propId", "type": "string", "value": "sign" },
+    { "name": "checkDialogueId", "type": "string", "value": "courtyard.gardenSign" }
+  ]
+}
+```
+
+O footprint do prop precisa coincidir com `Data/props.json` e ser sólido no mapa; a interação usa o `CheckAction` existente e o diálogo é validado contra o catálogo. Para uma passagem de área, continue usando um objeto `transition` de contato com `targetMap` e `targetSpawn`. Não crie reflexão, scripts ou nomes de método arbitrários para ações de mapa.
+
+A região de farming, o estado persistente de solo/cultivos, o calendário, o sono e o save não são alterados por esse metadado. `--validate-content` confere camada de terreno, propriedades, regiões de farmland e `checkDialogueId`; execute-o após editar mapas ou props.
+
 ---
 
 ## Capítulo 17: Testes, Perfil e Diagnóstico
@@ -1840,18 +1923,20 @@ A engine fornece o envelope e a publicação atômica, mas não sabe o que é um
 > **Status:** **implementado e verificado** para a suíte atual, builds, smoke, ciclos e perfil da demo. **Parcial** para CI remoto e validação headless de gráficos, que não existem.
 
 ### 17.1 Estratégia de Testes
-A suíte atual tem **631 casos** em **45 arquivos de teste** do projeto `tests/CCChaos.Engine.Tests`, usando xUnit v3 4.0.2 sobre Microsoft Testing Platform. Os testes cobrem lógica pura da engine e não instanciam `Game`, `GraphicsDevice`, `SpriteBatch` ou áudio — por isso rodam em qualquer terminal, inclusive sem display.
+A suíte atual tem **684 casos** em **51 arquivos de teste** do projeto `tests/CCChaos.Engine.Tests`, usando xUnit v3 4.0.2 sobre Microsoft Testing Platform. Os testes cobrem lógica pura da engine e não instanciam `Game`, `GraphicsDevice`, `SpriteBatch` ou áudio — por isso rodam em qualquer terminal, inclusive sem display.
 
 | Área | Arquivo(s) representativos | O que é verificado |
 |---|---|---|
-| Input | `ActionInputTests`, `GameplayInputGateTests` | bordas, aliases, direção, barreira modal |
+| Input | `ActionInputTests`, `GameplayInputGateTests`, `MouseInputSourceTests`, `DemoConfigurationTests` | bordas, aliases, direção, barreira modal, roda, botões e bindings contextuais |
 | Câmera e apresentação | `Camera2DTests`, `PresentationLayoutTests` | coordenadas, escala inteira/fit, barras |
 | Colisão | `TileCollisionTests`, `DynamicObstacleGridTests` | sweep, tunneling, contato, contagem de bloqueadores |
-| Navegação | `GridPathfinderTests`, `GridPathFollowerTests`, `NpcPatrolNavigatorTests`, `NpcPlacementProtectionTests` | BFS determinística, status, waypoints, seguimento cardinal, validação 1×1 e proteção de corredor P/X |
+| Navegação | `GridPathfinderTests`, `GridPathFollowerTests`, `NpcPatrolNavigatorTests`, `NpcPlacementProtectionTests` | BFS determinística, status, waypoints, seguimento cardinal, validação 1×1 e proteção de corredor `P`/`Delete` |
+| Agenda de NPCs | `NpcScheduleTests`, `DemoSaveDataTests`, `DemoSaveValidationTests`, `ContentValidatorTests` | partidas/variantes, `facing`, NPC sem agenda, travessia/continuação por spawn, roster fora da cena, restore de área e validação compartilhada |
 | Mapas | `TiledMapTests` | subset, erros, propriedades, GIDs |
 | Validação de conteúdo | `ContentStructureTests`, `ContentValidatorTests`, `ContentValidationCommandTests` | estrutura dos dados, referências semânticas, assets, determinismo, CLI e códigos de saída |
 | Entidades | `EntityTests`, `InteractionQueryTests` | identidade, coleção, alcance, desempate |
-| Cenas | `SceneManagerTests` | ordem de transição, ownership, reentrância |
+| Cenas | `SceneManagerTests` | ordem de transição, ownership, reentrância e descarte de cena pendente |
+| Calendário/tempo | `GameCalendarTests`, `DemoSaveDataCalendarTests` | 6h–26h, blocos de 10 min, estações/ano, plano de sono/colapso, candidato noturno, scheduler descartado, versão e migração de save |
 | Renderização/ordenação | `DepthSortTests`, `SpriteSheetTests` | chave determinística, geometria do atlas |
 | Diálogo/UI | `DialogueSessionTests`, `TextWrapperTests` | páginas, Unicode, largura |
 | UI de slots | `SlotGridLayoutTests`, `SlotSelectionTests`, `DemoUiStateTests`, `DemoUiPointerTests`, `DemoTooltipPlacementTests` | geometria, hit testing, clamp/wrap, menu modal, hotbar, tooltip e consumo de ponteiro |
@@ -1872,7 +1957,7 @@ dotnet build CCChaos.sln -c Release
 dotnet test --solution CCChaos.sln -c Debug
 ```
 
-O build usa `TreatWarningsAsErrors`: um warning quebra a compilação. A verificação automatizada da Fase 16E em 16/11/2026 teve **0 warnings e 0 erros** em Debug e Release, e **511 testes aprovados em cada configuração**, 0 falhas, 0 skips. A CLI `--validate-content` retornou `0` com **0 erros e 0 avisos** na raiz de origem e nas saídas compiladas Debug e Release. Smoke e `--scene-cycles 1000` encerraram com recursos 0/0/0. A repetição válida de `--profile 1800` registrou **0 bytes no draw** nos quatro cenários; o update alocou arrays transitórios do BFS ao replanejar. A primeira execução do perfil foi descartada por throttling. Os limites dessa medição estão em `docs/PROGRESS.md`.
+O build usa `TreatWarningsAsErrors`: um warning quebra a compilação. A verificação automatizada da Fase 16E em 16/11/2026 teve **0 warnings e 0 erros** em Debug e Release, e **511 testes aprovados em cada configuração**, 0 falhas, 0 skips. A verificação do Lote 2 da Fidelidade 5.0 repetiu Debug/Release com **669 testes aprovados** em cada configuração, 0 falhas e 0 skips; o Lote 3 elevou o total para **684** nas duas configurações. A CLI `--validate-content` retornou `0` com **0 erros e 0 avisos** na raiz de origem e nas saídas compiladas Debug e Release. Smoke e `--scene-cycles 1000` encerraram com recursos 0/0/0. A repetição válida de `--profile 1800` registrou **0 bytes no draw** nos quatro cenários; o update alocou arrays transitórios do BFS ao replanejar. Os limites dessa medição estão em `docs/PROGRESS.md`.
 
 Na regressão 15E de 14/11/2026, a mesma política de warnings passou com **442 testes** em cada configuração, 0 falhas e 0 skips; os números históricos de smoke, ciclos e perfil daquela etapa permanecem no `docs/PROGRESS.md`.
 
@@ -2008,6 +2093,8 @@ O objetivo é “zero alocações no caminho medido quando nada muda”, não �
 
 ### 18.6 Tempo e Input
 - O loop é fixed timestep de 60 UPS; use `elapsed.TotalSeconds` para movimento.
+- O dia de jogo é derivado de `SimulationClock.WorldTicks`; não crie um segundo relógio. A janela jogável 06:00–26:00, o calendário de 4×28 dias e o despertar às 6h pertencem ao Game.
+- Fim de dia é uma transação: prepare candidato, valide, grave e só então publique. `DiscardDue` remove eventos vencidos; eventos do próximo dia permanecem.
 - `SceneManager.Update` rejeita tempo negativo.
 - Amostre input uma vez por update; use `IsPressed` para ações de borda e `IsHeld` para movimento.
 - Respeite o `GameplayInputGate` em qualquer modal; solte as ações antes de retomar.
@@ -2075,13 +2162,13 @@ O objetivo é “zero alocações no caminho medido quando nada muda”, não �
 | Targeting espacial | **Implementado e verificado automaticamente** | Direção/cursor, tiles, entidades e objetos runtime; Fase 12 formalmente aceita pelo proprietário |
 | Animação | **Implementado e verificado** | Frames uniformes por clip; sem eventos, blending ou duração por frame |
 | UI/diálogo | **Parcial** | Caixa linear da demo; sem widgets genéricos, escolhas por mouse ou rich text |
-| UI de apresentação e inventário | **Implementado e verificado automaticamente (17B/17C/17D)** | Hotbar, menu modal e tooltip ligados ao inventário real de 12 slots, com farming e save embutido; persistência validada, legado e limites no 17C; carga de 24 células e UI sincronizada no 17D; sem equipamento, slots de save na UI ou widgets genéricos. `phase-16` aceita; 17B/17C/17D sem tag |
+| UI de apresentação e inventário | **Implementado e verificado automaticamente (17B/17C/17D)** | Hotbar, menu modal e tooltip ligados ao inventário real de 12 slots, com farming e save embutido; persistência validada, legado e limites no 17C; carga de 24 células e UI sincronizada no 17D; sem equipamento, slots de save na UI ou widgets genéricos. `phase-17` é a última tag aceita; o lote 1 da Fidelidade 5.0 permanece não commitado |
 | Áudio | **Implementado e verificado** | Dois canais na demo; sem mixer, pooling, posicional ou streaming |
 | Persistência | **Implementado e verificado** | Um slot, síncrona, sem checksum/criptografia ou garantia contra queda de energia |
 | Mundo mutável | **Implementado e verificado** | Apenas objetos de runtime; props autorados não são removíveis |
-| Relógio de simulação | **Implementado e verificado (13D)** | Clock e cursor temporal salvos; scheduler one-shot; sem calendário ou workers de áreas |
-| Gameplay de gênero | **Parcial (farming na demo, 17B/17C/17D)** | Farming e inventário de 12 slots existem no jogo, com persistência, legado e reconciliação; mining, combate, crafting, agenda e progressão ainda não existem |
-| Calendário/progressão temporal | **Parcial** | Um marcador de área é reconciliado ao ativar; sem estações, clima, rotina geral ou progresso offline |
+| Relógio de simulação | **Implementado e verificado (13D + lote 2)** | Clock e cursor temporal salvos; scheduler one-shot com descarte de eventos vencidos; calendário de 4×28 dias e sono/colapso game-owned |
+| Gameplay de gênero | **Parcial (farming na demo, 17B/17C/17D; agenda de NPCs no lote 4)** | Farming e inventário de 12 slots existem no jogo, com persistência, legado, processamento noturno e reconciliação; o lote 4 acrescentou agenda simples, roster e travessia de NPCs. Mining, combate, crafting e progressão ainda não existem |
+| Calendário/progressão temporal | **Parcial (lote 2)** | Data/horário, sono, colapso, processamento noturno e migração de save; sem clima, festivais, aniversários ou rotina geral de NPC |
 | Navegação/pathfinding | **Implementado e verificado automaticamente (14E)** | BFS em quatro direções para NPC de 1×1 tile; sem A*, navmesh, custo por terreno, ocupação entre agentes ou pegadas maiores |
 | Pipeline genérico de ações/ferramentas | **Planejado** | Ações são específicas da demo; não há framework de ferramentas |
 | UI de slots de save | **Planejado** | Save é um único `save.json`; é distinta da UI de apresentação da Fase 16 |
@@ -2102,10 +2189,10 @@ O pacote publicado é autocontido em relação ao .NET, mas ainda depende de dri
 - **Sem física:** não há gravidade, massa, impulso, plataformas móveis ou resposta entre corpos. `TileCollision` resolve uma AABB contra uma grade.
 - **Sem ECS:** `Entity` é uma identidade com posição/tamanho; comportamento é composição no jogo. Não há sistemas, queries genéricas ou componentes.
 - **Navegação restrita:** a engine oferece BFS determinística e seguimento cardinal para pegada de 1×1 tile em grade; não há A*, navmesh, custo por terreno, ocupação entre agentes, diagonal, suavização ou planejamento para pegadas maiores. `InteractionQuery` continua apenas medindo distância entre AABBs e não calcula rota.
-- **Sem calendário ou scheduler geral:** `SimulationClock` e fila one-shot runtime existem; não há recorrência, cancelamento, callbacks persistentes, calendário ou avanço de áreas em background.
+- **Calendário game-owned, scheduler sem recorrência:** `SimulationClock` e a fila one-shot runtime existem; o Lote 2 adicionou calendário 6h–2h e sono/colapso no Game. Não há recorrência, callbacks persistentes, clima, festivais, calendário genérico na Engine ou avanço de áreas em background.
 - **Sem pipeline genérico de ferramentas/ações:** `TargetResolver` fornece somente targeting espacial; elegibilidade, mutações e regras continuam no jogo. Farming e inventário existem como regras game-owned em `CCChaos.Game.Farming`; não há stamina, cooldowns, mineração, combate ou framework genérico de ferramentas.
 - **Sem UI framework genérica:** `SpriteRenderer` desenha sprites/retângulos/texto; widgets e layout são do jogo. A Fase 16 adiciona geometria e seleção puras de slots mais views específicas da demo, não um framework de widgets.
-- **UI de apresentação limitada:** hotbar, menu e tooltip usam o inventário real de 12 slots, mas não há equipamento, slots de save, confirmação, teclas numéricas, mouse wheel ou arrastar-e-soltar. O perfil de desempenho não abre menu nem tooltip, então não há prova automatizada de alocação para esses caminhos de desenho.
+- **UI de apresentação limitada:** hotbar, menu e tooltip usam o inventário real de 12 slots, com seleção por `1`–`0`/numpad, `-`/`+`, roda e clique; não há equipamento, slots de save, confirmação, inventário multi-linha/`Tab` ou arrastar-e-soltar. O perfil de desempenho não abre menu nem tooltip, então não há prova automatizada de alocação para esses caminhos de desenho.
 - **Sem hot reload:** mapas, JSON e conteúdo são carregados no startup; alterações exigem reiniciar (ou implementar recarga no jogo).
 - **Sem streaming:** todos os mapas da demo são carregados no início; não há carregamento sob demanda.
 - **Sem threading:** `SceneManager` e a demo são single-thread; não há job system.
@@ -2116,7 +2203,7 @@ O pacote publicado é autocontido em relação ao .NET, mas ainda depende de dri
 - **Validação de conteúdo limitada:** a CLI valida dados, mapas, referências de textura e vínculos semânticos, mas não assets fixos no código, o manifesto `.mgcb`, dimensões de `.xnb`, formatos de origem diferentes de PNG, o caminho `image` do tileset, glifos ou paginação de diálogo.
 
 ### 19.4 Roadmap Registrado
-O Plano 3.0 continua autoritativo. As Fases 12 e 13 foram aceitas e tagueadas. A Fase 14 adiciona navegação em grade para NPCs de 1×1 tile, foi verificada automaticamente pela regressão 14E e foi aceita e tagueada como `phase-14` em 13/11/2026. A Fase 15 adiciona validação headless de conteúdo e a CLI `--validate-content`; ela foi verificada automaticamente pela regressão 15E e foi aceita e tagueada como `phase-15` em 15/11/2026. A Fase 16 adiciona `SlotGridLayout`/`SlotSelection` na engine e hotbar, menu modal e tooltip na demo; foi verificada automaticamente pela regressão 16E e foi aceita e tagueada como `phase-16` em 16/11/2026. A conferência interativa F5/F9, a validação visual do marcador, a inspeção visual de desvios e a checklist manual da UI da Fase 16 não foram executadas pelo agente. A Fase 17 está implementada e verificada automaticamente: o Stage 17A criou conteúdo e domínio puro de farming, o Stage 17B integrou inventário real de 12 slots, ações `G`/`H`/`N`, renderização, dias e save embutido, o Stage 17C fechou save/load, legado, limites e reconciliação de áreas inativas, e o Stage 17D executou a regressão completa, a carga de 24 células e a documentação. Em 17/11/2026, o proprietário aceitou formalmente os controles e a ausência de salto manual de dia como desvio documentado (D066), e a fase foi encerrada com a tag anotada `phase-17` (D067). Calendário, mineração, combate e crafting continuam fora do escopo implementado.
+O Plano 3.0 continua autoritativo. As Fases 12 e 13 foram aceitas e tagueadas. A Fase 14 adiciona navegação em grade para NPCs de 1×1 tile, foi verificada automaticamente pela regressão 14E e foi aceita e tagueada como `phase-14` em 13/11/2026. A Fase 15 adiciona validação headless de conteúdo e a CLI `--validate-content`; ela foi verificada automaticamente pela regressão 15E e foi aceita e tagueada como `phase-15` em 15/11/2026. A Fase 16 adiciona `SlotGridLayout`/`SlotSelection` na engine e hotbar, menu modal e tooltip na demo; foi verificada automaticamente pela regressão 16E e foi aceita e tagueada como `phase-16` em 16/11/2026. A conferência interativa F5/F9, a validação visual do marcador, a inspeção visual de desvios e a checklist manual da UI da Fase 16 não foram executadas pelo agente. A Fase 17 está implementada e verificada automaticamente: o Stage 17A criou conteúdo e domínio puro de farming, o Stage 17B integrou inventário real de 12 slots, ações `G`/`H`/`N`, renderização, dias e save embutido, o Stage 17C fechou save/load, legado, limites e reconciliação de áreas inativas, e o Stage 17D executou a regressão completa, a carga de 24 células e a documentação. Em 17/11/2026, o proprietário aceitou formalmente os controles e a ausência de salto manual de dia como desvio documentado (D066), e a fase foi encerrada com a tag anotada `phase-17` (D067). O lote 1 da Fidelidade 5.0, ainda não commitado, substituiu o esquema `G`/`H`/`N` por `UseTool`/`CheckAction` contextuais, completou a infraestrutura de mouse da engine e reorganizou `CCChaos.Game` (D068). O lote 2, também não commitado, adicionou calendário 6h–2h, sono/colapso, processamento noturno, migração de save e validações de conteúdo (D069); mineração, combate, clima, festivais e crafting continuam fora do escopo implementado. A Fase 18 não foi iniciada.
 
 Capacidades ainda **planejadas ou não implementadas**:
 1. **Pipeline genérico de ações/ferramentas:** validação, custo, cooldown, alvo e efeitos desacoplados do input.
@@ -2126,7 +2213,7 @@ Capacidades ainda **planejadas ou não implementadas**:
 5. **Plataformas:** execução Windows verificada e, depois, Android com projeto próprio.
 
 ### 19.5 Estado Documental
-O README e este guia registram as Fases 12 a 17 aceitas, o Ajuste 16.1 e os Stages 17A/17B/17C/17D verificados automaticamente com **631 testes**; `phase-17` é a última tag. Em 17/11/2026, o proprietário aceitou formalmente o desvio de controles e avanço natural de dia (D066), e a fase foi encerrada com a tag anotada `phase-17` (D067). O Stage 17D executou a regressão completa, a carga de 24 células e a documentação, e manteve os controles `G`/`H`/`N` e a ausência de salto manual de dia; a divergência está na D066. F5/F9 interativos, a inspeção visual de farming e as checklists manuais dos Stages 17B/17C/17D não foram executados pelo agente; consulte `docs/PROGRESS.md` para as checklists e os resultados da regressão. `PROGRESS.md`, `ARCHITECTURE.md`, `DECISIONS.md` e o README continuam sendo as fontes autoritativas do estado do projeto.
+O README e este guia registram as Fases 12 a 17 aceitas, o Ajuste 16.1 e os Stages 17A/17B/17C/17D verificados automaticamente; `phase-17` é a última tag. Os lotes 1, 2 e 3 da Fidelidade 5.0 (controles/mouse/organização, calendário/sono/processamento noturno e terreno/interação de mapa) estão aplicados e verificados com **684 testes**, mas permanecem não commitados e não aceitos. Em 17/11/2026, o proprietário aceitou formalmente o desvio de controles e avanço natural de dia da Fase 17 (D066), e a fase foi encerrada com a tag anotada `phase-17` (D067); o esquema `G`/`H`/`N` é histórico e foi substituído por `UseTool`/`CheckAction` (D068). A confirmação de sono por input físico, F5/F9 interativos, a inspeção visual de farming/placa e as checklists manuais dos Stages 17B/17C/17D e dos lotes 1/2/3 não foram executados pelo agente; consulte `docs/PROGRESS.md` para as checklists e os resultados da regressão. `PROGRESS.md`, `ARCHITECTURE.md`, `DECISIONS.md` e o README continuam sendo as fontes autoritativas do estado do projeto.
 
 ### 19.6 O Que Não Prometer
 - Não prometa “zero alocações” em qualquer jogo/cenário; a demo comprova o caminho estável dela.
@@ -2136,7 +2223,7 @@ O README e este guia registram as Fases 12 a 17 aceitas, o Ajuste 16.1 e os Stag
 - Não prometa física, ECS, navmesh/A*, ocupação entre agentes ou gameplay de gênero como se existissem; a navegação existente é BFS de grade para pegada 1×1 tile.
 - Não prometa ausência universal de alocações no update; o BFS aloca arrays transitórios ao replanejar.
 - Não prometa inventário genérico, equipamento ou slots de save na UI: desde o Stage 17B, hotbar e menu usam o inventário real de farming de 12 slots, persistido no save; não há arrastar-e-soltar, equipamento, confirmação ou slots de save.
-- Não prometa controles iguais aos da especificação preferida da Fase 17: a implementação usa `G` para ferramenta, `H` para plantio e `N` para colheita, e não possui salto manual de dia; o desvio foi formalmente aceito pelo proprietário em 17/11/2026 (D066).
+- Não prometa que os controles atuais ainda sejam `G`/`H`/`N`: desde a Fidelidade 5.0, `UseTool`/`CheckAction` são contextuais e não há salto manual de dia; o esquema antigo e o desvio da Fase 17 permanecem históricos em D066 e foram substituídos por D068. `Tab`, `F` e `M` continuam sem binding.
 - Não prometa zero alocação de draw para menu e tooltip com base no perfil da 16E; esses caminhos não foram instrumentados.
 - Não prometa que `--validate-content` valida todo o conteúdo; assets fixos no código, `.mgcb`, dimensões de `.xnb`, formatos não-PNG, `image` do tileset, glifos e paginação continuam fora da cobertura.
 

@@ -24,8 +24,10 @@ internal sealed class DemoScene : IScene
     private readonly Func<Vector2, Point, bool> _isMouseInputConsumed;
     private readonly SceneResourceCounts _resources;
     private readonly MapAssets _area;
+    private readonly NpcRoster _roster;
     private readonly Action<MapAssets.Transition> _requestTransition;
-    private readonly Func<DemoNpc, bool> _tryOpenDialogue;
+    private readonly Func<string, bool> _tryOpenDialogue;
+    private readonly Func<bool> _requestSleep;
     private readonly EntityCollection _entities = new();
     private readonly DemoCharacter _player;
     private readonly DemoNpc[] _npcs;
@@ -53,11 +55,13 @@ internal sealed class DemoScene : IScene
     private bool _entered;
     private bool _disposed;
     private bool _skipRestoredUpdate;
+    private bool _nearSleepPoint;
 
     public Camera2D Camera { get; } = new();
     public bool FreeCamera { get; private set; }
+    public string AreaId => _area.Id;
     public Vector2 PlayerPosition => _player.Entity.Position;
-    public int EntityCount => _npcs.Length + 1;
+    public int EntityCount => _entities.Count;
     public TileTarget? SelectedTarget => _selectedTarget;
     internal AreaWorldState AreaState => _areaState;
     public string StatusText
@@ -69,6 +73,7 @@ internal sealed class DemoScene : IScene
 
             if (_respondingNpc is { ResponseVisible: true }) return _respondingNpc.ResponseText;
             if (_interactionTarget is not null) return _configuration.Text.InteractionHint;
+            if (_nearSleepPoint) return _configuration.Text.SleepHint;
             if (string.Equals(_areaState.AreaId, DemoTemporalProgression.MarkerAreaId, StringComparison.Ordinal))
                 return DemoTemporalProgression.IsMarkerReached(_areaState)
                     ? _configuration.Text.TemporalMarkerReached
@@ -80,9 +85,9 @@ internal sealed class DemoScene : IScene
     public DemoScene(GraphicsDevice graphicsDevice, SpriteRenderer renderer, DemoConfiguration configuration,
         ActionInput<DemoAction> input, IMouseInputState mouseInput, Func<Point> getWindowSize,
         Func<Vector2, Point, bool> isMouseInputConsumed,
-        SceneResourceCounts resources, PlayerAssets playerAssets, PropAssets propAssets,
-        MapAssets area, string spawn, Action<MapAssets.Transition> requestTransition, Func<DemoNpc, bool> tryOpenDialogue,
-        AreaWorldState areaState, Texture2D farmingTexture, FarmingSession farming,
+        SceneResourceCounts resources, PlayerAssets playerAssets, PropAssets propAssets, NpcRoster roster,
+        MapAssets area, string spawn, Action<MapAssets.Transition> requestTransition, Func<string, bool> tryOpenDialogue,
+        Func<bool> requestSleep, AreaWorldState areaState, Texture2D farmingTexture, FarmingSession farming,
         Func<string?> getSelectedItemId, DemoSaveData? state = null)
     {
         _graphicsDevice = graphicsDevice;
@@ -94,9 +99,11 @@ internal sealed class DemoScene : IScene
         _isMouseInputConsumed = isMouseInputConsumed;
         _resources = resources;
         _area = area;
+        _roster = roster;
         _propAssets = propAssets;
         _requestTransition = requestTransition;
         _tryOpenDialogue = tryOpenDialogue;
+        _requestSleep = requestSleep;
         _areaState = areaState;
         _farmingTexture = farmingTexture;
         _farming = farming;
@@ -116,18 +123,15 @@ internal sealed class DemoScene : IScene
         }
 
         _player = new DemoCharacter("player", area.GetSpawn(spawn), playerAssets, Color.White);
-        _npcs = new DemoNpc[area.Npcs.Count];
+        _npcs = _roster.Actors.ToArray();
         _npcEntities = new Entity[_npcs.Length];
 
         int totalItems = _npcs.Length + 1 + area.Props.Count + _areaState.Count;
         _drawOrder = new DrawItem[Math.Max(16, totalItems)];
         _drawCount = totalItems;
         _drawOrder[0] = new DrawItem(_player, null);
-        TimeSpan responseDuration = TimeSpan.FromSeconds(configuration.InteractionResponseSeconds);
         for (int i = 0; i < _npcs.Length; i++)
         {
-            _npcs[i] = new DemoNpc(area, area.Npcs[i], playerAssets, configuration.InteractionRange,
-                responseDuration, _collisionGrid);
             _npcEntities[i] = _npcs[i].Character.Entity;
             _drawOrder[i + 1] = new DrawItem(_npcs[i].Character, null);
         }
@@ -145,39 +149,16 @@ internal sealed class DemoScene : IScene
         if (state is not null)
         {
             _player.RestoreState(state.Player);
-            foreach (DemoNpc npc in _npcs)
-                npc.RestoreState(Array.Find(state.Npcs, saved => saved.Entity.Id == npc.Character.Entity.Id)!);
             FollowPlayer();
             _skipRestoredUpdate = true;
         }
     }
 
-    public DemoSaveData CaptureState(DemoAudioSettings audio, WorldState worldState, SimulationClockState worldTime)
+    public DemoSaveData CaptureState(DemoAudioSettings audio, WorldState worldState,
+        SimulationClockState worldTime, DemoNpc.State[] npcs)
     {
-        var areas = new List<AreaSaveData>();
-        foreach (AreaWorldState areaState in worldState.Areas.Values)
-        {
-            if (areaState.Count > 0 || areaState.LastProcessedWorldTicks > 0)
-            {
-                areas.Add(new AreaSaveData
-                {
-                    AreaId = areaState.AreaId,
-                    PlacedObjects = areaState.GetAll().ToArray(),
-                    LastProcessedWorldTicks = areaState.LastProcessedWorldTicks,
-                });
-            }
-        }
-
-        return new DemoSaveData
-        {
-            AreaId = _area.Id,
-            Player = _player.Entity.CaptureState(),
-            Npcs = Array.ConvertAll(_npcs, npc => npc.CaptureState()),
-            Audio = audio,
-            Areas = areas.ToArray(),
-            WorldTime = worldTime,
-            Farming = _farming.State.CaptureState(),
-        };
+        return DemoSaveData.Capture(_area.Id, _player.Entity.CaptureState(), npcs, audio, worldState, worldTime,
+            _farming.State.CaptureState(), DemoSaveData.CurrentCalendarVersion);
     }
 
     public void Enter()
@@ -188,7 +169,7 @@ internal sealed class DemoScene : IScene
         try
         {
             _entities.Add(_player.Entity);
-            for (int i = 0; i < _npcs.Length; i++) _entities.Add(_npcs[i].Character.Entity);
+            SyncNpcActivation(updateResources: false);
             _graphicsDevice.DeviceReset += OnDeviceReset;
         }
         catch
@@ -205,6 +186,10 @@ internal sealed class DemoScene : IScene
     {
         if (!_entered) return;
         _graphicsDevice.DeviceReset -= OnDeviceReset;
+        for (int index = 0; index < _npcs.Length; index++)
+        {
+            if (_npcs[index].Character.Entity.IsActive) _npcs[index].Deactivate();
+        }
         _resources.EntitiesRemoved(_entities.Count);
         _entities.Clear();
         _interactionTarget = null;
@@ -218,10 +203,13 @@ internal sealed class DemoScene : IScene
     public void Update(TimeSpan elapsed)
     {
         if (!_entered) throw new InvalidOperationException("A cena precisa estar ativa para atualizar.");
+        SyncNpcActivation(updateResources: true);
         // O primeiro update aplica a transição sem alterar o snapshot por teclas que já estavam mantidas.
         if (_skipRestoredUpdate) { _skipRestoredUpdate = false; return; }
         if (_input.IsPressed(DemoAction.ToggleCamera)) FreeCamera = !FreeCamera;
         Vector2 direction = _input.GetMovement(DemoAction.MoveLeft, DemoAction.MoveRight, DemoAction.MoveUp, DemoAction.MoveDown);
+        float moveSpeed = _configuration.PlayerSpeed
+            * (_input.IsHeld(DemoAction.Sprint) ? _configuration.RunSpeedMultiplier : 1f);
         var maximumCamera = new Vector2(
             Math.Max(0, _area.Map.PixelSize.X - _configuration.Rendering.InternalWidth),
             Math.Max(0, _area.Map.PixelSize.Y - _configuration.Rendering.InternalHeight));
@@ -232,7 +220,7 @@ internal sealed class DemoScene : IScene
         }
         else
         {
-            _player.Move(_collisionGrid, direction * _configuration.PlayerSpeed * (float)elapsed.TotalSeconds);
+            _player.Move(_collisionGrid, direction * moveSpeed * (float)elapsed.TotalSeconds);
             FollowPlayer();
             for (int i = 0; i < _area.Transitions.Count; i++)
             {
@@ -246,10 +234,19 @@ internal sealed class DemoScene : IScene
         }
 
         _player.UpdateAnimation(FreeCamera ? Vector2.Zero : direction, !FreeCamera && direction != Vector2.Zero, elapsed);
+        _nearSleepPoint = !FreeCamera && IsNearSleepPoint();
         _farmTarget = null;
+        Point windowSize = _getWindowSize();
+        bool pointerConsumed = _isMouseInputConsumed(_mouseInput.Position, windowSize);
+        TileTarget? cursorTarget = pointerConsumed
+            ? null
+            : _targetResolver.GetCursorTarget(_mouseInput.Position, windowSize, Camera, _renderer.Layout,
+                _player.Entity);
+        TileTarget? directionalTarget = null;
         if (!FreeCamera)
         {
-            TileTarget? directionalTarget = _targetResolver.GetDirectionalTarget(_player.Entity, _player.FacingDirection);
+            directionalTarget = _targetResolver.GetDirectionalTarget(_player.Entity, _player.FacingDirection);
+
             if (_input.IsPressed(DemoAction.PlaceObject) || _input.IsPressed(DemoAction.RemoveObject))
             {
                 if (directionalTarget is TileTarget resolved)
@@ -259,45 +256,50 @@ internal sealed class DemoScene : IScene
                 }
             }
 
-            bool farmAction = _input.IsPressed(DemoAction.UseFarmingTool)
-                || _input.IsPressed(DemoAction.PlantSeed)
-                || _input.IsPressed(DemoAction.HarvestCrop);
-            if (directionalTarget is TileTarget farmCandidate
-                && _farming.IsFarmland(_area.Id, farmCandidate.TilePosition.X, farmCandidate.TilePosition.Y))
+            bool mouseUse = _mouseInput.WasLeftPressed;
+            if (_input.IsPressed(DemoAction.UseTool) && !(mouseUse && pointerConsumed))
+                ExecuteToolAction(mouseUse ? cursorTarget : directionalTarget);
+
+            // O realce segue o cursor quando ele está no mundo; teclado usa o tile à frente.
+            TileTarget? farmPreview = pointerConsumed ? directionalTarget : cursorTarget;
+            if (farmPreview is TileTarget farmCandidate && IsFarmingTarget(farmCandidate.TilePosition))
             {
                 _farmTarget = farmCandidate;
             }
-
-            if (farmAction) ExecuteFarmingAction(directionalTarget);
         }
-        if (_input.IsPressed(DemoAction.SelectTarget)
-            && !_isMouseInputConsumed(_mouseInput.Position, _getWindowSize()))
+
+        if ((_input.IsPressed(DemoAction.InspectTarget) || _mouseInput.WasMiddlePressed) && !pointerConsumed)
         {
-            TileTarget? cursorTarget = _targetResolver.GetCursorTarget(_mouseInput.Position, _getWindowSize(),
-                Camera, _renderer.Layout, _player.Entity);
-            _selectedTarget = cursorTarget is TileTarget candidate && candidate.HasInteractable ? candidate : null;
+            TileTarget? inspectTarget = cursorTarget
+                ?? (_mouseInput.WasMiddlePressed ? null : directionalTarget);
+            _selectedTarget = inspectTarget is TileTarget candidate && candidate.HasInteractable ? candidate : null;
             _selectedTargetStatusText = _selectedTarget is TileTarget selected ? FormatTargetStatus(selected) : null;
         }
 
         // Update segue a ordem dos dados; ordenar o draw não muda a ordem dos comportamentos.
         for (int i = 0; i < _npcs.Length; i++) _npcs[i].Update(elapsed, _player);
+        // Uma viagem concluída muda a área lógica no mesmo update; a projeção antiga sai antes do alvo/interação.
+        SyncNpcActivation(updateResources: true);
         Entity? target = FreeCamera ? null : InteractionQuery.FindNearest(_player.Entity, _npcEntities, _configuration.InteractionRange);
         _interactionTarget = null;
         for (int i = 0; i < _npcs.Length; i++)
             if (ReferenceEquals(_npcs[i].Character.Entity, target)) _interactionTarget = _npcs[i];
-        if (_interactionTarget is not null && _input.IsPressed(DemoAction.Interact) && _tryOpenDialogue(_interactionTarget))
-        {
-            _interactionTarget.Interact();
-            _respondingNpc = _interactionTarget;
-        }
+
+        bool mouseCheck = _mouseInput.WasRightPressed;
+        if (_input.IsPressed(DemoAction.CheckAction) && !(mouseCheck && pointerConsumed))
+            TryCheckAction(mouseCheck ? cursorTarget : directionalTarget, mouseCheck);
+
         for (int i = 0; i < _npcs.Length; i++) _npcs[i].SetTarget(ReferenceEquals(_npcs[i], _interactionTarget));
         RevalidateSelectedTarget();
     }
 
-    private void ExecuteFarmingAction(TileTarget? directionalTarget)
+    /// <summary>
+    /// Resolve a ação contextual de uso: ferramenta selecionada prepara/rega e semente planta.
+    /// Um item de outra categoria mantém a mensagem de seleção de ferramenta sem mutar o mundo.
+    /// </summary>
+    private void ExecuteToolAction(TileTarget? actionTarget)
     {
-        if (directionalTarget is not TileTarget target
-            || !_farming.IsFarmland(_area.Id, target.TilePosition.X, target.TilePosition.Y))
+        if (actionTarget is not TileTarget target || !IsFarmingTarget(target.TilePosition))
         {
             _farmingStatusText = _farming.Messages.NotFarmland;
             return;
@@ -309,16 +311,74 @@ internal sealed class DemoScene : IScene
             return;
         }
 
+        string? selectedItemId = _getSelectedItemId();
+        ItemDefinition? item = null;
+        if (selectedItemId is not null) _farming.Items.TryGet(selectedItemId, out item);
         Point tile = target.TilePosition;
-        FarmingActionResult result = _input.IsPressed(DemoAction.UseFarmingTool)
-            ? _farming.UseTool(_area.Id, tile.X, tile.Y, _getSelectedItemId())
-            : _input.IsPressed(DemoAction.PlantSeed)
-                ? _farming.Plant(_area.Id, tile.X, tile.Y, _getSelectedItemId())
-                : _farming.Harvest(_area.Id, tile.X, tile.Y);
+        FarmingActionResult result = item?.Category == ItemCategory.Seed
+            ? _farming.Plant(_area.Id, tile.X, tile.Y, selectedItemId)
+            : _farming.UseTool(_area.Id, tile.X, tile.Y, selectedItemId);
         _farmingStatusText = result.SecondaryMessage is null
             ? result.Message
             : $"{result.Message} {result.SecondaryMessage}";
     }
+
+    /// <summary>
+    /// Resolve a ação de checagem por contexto: NPC inicia diálogo, cultivo maduro é colhido.
+    /// Objetos persistentes não são removidos por esta ação; remoção continua sendo um controle de desenvolvimento.
+    /// </summary>
+    private void TryCheckAction(TileTarget? actionTarget, bool fromMouse)
+    {
+        if (actionTarget is TileTarget target)
+        {
+            for (int i = 0; i < _npcs.Length; i++)
+            {
+                if (!ReferenceEquals(_npcs[i].Character.Entity, target.Entity)) continue;
+                if (_tryOpenDialogue(_npcs[i].DialogueId))
+                {
+                    _npcs[i].Interact();
+                    _respondingNpc = _npcs[i];
+                }
+                return;
+            }
+
+            if (_farming.IsFarmland(_area.Id, target.TilePosition.X, target.TilePosition.Y))
+            {
+                FarmTileState tile = _farming.State.GetTile(_area.Id, target.TilePosition.X, target.TilePosition.Y);
+                if (tile.Crop is null) return;
+                if (tile.IsMature(_farming.Crops))
+                {
+                    FarmingActionResult result = _farming.Harvest(_area.Id, target.TilePosition.X, target.TilePosition.Y);
+                    _farmingStatusText = result.SecondaryMessage is null
+                        ? result.Message
+                        : $"{result.Message} {result.SecondaryMessage}";
+                }
+                return;
+            }
+
+            // Placas e outros props autorados usam o mesmo alvo de tile do TargetResolver.
+            if (_area.FindPropAt(target.TilePosition)?.DialogueId is string dialogueId
+                && _tryOpenDialogue(dialogueId))
+            {
+                return;
+            }
+        }
+
+        // A proximidade da cama usa o mesmo CheckAction contextual, sem criar uma tecla de dormir.
+        if (_nearSleepPoint && _requestSleep()) return;
+
+        // Teclado preserva a conversa com o NPC mais próximo mesmo sem mirar exatamente nele.
+        if (!fromMouse && _interactionTarget is not null && _tryOpenDialogue(_interactionTarget.DialogueId))
+        {
+            _interactionTarget.Interact();
+            _respondingNpc = _interactionTarget;
+        }
+    }
+
+    /// <summary>Região autorada e terreno farmável precisam concordar; o save antigo continua colhível.</summary>
+    private bool IsFarmingTarget(Point tile) =>
+        _farming.IsFarmland(_area.Id, tile.X, tile.Y)
+        && TerrainSemantics.IsFarmable(_area.Map, tile.X, tile.Y);
 
     private static FarmSlot[] CreateFarmSlots(FarmlandCatalog farmland, string areaId, int tileSize)
     {
@@ -438,13 +498,23 @@ internal sealed class DemoScene : IScene
             (int)_player.Entity.Size.X, (int)_player.Entity.Size.Y);
         if (targetPixelRect.Intersects(playerPixelRect)) return false;
 
-        // 3. Validar contra NPCs (posição atual e corredor de patrulha)
+        // 3. Validar contra NPCs: o corredor autorado continua protegido mesmo quando o ator
+        // está em outra área; atores viajantes protegem também a AABB atual nesta cena.
+        var npcSize = new Vector2(_configuration.TileSize, _configuration.TileSize);
+        foreach (MapAssets.NpcDefinition authored in _area.Npcs)
+        {
+            if (NpcPlacementProtection.IntersectsProtectedArea(authored, authored.Position, npcSize, targetPixelRect))
+                return false;
+        }
         for (int i = 0; i < _npcs.Length; i++)
         {
             DemoNpc npc = _npcs[i];
-            if (NpcPlacementProtection.IntersectsProtectedArea(_area.Npcs[i], npc.Character.Entity.Position,
-                npc.Character.Entity.Size, targetPixelRect))
-                return false;
+            if (!npc.Character.Entity.IsActive
+                || !string.Equals(npc.CurrentAreaId, _area.Id, StringComparison.Ordinal)) continue;
+            var npcBounds = new Rectangle((int)npc.Character.Entity.Position.X,
+                (int)npc.Character.Entity.Position.Y, (int)npc.Character.Entity.Size.X,
+                (int)npc.Character.Entity.Size.Y);
+            if (targetPixelRect.Intersects(npcBounds)) return false;
         }
 
         // 4. Validar contra transições de área (portais)
@@ -519,9 +589,44 @@ internal sealed class DemoScene : IScene
         return true;
     }
 
+    private bool IsNearSleepPoint()
+    {
+        if (_area.SleepPoint is not Vector2 sleepPoint) return false;
+        Vector2 playerCenter = _player.Entity.Position + _player.Entity.Size * 0.5f;
+        Vector2 sleepCenter = sleepPoint + new Vector2(_configuration.TileSize * 0.5f);
+        float range = _configuration.InteractionRange;
+        return Vector2.DistanceSquared(playerCenter, sleepCenter) <= range * range;
+    }
+
     private void InvalidateNpcNavigation()
     {
         for (int i = 0; i < _npcs.Length; i++) _npcs[i].InvalidateNavigation();
+    }
+
+    /// <summary>
+    /// Projeta no registro da cena somente os atores cuja área lógica é esta. A entidade é a
+    /// mesma do roster; ativar/desativar não cria uma segunda cópia do NPC.
+    /// </summary>
+    private void SyncNpcActivation(bool updateResources)
+    {
+        for (int index = 0; index < _npcs.Length; index++)
+        {
+            DemoNpc npc = _npcs[index];
+            bool inArea = string.Equals(npc.CurrentAreaId, _area.Id, StringComparison.Ordinal);
+            bool active = npc.Character.Entity.IsActive;
+            if (inArea && !active)
+            {
+                npc.Activate(_collisionGrid);
+                _entities.Add(npc.Character.Entity);
+                if (updateResources) _resources.EntitiesAdded(1);
+            }
+            else if (!inArea && active)
+            {
+                npc.Deactivate();
+                if (_entities.Remove(npc.Character.Entity.Id) && updateResources)
+                    _resources.EntitiesRemoved(1);
+            }
+        }
     }
 
     private void RevalidateSelectedTarget()

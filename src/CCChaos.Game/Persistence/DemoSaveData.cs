@@ -1,0 +1,349 @@
+using CCChaos.Engine.Collision;
+using CCChaos.Engine.Entities;
+using CCChaos.Engine.Simulation;
+using CCChaos.Engine.World;
+using CCChaos.Game.Calendar;
+using CCChaos.Game.Farming;
+using Microsoft.Xna.Framework;
+
+namespace CCChaos.Game;
+
+// O slot captura a área ativa e o estado persistente das áreas modificadas.
+internal sealed record DemoSaveData
+{
+    public const long SimulationRateNumerator = 600;
+    public const long SimulationRateDenominator = 7;
+
+    /// <summary>Versão do contrato de calendário embutida no save principal; não é a versão do envelope.</summary>
+    public const int CurrentCalendarVersion = 1;
+
+    public required string AreaId { get; init; }
+    public required EntityState Player { get; init; }
+    public required DemoNpc.State[] Npcs { get; init; }
+    public required DemoAudioSettings Audio { get; init; }
+    public AreaSaveData[]? Areas { get; init; } = [];
+    public SimulationClockState WorldTime { get; init; } =
+        new(0, 0, SimulationRateNumerator, SimulationRateDenominator);
+
+    /// <summary>Versão 0 representa saves contínuos anteriores ao calendário 06:00–26:00.</summary>
+    public int CalendarVersion { get; init; }
+
+    /// <summary>Estado de farming embutido; saves anteriores ao 17B não possuem este campo.</summary>
+    public FarmingStateSaveData? Farming { get; init; }
+
+    /// <summary>
+    /// Migra uma única vez o horário contínuo legado para a janela jogável, preservando o dia e o
+    /// dia processado pelo farming. O save sem farming permanece versão 0 para continuar tolerante.
+    /// </summary>
+    internal DemoSaveData MigrateCalendar()
+    {
+        if (CalendarVersion >= CurrentCalendarVersion) return this;
+        if (CalendarVersion != 0)
+            throw new InvalidDataException($"Versão de calendário desconhecida: {CalendarVersion}.");
+        if (WorldTime.WorldTicks < 0) return this;
+
+        long migratedTicks = GameCalendar.ClampToPlayable(WorldTime.WorldTicks);
+        AreaSaveData[]? migratedAreas = null;
+        if (Areas is not null)
+        {
+            migratedAreas = new AreaSaveData[Areas.Length];
+            for (int index = 0; index < Areas.Length; index++)
+            {
+                AreaSaveData? area = Areas[index];
+                migratedAreas[index] = area is null || area.LastProcessedWorldTicks <= migratedTicks
+                    ? area!
+                    : area with { LastProcessedWorldTicks = migratedTicks };
+            }
+        }
+
+        return this with
+        {
+            CalendarVersion = Farming is null ? 0 : CurrentCalendarVersion,
+            WorldTime = WorldTime with { WorldTicks = migratedTicks },
+            Areas = migratedAreas ?? Areas,
+        };
+    }
+
+    public int Validate(MapAssets[] maps, Vector2 playerSize, PropAssets propAssets, SimulationClock clock,
+        FarmlandCatalog? farmland = null)
+    {
+        ArgumentNullException.ThrowIfNull(maps);
+        ArgumentNullException.ThrowIfNull(propAssets);
+        var definitions = new MapAssets.Definition[maps.Length];
+        for (int i = 0; i < maps.Length; i++)
+        {
+            ArgumentNullException.ThrowIfNull(maps[i]);
+            definitions[i] = maps[i].Data;
+        }
+        return Validate(definitions, playerSize, propAssets.Get, clock, farmland);
+    }
+
+    /// <summary>
+    /// Variante usada por testes e validações headless que já resolveram as definições sem textura.
+    /// O delegado deve lançar para IDs desconhecidos, como <see cref="PropAssets.Get"/>.
+    /// </summary>
+    internal int Validate(IReadOnlyList<MapAssets.Definition> maps, Vector2 playerSize,
+        Func<string, PropAssets.PropDefinition> getProp, SimulationClock clock, FarmlandCatalog? farmland = null)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(AreaId);
+        ArgumentNullException.ThrowIfNull(maps);
+        ArgumentNullException.ThrowIfNull(Player);
+        ArgumentNullException.ThrowIfNull(Npcs);
+        ArgumentNullException.ThrowIfNull(Audio);
+        ArgumentNullException.ThrowIfNull(getProp);
+        ArgumentNullException.ThrowIfNull(clock);
+        ValidateCalendarState();
+        ValidateTemporalState(clock);
+        Audio.Validate();
+        int index = -1;
+        for (int i = 0; i < maps.Count; i++)
+        {
+            if (maps[i].Id != AreaId) continue;
+            index = i;
+            break;
+        }
+        if (index < 0) throw new InvalidDataException($"Área salva não existe: '{AreaId}'.");
+        MapAssets.Definition area = maps[index];
+        var playerPosition = new Vector2(Player.X, Player.Y);
+        if (Player.Id != "player" || TileCollision.IsBlocked(area.Map, playerPosition, playerSize))
+            throw new InvalidDataException("Identidade/posição do jogador salvo inválida.");
+        foreach (MapAssets.Transition transition in area.Transitions)
+            if (transition.Region.Intersects(playerPosition, playerSize)) throw new InvalidDataException("Jogador salvo sobre um portal.");
+        // O save atual grava o roster lógico completo. Saves anteriores gravavam apenas os NPCs
+        // da área ativa; estados ausentes são aceitos e o runtime os restaura na posição autorada.
+        var knownNpcs = new Dictionary<string, (MapAssets.Definition Area, MapAssets.NpcDefinition Npc)>(
+            StringComparer.Ordinal);
+        var npcAreas = new Dictionary<string, MapAssets.Definition>(StringComparer.Ordinal);
+        foreach (MapAssets.Definition map in maps)
+        {
+            npcAreas.TryAdd(map.Id, map);
+            foreach (MapAssets.NpcDefinition npc in map.Npcs)
+            {
+                if (!knownNpcs.TryAdd(npc.Id, (map, npc)))
+                    throw new InvalidDataException($"NPC definido em mais de uma área: '{npc.Id}'.");
+            }
+        }
+
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        foreach (DemoNpc.State state in Npcs)
+        {
+            ArgumentNullException.ThrowIfNull(state);
+            ArgumentNullException.ThrowIfNull(state.Entity);
+            if (!ids.Add(state.Entity.Id) || !knownNpcs.ContainsKey(state.Entity.Id))
+                throw new InvalidDataException("Estado de NPC salvo inválido, desconhecido ou repetido.");
+            if (state.InteractionCount < 0)
+                throw new InvalidDataException($"Contador de interação inválido para o NPC '{state.Entity.Id}'.");
+
+            string stateAreaId = state.AreaId ?? AreaId;
+            if (state.AreaId is not null)
+                ArgumentException.ThrowIfNullOrWhiteSpace(state.AreaId);
+            if (!npcAreas.TryGetValue(stateAreaId, out MapAssets.Definition? stateArea))
+                throw new InvalidDataException($"Área do NPC salvo não existe: '{stateAreaId}'.");
+
+            if (TileCollision.IsBlocked(stateArea.Map, new Vector2(state.Entity.X, state.Entity.Y), playerSize))
+                throw new InvalidDataException($"Posição salva do NPC '{state.Entity.Id}' está obstruída em '{stateAreaId}'.");
+        }
+
+        // A área ativa continua exigindo todos os seus atores; atores inativos podem faltar em saves legados.
+        foreach (MapAssets.NpcDefinition npc in area.Npcs)
+        {
+            if (!ids.Contains(npc.Id))
+                throw new InvalidDataException($"O save não contém o estado do NPC ativo '{npc.Id}'.");
+        }
+
+        if (Areas is not null)
+        {
+            var areaIds = new HashSet<string>(StringComparer.Ordinal);
+            foreach (AreaSaveData areaSave in Areas)
+            {
+                ArgumentNullException.ThrowIfNull(areaSave);
+                ArgumentException.ThrowIfNullOrWhiteSpace(areaSave.AreaId);
+                if (!areaIds.Add(areaSave.AreaId))
+                    throw new InvalidDataException($"Área duplicada no save: '{areaSave.AreaId}'.");
+
+                MapAssets.Definition? targetMap = null;
+                for (int i = 0; i < maps.Count; i++)
+                {
+                    if (maps[i].Id != areaSave.AreaId) continue;
+                    targetMap = maps[i];
+                    break;
+                }
+                if (targetMap is null)
+                    throw new InvalidDataException($"Área com objetos salvos não existe: '{areaSave.AreaId}'.");
+
+                if (areaSave.PlacedObjects is null)
+                    throw new InvalidDataException($"Coleção de objetos nula na área '{areaSave.AreaId}'.");
+
+                var objectIds = new HashSet<string>(StringComparer.Ordinal);
+                var occupiedPositions = new HashSet<Point>();
+
+                foreach (PlacedObjectState obj in areaSave.PlacedObjects)
+                {
+                    ArgumentNullException.ThrowIfNull(obj);
+                    ArgumentException.ThrowIfNullOrWhiteSpace(obj.Id);
+                    ArgumentException.ThrowIfNullOrWhiteSpace(obj.DefinitionId);
+                    if (!objectIds.Add(obj.Id))
+                        throw new InvalidDataException($"ID de objeto colocado repetido no save: '{obj.Id}'.");
+
+                    PropAssets.PropDefinition def = getProp(obj.DefinitionId);
+                    int tilesX = (int)(def.FootprintSize.X / targetMap.Map.TileSize.X);
+                    int tilesY = (int)(def.FootprintSize.Y / targetMap.Map.TileSize.Y);
+
+                    if (obj.TileX < 0 || obj.TileY < 0 || obj.TileX + tilesX > targetMap.Map.Width || obj.TileY + tilesY > targetMap.Map.Height)
+                        throw new InvalidDataException($"Objeto '{obj.Id}' fora dos limites do mapa '{areaSave.AreaId}'.");
+
+                    for (int y = obj.TileY; y < obj.TileY + tilesY; y++)
+                    {
+                        for (int x = obj.TileX; x < obj.TileX + tilesX; x++)
+                        {
+                            var pt = new Point(x, y);
+                            if (!occupiedPositions.Add(pt))
+                                throw new InvalidDataException($"Sobreposição de objetos salvos na célula ({x}, {y}) do mapa '{areaSave.AreaId}'.");
+
+                            if (targetMap.Map.IsSolid(x, y))
+                                throw new InvalidDataException($"Objeto salvo '{obj.Id}' sobrepõe terreno sólido no mapa '{areaSave.AreaId}'.");
+                            if (farmland?.FindRegion(areaSave.AreaId, x, y) is not null)
+                                throw new InvalidDataException($"Objeto salvo '{obj.Id}' ocupa farmland na célula ({x}, {y}) da área '{areaSave.AreaId}'.");
+                        }
+                    }
+
+                    var objectRect = new Rectangle(obj.TileX * targetMap.Map.TileSize.X,
+                        obj.TileY * targetMap.Map.TileSize.Y, (int)def.FootprintSize.X, (int)def.FootprintSize.Y);
+                    foreach (MapAssets.NpcDefinition npc in targetMap.Npcs)
+                    {
+                        if (NpcPlacementProtection.IntersectsProtectedArea(npc, npc.Position, playerSize, objectRect))
+                            throw new InvalidDataException(
+                                $"Objeto salvo '{obj.Id}' invade a área protegida do NPC '{npc.Id}' na área '{areaSave.AreaId}'.");
+                    }
+
+                    foreach (MapAssets.Transition transition in targetMap.Transitions)
+                    {
+                        if (transition.Region.Intersects(new Vector2(objectRect.X, objectRect.Y),
+                                new Vector2(objectRect.Width, objectRect.Height)))
+                            throw new InvalidDataException(
+                                $"Objeto salvo '{obj.Id}' sobrepõe o portal '{transition.Region.Name}' na área '{areaSave.AreaId}'.");
+                    }
+
+                    foreach ((string spawnName, Vector2 spawn) in targetMap.Spawns)
+                    {
+                        var spawnRect = new Rectangle((int)spawn.X, (int)spawn.Y,
+                            targetMap.Map.TileSize.X, targetMap.Map.TileSize.Y);
+                        if (objectRect.Intersects(spawnRect))
+                            throw new InvalidDataException(
+                                $"Objeto salvo '{obj.Id}' sobrepõe o spawn '{spawnName}' na área '{areaSave.AreaId}'.");
+                    }
+
+                    if (areaSave.AreaId == AreaId)
+                    {
+                        var playerPixelRect = new Rectangle((int)Player.X, (int)Player.Y,
+                            (int)playerSize.X, (int)playerSize.Y);
+                        if (objectRect.Intersects(playerPixelRect))
+                            throw new InvalidDataException($"Objeto salvo '{obj.Id}' sobrepõe a posição salva do jogador.");
+                    }
+                }
+            }
+        }
+
+        return index;
+    }
+
+    /// <summary>
+    /// Monta o DTO a partir do estado autoritativo sem gravar nada. Áreas sem objetos e sem
+    /// progresso temporal são omitidas; o chamador continua responsável por validar o candidato.
+    /// </summary>
+    internal static DemoSaveData Capture(string areaId, EntityState player, DemoNpc.State[] npcs,
+        DemoAudioSettings audio, WorldState worldState, SimulationClockState worldTime,
+        FarmingStateSaveData? farming, int calendarVersion)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(areaId);
+        ArgumentNullException.ThrowIfNull(player);
+        ArgumentNullException.ThrowIfNull(npcs);
+        ArgumentNullException.ThrowIfNull(audio);
+        ArgumentNullException.ThrowIfNull(worldState);
+
+        var areas = new List<AreaSaveData>();
+        foreach (AreaWorldState areaState in worldState.Areas.Values)
+        {
+            if (areaState.Count > 0 || areaState.LastProcessedWorldTicks > 0)
+            {
+                areas.Add(new AreaSaveData
+                {
+                    AreaId = areaState.AreaId,
+                    PlacedObjects = areaState.GetAll().ToArray(),
+                    LastProcessedWorldTicks = areaState.LastProcessedWorldTicks,
+                });
+            }
+        }
+
+        return new DemoSaveData
+        {
+            AreaId = areaId,
+            Player = player,
+            Npcs = npcs,
+            Audio = audio,
+            Areas = areas.ToArray(),
+            WorldTime = worldTime,
+            CalendarVersion = calendarVersion,
+            Farming = farming,
+        };
+    }
+
+    /// <summary>Valida só o contrato de calendário, sem exigir mapas ou recursos gráficos.</summary>
+    internal void ValidateCalendarState()
+    {
+        if (CalendarVersion < 0 || CalendarVersion > CurrentCalendarVersion)
+            throw new InvalidDataException($"Versão de calendário inválida: {CalendarVersion}.");
+        if (CalendarVersion < CurrentCalendarVersion) return;
+        if (!GameCalendar.IsPlayable(WorldTime.WorldTicks))
+            throw new InvalidDataException("O horário salvo está fora da janela jogável 06:00–26:00.");
+        if (Farming is null)
+            throw new InvalidDataException("O save do calendário atual exige o estado de farming.");
+        if (Farming.LastProcessedDay < 0
+            || Farming.LastProcessedDay > GameCalendar.DayIndex(WorldTime.WorldTicks))
+            throw new InvalidDataException("O farming salvo está à frente do dia do calendário.");
+    }
+
+    internal void ValidateTemporalState(SimulationClock clock)
+    {
+        ArgumentNullException.ThrowIfNull(clock);
+        clock.ValidateState(WorldTime);
+        if (Areas is null) return;
+
+        foreach (AreaSaveData areaSave in Areas)
+        {
+            ArgumentNullException.ThrowIfNull(areaSave);
+            if (areaSave.LastProcessedWorldTicks < 0 || areaSave.LastProcessedWorldTicks > WorldTime.WorldTicks)
+                throw new InvalidDataException($"Progresso temporal inválido na área '{areaSave.AreaId}'.");
+        }
+    }
+
+    internal WorldState CreateWorldState()
+    {
+        var restored = new WorldState();
+        if (Areas is null) return restored;
+
+        foreach (AreaSaveData areaData in Areas)
+        {
+            ArgumentNullException.ThrowIfNull(areaData);
+            restored.GetOrCreate(areaData.AreaId)
+                .Restore(areaData.PlacedObjects, areaData.LastProcessedWorldTicks);
+        }
+
+        return restored;
+    }
+
+    internal (SimulationClock Clock, WorldState World) CreateRestoredState(SimulationClock clockTemplate)
+    {
+        ValidateTemporalState(clockTemplate);
+        var restoredClock = new SimulationClock(clockTemplate.RateNumerator, clockTemplate.RateDenominator);
+        restoredClock.RestoreState(WorldTime);
+        return (restoredClock, CreateWorldState());
+    }
+}
+
+internal sealed record AreaSaveData
+{
+    public required string AreaId { get; init; }
+    public required PlacedObjectState[] PlacedObjects { get; init; }
+    public long LastProcessedWorldTicks { get; init; }
+}

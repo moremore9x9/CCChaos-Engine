@@ -1,3 +1,4 @@
+using System.Text.Json;
 using CCChaos.Engine.Rendering;
 
 namespace CCChaos.Engine.Maps;
@@ -13,7 +14,11 @@ public sealed class TileLayer
     public bool Visible { get; }
     public float Opacity { get; }
 
-    internal TileLayer(string name, int width, int height, RenderLayer renderLayer, bool visible, float opacity, uint[] tiles)
+    /// <summary>Propriedades autoradas da camada, sem interpretação de gameplay.</summary>
+    public IReadOnlyDictionary<string, JsonElement> Properties { get; }
+
+    internal TileLayer(string name, int width, int height, RenderLayer renderLayer, bool visible, float opacity,
+        uint[] tiles, IReadOnlyDictionary<string, JsonElement> properties)
     {
         Name = name;
         Width = width;
@@ -22,6 +27,7 @@ public sealed class TileLayer
         Visible = visible;
         Opacity = opacity;
         _tiles = tiles;
+        Properties = properties;
     }
 
     public uint GetTile(int column, int row)

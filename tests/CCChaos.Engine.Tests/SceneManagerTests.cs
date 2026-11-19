@@ -52,6 +52,56 @@ public sealed class SceneManagerTests
     }
 
     [Fact]
+    public void DiscardPendingChangeReleasesOnlyTheUnenteredPendingScene()
+    {
+        using var manager = new SceneManager();
+        var active = new FakeScene("active");
+        var pending = new FakeScene("pending");
+        manager.RequestChange(active);
+        manager.Update(TimeSpan.Zero);
+        manager.RequestChange(pending);
+        int activeUpdates = active.UpdateCount;
+
+        Assert.True(manager.DiscardPendingChange());
+        Assert.False(manager.DiscardPendingChange());
+        Assert.Same(active, manager.Current);
+        Assert.Equal(activeUpdates, active.UpdateCount);
+        Assert.Equal(0, pending.EnterCount);
+        Assert.Equal(0, pending.UpdateCount);
+        Assert.Equal(0, pending.ExitCount);
+        Assert.Equal(1, pending.DisposeCount);
+        Assert.Equal(0, active.ExitCount);
+
+        var replacement = new FakeScene("replacement");
+        manager.RequestChange(replacement);
+        manager.Update(TimeSpan.Zero);
+        Assert.Same(replacement, manager.Current);
+        Assert.Equal(1, active.ExitCount);
+        Assert.Equal(1, active.DisposeCount);
+    }
+
+    [Fact]
+    public void DiscardPendingChangeRejectsReentryAndDoesNotKeepTheOldPendingScene()
+    {
+        using var manager = new SceneManager();
+        var active = new FakeScene("active");
+        var pending = new FakeScene("pending");
+        manager.RequestChange(active);
+        manager.Update(TimeSpan.Zero);
+        active.OnUpdate = () => Assert.Throws<InvalidOperationException>(() => manager.DiscardPendingChange());
+        manager.Update(TimeSpan.Zero);
+        manager.RequestChange(pending);
+
+        Assert.True(manager.DiscardPendingChange());
+        active.OnUpdate = null;
+        manager.Update(TimeSpan.Zero);
+
+        Assert.Same(active, manager.Current);
+        Assert.Equal(0, pending.EnterCount);
+        Assert.Equal(1, pending.DisposeCount);
+    }
+
+    [Fact]
     public void CleansUpFailedActivationWithoutCallingExitOnUnenteredScene()
     {
         using var manager = new SceneManager();
@@ -208,6 +258,7 @@ public sealed class SceneManagerTests
         public int EnterCount { get; private set; }
         public int ExitCount { get; private set; }
         public int DisposeCount { get; private set; }
+        public int UpdateCount { get; private set; }
         public bool FailEnter { get; init; }
         public bool FailExit { get; init; }
         public Action? OnUpdate { get; set; }
@@ -229,7 +280,7 @@ public sealed class SceneManagerTests
             OnExit?.Invoke();
             if (FailExit) throw new InvalidOperationException("Falha simulada de saída.");
         }
-        public void Update(TimeSpan elapsed) { log?.Add(name + ".Update"); OnUpdate?.Invoke(); }
+        public void Update(TimeSpan elapsed) { UpdateCount++; log?.Add(name + ".Update"); OnUpdate?.Invoke(); }
         public void Draw() { log?.Add(name + ".Draw"); OnDraw?.Invoke(); }
         public void Dispose() { DisposeCount++; log?.Add(name + ".Dispose"); OnDispose?.Invoke(); }
     }

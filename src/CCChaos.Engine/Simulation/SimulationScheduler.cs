@@ -47,6 +47,30 @@ public sealed class SimulationScheduler
     }
 
     /// <summary>
+    /// Descarta eventos vencidos sem executar callbacks e avança o cursor. Eventos futuros permanecem
+    /// na fila, permitindo atravessar um período pulado (como dormir) sem disparar efeitos atrasados.
+    /// </summary>
+    public int DiscardDue(long currentTimeTicks)
+    {
+        if (currentTimeTicks < 0)
+            throw new ArgumentOutOfRangeException(nameof(currentTimeTicks), "O tempo atual não pode ser negativo.");
+        if (currentTimeTicks < CurrentTimeTicks)
+            throw new ArgumentOutOfRangeException(nameof(currentTimeTicks), "O tempo do scheduler não pode retroceder.");
+        if (_processing)
+            throw new InvalidOperationException("O scheduler não aceita descarte reentrante.");
+
+        CurrentTimeTicks = currentTimeTicks;
+        int discarded = 0;
+        while (_events.TryPeek(out _, out EventPriority priority)
+            && priority.DueTimeTicks <= currentTimeTicks)
+        {
+            _events.Dequeue();
+            discarded++;
+        }
+        return discarded;
+    }
+
+    /// <summary>
     /// Avança o cursor do scheduler e dispara eventos vencidos. No máximo
     /// <see cref="MaximumCallbacksPerProcess"/> callbacks são executados por chamada; o restante permanece pendente.
     /// O callback é removido antes da execução. Exceções propagam; eventos seguintes continuam na fila.
