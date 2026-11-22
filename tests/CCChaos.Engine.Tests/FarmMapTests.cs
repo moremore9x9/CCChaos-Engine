@@ -69,7 +69,7 @@ public sealed class FarmMapTests
                     Assert.Equal(128u, obstacles.GetTile(column, row));
                     Assert.True(map.IsSolid(column, row));
                 }
-        Assert.Equal(149, obstacleCells);
+        Assert.Equal(143, obstacleCells);
 
         // A arte de Details não carrega colisão própria: cercas, arbustos, pedras e
         // troncos caídos só bloqueiam onde a camada Obstacles autora o footprint.
@@ -83,19 +83,22 @@ public sealed class FarmMapTests
                 Assert.NotEqual(0u, obstacles.GetTile(column, row));
             }
         }
-        Assert.Equal(136, solidDetailCells); // 149 footprints - 13 troncos em camadas Tree_*.
+        Assert.Equal(120, solidDetailCells); // 143 footprints - 13 troncos (Tree_*) - 10 bases de pedras (Rock_*).
 
-        Assert.Equal(13, map.Layers.Count(layer => layer.IsDepthSorted));
+        Assert.Equal(18, map.Layers.Count(layer => layer.IsDepthSorted));
         Assert.All(map.Layers.Where(layer => layer.IsDepthSorted), layer =>
         {
-            Assert.StartsWith("Tree_", layer.Name, StringComparison.Ordinal);
+            Assert.True(layer.Name.StartsWith("Tree_", StringComparison.Ordinal) || layer.Name.StartsWith("Rock_", StringComparison.Ordinal));
             Assert.Equal(RenderLayer.World, layer.RenderLayer);
             Assert.True(layer.Visible);
             int solidCells = 0;
             for (int row = 0; row < map.Height; row++)
                 for (int column = 0; column < map.Width; column++)
                     if (layer.GetTile(column, row) != 0 && map.IsSolid(column, row)) solidCells++;
-            Assert.Equal(1, solidCells);
+            if (layer.Name.StartsWith("Tree_", StringComparison.Ordinal))
+                Assert.Equal(1, solidCells);
+            else
+                Assert.Equal(2, solidCells); // Cada rocha 2×2 tem apenas sua base inferior sólida (2 células).
         });
     }
 
@@ -146,13 +149,18 @@ public sealed class FarmMapTests
         Assert.False(map.IsSolid(4, 22));
         Assert.False(map.IsSolid(3, 24));
 
-        // Cercas bloqueiam as células ocupadas e preservam as aberturas autoradas.
+        // Cercas bloqueiam as células ocupadas e preservam as aberturas autoradas de 2 tiles (32px).
         Assert.True(map.IsSolid(9, 19));
         Assert.True(map.IsSolid(8, 20));
         Assert.True(map.IsSolid(31, 37));
         Assert.False(map.IsSolid(15, 19));
+        Assert.False(map.IsSolid(16, 19));
         Assert.False(map.IsSolid(15, 37));
+        Assert.False(map.IsSolid(16, 37));
         Assert.False(map.IsSolid(31, 28));
+        Assert.False(map.IsSolid(31, 29));
+        Assert.False(map.IsSolid(8, 24));
+        Assert.False(map.IsSolid(8, 25));
 
         // Arbustos, pedras e troncos caídos bloqueiam somente a linha inferior 2×1.
         Assert.True(map.IsSolid(5, 18));
@@ -232,8 +240,8 @@ public sealed class FarmMapTests
         Assert.Empty(definition.Npcs);
         Assert.Empty(definition.Props);
         Assert.Null(definition.SleepPoint);
-        Assert.Equal(13, definition.DepthElements.Count);
-        Assert.Equal(13, definition.DepthElements.Select(element => element.Id).Distinct().Count());
+        Assert.Equal(18, definition.DepthElements.Count);
+        Assert.Equal(18, definition.DepthElements.Select(element => element.Id).Distinct().Count());
 
         MapAssets.Transition toCourtyard = Assert.Single(
             definition.Transitions, transition => transition.Region.Name == "toCourtyard");
@@ -271,12 +279,96 @@ public sealed class FarmMapTests
         Assert.Equal(91u, tree.Layer.GetTile(4, 25));
         Assert.Single(map.Layers, layer => layer.Name == "Tree_West_B");
 
+        MapAssets.DepthElement rock = Assert.Single(
+            definition.DepthElements, element => element.Id == "depth:Rock_West");
+        Assert.Equal("Rock_West", rock.Layer.Name);
+        Assert.True(rock.Layer.IsDepthSorted);
+        Assert.Equal(RenderLayer.World, rock.Layer.RenderLayer);
+        Assert.Equal((26 + 2) * TileSize, rock.FeetY);
+        Assert.Equal(new Rectangle(4 * TileSize, 26 * TileSize, 32, 32), rock.VisualBounds);
+        Assert.Equal(4, rock.Cells.Count);
+        Assert.Equal(4, rock.Cells.Select(cell => (cell.Column, cell.Row)).Distinct().Count());
+        Assert.All(rock.Cells, cell =>
+        {
+            Assert.InRange(cell.Column, 4, 5);
+            Assert.InRange(cell.Row, 26, 27);
+            Assert.Equal(new Rectangle(cell.Column * TileSize, cell.Row * TileSize, TileSize, TileSize), cell.Bounds);
+        });
+
         Assert.All(definition.DepthElements, element =>
         {
-            Assert.Equal(12, element.Cells.Count);
+            if (element.Layer.Name.StartsWith("Tree_", StringComparison.Ordinal))
+            {
+                Assert.Equal(12, element.Cells.Count);
+            }
+            else
+            {
+                Assert.Equal(4, element.Cells.Count);
+            }
             Assert.Equal(RenderLayer.World, element.Layer.RenderLayer);
             Assert.True(element.Layer.IsDepthSorted);
         });
+    }
+
+    [Fact]
+    public void RockDepthSortingOccludesActorWhenBehindAndShowsActorInFrontWhenBelow()
+    {
+        TileMap map = LoadFarm();
+        MapAssets.Definition definition = MapAssets.Definition.Read(
+            map, "Data/Maps/Farm.tmj", TileSize, new Vector2(TileSize, TileSize),
+            _ => throw new InvalidOperationException());
+
+        MapAssets.DepthElement rock = Assert.Single(
+            definition.DepthElements, element => element.Id == "depth:Rock_West");
+        // A rocha tem FeetY na base da sua caixa visual: row (26+2) = 28 * 16 = 448.
+        Assert.Equal(448, rock.FeetY);
+
+        // Um ator no norte da rocha (ex.: row 25, pés em 26 * 16 = 416) tem FeetY menor
+        // que o FeetY da rocha (448). No DepthSort, o ator tem chave menor e é desenhado
+        // antes da rocha; a rocha é desenhada por cima, ocluindo suas pernas perfeitamente.
+        int actorBehindFeetY = 416;
+        var actorBehindKey = new DepthSortKey(actorBehindFeetY, "actor:player");
+        var rockKey = new DepthSortKey(rock.FeetY, rock.Id);
+        Assert.True(actorBehindKey < rockKey, "Ator atrás da rocha deve ser desenhado antes (ocluído pela rocha).");
+
+        // Um ator no sul da rocha (ex.: row 28, pés em 29 * 16 = 464) tem FeetY maior
+        // que o FeetY da rocha (448). O ator é desenhado após a rocha, aparecendo na frente.
+        int actorInFrontFeetY = 464;
+        var actorInFrontKey = new DepthSortKey(actorInFrontFeetY, "actor:player");
+        Assert.True(actorInFrontKey > rockKey, "Ator na frente da rocha deve ser desenhado depois (na frente da rocha).");
+    }
+
+    [Fact]
+    public void FenceOpeningsAllowContinuousAccessFromSpawnToFarmPlots()
+    {
+        TileMap map = LoadFarm();
+        // Abertura oeste para canteiro de teste: x=8, y=24 e y=25 não são sólidas
+        Assert.False(map.IsSolid(8, 24));
+        Assert.False(map.IsSolid(8, 25));
+
+        // Abertura norte para farm.main: x=15 e x=16, y=19 não são sólidas
+        Assert.False(map.IsSolid(15, 19));
+        Assert.False(map.IsSolid(16, 19));
+
+        // Abertura sul para farm.main: x=15 e x=16, y=37 não são sólidas
+        Assert.False(map.IsSolid(15, 37));
+        Assert.False(map.IsSolid(16, 37));
+
+        // Abertura leste para farm.secondary: x=31, y=28 e y=29 não são sólidas
+        Assert.False(map.IsSolid(31, 28));
+        Assert.False(map.IsSolid(31, 29));
+
+        // Verifica que o caminho do spawn (5, 9) até o canteiro de teste (11, 23) cruza pela abertura oeste sem bloqueios
+        HashSet<Point> reachable = FloodFill(map, new Point(5, 9), cell => !map.IsSolid(cell.X, cell.Y));
+        Assert.Contains(new Point(8, 24), reachable);
+        Assert.Contains(new Point(8, 25), reachable);
+        Assert.Contains(new Point(11, 23), reachable);
+        Assert.Contains(new Point(15, 19), reachable);
+        Assert.Contains(new Point(16, 19), reachable);
+        Assert.Contains(new Point(20, 28), reachable);
+        Assert.Contains(new Point(31, 28), reachable);
+        Assert.Contains(new Point(31, 29), reachable);
+        Assert.Contains(new Point(40, 28), reachable);
     }
 
     private static TileMap LoadFarm() =>

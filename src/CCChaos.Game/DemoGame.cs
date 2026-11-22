@@ -460,7 +460,7 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
 
             if (_scenes.Current is DemoScene scene && !_dialogue!.IsOpen)
             {
-                if (!_uiState.IsMenuOpen && !_uiState.IsSleepPromptOpen)
+                if (!_uiState.IsMenuOpen && !_uiState.IsSleepPromptOpen && _uiState.ShowDiagnosticsAndHints)
                 {
                     renderer.DrawRectangle(hud.HintStripBounds, new Color(0, 0, 0, 210));
                     string status = _gameplayInput.WaitingForRelease ? _configuration.Text.DialogueReleaseHint
@@ -501,9 +501,19 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
         if (_calendarText.Length == 0) return;
         SpriteFont font = _font!;
         float right = hud.LogicalBounds.Right - DemoHudLayout.EdgeMargin - DemoHudLayout.HeaderTextInsetX;
-        float left = right - font.MeasureString(_calendarText).X;
+        float textWidth = font.MeasureString(_calendarText).X;
+        float left = right - textWidth;
         Point title = hud.GetHeaderTextPosition(DemoHudLayout.HeaderTitleOffsetY);
         float minimum = title.X + font.MeasureString(_configuration.Text.Heading).X + 8;
+        if (!_uiState.ShowDiagnosticsAndHints)
+        {
+            Rectangle backdrop = new(
+                (int)MathF.Round(left) - 4,
+                title.Y - 2,
+                (int)MathF.Ceiling(textWidth) + 8,
+                font.LineSpacing + 4);
+            renderer.DrawRectangle(backdrop, new Color(0, 0, 0, 210));
+        }
         renderer.DrawText(font, _calendarText,
             new Vector2(MathF.Round(MathF.Max(left, minimum)), title.Y), Color.White);
     }

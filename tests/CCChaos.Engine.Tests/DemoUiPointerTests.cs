@@ -180,7 +180,7 @@ public sealed class DemoUiPointerTests
     }
 
     [Fact]
-    public void HiddenHeaderStopsConsumingClicksButKeepsTheHintStrip()
+    public void HiddenHeaderStopsConsumingClicksAndHidesHintStrip()
     {
         var header = new Point(200, 30);
         Assert.True(Consumed(header, diagnosticsVisible: false));
@@ -188,8 +188,8 @@ public sealed class DemoUiPointerTests
         Assert.False(Consumed(header, diagnosticsVisible: false, headerVisible: false));
         Assert.False(Consumed(header, diagnosticsVisible: true, headerVisible: false));
 
-        // O feedback de ações na barra de dicas continua pertencendo à UI.
-        Assert.True(Consumed(new Point(200, 10), headerVisible: false));
+        // Quando o cabeçalho/diagnósticos estão ocultos, a barra de dicas também é oculta e não consome cliques.
+        Assert.False(Consumed(new Point(200, 10), headerVisible: false));
         // A hotbar continua consumindo cliques mesmo com o cabeçalho oculto.
         Assert.True(Consumed(new Point(100, 245), headerVisible: false));
     }

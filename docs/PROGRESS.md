@@ -1,5 +1,31 @@
 # Progresso
 
+## Fase 17.3 — Correções de colisão localizada e ocultação de dicas na Fazenda — 22/11/2026
+
+Este lote executou **somente o patch corretivo 17.3**, tratando pontualmente os três defeitos residuais observados pelo proprietário em teste manual após a Fase 17.2. **A Fase 18 não foi iniciada**, nenhum asset novo foi adicionado e os contratos existentes foram preservados.
+
+### Três correções implementadas
+
+1. **A. Colisão e profundidade das rochas (Defeito A):**
+   - **Causa raiz:** as 5 rochas 2×2 da Fazenda eram geradas na camada plana `Details`, sem ordenação por profundidade (`depthMode="feet"`). Ao se aproximar pelo norte (linha 26), o ator tinha `FeetY` menor que o objeto, mas por estar na camada de atores desenhada após `Details`, suas pernas apareciam desenhadas sobre a rocha.
+   - **Correção:** as rochas foram extraídas da camada plana `Details` e autoradas em 5 camadas independentes de profundidade (`Rock_West`, `Rock_East_A`, `Rock_East_B`, `Rock_Lake`, `Rock_South`) com `depthMode="feet"`, `renderLayer="world"` e `FeetY = (row + 2) * 16`. Na camada `Obstacles`, a colisão estática permaneceu apenas na linha inferior física de 2×1 tiles (`(row + 1)`), permitindo que a metade superior do visual faça oclusão determinística do ator quando este estiver no norte (pernas ocluídas pela rocha), enquanto no sul o ator é desenhado na frente.
+2. **B. Passagem física pelas cercas (Defeito B):**
+   - **Causa raiz:** todas as aberturas das cercas tinham largura de apenas 1 tile (16 px). Um ator com colisão 16×16 navegando com fração subpixel colidia com os segmentos laterais ao tentar entrar nos canteiros da fazenda.
+   - **Correção:** todas as aberturas de cerca foram ampliadas para 2 tiles inteiros (32 px) em `scripts/art/generate_farm_map.py` (aberturas norte `x=15..16, y=19`, sul `x=15..16, y=37`, leste `x=31, y=28..29` e sul do pátio `x=8..9, y=10`), e foi adicionada uma abertura oeste (`x=8, y=24..25`) que conecta diretamente o pátio ao canteiro de testes 8×6. A camada `Obstacles` passou de 149 para 143 células e a BFS confirma navegação sem atrito de corpos 16×16 para todas as parcelas agrícolas.
+3. **C. Ocultação completa de diagnósticos e barra de dicas (Defeito C):**
+   - **Causa raiz:** em `DemoGame.cs`, `hud.HintStripBounds` e o texto de dicas eram desenhados mesmo com `!_uiState.ShowDiagnosticsAndHints`. Além disso, `DemoUiPointer.cs` consumia cliques sobre a faixa de dicas mesmo quando o cabeçalho/diagnósticos estavam ocultos.
+   - **Correção:** a renderização da barra de dicas e de seus textos foi condicionada a `_uiState.ShowDiagnosticsAndHints`. Quando desativada, a barra superior preta desaparece por completo; a exibição do relógio/calendário recebeu um fundo preto compacto autossuficiente para manter a legibilidade sem depender da barra de diagnósticos. `DemoUiPointer` foi atualizado para não consumir cliques na área da barra quando `headerVisible` for falso.
+
+### Verificação executada
+
+- **Builds:** Debug e Release com **0 warnings e 0 erros** (`dotnet build CCChaos.sln -c Debug/Release --no-restore -m:1`).
+- **Testes unitários/integração:** **989/989 testes** em Debug e **989/989** em Release (0 falhas, 0 skips, +2 testes novos cobrindo ordenação por pés de rochas e passabilidade física 16×16 nas cercas).
+- **Validação de conteúdo:** `./play --validate-content src/CCChaos.Game` e `./play --release --validate-content` concluíram com **0 erros e 0 avisos**.
+- **Smoke gráfico (180 frames):** execução normal com save isolado em `/tmp/ccchaos-play-1000`, 60 FPS cravado, 0 bytes alocados no draw e descarte total de recursos (`0/0/0`).
+- **Pendente:** inspeção e aceite manual do proprietário via `./play`.
+
+---
+
 ## Fase 17.2 — Patch corretivo pós-teste manual da Fazenda — 22/11/2026
 
 Este lote executou **somente o patch corretivo 17.2**, posterior aos lotes World & Art Fidelity 6A–6C, tratando exclusivamente os seis defeitos observados pelo proprietário ao jogar com `./play`. **A Fase 18 não foi iniciada** e este lote não reabre a Fase 17. A tag `phase-17` continua sendo a última tag formal; nenhuma tag `phase-17.2`, commit ou push foi criado, aguardando aceite manual do proprietário.

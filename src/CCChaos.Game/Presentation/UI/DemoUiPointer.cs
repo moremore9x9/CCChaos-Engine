@@ -47,7 +47,7 @@ internal static class DemoUiPointer
             return true;
         }
 
-        if (sceneActive && hudLayout.HintStripBounds.Contains(cursor))
+        if (headerVisible && sceneActive && hudLayout.HintStripBounds.Contains(cursor))
         {
             return true;
         }

@@ -19,10 +19,11 @@ e não faz parte do mapa.
   `mapFiles`, portanto é a área inicial de um jogo novo. Saves existentes mantêm
   `areaId` como autoridade.
 - Camada de terreno única: `Ground` (`layerRole=terrain`, `renderLayer=background`).
-- `Details`: `renderLayer=world`, plana, com cercas, arbustos, rochas, troncos e overlays.
+- `Details`: `renderLayer=world`, plana, com cercas, arbustos, troncos e overlays.
 - 13 camadas `Tree_*`: `renderLayer=world`, `depthMode=feet`, uma composição 3×4 por árvore.
+- 5 camadas `Rock_*`: `renderLayer=world`, `depthMode=feet`, uma composição 2×2 por pedra com oclusão correta.
 - `Obstacles`: `renderLayer=world`, invisível (tile 63 de `FarmProps` é transparente),
-  sólida nos footprints físicos (149 células: troncos, cercas e base de props 2×2).
+  sólida nos footprints físicos (143 células: troncos, cercas e base de props 2×2).
 - `Locations`: `objectgroup` com 1 spawn e 1 transição.
 
 ## Objetos autorados

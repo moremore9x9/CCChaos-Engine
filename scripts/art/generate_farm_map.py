@@ -74,6 +74,14 @@ TREES = (
     ("Tree_South_C", 70, 59),
 )
 
+ROCKS = (
+    ("Rock_West", 4, 26),
+    ("Rock_East_A", 60, 28),
+    ("Rock_East_B", 72, 30),
+    ("Rock_Lake", 50, 44),
+    ("Rock_South", 18, 52),
+)
+
 
 def hash2(x: int, y: int, seed: int) -> int:
     value = ((x * 73856093) ^ (y * 19349663) ^ (seed * 83492791)) & 0xFFFFFFFF
@@ -201,9 +209,9 @@ def build_layout() -> tuple[list[list[int]], set[tuple[int, int]], dict[tuple[in
     path_rect(4, 40, 56, 40)    # trilha sul
     path_rect(55, 16, 55, 50)   # trilha do lago
     path_rect(45, 9, 45, 16)    # ligação quintal/norte
-    path_rect(15, 17, 15, 19)   # entrada norte do canteiro principal
-    path_rect(15, 37, 15, 39)   # entrada sul do canteiro principal
-    path_rect(32, 28, 35, 28)   # acesso ao canteiro secundário
+    path_rect(15, 17, 16, 19)   # entrada norte do canteiro principal (2 tiles de vão)
+    path_rect(15, 37, 16, 39)   # entrada sul do canteiro principal (2 tiles de vão)
+    path_rect(32, 28, 35, 29)   # acesso ao canteiro secundário (2 tiles de vão)
     path_rect(56, 40, 56, 40)   # mirante do lago
 
     for x, y in lake:
@@ -239,7 +247,7 @@ def build_layout() -> tuple[list[list[int]], set[tuple[int, int]], dict[tuple[in
         put_tile(x, y, PROPS_FIRST + FENCE_POST)
         obstacles.add((x, y))
 
-    # Cerca em L do quintal. O portão sul coincide com a trilha da casa.
+    # Cerca em L do quintal. O portão sul coincide com a trilha da casa (2 tiles).
     fence_post(4, 2)
     for x in range(5, 17):
         fence_h(x, 2)
@@ -248,21 +256,22 @@ def build_layout() -> tuple[list[list[int]], set[tuple[int, int]], dict[tuple[in
     fence_post(4, 8)
     fence_post(4, 10)
     for x in range(5, 17):
-        if x != 8:
+        if x not in (8, 9):
             fence_h(x, 10)
 
-    # Cerca do canteiro principal, com entradas norte, leste e sul. O canto
-    # disponível no atlas liga oeste+norte, por isso é usado só no sudeste.
+    # Cerca do canteiro principal, com entradas norte, leste, sul e oeste
+    # ampliadas para 2 tiles para permitir passagem suave do colisor 16×16.
     for x in range(9, 31):
-        if x != 15:
+        if x not in (15, 16):
             fence_h(x, 19)
     for x in range(9, 31):
-        if x != 15:
+        if x not in (15, 16):
             fence_h(x, 37)
     for y in range(20, 37):
-        fence_v(8, y)
+        if y not in (24, 25):
+            fence_v(8, y)
     for y in range(20, 37):
-        if y != 28:
+        if y not in (28, 29):
             fence_v(31, y)
     fence_post(8, 19)
     fence_post(31, 19)
@@ -270,20 +279,20 @@ def build_layout() -> tuple[list[list[int]], set[tuple[int, int]], dict[tuple[in
     put_tile(31, 37, PROPS_FIRST + FENCE_CORNER)
     obstacles.add((31, 37))
 
-    # Vegetação e pedras periféricas; nada disso cria colisão.
+    # Vegetação e troncos caídos; pedras são geradas em camadas depthMode=feet próprias.
     put_2x2(5, 17, BUSH)
     put_2x2(53, 25, BUSH)
     put_2x2(7, 44, BUSH)
     put_2x2(64, 14, BUSH)
     put_2x2(54, 60, BUSH)
-    put_2x2(4, 26, ROCK)
-    put_2x2(50, 44, ROCK)
-    put_2x2(60, 28, ROCK)
-    put_2x2(72, 30, ROCK)
-    put_2x2(18, 52, ROCK)
     put_2x2(5, 32, LOG)
     put_2x2(47, 52, LOG)
     put_2x2(70, 24, LOG)
+
+    # Pegada sólida das pedras 2×2 (apenas a linha inferior, onde apoiam fisicamente).
+    for _, rx, ry in ROCKS:
+        obstacles.add((rx, ry + 1))
+        obstacles.add((rx + 1, ry + 1))
 
     # Flores explícitas junto ao quintal, antes dos overlays determinísticos.
     explicit_overlays = (
@@ -431,16 +440,28 @@ def build_map(grid: list[list[int]], details: dict[tuple[int, int], int],
             {"name": "depthMode", "type": "string", "value": "feet"},
         ]))
 
+    rock_start = 3 + len(TREES)
+    for index, (name, x, y) in enumerate(ROCKS, start=rock_start):
+        data = [0] * (W * H)
+        for dy in range(2):
+            for dx in range(2):
+                data[(y + dy) * W + (x + dx)] = PROPS_FIRST + ROCK[dy * 2 + dx]
+        layers.append(layer(index, name, data, [
+            {"name": "renderLayer", "type": "string", "value": "world"},
+            {"name": "depthMode", "type": "string", "value": "feet"},
+        ]))
+
     # Camada invisível de colisão: tile transparente sólido nos footprints físicos.
+    obstacle_layer_id = rock_start + len(ROCKS)
     obstacle_data = [0] * (W * H)
     for x, y in obstacles:
         obstacle_data[y * W + x] = OBSTACLE_GID
-    layers.append(layer(3 + len(TREES), "Obstacles", obstacle_data, [
+    layers.append(layer(obstacle_layer_id, "Obstacles", obstacle_data, [
         {"name": "renderLayer", "type": "string", "value": "world"},
     ]))
 
     locations = {
-        "id": 4 + len(TREES),
+        "id": obstacle_layer_id + 1,
         "name": "Locations",
         "type": "objectgroup",
         "draworder": "topdown",
@@ -467,7 +488,7 @@ def build_map(grid: list[list[int]], details: dict[tuple[int, int], int],
         "height": H,
         "tilewidth": TILE,
         "tileheight": TILE,
-        "nextlayerid": 5 + len(TREES),
+        "nextlayerid": obstacle_layer_id + 2,
         "nextobjectid": 3,
         "properties": [
             {"name": "mapId", "type": "string", "value": "farm"},
@@ -648,8 +669,9 @@ def write_manifest(lake: set[tuple[int, int]], obstacle_count: int) -> None:
         "  `mapFiles`, portanto é a área inicial de um jogo novo. Saves existentes mantêm",
         "  `areaId` como autoridade.",
         "- Camada de terreno única: `Ground` (`layerRole=terrain`, `renderLayer=background`).",
-        "- `Details`: `renderLayer=world`, plana, com cercas, arbustos, rochas, troncos e overlays.",
+        "- `Details`: `renderLayer=world`, plana, com cercas, arbustos, troncos e overlays.",
         "- 13 camadas `Tree_*`: `renderLayer=world`, `depthMode=feet`, uma composição 3×4 por árvore.",
+        "- 5 camadas `Rock_*`: `renderLayer=world`, `depthMode=feet`, uma composição 2×2 por pedra com oclusão correta.",
         "- `Obstacles`: `renderLayer=world`, invisível (tile 63 de `FarmProps` é transparente),",
         f"  sólida nos footprints físicos ({obstacle_count} células: troncos, cercas e base de props 2×2).",
         "- `Locations`: `objectgroup` com 1 spawn e 1 transição.",
