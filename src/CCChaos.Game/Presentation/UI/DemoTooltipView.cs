@@ -5,8 +5,9 @@ using Microsoft.Xna.Framework.Graphics;
 namespace CCChaos.Game;
 
 /// <summary>
-/// Tooltip apenas de leitura para o slot sob o ponteiro. Não cria recursos, não participa do
-/// hit testing e não consome cliques.
+/// Tooltip apenas de leitura para o slot sob o ponteiro ou selecionado no menu. É a única
+/// superfície que exibe o nome completo do item; não cria recursos, não participa do hit testing
+/// e não consome cliques.
 /// </summary>
 internal static class DemoTooltipView
 {
@@ -24,7 +25,7 @@ internal static class DemoTooltipView
         ArgumentNullException.ThrowIfNull(font);
         ArgumentNullException.ThrowIfNull(state);
         int index = state.TooltipIndex;
-        if (index < 0 || state.PointerPosition is not Point pointer)
+        if (index < 0 || state.TooltipAnchor is not Point anchor)
         {
             return;
         }
@@ -39,7 +40,7 @@ internal static class DemoTooltipView
         int textHeight = (int)MathF.Ceiling(MathF.Max(labelSize.Y, quantitySize.Y));
         var size = new Point(labelWidth + Gap + quantityWidth + Padding * 2, textHeight + Padding * 2);
         Rectangle bounds = state.IsMenuOpen
-            ? DemoTooltipPlacement.Calculate(pointer, size, state.LogicalBounds, Offset)
+            ? DemoTooltipPlacement.Calculate(anchor, size, state.LogicalBounds, Offset)
             : DemoTooltipPlacement.CalculateAbove(state.HotbarLayout.GetBounds(index), size,
                 state.HotbarBounds, state.LogicalBounds);
         renderer.DrawRectangle(bounds, BackgroundColor);

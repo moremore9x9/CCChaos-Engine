@@ -20,6 +20,7 @@ public sealed class SpriteRenderer : IDisposable
     private Color _letterboxColor;
     private int _lastLayer;
     private bool _uiStarted;
+    private float _uiScale = 1f;
     private bool _resourcesInvalid;
     private bool _disposed;
     private PassState _state;
@@ -89,6 +90,7 @@ public sealed class SpriteRenderer : IDisposable
         _letterboxColor = letterboxColor;
         _lastLayer = -1;
         _uiStarted = false;
+        _uiScale = 1f;
         _graphicsDevice.SetRenderTarget(_renderTarget);
         _graphicsDevice.Clear(clearColor);
         _state = PassState.Frame;
@@ -113,6 +115,7 @@ public sealed class SpriteRenderer : IDisposable
     /// <summary>
     /// Inicia o passe de UI. scale converte coordenadas lógicas da UI para a resolução interna;
     /// o passe de mundo e a câmera não são alterados. O valor 1 preserva a geometria histórica.
+    /// Fora de 100%, retângulos, ícones e posições de texto são alinhados ao pixel interno.
     /// </summary>
     public void BeginUi(float scale = 1f)
     {
@@ -129,6 +132,7 @@ public sealed class SpriteRenderer : IDisposable
 
         _spriteBatch.Begin(samplerState: SamplerState.PointClamp,
             transformMatrix: scale == 1f ? null : Matrix.CreateScale(scale, scale, 1f));
+        _uiScale = scale;
         _uiStarted = true;
         _state = PassState.Ui;
     }
@@ -140,26 +144,57 @@ public sealed class SpriteRenderer : IDisposable
     public void DrawSprite(Texture2D texture, Vector2 position, Color color, Rectangle? sourceRectangle = null)
     {
         RequireDrawing();
-        _spriteBatch.Draw(texture, position, sourceRectangle, color);
+        if (_state != PassState.Ui || _uiScale == 1f)
+        {
+            _spriteBatch.Draw(texture, position, sourceRectangle, color);
+            return;
+        }
+
+        int sourceWidth = sourceRectangle?.Width ?? texture.Width;
+        int sourceHeight = sourceRectangle?.Height ?? texture.Height;
+        Vector2 size = UiRasterSnap.SnapSize(new Vector2(sourceWidth, sourceHeight), _uiScale);
+        if (size.X <= 0f || size.Y <= 0f)
+        {
+            return;
+        }
+
+        _spriteBatch.Draw(texture, UiRasterSnap.SnapPosition(position, _uiScale), sourceRectangle, color,
+            0f, Vector2.Zero, new Vector2(size.X / sourceWidth, size.Y / sourceHeight), SpriteEffects.None, 0f);
     }
 
     public void DrawRectangle(Rectangle bounds, Color color)
     {
         RequireDrawing();
-        _spriteBatch.Draw(_whitePixel, bounds, color);
+        if (_state != PassState.Ui || _uiScale == 1f)
+        {
+            _spriteBatch.Draw(_whitePixel, bounds, color);
+            return;
+        }
+
+        UiRasterRect snapped = UiRasterSnap.Snap(bounds, _uiScale);
+        if (snapped.Width <= 0 || snapped.Height <= 0)
+        {
+            return;
+        }
+
+        _spriteBatch.Draw(_whitePixel, snapped.LogicalPosition(_uiScale), null, color, 0f, Vector2.Zero,
+            snapped.LogicalSize(_uiScale), SpriteEffects.None, 0f);
     }
 
     public void DrawText(SpriteFont font, string text, Vector2 position, Color color)
     {
         RequireDrawing();
-        _spriteBatch.DrawString(font, text, position, color);
+        _spriteBatch.DrawString(font, text, UiPosition(position), color);
     }
 
     public void DrawText(SpriteFont font, StringBuilder text, Vector2 position, Color color)
     {
         RequireDrawing();
-        _spriteBatch.DrawString(font, text, position, color);
+        _spriteBatch.DrawString(font, text, UiPosition(position), color);
     }
+
+    private Vector2 UiPosition(Vector2 position) =>
+        _state == PassState.Ui && _uiScale != 1f ? UiRasterSnap.SnapPosition(position, _uiScale) : position;
 
     public void EndPass()
     {

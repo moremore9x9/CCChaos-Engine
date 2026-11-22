@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using CCChaos.Game.Farming;
+using Microsoft.Xna.Framework;
 using Xunit;
 
 namespace CCChaos.Engine.Tests;
@@ -37,6 +38,38 @@ public sealed class FarmingContentTests
         Assert.False(FarmingAtlas.IsValidFrame(-1));
         Assert.False(FarmingAtlas.IsValidFrame(24));
         Assert.True(FarmingAtlas.IsValidFrame(23));
+    }
+
+    [Fact]
+    public void PlantLayerRemovesOnlyTheDrySoilBackgroundFromCropFrames()
+    {
+        var soil = new Color(80, 50, 30, 255);
+        var source = new Color[FarmingAtlas.TextureWidth * FarmingAtlas.TextureHeight];
+        Array.Fill(source, soil);
+
+        FarmAtlasCell cropCell = FarmingAtlas.GetCell(FarmingAtlas.CropASeedlingFrame);
+        int cropOffset = cropCell.Y * FarmingAtlas.TextureWidth + cropCell.X;
+        var plant = new Color(40, 140, 60, 255);
+        source[cropOffset + 5] = plant;
+
+        Color[] layer = FarmingAtlas.CreatePlantLayer(source);
+
+        // O frame de solo seco permanece intacto; a cena o desenha por baixo.
+        Assert.Equal(soil, layer[0]);
+        // Todo o fundo de solo seco do frame de cultivo vira transparente; o broto permanece.
+        for (int row = 0; row < FarmingAtlas.CellSize; row++)
+        {
+            for (int column = 0; column < FarmingAtlas.CellSize; column++)
+            {
+                int index = cropOffset + row * FarmingAtlas.TextureWidth + column;
+                Assert.Equal(row == 0 && column == 5 ? plant : Color.Transparent, layer[index]);
+            }
+        }
+        // Frames que não são de cultivo continuam inalterados.
+        FarmAtlasCell otherCell = FarmingAtlas.GetCell(5);
+        Assert.Equal(soil, layer[otherCell.Y * FarmingAtlas.TextureWidth + otherCell.X]);
+
+        Assert.Throws<ArgumentException>(() => FarmingAtlas.CreatePlantLayer(new Color[1]));
     }
 
     [Theory]

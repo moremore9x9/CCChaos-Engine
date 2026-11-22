@@ -9,7 +9,7 @@
   "tilewidth": 16,
   "tileheight": 16,
   "nextlayerid": 5,
-  "nextobjectid": 10,
+  "nextobjectid": 8,
   "properties": [
     {
       "name": "mapId",
@@ -620,41 +620,6 @@
               "value": "bed"
             }
           ]
-        },
-        {
-          "id": 8,
-          "name": "toFarm",
-          "type": "transition",
-          "x": 176,
-          "y": 208,
-          "width": 32,
-          "height": 32,
-          "rotation": 0,
-          "visible": true,
-          "properties": [
-            {
-              "name": "targetMap",
-              "type": "string",
-              "value": "farm"
-            },
-            {
-              "name": "targetSpawn",
-              "type": "string",
-              "value": "room"
-            }
-          ]
-        },
-        {
-          "id": 9,
-          "name": "farm",
-          "type": "spawn",
-          "point": true,
-          "x": 208,
-          "y": 208,
-          "width": 0,
-          "height": 0,
-          "rotation": 0,
-          "visible": true
         }
       ]
     }

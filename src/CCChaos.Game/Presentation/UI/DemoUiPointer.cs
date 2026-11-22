@@ -16,7 +16,7 @@ internal static class DemoUiPointer
     /// </summary>
     public static bool IsConsumedByUi(PresentationLayout layout, DemoHudLayout hudLayout, Vector2 windowPosition,
         Point windowSize, bool dialogueOpen, bool menuOpen, bool diagnosticsVisible, bool sceneActive,
-        Rectangle menuBounds, bool sleepPromptOpen = false, float uiScale = 1f)
+        Rectangle menuBounds, bool sleepPromptOpen = false, float uiScale = 1f, bool headerVisible = true)
     {
         if (dialogueOpen || sleepPromptOpen || !float.IsFinite(uiScale) || uiScale <= 0f)
         {
@@ -37,7 +37,7 @@ internal static class DemoUiPointer
             return true;
         }
 
-        if (hudLayout.GetHeaderBounds(diagnosticsVisible).Contains(cursor))
+        if (headerVisible && hudLayout.GetHeaderBounds(diagnosticsVisible).Contains(cursor))
         {
             return true;
         }

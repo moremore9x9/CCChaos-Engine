@@ -1,5 +1,29 @@
 # Progresso
 
+## Fase 17.2 — Patch corretivo pós-teste manual da Fazenda — 22/11/2026
+
+Este lote executou **somente o patch corretivo 17.2**, posterior aos lotes World & Art Fidelity 6A–6C, tratando exclusivamente os seis defeitos observados pelo proprietário ao jogar com `./play`. **A Fase 18 não foi iniciada** e este lote não reabre a Fase 17. A tag `phase-17` continua sendo a última tag formal; nenhuma tag `phase-17.2`, commit ou push foi criado, aguardando aceite manual do proprietário.
+
+### Seis correções implementadas
+
+1. **A. Colisão dos props da Fazenda:** a camada `Obstacles` em `Farm.tmj` e no gerador `scripts/art/generate_farm_map.py` recebeu 149 células sólidas (GID 128 com `solid=true`), cobrindo o footprint físico de cercas (com aberturas transitáveis preservadas), troncos cortados, pedras e arbustos, além dos 13 troncos de árvore. A BFS confirma conectividade para todas as áreas e canteiros.
+2. **B. Remoção do portal Farm→Room no topo:** o gatilho automático `toRoom` na borda superior da Fazenda e o link reverso órfão em `Room.tmj` foram removidos; a faixa superior é caminhável ou limitada por bordas normais. A Sala continua acessível via Pátio e pelo atalho de depuração `F3`.
+3. **C. Solo molhado sob cultivo:** corrigida a sobreposição visual sem alterar atlas ou IDs. `FarmingAtlas.CreatePlantLayer` deriva `PlantTexture` removendo o fundo de solo seco dos frames de cultivo; a cena desenha o solo preparado (seco ou molhado, respeitando o estado real) e a planta transparente por cima na ordenação por profundidade.
+4. **D. Legibilidade da UI em escalas reduzidas (75–150%):** introduzido `UiRasterSnap` na Engine para alinhar bordas, ícones e glifos aos pixels internos do render target sob `SamplerState.PointClamp`, eliminando distorções de escala fracionária mantendo a resolução lógica 480×270 e a paridade exata entre desenho e hit testing.
+5. **E. Remoção de nomes espremidos no menu 4×3:** o menu de inventário não desenha mais os nomes sob cada slot; o nome completo e a quantidade são exibidos contextualmente no `DemoTooltipView` ao passar o mouse ou selecionar o item via teclado.
+6. **F. Toggle no menu para ocultar diagnósticos e dicas:** adicionada a opção "Mostrar diagnósticos e dicas" no menu `E`/`Esc`. Quando desativada (`off`), o cabeçalho diagnóstico, a legenda de comandos, a janela de dicas e o overlay de F12 deixam de ser renderizados e de ocupar espaço na gameplay. O estado é transitório da sessão, sobrevivendo a transições de área sem poluir `settings.json` ou `save.json`.
+
+### Verificação executada
+
+- **Builds:** Debug e Release com **0 warnings e 0 erros** (`dotnet build CCChaos.sln -c Debug/Release --no-restore -m:1`).
+- **Testes unitários/integração:** **987/987 testes** em Debug e **987/987** em Release (0 falhas, 0 skips).
+- **Validação de conteúdo:** `./play --validate-content src/CCChaos.Game` e `./play --release --validate-content` concluíram com **0 erros e 0 avisos**.
+- **Smoke Debug/Release (180 frames):** execução normal com save isolado em `/tmp/ccchaos-play-1000`, recursos descartados (`cenas=0, texturas=0, entidades=0`).
+- **Perfil Release (1.800 frames):** **1.819 updates / 1.800 frames**, recursos descartados (`0/0/0`) e **0 bytes de alocação no draw** nos quatro cenários (`dialogue`, `walking`, `collision`, `camera`).
+- **Pendente:** inspeção e aceite manual do proprietário via `./play`.
+
+---
+
 ## World & Art Fidelity — Lote 6C: Fazenda jogável, links, farming e visita de NPC — 22/11/2026
 
 Este lote executou somente o **6C**: registrar `Farm.tmj` como área inicial jogável, conectar Fazenda↔Pátio e Fazenda↔Sala, habilitar farming nas parcelas, adicionar colisão estática de tronco e uma visita do NPC existente, com persistência e validação. **A Fase 18 não foi iniciada.** O trabalho de 6A/6B/6C foi registrado no commit local `8f9b024`; o `HEAD` anterior era `51ba7a3` (tag `Fidelidade`), a última tag `phase-N` continua `phase-17`, e nenhuma tag, push, reset ou clean adicional foi criado. `AGENTS.md` e `docs/.obsidian/` continuam não rastreados e intocados.

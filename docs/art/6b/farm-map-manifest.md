@@ -7,15 +7,10 @@ e não faz parte do mapa.
 
 ## Status
 
-- **Técnico:** o 6B criou o mapa e o 6C o registrou como área jogável, com spawns,
-  portais recíprocos, colisão de tronco e regiões de farming. A suíte tem 919
-  testes em Debug/Release; o smoke isolado de 180 frames iniciou na Fazenda, os
-  1.000 ciclos de cena a exercitaram e o perfil Release de 1.800 frames, iniciado
-  explicitamente no Pátio, completou com quatro cenários e recursos 0/0/0 após o
-  descarte.
+- **Técnico:** o 6B criou o mapa e o 6C o registrou como área jogável, com spawn,
+  portal para o Pátio, colisão estática de troncos/cercas/props e regiões de farming.
 - **Visual:** provisório/parcial. Usa a arte do 6A, não tem prédios finais e não
-  passou por aprovação estética nem por screenshot de runtime. A travessia,
-  farming e sono por input físico não foram automatizados.
+  passou por aprovação estética nem por screenshot de runtime.
 
 ## Arquivo e dimensões
 
@@ -27,21 +22,20 @@ e não faz parte do mapa.
 - `Details`: `renderLayer=world`, plana, com cercas, arbustos, rochas, troncos e overlays.
 - 13 camadas `Tree_*`: `renderLayer=world`, `depthMode=feet`, uma composição 3×4 por árvore.
 - `Obstacles`: `renderLayer=world`, invisível (tile 63 de `FarmProps` é transparente),
-  sólida apenas nos troncos.
-- `Locations`: `objectgroup` com 2 spawns e 2 transições.
+  sólida nos footprints físicos (149 células: troncos, cercas e base de props 2×2).
+- `Locations`: `objectgroup` com 1 spawn e 1 transição.
 
-## Objetos autorados (6C)
+## Objetos autorados
 
 | Objeto | Tipo | Tile/pixel | Destino |
 |---|---|---|---|
 | `start` | spawn | `(5,9)` / `80,144` | início de jogo novo e chegada do Pátio |
-| `room` | spawn | `(10,9)` / `160,144` | chegada da Sala |
 | `toCourtyard` | transition | `(2,9)` 16×16 | `courtyard` / `start` |
-| `toRoom` | transition | `(10,8)` 16×16 | `room` / `farm` |
 
-O Pátio recebeu `toFarm` em `(3..4,13..14)` mirando `farm/start`; a Sala recebeu
-`toFarm` em `(11..12,13..14)` mirando `farm/room`. O spawn de chegada nunca
-sobrepõe o portal de retorno, evitando loop de contato. Pátio↔Sala foi preservado.
+O Pátio recebeu `toFarm` em `(3..4,13..14)` mirando `farm/start`. O portal
+Farm→Room e o link reverso Room→Farm foram removidos: o topo da Fazenda não
+teleporta mais. A Sala continua acessível por `F3` e pelo Pátio, com o ponto de
+sono e o ciclo diário preservados.
 
 ## Tilesets e GIDs
 
@@ -76,14 +70,15 @@ Os GIDs são locais deste mapa. Não reutilize `firstgid=9/73` do Pátio.
 (`36,24,9,9`), além de preservar `courtyard.garden`. A área de teste fica dentro
 de `farm.main` e não recebe uma região separada.
 
-## Água, troncos e conectividade
+## Água, obstáculos e conectividade
 
 - O lago é um único componente de água com 367 células, dentro da margem do mapa.
 - A caixa delimitadora é `(58..76, 33..57)`; a forma é orgânica, com lóbulos.
+- Cercas bloqueiam cada célula ocupada, mantendo as aberturas autoradas. Arbustos,
+  pedras e troncos caídos bloqueiam somente a linha inferior 2×1 do footprint.
 - Cada árvore tem colisão estática apenas no tile do tronco `(x+1,y+3)`, via
-  `Obstacles`. A copa 3×4 continua sem colisão; a colisão de cerca permanece
-  decorativa e documentada como provisória.
-- O gerador executa BFS a partir de `(5,9)` ignorando água e troncos; todas as
+  `Obstacles`. A copa 3×4 continua sem colisão.
+- O gerador executa BFS a partir de `(5,9)` ignorando água e footprints; todas as
   células restantes são alcançáveis. A rede de trilhas e os acessos aos canteiros
   continuam abertos.
 
@@ -123,7 +118,7 @@ PNGs finais. Não há asset, recorte ou coordenada de Stardew Valley.
 - Sem sprites finais de casa, estufa, celeiro, caixa de envio ou correio;
   os pátios de trilha são apenas reservas de footprint.
 - Sem portas interativas, construção, clima, estações no mapa ou animação.
-- Cercas não colidem; a colisão de tronco é estática e não destrutível.
-- A agenda de `courtyard.greeter` visita a fazenda por portais diretos; não há
-  rota multi-hop, clones, novo scheduler ou NPC autorado no Farm.
+- Cercas, arbustos, pedras e troncos caídos têm colisão estática e não são destrutíveis.
+- A agenda de `courtyard.greeter` visita a fazenda pelo Pátio e retorna por lá;
+  a Sala continua no fluxo por Pátio e `F3`, sem portal direto Farm↔Room.
 - A arte continua provisória e não houve aceite estético humano.

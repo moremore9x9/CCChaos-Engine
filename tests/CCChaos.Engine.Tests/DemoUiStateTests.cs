@@ -29,7 +29,6 @@ public sealed class DemoUiStateTests
         foreach (DemoHotbarEntry entry in state.HotbarEntries.Where(entry => !entry.IsEmpty))
         {
             Assert.False(string.IsNullOrWhiteSpace(entry.DisplayName));
-            Assert.InRange(entry.Label.Length, 1, 4);
             Assert.False(string.IsNullOrWhiteSpace(entry.Quantity));
             Assert.True(int.TryParse(entry.Quantity, NumberStyles.None, CultureInfo.InvariantCulture, out int quantity));
             Assert.InRange(quantity, 1, 999);
@@ -168,8 +167,8 @@ public sealed class DemoUiStateTests
         Assert.Equal(4, state.MenuLayout.Columns);
         Assert.Equal(new Point(32, 32), state.MenuLayout.SlotSize);
         Assert.Equal(4, state.MenuLayout.Gap);
-        Assert.Equal(new Rectangle(170, 83, 140, 104), state.MenuLayout.Bounds);
-        Assert.Equal(new Rectangle(162, 75, 156, 154), state.MenuBounds);
+        Assert.Equal(new Rectangle(170, 72, 140, 104), state.MenuLayout.Bounds);
+        Assert.Equal(new Rectangle(162, 64, 156, 168), state.MenuBounds);
         Assert.Equal(new Rectangle(0, 0, 480, 270), state.LogicalBounds);
         Assert.False(state.MenuBounds.Intersects(state.HotbarBounds));
     }
@@ -275,11 +274,13 @@ public sealed class DemoUiStateTests
 
         state.UpdateHover(new Point(203, 135));
         Assert.Equal(-1, state.HoveredMenuIndex);
-        Assert.Equal(-1, state.TooltipIndex);
+        // Fora de um slot, o item selecionado continua identificado no tooltip.
+        Assert.Equal(0, state.TooltipIndex);
+        Assert.Equal(Center(state.MenuLayout.GetBounds(0)), state.TooltipAnchor);
 
         state.UpdateHover(null);
         Assert.Null(state.PointerPosition);
-        Assert.Equal(-1, state.TooltipIndex);
+        Assert.Equal(0, state.TooltipIndex);
 
         Assert.True(state.CloseMenu());
         state.UpdateHover(new Point(370, 245));
@@ -374,6 +375,8 @@ public sealed class DemoUiStateTests
         Assert.True(state.MenuBounds.Contains(state.MenuScaleMinusBounds));
         Assert.True(state.MenuBounds.Contains(state.MenuScaleValueBounds));
         Assert.True(state.MenuBounds.Contains(state.MenuScalePlusBounds));
+        Assert.True(state.MenuBounds.Contains(state.MenuToggleBounds));
+        Assert.True(state.LogicalBounds.Contains(state.MenuToggleBounds));
         Assert.True(state.LogicalBounds.Contains(state.SleepPromptBounds));
     }
 
@@ -487,5 +490,69 @@ public sealed class DemoUiStateTests
         Assert.False(state.TryGetMenuScaleAction(Center(state.MenuScalePlusBounds), out _));
         Assert.True(state.OpenSleepPrompt());
         Assert.False(state.TryGetMenuScaleAction(Center(state.MenuScalePlusBounds), out _));
+    }
+
+    [Fact]
+    public void MenuToggleFlipsOnlyTheTransientPresentationFlag()
+    {
+        var state = DemoUiStateTests.NewState();
+        Assert.True(state.ShowDiagnosticsAndHints);
+        Assert.True(state.OpenMenu());
+
+        Point inside = Center(state.MenuToggleBounds);
+        Assert.True(state.TryToggleDiagnosticsAndHints(inside));
+        Assert.False(state.ShowDiagnosticsAndHints);
+        Assert.True(state.TryToggleDiagnosticsAndHints(inside));
+        Assert.True(state.ShowDiagnosticsAndHints);
+
+        // O clique no toggle não altera a seleção do menu nem responde fora do menu.
+        Assert.Equal(0, state.MenuSelection.Index);
+        Assert.False(state.TryToggleDiagnosticsAndHints(new Point(state.MenuToggleBounds.Left - 1,
+            state.MenuToggleBounds.Top)));
+        Assert.True(state.ShowDiagnosticsAndHints);
+        Assert.True(state.CloseMenu());
+        Assert.False(state.TryToggleDiagnosticsAndHints(inside));
+        Assert.True(state.ShowDiagnosticsAndHints);
+    }
+
+    [Fact]
+    public void MenuToggleSurvivesAreaTransitionsAndIsRecoverableFromTheMenu()
+    {
+        var state = DemoUiStateTests.NewState();
+        Assert.True(state.OpenMenu());
+        Assert.True(state.TryToggleDiagnosticsAndHints(Center(state.MenuToggleBounds)));
+        Assert.False(state.ShowDiagnosticsAndHints);
+
+        // Fechar e reabrir o menu, ou relayout, não perde a escolha da sessão.
+        Assert.True(state.CloseMenu());
+        Assert.True(state.OpenMenu());
+        Assert.False(state.ShowDiagnosticsAndHints);
+        state.ApplyLayout(LayoutFor(125), 125);
+        Assert.False(state.ShowDiagnosticsAndHints);
+        Assert.True(state.TryToggleDiagnosticsAndHints(Center(state.MenuToggleBounds)));
+        Assert.True(state.ShowDiagnosticsAndHints);
+    }
+
+    [Fact]
+    public void TooltipUsesHoverThenSelectionAndAnchorsAtTheSelectedSlot()
+    {
+        DemoUiState state = NewState();
+        ItemCatalog items = FarmingTestData.Items();
+        Inventory inventory = Inventory.CreateStarting(items);
+        state.RefreshInventory(inventory, items);
+        Assert.True(state.OpenMenu());
+        Assert.True(state.MoveMenu(0, 1));
+
+        Assert.Equal(4, state.TooltipIndex);
+        Assert.Equal(Center(state.MenuLayout.GetBounds(4)), state.TooltipAnchor);
+
+        state.UpdateHover(Center(state.MenuLayout.GetBounds(1)));
+        Assert.Equal(1, state.TooltipIndex);
+        Assert.Equal(Center(state.MenuLayout.GetBounds(1)), state.TooltipAnchor);
+
+        // Ao sair do slot, o tooltip volta ao item selecionado por teclado.
+        state.UpdateHover(new Point(state.MenuBounds.Left + 1, state.MenuBounds.Top + 1));
+        Assert.Equal(4, state.TooltipIndex);
+        Assert.Equal(Center(state.MenuLayout.GetBounds(4)), state.TooltipAnchor);
     }
 }

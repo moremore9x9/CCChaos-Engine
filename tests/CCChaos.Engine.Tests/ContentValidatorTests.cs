@@ -735,14 +735,15 @@ public sealed class ContentValidatorTests
 
             ContentValidationReport report = ContentValidator.Validate(root);
 
-            // Além do id duplicado, Courtyard e Farm passam a apontar para o destino
-            // 'room' que deixou de existir como mapa registrado.
-            Assert.Equal(3, report.Diagnostics.Count);
+            // Além do id duplicado, o Pátio passa a apontar para o destino 'room' que
+            // deixou de existir como mapa registrado. A Fazenda não tem mais esse link.
+            Assert.Equal(2, report.Diagnostics.Count);
             ContentDiagnostic diagnostic = Assert.Single(report.Diagnostics,
                 item => item.Name == "mapId");
             Assert.Equal("Data/Maps/Room.tmj", diagnostic.Path);
             Assert.Contains("repetido", diagnostic.Message, StringComparison.Ordinal);
-            Assert.Equal(2, report.Diagnostics.Count(item => item.Name == "targetMap"));
+            ContentDiagnostic target = Assert.Single(report.Diagnostics, item => item.Name == "targetMap");
+            Assert.Equal("Data/Maps/Courtyard.tmj", target.Path);
         }
         finally
         {

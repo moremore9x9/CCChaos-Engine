@@ -51,7 +51,8 @@ FENCE_H, FENCE_V, FENCE_CORNER, FENCE_POST = 32, 33, 34, 35
 
 # O tile 63 de FarmProps é totalmente transparente no atlas do 6A. Ele é
 # marcado como sólido e usado apenas na camada Obstacles, criando a colisão
-# estática do tronco sem um segundo sistema de colisão nem um sprite visível.
+# estática de troncos, cercas e footprints de props sem um segundo sistema de
+# colisão nem um sprite visível.
 OBSTACLE_LOCAL = 63
 OBSTACLE_GID = PROPS_FIRST + OBSTACLE_LOCAL
 TREE_TRUNK_ROW = 3
@@ -170,6 +171,10 @@ def build_layout() -> tuple[list[list[int]], set[tuple[int, int]], dict[tuple[in
     if min(y for _, y in lake) <= 1 or max(y for _, y in lake) >= H - 2:
         raise ValueError("O lago deve manter margem nas bordas verticais.")
 
+    # A camada Obstacles guarda somente os footprints físicos: troncos, cercas e
+    # a linha inferior dos props 2x2. A arte continua no atlas e na camada Details.
+    obstacles: set[tuple[int, int]] = set()
+
     # Núcleo rural: pátios de trilha reservam os footprints das construções.
     # Sem sprites finais, a trilha distingue a reserva do solo agrícola escuro.
     fill_rect(grid, 6, 3, 15, 8, PATH)    # casa
@@ -217,15 +222,22 @@ def build_layout() -> tuple[list[list[int]], set[tuple[int, int]], dict[tuple[in
         for dy in range(2):
             for dx in range(2):
                 put_tile(x + dx, y + dy, PROPS_FIRST + ids[dy * 2 + dx])
+        # Somente a linha inferior representa o footprint físico do arbusto,
+        # pedra ou tronco caído; a metade superior continua decorativa.
+        obstacles.add((x, y + 1))
+        obstacles.add((x + 1, y + 1))
 
     def fence_h(x: int, y: int) -> None:
         put_tile(x, y, PROPS_FIRST + FENCE_H)
+        obstacles.add((x, y))
 
     def fence_v(x: int, y: int) -> None:
         put_tile(x, y, PROPS_FIRST + FENCE_V)
+        obstacles.add((x, y))
 
     def fence_post(x: int, y: int) -> None:
         put_tile(x, y, PROPS_FIRST + FENCE_POST)
+        obstacles.add((x, y))
 
     # Cerca em L do quintal. O portão sul coincide com a trilha da casa.
     fence_post(4, 2)
@@ -256,6 +268,7 @@ def build_layout() -> tuple[list[list[int]], set[tuple[int, int]], dict[tuple[in
     fence_post(31, 19)
     fence_post(8, 37)
     put_tile(31, 37, PROPS_FIRST + FENCE_CORNER)
+    obstacles.add((31, 37))
 
     # Vegetação e pedras periféricas; nada disso cria colisão.
     put_2x2(5, 17, BUSH)
@@ -283,7 +296,6 @@ def build_layout() -> tuple[list[list[int]], set[tuple[int, int]], dict[tuple[in
             details[(x, y)] = TERRAIN_FIRST + local
 
     tree_cells: set[tuple[int, int]] = set()
-    trunk_cells: set[tuple[int, int]] = set()
     for _, x, y in TREES:
         if x < 0 or x + 2 >= W or y < 0 or y + 3 >= H:
             raise ValueError(f"Árvore fora do mapa em ({x}, {y}).")
@@ -296,9 +308,9 @@ def build_layout() -> tuple[list[list[int]], set[tuple[int, int]], dict[tuple[in
                     raise ValueError(f"Árvore sobre detalhe em {cell}.")
                 tree_cells.add(cell)
         trunk = (x + TREE_TRUNK_COLUMN, y + TREE_TRUNK_ROW)
-        if trunk in trunk_cells:
+        if trunk in obstacles:
             raise ValueError(f"Troncos sobrepostos em {trunk}.")
-        trunk_cells.add(trunk)
+        obstacles.add(trunk)
 
     # Overlays de baixa frequência apenas em grama livre.
     for y in range(H):
@@ -315,14 +327,13 @@ def build_layout() -> tuple[list[list[int]], set[tuple[int, int]], dict[tuple[in
             elif h % 173 == 0:
                 details[(x, y)] = TERRAIN_FIRST + PEBBLES
 
-    return grid, lake, details, trunk_cells
+    return grid, lake, details, obstacles
 
 
 def assert_connectivity(grid: list[list[int]], start: tuple[int, int],
                         obstacles: set[tuple[int, int]]) -> None:
     # A conectividade é autoral: qualquer célula não-água e não-ocupada por
-    # tronco deve ser alcançável a pé a partir do spawn, sem depender de props
-    # decorativos. As cercas continuam sem colisão neste lote.
+    # tronco, cerca ou footprint 2x2 deve ser alcançável a pé a partir do spawn.
     from collections import deque
 
     if grid[start[1]][start[0]] == WATER or start in obstacles:
@@ -394,7 +405,7 @@ def layer(layer_id: int, name: str, data: list[int], properties: list[dict[str, 
 
 
 def build_map(grid: list[list[int]], details: dict[tuple[int, int], int],
-              trunks: set[tuple[int, int]]) -> dict[str, object]:
+              obstacles: set[tuple[int, int]]) -> dict[str, object]:
     ground = [terrain_gid(grid, x, y) for y in range(H) for x in range(W)]
     detail_data = [0] * (W * H)
     for (x, y), gid in details.items():
@@ -420,9 +431,9 @@ def build_map(grid: list[list[int]], details: dict[tuple[int, int], int],
             {"name": "depthMode", "type": "string", "value": "feet"},
         ]))
 
-    # Camada invisível de colisão: apenas o tile transparente sólido nos troncos.
+    # Camada invisível de colisão: tile transparente sólido nos footprints físicos.
     obstacle_data = [0] * (W * H)
-    for x, y in trunks:
+    for x, y in obstacles:
         obstacle_data[y * W + x] = OBSTACLE_GID
     layers.append(layer(3 + len(TREES), "Obstacles", obstacle_data, [
         {"name": "renderLayer", "type": "string", "value": "world"},
@@ -436,19 +447,11 @@ def build_map(grid: list[list[int]], details: dict[tuple[int, int], int],
         "objects": [
             {"id": 1, "name": "start", "type": "spawn", "point": True,
              "x": 80, "y": 144, "width": 0, "height": 0, "rotation": 0, "visible": True},
-            {"id": 2, "name": "room", "type": "spawn", "point": True,
-             "x": 160, "y": 144, "width": 0, "height": 0, "rotation": 0, "visible": True},
-            {"id": 3, "name": "toCourtyard", "type": "transition",
+            {"id": 2, "name": "toCourtyard", "type": "transition",
              "x": 32, "y": 144, "width": 16, "height": 16, "rotation": 0, "visible": True,
              "properties": [
                  {"name": "targetMap", "type": "string", "value": "courtyard"},
                  {"name": "targetSpawn", "type": "string", "value": "start"},
-             ]},
-            {"id": 4, "name": "toRoom", "type": "transition",
-             "x": 160, "y": 128, "width": 16, "height": 16, "rotation": 0, "visible": True,
-             "properties": [
-                 {"name": "targetMap", "type": "string", "value": "room"},
-                 {"name": "targetSpawn", "type": "string", "value": "farm"},
              ]},
         ],
     }
@@ -465,7 +468,7 @@ def build_map(grid: list[list[int]], details: dict[tuple[int, int], int],
         "tilewidth": TILE,
         "tileheight": TILE,
         "nextlayerid": 5 + len(TREES),
-        "nextobjectid": 5,
+        "nextobjectid": 3,
         "properties": [
             {"name": "mapId", "type": "string", "value": "farm"},
         ],
@@ -622,7 +625,7 @@ def tree_occlusion_preview(canvas: Image.Image, map_data: dict[str, object]) -> 
     return preview
 
 
-def write_manifest(lake: set[tuple[int, int]]) -> None:
+def write_manifest(lake: set[tuple[int, int]], obstacle_count: int) -> None:
     lines = [
         "# Lote 6B/6C — mapa Farm",
         "",
@@ -633,8 +636,8 @@ def write_manifest(lake: set[tuple[int, int]]) -> None:
         "",
         "## Status",
         "",
-        "- **Técnico:** o 6B criou o mapa e o 6C o registrou como área jogável, com spawns,",
-        "  portais recíprocos, colisão de tronco e regiões de farming.",
+        "- **Técnico:** o 6B criou o mapa e o 6C o registrou como área jogável, com spawn,",
+        "  portal para o Pátio, colisão estática de troncos/cercas/props e regiões de farming.",
         "- **Visual:** provisório/parcial. Usa a arte do 6A, não tem prédios finais e não",
         "  passou por aprovação estética nem por screenshot de runtime.",
         "",
@@ -648,21 +651,20 @@ def write_manifest(lake: set[tuple[int, int]]) -> None:
         "- `Details`: `renderLayer=world`, plana, com cercas, arbustos, rochas, troncos e overlays.",
         "- 13 camadas `Tree_*`: `renderLayer=world`, `depthMode=feet`, uma composição 3×4 por árvore.",
         "- `Obstacles`: `renderLayer=world`, invisível (tile 63 de `FarmProps` é transparente),",
-        "  sólida apenas nos troncos.",
-        "- `Locations`: `objectgroup` com 2 spawns e 2 transições.",
+        f"  sólida nos footprints físicos ({obstacle_count} células: troncos, cercas e base de props 2×2).",
+        "- `Locations`: `objectgroup` com 1 spawn e 1 transição.",
         "",
-        "## Objetos autorados (6C)",
+        "## Objetos autorados",
         "",
         "| Objeto | Tipo | Tile/pixel | Destino |",
         "|---|---|---|---|",
         "| `start` | spawn | `(5,9)` / `80,144` | início de jogo novo e chegada do Pátio |",
-        "| `room` | spawn | `(10,9)` / `160,144` | chegada da Sala |",
         "| `toCourtyard` | transition | `(2,9)` 16×16 | `courtyard` / `start` |",
-        "| `toRoom` | transition | `(10,8)` 16×16 | `room` / `farm` |",
         "",
-        "O Pátio recebeu `toFarm` em `(3..4,13..14)` mirando `farm/start`; a Sala recebeu",
-        "`toFarm` em `(11..12,13..14)` mirando `farm/room`. O spawn de chegada nunca",
-        "sobrepõe o portal de retorno, evitando loop de contato. Pátio↔Sala foi preservado.",
+        "O Pátio recebeu `toFarm` em `(3..4,13..14)` mirando `farm/start`. O portal",
+        "Farm→Room e o link reverso Room→Farm foram removidos: o topo da Fazenda não",
+        "teleporta mais. A Sala continua acessível por `F3` e pelo Pátio, com o ponto de",
+        "sono e o ciclo diário preservados.",
         "",
         "## Tilesets e GIDs",
         "",
@@ -697,15 +699,16 @@ def write_manifest(lake: set[tuple[int, int]]) -> None:
         "(`36,24,9,9`), além de preservar `courtyard.garden`. A área de teste fica dentro",
         "de `farm.main` e não recebe uma região separada.",
         "",
-        "## Água, troncos e conectividade",
+        "## Água, obstáculos e conectividade",
         "",
         f"- O lago é um único componente de água com {len(lake)} células, dentro da margem do mapa.",
         f"- A caixa delimitadora é `({min(x for x, _ in lake)}..{max(x for x, _ in lake)}, "
         f"{min(y for _, y in lake)}..{max(y for _, y in lake)})`; a forma é orgânica, com lóbulos.",
+        "- Cercas bloqueiam cada célula ocupada, mantendo as aberturas autoradas. Arbustos,",
+        "  pedras e troncos caídos bloqueiam somente a linha inferior 2×1 do footprint.",
         "- Cada árvore tem colisão estática apenas no tile do tronco `(x+1,y+3)`, via",
-        "  `Obstacles`. A copa 3×4 continua sem colisão; a colisão de cerca permanece",
-        "  decorativa e documentada como provisória.",
-        "- O gerador executa BFS a partir de `(5,9)` ignorando água e troncos; todas as",
+        "  `Obstacles`. A copa 3×4 continua sem colisão.",
+        "- O gerador executa BFS a partir de `(5,9)` ignorando água e footprints; todas as",
         "  células restantes são alcançáveis. A rede de trilhas e os acessos aos canteiros",
         "  continuam abertos.",
         "",
@@ -745,9 +748,9 @@ def write_manifest(lake: set[tuple[int, int]]) -> None:
         "- Sem sprites finais de casa, estufa, celeiro, caixa de envio ou correio;",
         "  os pátios de trilha são apenas reservas de footprint.",
         "- Sem portas interativas, construção, clima, estações no mapa ou animação.",
-        "- Cercas não colidem; a colisão de tronco é estática e não destrutível.",
-        "- A agenda de `courtyard.greeter` visita a fazenda por portais diretos; não há",
-        "  rota multi-hop, clones, novo scheduler ou NPC autorado no Farm.",
+        "- Cercas, arbustos, pedras e troncos caídos têm colisão estática e não são destrutíveis.",
+        "- A agenda de `courtyard.greeter` visita a fazenda pelo Pátio e retorna por lá;",
+        "  a Sala continua no fluxo por Pátio e `F3`, sem portal direto Farm↔Room.",
         "- A arte continua provisória e não houve aceite estético humano.",
         "",
     ]
@@ -755,17 +758,17 @@ def write_manifest(lake: set[tuple[int, int]]) -> None:
     (PREVIEW / "farm-map-manifest.md").write_text("\n".join(lines), encoding="utf-8")
 
 def main() -> None:
-    grid, lake, details, trunks = build_layout()
-    assert_connectivity(grid, (5, 9), trunks)
-    if any(9 <= x <= 30 and 20 <= y <= 36 for x, y in trunks):
-        raise ValueError("Tronco dentro do campo principal.")
-    if any(36 <= x <= 44 and 24 <= y <= 32 for x, y in trunks):
-        raise ValueError("Tronco dentro do campo secundário.")
-    if (5, 9) in trunks or (10, 9) in trunks:
-        raise ValueError("Tronco sobre um spawn autorado.")
-    if (2, 9) in trunks or (10, 8) in trunks:
-        raise ValueError("Tronco sobre um portal autorado.")
-    map_data = build_map(grid, details, trunks)
+    grid, lake, details, obstacles = build_layout()
+    assert_connectivity(grid, (5, 9), obstacles)
+    if any(9 <= x <= 30 and 20 <= y <= 36 for x, y in obstacles):
+        raise ValueError("Obstáculo dentro do campo principal.")
+    if any(36 <= x <= 44 and 24 <= y <= 32 for x, y in obstacles):
+        raise ValueError("Obstáculo dentro do campo secundário.")
+    if (5, 9) in obstacles:
+        raise ValueError("Obstáculo sobre o spawn autorado.")
+    if (2, 9) in obstacles:
+        raise ValueError("Obstáculo sobre o portal autorado.")
+    map_data = build_map(grid, details, obstacles)
     write_map(map_data)
     map_data = json.loads(MAP_PATH.read_text(encoding="utf-8"))
     canvas = render_map(map_data)
@@ -778,9 +781,9 @@ def main() -> None:
     occlusion = tree_occlusion_preview(canvas, map_data)
     crop_scaled(occlusion, (0, 17 * TILE, 14 * TILE, 31 * TILE), 4,
                 PREVIEW / "farm_tree_occlusion_4x.png")
-    write_manifest(lake)
+    write_manifest(lake, len(obstacles))
     print(f"Farm.tmj: {W}x{H}, {len(map_data['layers'])} camadas")
-    print(f"Água: {len(lake)} células; prévias em {PREVIEW}")
+    print(f"Água: {len(lake)} células; obstáculos: {len(obstacles)}; prévias em {PREVIEW}")
 
 
 if __name__ == "__main__":

@@ -252,6 +252,14 @@ public sealed class FarmingIntegrationTests : IDisposable
         Assert.Equal(FarmingAtlas.TilledWetFrame, FarmingVisuals.SoilFrame(wet));
 
         CropDefinition cropA = crops.Get(FarmingCropIds.CropA);
+        FarmTileState plantedDry = dry.Plant(cropA);
+        FarmTileState plantedWet = wet.Plant(cropA);
+        Assert.Equal(FarmingAtlas.TilledDryFrame, FarmingVisuals.SoilFrame(plantedDry));
+        Assert.Equal(FarmingAtlas.TilledWetFrame, FarmingVisuals.SoilFrame(plantedWet));
+
+        FarmTileState wateredAfterPlant = plantedDry.Water();
+        Assert.Equal(FarmingAtlas.TilledWetFrame, FarmingVisuals.SoilFrame(wateredAfterPlant));
+
         CropState seedling = CropState.Plant(cropA);
         Assert.Equal(FarmingAtlas.CropASeedlingFrame, FarmingVisuals.CropFrame(seedling, crops));
         Assert.Equal(FarmingAtlas.CropAMatureFrame,

@@ -434,10 +434,10 @@ public sealed class ContentStructureTests
 
         Assert.Equal("farm", farm.Id);
         Assert.Equal(new Vector2(80, 144), farm.GetSpawn("start"));
-        Assert.Equal(new Vector2(160, 144), farm.GetSpawn("room"));
-        Assert.Equal(2, farm.Transitions.Count);
+        Assert.Single(farm.Spawns);
+        Assert.Single(farm.Transitions);
         Assert.Contains(farm.Transitions, item => item.TargetMap == "courtyard" && item.TargetSpawn == "start");
-        Assert.Contains(farm.Transitions, item => item.TargetMap == "room" && item.TargetSpawn == "farm");
+        Assert.DoesNotContain(farm.Transitions, item => item.TargetMap == "room");
         Assert.Empty(farm.Npcs);
         Assert.Empty(farm.Props);
         Assert.Null(farm.SleepPoint);
@@ -510,10 +510,10 @@ public sealed class ContentStructureTests
         Assert.Equal("room", room.Id);
         Assert.Equal(new Vector2(304, 176), room.SleepPoint);
         Assert.Equal(room.SleepPoint, room.GetSpawn(MapAssets.WakeSpawnName));
-        Assert.Equal(new Vector2(208, 208), room.GetSpawn("farm"));
-        Assert.Equal(2, room.Transitions.Count);
+        Assert.False(room.Spawns.ContainsKey("farm"));
+        Assert.Single(room.Transitions);
         Assert.Contains(room.Transitions, item => item.TargetMap == "courtyard" && item.TargetSpawn == "start");
-        Assert.Contains(room.Transitions, item => item.TargetMap == "farm" && item.TargetSpawn == "room");
+        Assert.DoesNotContain(room.Transitions, item => item.TargetMap == "farm");
         MapAssets.PropPlacement bed = Assert.Single(room.Props, candidate => candidate.Id == "bed.room");
         Assert.Equal(new Vector2(304, 192), bed.Position);
         for (int column = 19; column <= 21; column++)

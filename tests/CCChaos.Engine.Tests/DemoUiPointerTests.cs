@@ -17,9 +17,10 @@ public sealed class DemoUiPointerTests
 
     private static bool Consumed(Point internalPosition, bool dialogueOpen = false, bool menuOpen = false,
         bool diagnosticsVisible = false, bool sceneActive = true, Rectangle menuBounds = default,
-        bool sleepPromptOpen = false) =>
+        bool sleepPromptOpen = false, bool headerVisible = true) =>
         DemoUiPointer.IsConsumedByUi(Layout(), Hud, new Vector2(internalPosition.X * 2, internalPosition.Y * 2),
-            WindowSize, dialogueOpen, menuOpen, diagnosticsVisible, sceneActive, menuBounds, sleepPromptOpen);
+            WindowSize, dialogueOpen, menuOpen, diagnosticsVisible, sceneActive, menuBounds, sleepPromptOpen,
+            headerVisible: headerVisible);
 
     private static DemoHudLayout HudAt(int percent)
     {
@@ -176,6 +177,21 @@ public sealed class DemoUiPointerTests
     public void MenuPanelDoesNotConsumeWhenClosed()
     {
         Assert.False(Consumed(new Point(185, 98), menuOpen: false, menuBounds: Menu));
+    }
+
+    [Fact]
+    public void HiddenHeaderStopsConsumingClicksButKeepsTheHintStrip()
+    {
+        var header = new Point(200, 30);
+        Assert.True(Consumed(header, diagnosticsVisible: false));
+        Assert.True(Consumed(header, diagnosticsVisible: true));
+        Assert.False(Consumed(header, diagnosticsVisible: false, headerVisible: false));
+        Assert.False(Consumed(header, diagnosticsVisible: true, headerVisible: false));
+
+        // O feedback de ações na barra de dicas continua pertencendo à UI.
+        Assert.True(Consumed(new Point(200, 10), headerVisible: false));
+        // A hotbar continua consumindo cliques mesmo com o cabeçalho oculto.
+        Assert.True(Consumed(new Point(100, 245), headerVisible: false));
     }
 
     [Fact]

@@ -23,6 +23,9 @@ internal sealed class DemoUiState
     public const int MenuScaleValueWidth = 32;
     public const int MenuScaleControlGap = 4;
     public const int MenuScaleRowGap = 2;
+    public const int MenuToggleGap = 2;
+    /// <summary>Largura mínima do conteúdo do rodapé para o rótulo do toggle caber em 150%.</summary>
+    public const int MenuToggleMinWidth = 112;
     public const int SleepPromptWidth = 280;
     public const int SleepPromptHeight = 58;
 
@@ -46,9 +49,15 @@ internal sealed class DemoUiState
     public Rectangle MenuScaleMinusBounds { get; private set; }
     public Rectangle MenuScalePlusBounds { get; private set; }
     public Rectangle MenuScaleValueBounds { get; private set; }
+    public Rectangle MenuToggleBounds { get; private set; }
     public SlotSelection MenuSelection { get; }
     public int HoveredMenuIndex { get; private set; } = -1;
     public bool IsMenuOpen { get; private set; }
+    /// <summary>
+    /// Preferência transitória da sessão: mostra ou oculta o cabeçalho diagnóstico, a legenda de
+    /// controles, a janela de dicas e o overlay de F12. Não altera instrumentação nem o save.
+    /// </summary>
+    public bool ShowDiagnosticsAndHints { get; private set; } = true;
     public bool IsSleepPromptOpen { get; private set; }
     public Rectangle SleepPromptBounds { get; private set; }
     public Point? PointerPosition { get; private set; }
@@ -59,8 +68,42 @@ internal sealed class DemoUiState
     private ItemCatalog? _catalog;
     private long _inventoryRevision = -1;
 
-    /// <summary>Índice do slot sob o ponteiro; a origem depende de o menu estar aberto.</summary>
-    public int TooltipIndex => IsMenuOpen ? HoveredMenuIndex : HoveredHotbarIndex;
+    /// <summary>
+    /// Índice do item exibido no tooltip. No menu, o hover tem prioridade e a seleção serve de
+    /// fallback para teclado; fora do menu, somente o hover da hotbar.
+    /// </summary>
+    public int TooltipIndex => IsMenuOpen
+        ? (HoveredMenuIndex >= 0 ? HoveredMenuIndex : MenuSelection.Index)
+        : HoveredHotbarIndex;
+
+    /// <summary>
+    /// Ponto de ancoragem do tooltip. O ponteiro é usado quando há hover; com seleção por teclado,
+    /// o centro do slot selecionado mantém o painel próximo ao item. Nulo sem item ativo.
+    /// </summary>
+    public Point? TooltipAnchor
+    {
+        get
+        {
+            int index = TooltipIndex;
+            if (index < 0)
+            {
+                return null;
+            }
+
+            if (!IsMenuOpen)
+            {
+                return PointerPosition;
+            }
+
+            if (HoveredMenuIndex >= 0 && PointerPosition is Point pointer)
+            {
+                return pointer;
+            }
+
+            Rectangle slot = MenuLayout.GetBounds(index);
+            return new Point(slot.X + slot.Width / 2, slot.Y + slot.Height / 2);
+        }
+    }
 
     public DemoUiState(Point internalSize) : this(internalSize, 100)
     {
@@ -236,6 +279,28 @@ internal sealed class DemoUiState
 
     public bool ToggleMenu() => IsMenuOpen ? CloseMenu() : OpenMenu();
 
+    /// <summary>Inverte a apresentação de diagnósticos/dicas no menu; não mexe no estado salvo.</summary>
+    public bool ToggleDiagnosticsAndHints()
+    {
+        ShowDiagnosticsAndHints = !ShowDiagnosticsAndHints;
+        return ShowDiagnosticsAndHints;
+    }
+
+    /// <summary>
+    /// Consome um clique no toggle do rodapé do menu. Fora da região, retorna false para que o
+    /// clique siga a seleção normal do painel ou o mundo, sem repetição.
+    /// </summary>
+    public bool TryToggleDiagnosticsAndHints(Point cursor)
+    {
+        if (!IsMenuOpen || IsSleepPromptOpen || !MenuToggleBounds.Contains(cursor))
+        {
+            return false;
+        }
+
+        ToggleDiagnosticsAndHints();
+        return true;
+    }
+
     /// <summary>Abre a confirmação de sono; o menu e o sono nunca ficam ativos ao mesmo tempo.</summary>
     public bool OpenSleepPrompt()
     {
@@ -348,33 +413,38 @@ internal sealed class DemoUiState
     {
         Point size = HudLayout.LogicalSize;
         int menuRows = (DemoHotbarContent.SlotCount + MenuColumns - 1) / MenuColumns;
-        int footerHeight = HudLayout.LineSpacing + MenuScaleRowGap + MenuScaleButtonSize;
+        int scaleFooterHeight = HudLayout.LineSpacing + MenuScaleRowGap + MenuScaleButtonSize;
+        int footerHeight = scaleFooterHeight + MenuToggleGap + HudLayout.LineSpacing;
         // O rodapé precisa caber entre o cabeçalho e a hotbar. Em 100% a geometria histórica
         // é mantida; em escalas maiores a grade 4×3 é compactada, nunca deslocada para fora.
         int maxPanelHeight = HudLayout.HotbarBounds.Top - DemoHudLayout.EdgeMargin - HudLayout.HeaderTop;
         (int slotSize, int gap, int padding) = ResolveMenuMetrics(menuRows, footerHeight, maxPanelHeight);
         int menuWidth = MenuColumns * slotSize + (MenuColumns - 1) * gap;
         int menuHeight = menuRows * slotSize + (menuRows - 1) * gap;
-        int panelWidth = menuWidth + padding * 2;
+        int contentWidth = Math.Max(menuWidth, MenuToggleMinWidth);
+        int panelWidth = contentWidth + padding * 2;
         int panelHeight = menuHeight + padding * 2 + MenuFooterGap + footerHeight;
         int panelX = (size.X - panelWidth) / 2;
         int centeredGridTop = (size.Y - (menuHeight + padding * 2)) / 2;
         int lowestTop = HudLayout.HotbarBounds.Top - panelHeight - DemoHudLayout.EdgeMargin;
         int panelY = Math.Max(HudLayout.HeaderTop, Math.Min(centeredGridTop, lowestTop));
-        MenuLayout = new SlotGridLayout(new Point(panelX + padding, panelY + padding),
+        int gridX = panelX + padding + (contentWidth - menuWidth) / 2;
+        MenuLayout = new SlotGridLayout(new Point(gridX, panelY + padding),
             new Point(slotSize, slotSize), gap, MenuColumns, DemoHotbarContent.SlotCount);
         MenuBounds = new Rectangle(panelX, panelY, panelWidth, panelHeight);
 
         int footerY = panelY + padding + menuHeight + MenuFooterGap;
-        MenuScaleBounds = new Rectangle(panelX + padding, footerY, menuWidth, footerHeight);
+        MenuScaleBounds = new Rectangle(panelX + padding, footerY, contentWidth, scaleFooterHeight);
         int controlsY = footerY + HudLayout.LineSpacing + MenuScaleRowGap;
         int controlsWidth = MenuScaleButtonSize * 2 + MenuScaleValueWidth + MenuScaleControlGap * 2;
-        int controlsX = panelX + padding + (menuWidth - controlsWidth) / 2;
+        int controlsX = panelX + padding + (contentWidth - controlsWidth) / 2;
         MenuScaleMinusBounds = new Rectangle(controlsX, controlsY, MenuScaleButtonSize, MenuScaleButtonSize);
         MenuScaleValueBounds = new Rectangle(controlsX + MenuScaleButtonSize + MenuScaleControlGap, controlsY,
             MenuScaleValueWidth, MenuScaleButtonSize);
         MenuScalePlusBounds = new Rectangle(MenuScaleValueBounds.Right + MenuScaleControlGap, controlsY,
             MenuScaleButtonSize, MenuScaleButtonSize);
+        int toggleY = controlsY + MenuScaleButtonSize + MenuToggleGap;
+        MenuToggleBounds = new Rectangle(panelX + padding, toggleY, contentWidth, HudLayout.LineSpacing);
 
         int sleepWidth = Math.Min(SleepPromptWidth, size.X - 16);
         SleepPromptBounds = new Rectangle((size.X - sleepWidth) / 2,

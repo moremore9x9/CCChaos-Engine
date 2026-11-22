@@ -69,6 +69,8 @@
     "sleepPromptTitle": "Dormir até amanhã?",
     "sleepPromptHint": "X/Enter: confirmar | Esc: cancelar",
     "uiScaleLabel": "Escala da interface",
+    "diagnosticsToggleOn": "Diagnósticos e dicas: ON",
+    "diagnosticsToggleOff": "Diagnósticos e dicas: OFF",
     "sleepSucceeded": "Você dormiu. Um novo dia começou às 6h.",
     "collapseSucceeded": "Você desmaiou às 2h e acordou em casa."
   },

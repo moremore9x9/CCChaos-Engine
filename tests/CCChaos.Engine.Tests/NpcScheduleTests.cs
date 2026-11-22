@@ -88,9 +88,9 @@ public sealed class NpcScheduleTests
         Assert.Equal("06:00", first[0].TimeLabel);
 
         IReadOnlyList<NpcScheduleEntry> crossed = runner.Advance(7 * TimeSpan.TicksPerHour);
-        Assert.Equal(["09:00", "10:00", "11:00", "12:00"], crossed.Select(entry => entry.TimeLabel));
-        Assert.Equal(4, runner.AppliedIndex);
-        Assert.Equal(5, runner.FiredCount);
+        Assert.Equal(["09:00", "10:00", "11:00", "12:00", "13:00"], crossed.Select(entry => entry.TimeLabel));
+        Assert.Equal(5, runner.AppliedIndex);
+        Assert.Equal(6, runner.FiredCount);
 
         Assert.Empty(runner.Advance(7 * TimeSpan.TicksPerHour + TimeSpan.TicksPerMinute));
     }
@@ -135,11 +135,14 @@ public sealed class NpcScheduleTests
         Assert.Equal(new Vector2(48, 208), toFarm.Transition.Region.Position);
         Assert.Equal(areas["farm"].GetSpawn("start"), toFarm.SpawnPosition);
 
-        Assert.True(NpcTravelPlanner.TryFindRoute(areas["farm"], "room", new Point(5, 16), areas,
-            out NpcTravelRoute farmToRoom));
-        Assert.Equal("room", farmToRoom.TargetAreaId);
-        Assert.Equal(new Vector2(160, 128), farmToRoom.Transition.Region.Position);
-        Assert.Equal(areas["room"].GetSpawn("farm"), farmToRoom.SpawnPosition);
+        // Sem o portal Farm→Room, a viagem direta não existe; a Sala continua
+        // alcançável pelo Pátio (Courtyard→Room).
+        Assert.False(NpcTravelPlanner.TryFindRoute(areas["farm"], "room", new Point(5, 16), areas,
+            out _));
+        Assert.True(NpcTravelPlanner.TryFindRoute(courtyard, "room", new Point(17, 13), areas,
+            out NpcTravelRoute courtyardToRoom));
+        Assert.Equal("room", courtyardToRoom.TargetAreaId);
+        Assert.Equal(areas["room"].GetSpawn("start"), courtyardToRoom.SpawnPosition);
     }
 
     [Fact]
@@ -197,6 +200,11 @@ public sealed class NpcScheduleTests
         roster.Advance(6 * TimeSpan.TicksPerHour, "courtyard");
         Assert.Equal("12:00", actor.Schedule!.CurrentEntry?.TimeLabel);
         Assert.True(actor.Character.Entity.IsActive);
+        WalkUntil(actor, player, () => actor.CurrentTile == new Point(17, 13));
+
+        // 13:00: o segundo trecho usa Courtyard→Room; não existe portal direto Farm→Room.
+        roster.Advance(7 * TimeSpan.TicksPerHour, "courtyard");
+        Assert.Equal("13:00", actor.Schedule.CurrentEntry?.TimeLabel);
         WalkUntil(actor, player, () => actor.CurrentAreaId == "room");
 
         Vector2 roomSpawn = areas["room"].GetSpawn("start");
@@ -235,22 +243,22 @@ public sealed class NpcScheduleTests
         Assert.Equal("courtyard", actor.CurrentAreaId);
         Assert.False(actor.Character.Entity.IsActive);
 
-        // Enquanto o jogador está na Sala, a agenda leva o ator pelo portal da Fazenda
-        // até a entrada da Sala; a chegada usa o spawn autorado do portal.
+        // Enquanto o jogador está na Sala, a agenda leva o ator de volta ao Pátio
+        // pelo portal da Fazenda. Sem o antigo link direto Farm→Room, a chegada
+        // inativa usa o alvo autorado do Pátio.
         roster.Advance(6 * TimeSpan.TicksPerHour, "room");
-        Assert.Equal("room", actor.CurrentAreaId);
-        Assert.Equal(areas["room"].GetSpawn("farm"), actor.Position);
-        Assert.Equal(new Point(13, 13), actor.CurrentTile);
+        Assert.Equal("courtyard", actor.CurrentAreaId);
+        Assert.Equal(new Point(17, 13), actor.CurrentTile);
         Assert.False(actor.Character.Entity.IsActive);
 
         // O próximo marco é aplicado sem BFS visual e sem duplicar o evento.
         roster.Advance(8 * TimeSpan.TicksPerHour, "room");
         Assert.Equal(new Point(10, 18), actor.CurrentTile);
         Assert.Equal(new Point(1, 0), actor.Character.FacingDirection);
-        Assert.Equal(6, actor.Schedule!.FiredCount);
+        Assert.Equal(7, actor.Schedule!.FiredCount);
         roster.Advance(8 * TimeSpan.TicksPerHour, "room");
         Assert.Equal(new Point(10, 18), actor.CurrentTile);
-        Assert.Equal(6, actor.Schedule.FiredCount);
+        Assert.Equal(7, actor.Schedule.FiredCount);
     }
 
     [Fact]
@@ -280,10 +288,17 @@ public sealed class NpcScheduleTests
         Assert.Equal(new Point(5, 16), actor.CurrentTile);
         Assert.Equal(new Point(0, 1), actor.Character.FacingDirection);
 
-        // 12:00: a agenda retorna à Sala pelo portal Farm→Room; como o jogador continua na
-        // Fazenda, a chegada inativa usa o alvo autorado da Sala.
+        // 12:00: a agenda retorna ao Pátio pelo portal Farm→Courtyard. O antigo
+        // portal Farm→Room foi removido para eliminar o teleporte invisível do topo.
         roster.Advance(6 * TimeSpan.TicksPerHour, "farm");
         Assert.Equal("12:00", actor.Schedule.CurrentEntry?.TimeLabel);
+        Assert.Equal("courtyard", actor.CurrentAreaId);
+        Assert.Equal(new Point(17, 13), actor.CurrentTile);
+        Assert.False(actor.Character.Entity.IsActive);
+
+        // 13:00: o segundo trecho usa Courtyard→Room e chega ao alvo autorado da Sala.
+        roster.Advance(7 * TimeSpan.TicksPerHour, "farm");
+        Assert.Equal("13:00", actor.Schedule.CurrentEntry?.TimeLabel);
         Assert.Equal("room", actor.CurrentAreaId);
         Assert.Equal(new Point(14, 13), actor.CurrentTile);
     }
@@ -352,7 +367,7 @@ public sealed class NpcScheduleTests
 
         // A Sala é a área ativa do save? Não: o Pátio é. O ator salvo fora dela precisa
         // voltar ao mesmo objeto lógico, inativo até a projeção da cena correta.
-        roster.RestoreStates([state], "courtyard", 6 * TimeSpan.TicksPerHour);
+        roster.RestoreStates([state], "courtyard", 7 * TimeSpan.TicksPerHour);
 
         Assert.Equal("room", actor.CurrentAreaId);
         Assert.Equal(new Vector2(14 * 16, 13 * 16), actor.Position);

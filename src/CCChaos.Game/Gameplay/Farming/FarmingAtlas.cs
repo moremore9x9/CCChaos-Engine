@@ -1,3 +1,5 @@
+using Microsoft.Xna.Framework;
+
 namespace CCChaos.Game.Farming;
 
 /// <summary>
@@ -29,6 +31,52 @@ internal static class FarmingAtlas
     public const int CropBRegrowFrame = 11;
 
     public static bool IsValidFrame(int frame) => frame >= 0 && frame < FrameCount;
+
+    /// <summary>
+    /// Frames de cultivo autorados em <c>crops.json</c>. Todos compartilham o mesmo fundo de
+    /// solo seco do frame <see cref="TilledDryFrame"/>; a camada derivada remove apenas esse fundo.
+    /// </summary>
+    public static bool IsCropFrame(int frame) => frame is
+        CropASeedlingFrame or 3 or CropAMatureFrame or
+        CropBSeedlingFrame or 9 or CropBMatureFrame or CropBRegrowFrame;
+
+    /// <summary>
+    /// Deriva uma camada de cultivo sem o solo seco embutido na arte original. Pixels idênticos
+    /// ao frame de solo seco tornam-se transparentes; o solo úmido/seco continua sendo desenhado
+    /// por baixo pela cena. A textura de origem não é alterada.
+    /// </summary>
+    public static Color[] CreatePlantLayer(Color[] source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        int expected = TextureWidth * TextureHeight;
+        if (source.Length != expected)
+        {
+            throw new ArgumentException(
+                $"A camada de cultivo exige {expected} pixels, mas recebeu {source.Length}.", nameof(source));
+        }
+
+        var layer = (Color[])source.Clone();
+        int baseOffset = FrameOffset(TilledDryFrame);
+        for (int frame = 0; frame < FrameCount; frame++)
+        {
+            if (!IsCropFrame(frame)) continue;
+            int frameOffset = FrameOffset(frame);
+            for (int row = 0; row < CellSize; row++)
+            {
+                int frameRow = frameOffset + row * TextureWidth;
+                int baseRow = baseOffset + row * TextureWidth;
+                for (int column = 0; column < CellSize; column++)
+                {
+                    if (source[frameRow + column] == source[baseRow + column])
+                        layer[frameRow + column] = Color.Transparent;
+                }
+            }
+        }
+
+        return layer;
+    }
+
+    private static int FrameOffset(int frame) => GetCell(frame).Y * TextureWidth + GetCell(frame).X;
 
     public static FarmAtlasCell GetCell(int frame)
     {

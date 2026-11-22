@@ -5,17 +5,17 @@ namespace CCChaos.Game;
 
 /// <summary>
 /// Entrada de apresentação derivada de um slot real do inventário. Não é um item nem estado
-/// persistente: rótulo e quantidade são formatados apenas quando o inventário muda.
+/// persistente: nome e quantidade são formatados apenas quando o inventário muda. O nome completo
+/// é exibido somente no tooltip contextual, nunca sob cada slot do menu.
 /// </summary>
 internal readonly record struct DemoHotbarEntry(
     string? ItemId,
     string DisplayName,
-    string Label,
     string Quantity,
     int? AtlasFrame)
 {
     public bool IsEmpty => ItemId is null;
-    public static DemoHotbarEntry Empty => new(null, string.Empty, string.Empty, "0", null);
+    public static DemoHotbarEntry Empty => new(null, string.Empty, "0", null);
 }
 
 /// <summary>Converte slots do inventário game-owned em entradas de apresentação da hotbar/menu.</summary>
@@ -32,11 +32,7 @@ internal static class DemoHotbarContent
         return new DemoHotbarEntry(
             item.Id,
             item.DisplayName,
-            CompactLabel(item.DisplayName),
             slot.Quantity.ToString(CultureInfo.InvariantCulture),
             item.AtlasFrame);
     }
-
-    private static string CompactLabel(string displayName) =>
-        displayName.Length <= 4 ? displayName : displayName[..4];
 }

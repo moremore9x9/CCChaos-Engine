@@ -40,6 +40,7 @@ internal sealed class DemoScene : IScene
     private readonly TargetResolver _targetResolver;
     private readonly FarmingSession _farming;
     private readonly Texture2D _farmingTexture;
+    private readonly Texture2D _farmingPlantTexture;
     private readonly Func<string?> _getSelectedItemId;
     private readonly FarmSlot[] _farmSlots;
     private readonly DrawItem[] _farmDrawOrder;
@@ -91,8 +92,8 @@ internal sealed class DemoScene : IScene
         Func<Vector2, Point, bool> isMouseInputConsumed, Func<bool> isPointerInputCurrent,
         SceneResourceCounts resources, PlayerAssets playerAssets, PropAssets propAssets, NpcRoster roster,
         MapAssets area, string spawn, Action<MapAssets.Transition> requestTransition, Func<string, bool> tryOpenDialogue,
-        Func<bool> requestSleep, AreaWorldState areaState, Texture2D farmingTexture, FarmingSession farming,
-        Func<string?> getSelectedItemId, DemoSaveData? state = null)
+        Func<bool> requestSleep, AreaWorldState areaState, Texture2D farmingTexture, Texture2D farmingPlantTexture,
+        FarmingSession farming, Func<string?> getSelectedItemId, DemoSaveData? state = null)
     {
         _graphicsDevice = graphicsDevice;
         _renderer = renderer;
@@ -111,6 +112,7 @@ internal sealed class DemoScene : IScene
         _requestSleep = requestSleep;
         _areaState = areaState;
         _farmingTexture = farmingTexture;
+        _farmingPlantTexture = farmingPlantTexture;
         _farming = farming;
         _getSelectedItemId = getSelectedItemId;
         _farmSlots = CreateFarmSlots(farming.Farmland, area.Id, configuration.TileSize);
@@ -459,9 +461,9 @@ internal sealed class DemoScene : IScene
             bool drawProp = farmIndex >= _farmDrawCount
                 || (propIndex < _drawCount
                     && _drawOrder[propIndex].CompareTo(_farmDrawOrder[farmIndex]) <= 0);
-            if (drawProp) _drawOrder[propIndex++].Draw(_renderer, _propAssets.Texture, _farmingTexture,
+            if (drawProp) _drawOrder[propIndex++].Draw(_renderer, _propAssets.Texture, _farmingPlantTexture,
                 _area.Renderer, worldView);
-            else _farmDrawOrder[farmIndex++].Draw(_renderer, _propAssets.Texture, _farmingTexture,
+            else _farmDrawOrder[farmIndex++].Draw(_renderer, _propAssets.Texture, _farmingPlantTexture,
                 _area.Renderer, worldView);
         }
         _renderer.EndPass();

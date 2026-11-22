@@ -51,16 +51,11 @@ public sealed class FarmMapTests
 
         // O validador compartilhado percorre todas as 5.120 células de terreno.
         TerrainSemantics.Validate(map, "Data/Maps/Farm.tmj");
-        Assert.Equal(4, map.Objects.Count);
+        Assert.Equal(2, map.Objects.Count);
 
         TileLayer details = Assert.Single(map.Layers, layer => layer.Name == "Details");
         Assert.Equal(RenderLayer.World, details.RenderLayer);
         Assert.False(details.IsDepthSorted);
-        int solidDetailCells = 0;
-        for (int row = 0; row < map.Height; row++)
-            for (int column = 0; column < map.Width; column++)
-                if (details.GetTile(column, row) != 0 && map.IsSolid(column, row)) solidDetailCells++;
-        Assert.Equal(0, solidDetailCells);
 
         TileLayer obstacles = Assert.Single(map.Layers, layer => layer.Name == "Obstacles");
         Assert.Equal(RenderLayer.World, obstacles.RenderLayer);
@@ -74,7 +69,21 @@ public sealed class FarmMapTests
                     Assert.Equal(128u, obstacles.GetTile(column, row));
                     Assert.True(map.IsSolid(column, row));
                 }
-        Assert.Equal(13, obstacleCells);
+        Assert.Equal(149, obstacleCells);
+
+        // A arte de Details não carrega colisão própria: cercas, arbustos, pedras e
+        // troncos caídos só bloqueiam onde a camada Obstacles autora o footprint.
+        int solidDetailCells = 0;
+        for (int row = 0; row < map.Height; row++)
+        {
+            for (int column = 0; column < map.Width; column++)
+            {
+                if (details.GetTile(column, row) == 0 || !map.IsSolid(column, row)) continue;
+                solidDetailCells++;
+                Assert.NotEqual(0u, obstacles.GetTile(column, row));
+            }
+        }
+        Assert.Equal(136, solidDetailCells); // 149 footprints - 13 troncos em camadas Tree_*.
 
         Assert.Equal(13, map.Layers.Count(layer => layer.IsDepthSorted));
         Assert.All(map.Layers.Where(layer => layer.IsDepthSorted), layer =>
@@ -136,6 +145,26 @@ public sealed class FarmMapTests
         Assert.False(map.IsSolid(2, 22));
         Assert.False(map.IsSolid(4, 22));
         Assert.False(map.IsSolid(3, 24));
+
+        // Cercas bloqueiam as células ocupadas e preservam as aberturas autoradas.
+        Assert.True(map.IsSolid(9, 19));
+        Assert.True(map.IsSolid(8, 20));
+        Assert.True(map.IsSolid(31, 37));
+        Assert.False(map.IsSolid(15, 19));
+        Assert.False(map.IsSolid(15, 37));
+        Assert.False(map.IsSolid(31, 28));
+
+        // Arbustos, pedras e troncos caídos bloqueiam somente a linha inferior 2×1.
+        Assert.True(map.IsSolid(5, 18));
+        Assert.True(map.IsSolid(6, 18));
+        Assert.False(map.IsSolid(5, 17));
+        Assert.False(map.IsSolid(6, 17));
+        Assert.True(map.IsSolid(4, 27));
+        Assert.True(map.IsSolid(5, 27));
+        Assert.False(map.IsSolid(4, 26));
+        Assert.True(map.IsSolid(5, 33));
+        Assert.True(map.IsSolid(6, 33));
+        Assert.False(map.IsSolid(5, 32));
     }
 
     [Fact]
@@ -198,9 +227,8 @@ public sealed class FarmMapTests
 
         Assert.Equal("farm", definition.Id);
         Assert.Equal(new Vector2(80, 144), definition.GetSpawn("start"));
-        Assert.Equal(new Vector2(160, 144), definition.GetSpawn("room"));
-        Assert.Equal(2, definition.Spawns.Count);
-        Assert.Equal(2, definition.Transitions.Count);
+        Assert.Single(definition.Spawns);
+        Assert.Single(definition.Transitions);
         Assert.Empty(definition.Npcs);
         Assert.Empty(definition.Props);
         Assert.Null(definition.SleepPoint);
@@ -214,12 +242,9 @@ public sealed class FarmMapTests
         Assert.Equal(new Vector2(32, 144), toCourtyard.Region.Position);
         Assert.Equal(new Vector2(16, 16), toCourtyard.Region.Size);
 
-        MapAssets.Transition toRoom = Assert.Single(
-            definition.Transitions, transition => transition.Region.Name == "toRoom");
-        Assert.Equal("room", toRoom.TargetMap);
-        Assert.Equal("farm", toRoom.TargetSpawn);
-        Assert.Equal(new Vector2(160, 128), toRoom.Region.Position);
-        Assert.Equal(new Vector2(16, 16), toRoom.Region.Size);
+        // O antigo gatilho Farm→Room foi removido; nenhuma célula superior teleporta.
+        Assert.DoesNotContain(definition.Transitions, transition => transition.TargetMap == "room");
+        Assert.False(definition.Spawns.ContainsKey("room"));
 
         // O spawn de chegada não pode nascer dentro do gatilho de retorno.
         foreach (MapAssets.Transition transition in definition.Transitions)

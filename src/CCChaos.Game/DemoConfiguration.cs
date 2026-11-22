@@ -161,6 +161,8 @@ internal sealed class DemoText
     public required string SleepPromptTitle { get; init; }
     public required string SleepPromptHint { get; init; }
     public required string UiScaleLabel { get; init; }
+    public required string DiagnosticsToggleOn { get; init; }
+    public required string DiagnosticsToggleOff { get; init; }
     public required string SleepSucceeded { get; init; }
     public required string CollapseSucceeded { get; init; }
 
@@ -174,7 +176,7 @@ internal sealed class DemoText
             LoadSucceeded, SaveMissing, SaveInvalid, SaveUnsupported, SaveReadFailed, SimulationBoundaryReached,
             TemporalMarkerPending, TemporalMarkerReached, TemporalMarkerNotification, FarmingDayNotification,
             DateFormat, CalendarFormat, SleepHint, SleepPromptTitle, SleepPromptHint, SleepSucceeded,
-            CollapseSucceeded, UiScaleLabel })
+            CollapseSucceeded, UiScaleLabel, DiagnosticsToggleOn, DiagnosticsToggleOff })
         {
             if (string.IsNullOrWhiteSpace(value))
             {

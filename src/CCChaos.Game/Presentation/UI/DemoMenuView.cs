@@ -58,11 +58,26 @@ internal static class DemoMenuView
             }
 
             if (entry.IsEmpty) continue;
-            renderer.DrawText(font, entry.Label, new Vector2(bounds.X + 2, bounds.Y + 19), LabelColor);
             renderer.DrawText(font, entry.Quantity, new Vector2(bounds.X + 20, bounds.Y + 19), QuantityColor);
         }
 
         DrawScaleControl(renderer, font, state, text);
+        DrawDiagnosticsToggle(renderer, font, state, text);
+    }
+
+    /// <summary>
+    /// Linha única do toggle de apresentação. O retângulo vem do estado e é o mesmo usado no
+    /// consumo do clique; o menu continua exibindo a opção quando os painéis estão ocultos.
+    /// </summary>
+    private static void DrawDiagnosticsToggle(SpriteRenderer renderer, SpriteFont font, DemoUiState state,
+        DemoText text)
+    {
+        Rectangle bounds = state.MenuToggleBounds;
+        bool hovered = state.PointerPosition is Point pointer && bounds.Contains(pointer);
+        renderer.DrawRectangle(bounds, hovered ? HoverColor : SlotColor);
+        DrawBorder(renderer, bounds, BorderColor, 1);
+        string label = state.ShowDiagnosticsAndHints ? text.DiagnosticsToggleOn : text.DiagnosticsToggleOff;
+        renderer.DrawText(font, label, new Vector2(bounds.X + 2, bounds.Y + 1), LabelColor);
     }
 
     /// <summary>

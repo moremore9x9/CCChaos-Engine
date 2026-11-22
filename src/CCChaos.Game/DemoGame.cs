@@ -211,7 +211,8 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
         _audio = DemoAudio.Load(Content, _configuration.Audio);
         RefreshAudioText();
         Console.WriteLine($"Slot de save: {_saveStore.FilePath}");
-        Console.WriteLine($"Overlay de diagnósticos: {(_diagnosticsVisible ? "visível" : "oculto")}; F12 alterna.");
+        Console.WriteLine($"Overlay de diagnósticos: {(_diagnosticsVisible ? "visível" : "oculto")}; "
+            + "F12 alterna; o menu E/Esc também oculta diagnósticos e dicas.");
         // Diagnósticos automatizados usam cenas originais, independente de saves do usuário.
         bool loadedSavedScene = _sceneCheck is null && _performanceRun is null && LoadSavedScene(notifyMissing: false);
         if (!loadedSavedScene) _scenes.RequestChange(CreateScene());
@@ -247,7 +248,8 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
         if (audioChanged) RefreshAudioText();
         _notificationRemaining = gameTime.ElapsedGameTime >= _notificationRemaining ? TimeSpan.Zero
             : _notificationRemaining - gameTime.ElapsedGameTime;
-        if (_input.IsPressed(DemoAction.ToggleDiagnostics)) _diagnosticsVisible = !_diagnosticsVisible;
+        if (_input.IsPressed(DemoAction.ToggleDiagnostics) && _uiState.ShowDiagnosticsAndHints)
+            _diagnosticsVisible = !_diagnosticsVisible;
         if (_input.IsPressed(DemoAction.ToggleScaling))
             _renderer!.ScalingMode = _renderer.ScalingMode == ScalingMode.Integer ? ScalingMode.Fit : ScalingMode.Integer;
 
@@ -280,7 +282,7 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
                     {
                         if (scaleDelta != 0) TryAdjustUiScale(scaleDelta);
                     }
-                    else
+                    else if (!_uiState.TryToggleDiagnosticsAndHints(cursor))
                     {
                         _uiState.TrySelectMenu(cursor);
                     }
@@ -427,29 +429,34 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
             _scenes.Draw();
             renderer.BeginUi(_uiState.UiScale.Scale);
             DemoHudLayout hud = _uiState.HudLayout;
-            renderer.DrawRectangle(hud.GetHeaderBounds(_diagnosticsVisible), new Color(0, 0, 0, 210));
-            DrawHudText(renderer, _configuration.Text.Heading, hud.GetHeaderTextPosition(DemoHudLayout.HeaderTitleOffsetY), Color.White);
-            DrawCalendarText(renderer, hud);
-            Point instructionsPosition = hud.GetHeaderTextPosition(hud.HeaderInstructionsOffsetY);
-            for (int index = 0; index < hud.InstructionLines.Count; index++)
+            bool diagnosticsVisible = _uiState.ShowDiagnosticsAndHints && _diagnosticsVisible;
+            if (_uiState.ShowDiagnosticsAndHints)
             {
-                DrawHudText(renderer, hud.InstructionLines[index],
-                    new Point(instructionsPosition.X, instructionsPosition.Y + index * hud.LineSpacing), Color.LightGray);
-            }
-            if (hud.ShowAudioLine)
-            {
-                DrawHudText(renderer, _audioText, hud.GetHeaderTextPosition(hud.HeaderAudioOffsetY), Color.LightBlue);
-            }
-            if (_diagnosticsVisible && hud.VisibleDiagnosticsLineCount > 0)
-            {
-                Point diagnosticsPosition = hud.GetHeaderTextPosition(hud.HeaderDiagnosticsOffsetY);
-                int count = Math.Min(hud.VisibleDiagnosticsLineCount, _diagnosticsLines.Length);
-                for (int index = 0; index < count; index++)
+                renderer.DrawRectangle(hud.GetHeaderBounds(diagnosticsVisible), new Color(0, 0, 0, 210));
+                DrawHudText(renderer, _configuration.Text.Heading, hud.GetHeaderTextPosition(DemoHudLayout.HeaderTitleOffsetY), Color.White);
+                Point instructionsPosition = hud.GetHeaderTextPosition(hud.HeaderInstructionsOffsetY);
+                for (int index = 0; index < hud.InstructionLines.Count; index++)
                 {
-                    DrawHudText(renderer, _diagnosticsLines[index],
-                        new Point(diagnosticsPosition.X, diagnosticsPosition.Y + index * hud.LineSpacing), Color.LightGreen);
+                    DrawHudText(renderer, hud.InstructionLines[index],
+                        new Point(instructionsPosition.X, instructionsPosition.Y + index * hud.LineSpacing), Color.LightGray);
+                }
+                if (hud.ShowAudioLine)
+                {
+                    DrawHudText(renderer, _audioText, hud.GetHeaderTextPosition(hud.HeaderAudioOffsetY), Color.LightBlue);
+                }
+                if (diagnosticsVisible && hud.VisibleDiagnosticsLineCount > 0)
+                {
+                    Point diagnosticsPosition = hud.GetHeaderTextPosition(hud.HeaderDiagnosticsOffsetY);
+                    int count = Math.Min(hud.VisibleDiagnosticsLineCount, _diagnosticsLines.Length);
+                    for (int index = 0; index < count; index++)
+                    {
+                        DrawHudText(renderer, _diagnosticsLines[index],
+                            new Point(diagnosticsPosition.X, diagnosticsPosition.Y + index * hud.LineSpacing), Color.LightGreen);
+                    }
                 }
             }
+
+            DrawCalendarText(renderer, hud);
 
             if (_scenes.Current is DemoScene scene && !_dialogue!.IsOpen)
             {
@@ -608,7 +615,7 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
             _sceneResources, _playerAssets!, _propAssets!,
             roster ?? _npcRoster!, _maps[index], spawn ?? _configuration.InitialSpawn, RequestAreaTransition,
             TryOpenDialogue, RequestSleep, owner.GetOrCreate(_maps[index].Id), _farmingAssets!.Texture,
-            farming ?? _farming!, GetSelectedItemId, state);
+            _farmingAssets.PlantTexture, farming ?? _farming!, GetSelectedItemId, state);
     }
 
     private string? GetSelectedItemId()
@@ -893,7 +900,8 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
     private bool IsMouseInputConsumedByUi(Vector2 windowPosition, Point windowSize) =>
         DemoUiPointer.IsConsumedByUi(_renderer!.Layout, _uiState.HudLayout, windowPosition, windowSize,
             _dialogue!.IsOpen, _uiState.IsMenuOpen, _diagnosticsVisible, _scenes.Current is DemoScene,
-            _uiState.MenuBounds, _uiState.IsSleepPromptOpen, _uiState.UiScale.Scale);
+            _uiState.MenuBounds, _uiState.IsSleepPromptOpen, _uiState.UiScale.Scale,
+            headerVisible: _uiState.ShowDiagnosticsAndHints);
 
     /// <summary>
     /// Converte o ponteiro físico para coordenadas lógicas da UI. O mundo continua usando a
@@ -1036,8 +1044,12 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
                 }
                 finally
                 {
-                    try { _audio?.Dispose(); _audio = null; }
-                    finally { _renderer?.Dispose(); _renderer = null; }
+                    try { _farmingAssets?.Dispose(); _farmingAssets = null; }
+                    finally
+                    {
+                        try { _audio?.Dispose(); _audio = null; }
+                        finally { _renderer?.Dispose(); _renderer = null; }
+                    }
                 }
             }
         }
