@@ -28,6 +28,7 @@
     "followCameraLabel": "seguindo",
     "freeCameraLabel": "livre",
     "sceneNames": [
+      "Fazenda",
       "Pátio",
       "Sala de teste"
     ],
@@ -203,6 +204,7 @@
     "inspectTarget": "middle"
   },
   "mapFiles": [
+    "Maps/Farm.tmj",
     "Maps/Courtyard.tmj",
     "Maps/Room.tmj"
   ],

@@ -177,6 +177,18 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
             _maps[i] = MapAssets.Load(Content, _configuration.MapFiles[i], _configuration.TileSize,
                 _playerAssets.Sheet.FrameSize.ToVector2(), _propAssets);
         MapAssets.ValidateLinks(_maps, _configuration.InitialSpawn, requireSleepPoint: true);
+        if (_performanceRun is not null)
+        {
+            // O perfil depende de um cenário fixo; não herda o mapa inicial de jogo novo.
+            int profileScene = Array.FindIndex(_maps, map =>
+                string.Equals(map.Id, DemoPerformanceRun.StartingAreaId, StringComparison.Ordinal));
+            if (profileScene < 0)
+            {
+                throw new InvalidOperationException(
+                    $"A área inicial do perfil '{DemoPerformanceRun.StartingAreaId}' não está registrada.");
+            }
+            _sceneIndex = profileScene;
+        }
         foreach (MapAssets area in _maps)
         {
             foreach (MapAssets.NpcDefinition npc in area.Npcs) _ = _dialogues.Get(npc.DialogueId);

@@ -4,11 +4,11 @@
 Metadados do Documento:
 - Projeto: CCChaos Engine
 - Finalidade: Guia técnico oficial para desenvolvimento de jogos 2D sobre a CCChaos Engine
-- Última Fase Automatizada: Fidelidade 5.0 — Lote 5C (escala independente da interface; não commitado)
+- Última Fase Automatizada: Fidelidade 5.0 — Lote 6C (Fazenda jogável; não commitado)
 - Última Fase Aceita: Fase 17 (tag: phase-17)
-- Revisão Git de Referência: HEAD `5d931bd`; lotes 1–4 e etapas 5A–5C não commitados sobre `phase-17`
+- Revisão Git de Referência: HEAD `51ba7a3` (tag `Fidelidade`); `phase-17` é a última tag de fase; lotes 6A–6C não commitados
 - Data de Publicação: Novembro de 2026
-- Última Revisão: 19/11/2026
+- Última Revisão: 22/11/2026
 - Escopo: Guia completo para desenvolvedores de jogos (C#, .NET 10, MonoGame 3.8.6 DesktopGL), capítulos 1–20
 - Documento Mestre Normativo: CCChaos Engine Master Development Plan 3.0
 -->
@@ -247,7 +247,7 @@ Todos os comandos devem ser executados a partir da raiz do repositório:
    dotnet build CCChaos.sln -c Release --no-restore -m:1
    ```
 
-3. **Executar a suíte completa de testes automatizados (684 testes):**
+3. **Executar a suíte completa de testes automatizados (919 testes):**
    ```bash
    dotnet test --solution CCChaos.sln -c Debug --no-build
    ```
@@ -308,7 +308,7 @@ A solução `CCChaos.sln` possui três projetos bem definidos:
 |---|---|---|---|
 | `CCChaos.Engine` | `src/CCChaos.Engine/` | Biblioteca de Classes (`net10.0`) | Infraestrutura técnica reutilizável e agnóstica de gameplay |
 | `CCChaos.Game` | `src/CCChaos.Game/` | Executável (`net10.0`, DesktopGL) | Implementação concreta do jogo, cenas, assets e regras |
-| `CCChaos.Engine.Tests` | `tests/CCChaos.Engine.Tests/` | Projeto de Testes xUnit v3 | 684 testes cobrindo subsistemas, targeting, clock, scheduler, persistência temporal, calendário/sono, navegação em grade, validação de conteúdo, farming, persistência/legado, terreno autorado, UI de slots, layout do HUD, roda/bordas de mouse e controles contextuais |
+| `CCChaos.Engine.Tests` | `tests/CCChaos.Engine.Tests/` | Projeto de Testes xUnit v3 | 919 testes cobrindo subsistemas, targeting, clock, scheduler, persistência temporal, calendário/sono, navegação em grade, validação de conteúdo, farming, persistência/legado, terreno autorado, a Fazenda jogável do 6C (links, colisão de tronco, farming e NPC), UI de slots, layout do HUD, roda/bordas de mouse e controles contextuais |
 
 ### 3.2 O Projeto `CCChaos.Engine`
 A engine está dividida nos seguintes namespaces:
@@ -841,6 +841,91 @@ O jogo valida os vínculos antes da primeira cena: o destino precisa estar regis
 | `checkDialogueId` em props | **Convenção do jogo** | A Engine não interpreta; `MapAssets` valida a referência contra `Data/dialogue.json` e `CheckAction` abre o diálogo. |
 
 Para o processo de criação: edite o mapa no Tiled, exporte como JSON (`.tmj`), mantenha o tileset embutido, marque os tiles sólidos com a propriedade `solid`, adicione `mapId` na raiz e registre o arquivo em `mapFiles` no `settings.json`. O jogo copia `Data/**` para a saída; não é necessário passar `.tmj` pelo MGCB. A engine não instala nem executa o Tiled: a conformidade é validada pelo leitor e pelos testes.
+
+### 7.7 Kit visual de fazenda — Lote 6A (primavera)
+
+Este é um **kit inicial e provisório**, não um tileset completo de Stardew Valley nem um sistema de autotiling. Ele existe para o 6B montar uma pequena cena de primavera sem refazer a pesquisa de recortes. A fonte reproduzível é `scripts/art/generate_farm_art.py`; as prévias ficam em `docs/art/6a/`.
+
+**Arquivos e asset names**
+
+| Arquivo | Dimensão | Grade | Asset no `ContentManager` |
+|---|---|---|---|
+| `Content/Textures/FarmTerrain.png` | 128×128 RGBA | 8×8 células de 16×16 | `Textures/FarmTerrain` |
+| `Content/Textures/FarmProps.png` | 128×128 RGBA | 8×8 células de 16×16 | `Textures/FarmProps` |
+
+Ambos são registrados no `Content/Content.mgcb` com `TextureImporter`/`TextureProcessor`, sem mipmaps e com `Color` premultiplicado. Os PNGs finais são arte original deste repositório; não há recorte, redução ou recoloração de material de Stardew Valley. A seção “Assets e licenças” do `README.md` registra os SHA-256.
+
+**FarmTerrain — IDs locais (GID = `firstgid` + ID local)**
+
+| IDs | Conteúdo | Uso |
+|---|---|---|
+| 0–2 | `grass_0..2` | grama base; variar sem padrão regular |
+| 3–4 | `dirt_0..1` | terra base para interior de canteiro |
+| 5 | `path_center` | trilha interior |
+| 6–21 | `path_mask_0..15` | borda de trilha contra grama |
+| 22–37 | `dirt_mask_0..15` | borda de terra contra grama |
+| 38–53 | `water_mask_0..15` | borda de água contra terra |
+| 54 | `water_center_b` | interior de água, variante B |
+| 55 | `tuft` | overlay de tufo, alfa real |
+| 56 | `flowers_white` | overlay de flores brancas |
+| 57 | `flowers_yellow` | overlay de flores amarelas |
+| 58 | `pebbles` | overlay de cascalho |
+
+A máscara usa **bit 0 = norte, bit 1 = leste, bit 2 = sul, bit 3 = oeste**. Para terra/trilha, bit ligado significa “vizinho ortogonal é grama”; para água, significa “vizinho ortogonal é terra”. O tile de máscara já contém o material e a borda: não desenhe uma segunda camada de borda. O índice é `base + máscara`, com base 6 (trilha), 22 (terra) ou 38 (água). `path_mask_0` (6) e `dirt_mask_0` (22) repetem os tiles base; para o interior, prefira 5/3–4. A água interior usa 38 ou 54; as bordas usam 38 + máscara.
+
+Limites de adjacência: as 16 máscaras cobrem os quatro vizinhos ortogonais, incluindo cantos em que dois bits se encontram. Um vizinho apenas **diagonal** não é codificado; não trate o conjunto como Wang completo de 47 tiles. Para o lago fechado da amostra, as bordas ortogonais bastam.
+
+**FarmProps — source rectangles, âncoras e IDs locais**
+
+| Elemento | Source rectangle | Âncora | FeetY local | Tiles | IDs locais | Footprint planejado |
+|---|---|---|---|---|---|---|
+| Árvore | `(0,0,48,64)` | `(24,64)` | 64 | 3×4 | 0–2, 8–10, 16–18, 24–26 | 2×2 na base |
+| Arbusto | `(48,0,32,32)` | `(16,32)` | 32 | 2×2 | 3–4, 11–12 | 2×2 |
+| Rocha | `(80,0,32,32)` | `(16,32)` | 32 | 2×2 | 5–6, 13–14 | 2×2 (visual 32×24) |
+| Tronco | `(48,32,32,32)` | `(16,32)` | 32 | 2×2 | 19–20, 27–28 | 2×2 |
+| Cerca horizontal | `(0,64,16,16)` | `(8,16)` | 16 | 1×1 | 32 | 1×1 |
+| Cerca vertical | `(16,64,16,16)` | `(8,16)` | 16 | 1×1 | 33 | 1×1 |
+| Canto W+N | `(32,64,16,16)` | `(8,16)` | 16 | 1×1 | 34 | 1×1 |
+| Poste isolado | `(48,64,16,16)` | `(8,16)` | 16 | 1×1 | 35 | 1×1 |
+| Placa | `(64,64,16,32)` | `(8,32)` | 32 | 1×2 | 36, 44 | 1×1 (conteúdo visual 16×24) |
+
+`FeetY` é local ao sprite; em uma camada Tiled `depthMode=feet`, o jogo usa a base da linha mais baixa da camada (ex.: a árvore em `(20..22,8..11)` tem `FeetY=192`). Os footprints são **planejados**: nenhum deles cria colisão automaticamente. A cerca horizontal/vertical encosta trilho com trilho nas bordas; o canto só liga oeste+norte; `fence_post` é um poste decorativo isolado e não conecta trilhos. Não há variantes espelhadas, portão, autotiling ou animação.
+
+**Paleta de referência**
+
+- Grama: `#2E4228 #3A5330 #4C6B3B #5F8047 #77995A #90AE6E`
+- Terra: `#3B2B1D #503823 #684A2F #825E3B #9C754B #B58D60`
+- Trilha: `#4A3D2B #62523A #7C6948 #98825B #B49C72 #CEB88E`
+- Água: `#1B3D47 #24525B #2F666E #3F7F83 #5C9C9A #8CC0B8`
+- Folhagem: `#203A24 #2C4E2C #3A6237 #4C7A44 #629356 #7DAA6A`
+- Madeira: `#332218 #4A3120 #63442A #7E5936 #9A7345 #B78E5B`
+- Rocha: `#303536 #414849 #565D5D #6E7574 #888F8C`
+
+**Como o Pátio usa o kit**
+
+`Courtyard.tmj` declara `FarmTerrain` com `firstgid=9` e `FarmProps` com `firstgid=73`, ambos com `contentAsset`. A camada `FarmDetails` (`renderLayer=world`, plana) usa os IDs 55–58 em 9 células decorativas; a camada `FarmTree` (`renderLayer=world`, `depthMode=feet`) usa a árvore 3×4 em `(20..22,8..11)`. A árvore é uma unidade de profundidade, não 12 objetos independentes; o `Overhang` continua no passe `foreground` e pode cobrir a base. Nenhuma dessas células é sólida, e o teste de estrutura verifica isso.
+
+**Hand-off para o 6B**
+
+- Use `FarmTerrain` para a primeira fatia de primavera; **não** substitua nem reindexe `Farming.png` (24 IDs ativos) ou `Props.png`/`props.json`. Os atlas novos são aditivos.
+- Para cada célula de terra/trilha/água, escolha a máscara pelos quatro vizinhos ortogonais. Não presuma cobertura diagonal, cantos espelhados ou autotiling. Se o mapa precisar de mais orientações de cerca, acrescente peças em um lote próprio, com novos IDs e testes.
+- Para props altos, prefira uma camada `depthMode=feet` por composição (como `FarmTree`) ou uma definição runtime em `props.json`; mantenha `FeetY` na base e não marque a árvore inteira como `AlwaysFront`/foreground.
+- Água é somente desenho; não altere passabilidade, farming ou save. Overlays 55–58 são decoração sem colisão.
+- Preserve `firstgid`, GIDs existentes, `contentAsset`, `mapId`, spawns, portais, NPCs, placa, cama, farming e o save v1. Se um novo tileset for necessário, use uma faixa de GIDs livre e valide com `--validate-content`.
+
+### 7.8 Mapa Farm — Lotes 6B/6C (área jogável)
+
+`src/CCChaos.Game/Data/Maps/Farm.tmj` é a **primeira entrada de `mapFiles`** e a cena inicial de um jogo novo; o `areaId` salvo continua sendo a autoridade no load. O mapa tem 80×64 tiles (1280×1024 px), `mapId=farm` e 17 camadas: `Ground` (única `layerRole=terrain`, `renderLayer=background`), `Details` (`renderLayer=world`, plana), 13 camadas `Tree_*` (`renderLayer=world`, `depthMode=feet`), `Obstacles` (`renderLayer=world`, invisível) e `Locations` (`objectgroup`). A fonte reproduzível é `scripts/art/generate_farm_map.py`; as prévias estáticas e o manifesto ficam em `docs/art/6b/`.
+
+**Tilesets/GIDs locais:** `FarmTerrain` `firstgid=1`, 64 tiles; `FarmProps` `firstgid=65`, 64 tiles. Não reutilize `9/73` do Pátio nem reindexe os GIDs sem regenerar o mapa e os testes.
+
+**Objetos autorais:** `start` em `(5,9)`/`(80,144)`, `room` em `(10,9)`/`(160,144)`, `toCourtyard` em `(2,9)` 16×16 → `courtyard/start` e `toRoom` em `(10,8)` 16×16 → `room/farm`. O Pátio recebeu `toFarm` em `(3..4,13..14)` → `farm/start`; a Sala recebeu `toFarm` em `(11..12,13..14)` → `farm/room`. Os spawns de chegada não sobrepõem os portais de retorno; Pátio↔Sala foi preservado.
+
+**Regiões autorais:** casa `(6..15,3..8)`, entrega `(17..18,4..5)`, correio `(17,7)`, estufa `(21..29,2..8)` e celeiro `(31..39,2..8)` são pátios de trilha não farmáveis, sem sprite, porta ou interação. `farm.main` `(9..30,20..36)` (22×17), `farm.secondary` `(36..44,24..32)` (9×9) e a parcela de teste `(11..18,23..28)` (8×6, dentro de `farm.main`) são terra farmável/escavável. O lago tem 367 células, bbox `(58..76,33..57)`, e é sólido via `solid=true` apenas neste mapa.
+
+**Colisão de tronco:** `Obstacles` usa o tile local 63 de `FarmProps` (GID 128), totalmente transparente e marcado `solid=true`, na célula central da base de cada árvore `(x+1,y+3)`. São 13 células; a copa 3×4 continua sem colisão. Cercas permanecem decorativas e não colidem — a colisão de cerca/portão continua provisória. O gerador executa BFS a partir de `(5,9)` ignorando água e troncos e confirma que todos os acessos e canteiros continuam alcançáveis.
+
+**NPC e save:** a agenda `default` de `courtyard.greeter` viaja às 10:00 para `farm/(11,9)`, visita `(5,16)` às 11:00 e segue às 12:00 para a Sala, usando os portais diretos existentes e sem novo scheduler. O save v1 continua aceitando Pátio/Sala legados e preserva snapshots de áreas inativas, inclusive da Fazenda. A prova automatizada de 6C cobre registro/default, links recíprocos, ausência de loop, colisão de tronco, farming na Fazenda, round-trip e visita do NPC; a suíte tem **919 testes** em Debug e Release. O perfil de desempenho inicia explicitamente no Pátio (`DemoPerformanceRun.StartingAreaId`), independente do mapa inicial de jogo novo, e concentra as amostras nos primeiros 1.100 updates. A arte continua provisória e a travessia/farming por input físico não foram automatizados.
 
 ---
 
@@ -1834,7 +1919,7 @@ if (result.Succeeded)
 
 **Renderização.** `FarmingVisuals` escolhe solo seco/regado e frames de fase/regrowth. Solo é desenhado antes dos objetos; cultivos entram na mesma ordenação por pés/ID/sequência de personagens e props, com ID estável `farm:x,y`. O atlas `Farming` é emprestado do `ContentManager` e não há alocação por frame no caminho estável.
 
-**Save.** `DemoSaveData.Farming` é opcional e embutido no envelope v1; `null` representa save legado, enquanto um objeto presente e malformado é rejeitado. `DemoSaveData.CalendarVersion` atual é 1; o load migra uma vez saves versão 0 limitando o horário ao mesmo dia. `FarmingSession.RestoreForWorldDay` cria a sessão no dia corrente para legado, concede o inventário inicial uma única vez, aplica limites atrasados e rejeita estado à frente do mundo. O DTO é validado antes de substituir a sessão; falhas preservam sessão e arquivo. O 17C mantém os limites de 12 slots, 32 áreas, 4.096 células e 1 MiB, e valida props sobre farmland também no save. A suíte atual tem **684 testes** em Debug e Release; o 17B foi verificado com 620, o 17C acrescentou as fixtures A–H, o 17D acrescentou a carga de 24 células, o lote 1 acrescentou controles/mouse, o lote 2 acrescentou calendário, sono/colapso, candidato noturno, migração e descarte de cena/scheduler, e o lote 3 acrescentou metadados de camada/tile, semântica de terreno, região farmável e referência de diálogo de prop.
+**Save.** `DemoSaveData.Farming` é opcional e embutido no envelope v1; `null` representa save legado, enquanto um objeto presente e malformado é rejeitado. `DemoSaveData.CalendarVersion` atual é 1; o load migra uma vez saves versão 0 limitando o horário ao mesmo dia. `FarmingSession.RestoreForWorldDay` cria a sessão no dia corrente para legado, concede o inventário inicial uma única vez, aplica limites atrasados e rejeita estado à frente do mundo. O DTO é validado antes de substituir a sessão; falhas preservam sessão e arquivo. O 17C mantém os limites de 12 slots, 32 áreas, 4.096 células e 1 MiB, e valida props sobre farmland também no save. Naquele lote, a suíte tinha **684 testes** em Debug e Release; o 17B foi verificado com 620, o 17C acrescentou as fixtures A–H, o 17D acrescentou a carga de 24 células, o lote 1 acrescentou controles/mouse, o lote 2 acrescentou calendário, sono/colapso, candidato noturno, migração e descarte de cena/scheduler, e o lote 3 acrescentou metadados de camada/tile, semântica de terreno, região farmável e referência de diálogo de prop.
 
 **Carga e desempenho.** `FarmingWorkloadTests` planta 12 células de cada cultivo nas 24 células de `courtyard.garden`, rega e avança quatro dias, colhe, verifica o regrowth do Cultivo B, atualiza a UI e faz round-trip de save. Em Debug, quatro limites de dia custaram 5,46 ms e a captura/restauração, 19,57 ms, com guarda de 5 s. A carga de runtime com save isolado cruzou o limite de dia e manteve 0 bytes de alocação no draw. O perfil padrão de 1800 frames passou na terceira tentativa, após duas falhas iniciais sob throttling próximo de 1 FPS, com 1.824 updates / 1.800 frames, 0 bytes de draw e 59,8 FPS.
 
@@ -1973,7 +2058,7 @@ A UI pode ser ampliada ou reduzida sem tocar no mundo. Configure `uiScalePercent
 > **Status:** **implementado e verificado** para a suíte atual, builds, smoke, ciclos e perfil da demo. **Parcial** para CI remoto e validação headless de gráficos, que não existem.
 
 ### 17.1 Estratégia de Testes
-A suíte atual tem **905 casos** em **52 arquivos de teste** do projeto `tests/CCChaos.Engine.Tests`, usando xUnit v3 4.0.2 sobre Microsoft Testing Platform. Os testes cobrem lógica pura da engine e não instanciam `Game`, `GraphicsDevice`, `SpriteBatch` ou áudio — por isso rodam em qualquer terminal, inclusive sem display.
+A suíte atual tem **919 casos** em **55 arquivos `.cs`** do projeto `tests/CCChaos.Engine.Tests` (incluindo dois helpers de fixture), usando xUnit v3 4.0.2 sobre Microsoft Testing Platform. Os testes cobrem lógica pura da engine e não instanciam `Game`, `GraphicsDevice`, `SpriteBatch` ou áudio — por isso rodam em qualquer terminal, inclusive sem display.
 
 | Área | Arquivo(s) representativos | O que é verificado |
 |---|---|---|
@@ -2043,14 +2128,14 @@ dotnet run --project src/CCChaos.Game -c Release --no-build -- \
 O modo faz 64 transições de aquecimento e mede 1000, verificando uma cena ativa, uma textura de cena e as entidades esperadas após cada update. Referência da Fase 15E: 1000 transições concluídas, **1.065 updates / 1.055 draws**, código 0, recursos 0/0/0 no descarte, heap observado de 2.556.936 a 2.561.848 bytes. Na regressão 16E: **1.065 updates / 1.015 draws**, código 0, 1000 transições, recursos 0/0/0 no descarte e heap de 2.640.832 a 2.662.752 bytes. O heap não é um benchmark de FPS; coletas forçadas e cache alteram o timing.
 
 ### 17.6 Perfil de Desempenho
-O perfil é um roteiro determinístico de input, não um benchmark genérico:
+O perfil é um roteiro determinístico de input, não um benchmark genérico. Ele inicia explicitamente no Pátio (`DemoPerformanceRun.StartingAreaId`) e não herda o mapa inicial de jogo novo; as quatro janelas de amostragem ficam nos primeiros 1.100 updates; acima disso, o restante do limite de frames permanece ocioso:
 
 ```sh
 dotnet run --project src/CCChaos.Game -c Release --no-build -- \
   --profile 1800 --save-directory /tmp/ccchaos-guide-profile-save
 ```
 
-Aceita 1800–36000 draws (o CLI chama o argumento de `frames`; `FrameLimit` conta desenhos). Ele percorre diálogo, caminhada, colisão e câmera, separa janelas estáveis de aquecimento/eventos e reporta média, p95 (nearest-rank) e máximo de intervalo, CPU de update/draw e bytes alocados. Referência da Fase 15E: **1.825 updates / 1800 draws**, código 0, recursos 0/0/0 no descarte, GC 0/0/0 e `inactiveUpdates=0`. Na regressão 16E, a repetição válida também encerrou com **1.825 updates / 1800 draws**, código 0, recursos 0/0/0, GC 0/0/0 e `inactiveUpdates=0`; o draw mediu **0 bytes** nos quatro cenários e o update mediu 0 bytes no diálogo, 111.000 na caminhada, 0 na colisão e 55.472 na câmera, compatíveis com arrays transitórios do BFS ao replanejar. A primeira execução da 16E foi descartada por throttling (`inactiveUpdates=375`, picos próximos de 1 s, FPS entre 19,8 e 37,4 e uma coleta gen 0) e não é evidência. O perfil não abre menu nem tooltip, portanto o zero de draw cobre apenas os quatro cenários instrumentados.
+Aceita 1800–36000 draws (o CLI chama o argumento de `frames`; `FrameLimit` conta desenhos). Ele percorre diálogo, caminhada, colisão e câmera, separa janelas estáveis de aquecimento/eventos e reporta média, p95 (nearest-rank) e máximo de intervalo, CPU de update/draw e bytes alocados. Referência da Fase 15E: **1.825 updates / 1800 draws**, código 0, recursos 0/0/0 no descarte, GC 0/0/0 e `inactiveUpdates=0`. Na regressão 16E, a repetição válida também encerrou com **1.825 updates / 1800 draws**, código 0, recursos 0/0/0, GC 0/0/0 e `inactiveUpdates=0`; o draw mediu **0 bytes** nos quatro cenários e o update mediu 0 bytes no diálogo, 111.000 na caminhada, 0 na colisão e 55.472 na câmera, compatíveis com arrays transitórios do BFS ao replanejar. A primeira execução da 16E foi descartada por throttling (`inactiveUpdates=375`, picos próximos de 1 s, FPS entre 19,8 e 37,4 e uma coleta gen 0) e não é evidência. O perfil não abre menu nem tooltip, portanto o zero de draw cobre apenas os quatro cenários instrumentados. Na verificação do 6C, o perfil iniciou no Pátio e completou **1.822 updates / 1.800 draws**, com **0 bytes no draw** nos quatro cenários e recursos **0/0/0** após o descarte.
 
 Limites da medição:
 - CPU de callback não é tempo de GPU; não há contador de GPU.

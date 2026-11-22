@@ -332,7 +332,7 @@ public sealed class ContentValidatorTests
         try
         {
             JsonNode settings = JsonNode.Parse(ReadFixture(root, "Data/settings.json"))!;
-            settings["mapFiles"] = JsonNode.Parse("[\"../outside.tmj\",\"Maps/Room.tmj\"]");
+            settings["mapFiles"] = JsonNode.Parse("[\"../outside.tmj\",\"Maps/Courtyard.tmj\",\"Maps/Room.tmj\"]");
             WriteFixture(root, "Data/settings.json", settings.ToJsonString());
 
             ContentValidationReport report = ContentValidator.Validate(root);
@@ -711,8 +711,9 @@ public sealed class ContentValidatorTests
 
             ContentValidationReport report = ContentValidator.Validate(root);
 
-            Assert.Equal(2, report.ErrorCount);
+            Assert.Equal(3, report.ErrorCount);
             Assert.All(report.Diagnostics, diagnostic => Assert.Equal("initialSpawn", diagnostic.Name));
+            Assert.Contains(report.Diagnostics, diagnostic => diagnostic.Path == "Data/Maps/Farm.tmj");
             Assert.Contains(report.Diagnostics, diagnostic => diagnostic.Path == "Data/Maps/Courtyard.tmj");
             Assert.Contains(report.Diagnostics, diagnostic => diagnostic.Path == "Data/Maps/Room.tmj");
         }
@@ -734,11 +735,14 @@ public sealed class ContentValidatorTests
 
             ContentValidationReport report = ContentValidator.Validate(root);
 
-            Assert.Equal(2, report.ErrorCount);
-            Assert.Contains(report.Diagnostics, diagnostic => diagnostic.Path == "Data/Maps/Room.tmj"
-                && diagnostic.Name == "mapId" && diagnostic.Message.Contains("repetido", StringComparison.Ordinal));
-            Assert.Contains(report.Diagnostics, diagnostic => diagnostic.Path == "Data/Maps/Courtyard.tmj"
-                && diagnostic.Name == "targetMap");
+            // Além do id duplicado, Courtyard e Farm passam a apontar para o destino
+            // 'room' que deixou de existir como mapa registrado.
+            Assert.Equal(3, report.Diagnostics.Count);
+            ContentDiagnostic diagnostic = Assert.Single(report.Diagnostics,
+                item => item.Name == "mapId");
+            Assert.Equal("Data/Maps/Room.tmj", diagnostic.Path);
+            Assert.Contains("repetido", diagnostic.Message, StringComparison.Ordinal);
+            Assert.Equal(2, report.Diagnostics.Count(item => item.Name == "targetMap"));
         }
         finally
         {
@@ -808,6 +812,58 @@ public sealed class ContentValidatorTests
             Assert.Equal("Data/Maps/Courtyard.tmj", diagnostic.Path);
             Assert.Equal("targetSpawn", diagnostic.Name);
             Assert.Contains("missing", diagnostic.Message, StringComparison.Ordinal);
+        }
+        finally
+        {
+            DeleteFixture(root);
+        }
+    }
+
+    [Fact]
+    public void MissingFarmTransitionTargetSpawnIsReported()
+    {
+        string root = CreateFixture();
+        try
+        {
+            JsonObject farm = ReadJsonFixture(root, "Data/Maps/Farm.tmj");
+            SetProperty(FindMapObject(farm, "toCourtyard"), "targetSpawn", "missing");
+            WriteFixture(root, "Data/Maps/Farm.tmj", farm.ToJsonString());
+
+            ContentValidationReport report = ContentValidator.Validate(root);
+
+            ContentDiagnostic diagnostic = Assert.Single(report.Diagnostics);
+            Assert.Equal("Data/Maps/Farm.tmj", diagnostic.Path);
+            Assert.Equal("targetSpawn", diagnostic.Name);
+            Assert.Contains("missing", diagnostic.Message, StringComparison.Ordinal);
+        }
+        finally
+        {
+            DeleteFixture(root);
+        }
+    }
+
+    [Fact]
+    public void FarmlandOverWaterInFarmIsReported()
+    {
+        string root = CreateFixture();
+        try
+        {
+            JsonObject farmland = ReadJsonFixture(root, "Data/farmland.json");
+            JsonObject region = farmland["regions"]![1]!.AsObject();
+            region["tileX"] = 60;
+            region["tileY"] = 40;
+            region["width"] = 1;
+            region["height"] = 1;
+            WriteFixture(root, "Data/farmland.json", farmland.ToJsonString());
+
+            ContentValidationReport report = ContentValidator.Validate(root);
+
+            ContentDiagnostic diagnostic = Assert.Single(report.Diagnostics);
+            Assert.Equal("Data/farmland.json", diagnostic.Path);
+            Assert.Equal("regions[1]", diagnostic.Name);
+            Assert.Contains("farm.main", diagnostic.Message, StringComparison.Ordinal);
+            Assert.Contains("terreno sólido", diagnostic.Message, StringComparison.Ordinal);
+            Assert.Contains("(60, 40)", diagnostic.Message, StringComparison.Ordinal);
         }
         finally
         {
@@ -1011,7 +1067,7 @@ public sealed class ContentValidatorTests
 
             ContentValidationReport report = ContentValidator.Validate(root);
 
-            Assert.Equal(2, report.ErrorCount);
+            Assert.Equal(3, report.ErrorCount);
             Assert.All(report.Diagnostics, diagnostic => Assert.Equal("tileSize", diagnostic.Name));
         }
         finally

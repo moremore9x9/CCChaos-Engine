@@ -73,13 +73,20 @@ public sealed class TerrainSemanticsTests
     public void FarmlandRegionRequiresFarmableTerrainAndKeepsDiggablePathsOut()
     {
         (TileMap courtyard, _) = LoadMaps();
+        TileMap farm = TiledMapReader.Load(Path.Combine(
+            RepositoryRoot(), "src", "CCChaos.Game", "Data", "Maps", "Farm.tmj"));
         FarmlandCatalog farmland = LoadFarmland();
-        FarmRegionDefinition region = Assert.Single(farmland.Regions);
-        Assert.Equal("courtyard", region.AreaId);
+        FarmRegionDefinition region = Assert.Single(farmland.Regions, item => item.AreaId == "courtyard");
         for (int y = region.TileY; y < region.TileY + region.Height; y++)
             for (int x = region.TileX; x < region.TileX + region.Width; x++)
                 Assert.True(TerrainSemantics.IsFarmable(courtyard, x, y),
                     $"O tile ({x}, {y}) da região autorada deveria ser farmável.");
+
+        foreach (FarmRegionDefinition farmRegion in farmland.Regions.Where(item => item.AreaId == "farm"))
+            for (int y = farmRegion.TileY; y < farmRegion.TileY + farmRegion.Height; y++)
+                for (int x = farmRegion.TileX; x < farmRegion.TileX + farmRegion.Width; x++)
+                    Assert.True(TerrainSemantics.IsFarmable(farm, x, y),
+                        $"O tile ({x}, {y}) de '{farmRegion.Id}' deveria ser farmável.");
 
         TerrainCell path = TerrainSemantics.GetCell(courtyard, 14, 18);
         Assert.False(path.IsFarmable);

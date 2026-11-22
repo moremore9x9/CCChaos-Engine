@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using CCChaos.Engine.Input;
+using CCChaos.Engine.Maps;
 using CCChaos.Game;
 using Microsoft.Xna.Framework.Input;
 using Xunit;
@@ -182,6 +183,30 @@ public sealed class DemoConfigurationTests
         }
 
         Assert.False(anyUiActionHeld);
+    }
+
+    [Fact]
+    public void PerformanceProfileStartsWithExplicitRegisteredArea()
+    {
+        DemoConfiguration configuration = CurrentConfiguration();
+        Assert.Equal("courtyard", DemoPerformanceRun.StartingAreaId);
+
+        string? profileFile = null;
+        foreach (string mapFile in configuration.MapFiles)
+        {
+            TileMap map = TiledMapReader.Load(
+                Path.Combine(RepositoryRoot(), "src", "CCChaos.Game", "Data", mapFile));
+            Assert.True(map.Properties.TryGetValue("mapId", out JsonElement id));
+            if (string.Equals(id.GetString(), DemoPerformanceRun.StartingAreaId, StringComparison.Ordinal))
+            {
+                profileFile = mapFile;
+                break;
+            }
+        }
+
+        Assert.NotNull(profileFile);
+        // O perfil não pode depender implicitamente da primeira entrada de mapFiles.
+        Assert.NotEqual(configuration.MapFiles[0], profileFile);
     }
 
     [Fact]

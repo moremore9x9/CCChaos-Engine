@@ -1,0 +1,44 @@
+CCChaos — Lote 6A — inventário de arte
+Gerado por scripts/art/generate_farm_art.py (fonte reproduzível).
+
+FarmTerrain.png: 128x128 RGBA; grade 16x16; 8 colunas.
+  0-2   grass_0..2 (variações)
+  3-4   dirt_0..1
+  5     path_center
+  6-21  path_mask_0..15
+  22-37 dirt_mask_0..15
+  38-53 water_mask_0..15
+  54    water_center_b
+  55    tuft (overlay alfa)
+  56    flowers_white (overlay alfa)
+  57    flowers_yellow (overlay alfa)
+  58    pebbles (overlay alfa)
+  máscara: bit0=N, bit1=E, bit2=S, bit3=W; bit ligado = lado com grama
+  (dirt/path) ou lado com terra (water).
+
+FarmProps.png: 128x128 RGBA; grade 16x16; 8 colunas.
+  tree         source=(0,0,48,64)    anchor=(24,64) FeetY=64  3x4 tiles; colisão prevista 2x2 na base
+  bush         source=(48,0,32,32)   anchor=(16,32) FeetY=32  2x2 tiles
+  rock         source=(80,0,32,32)   anchor=(16,32) FeetY=32  2x2 tiles (visual 32x24)
+  log          source=(48,32,32,32)  anchor=(16,32) FeetY=32  2x2 tiles
+  fence_h      source=(0,64,16,16)   anchor=(8,16)  FeetY=16  1x1; trilhos E-W contínuos
+  fence_v      source=(16,64,16,16)  anchor=(8,16)  FeetY=16  1x1; trilhos N-S contínuos
+  fence_corner source=(32,64,16,16)  anchor=(8,16)  FeetY=16  1x1; liga W+N
+  fence_post   source=(48,64,16,16)  anchor=(8,16)  FeetY=16  1x1; poste isolado, não conecta trilhos
+  sign         source=(64,64,16,32)  anchor=(8,32)  FeetY=32  1x1 (visual 16x24)
+  cerca: fence_h/fence_v encostam trilho com trilho nas bordas; fence_corner
+  só liga W+N. Não há variantes espelhadas nem autotiling; o 6B deve
+  escolher a orientação ou acrescentar peças espelhadas em novo lote.
+
+Paleta principal:
+  grama   #2E4228 #3A5330 #4C6B3B #5F8047 #77995A #90AE6E
+  terra   #3B2B1D #503823 #684A2F #825E3B #9C754B #B58D60
+  trilha  #4A3D2B #62523A #7C6948 #98825B #B49C72 #CEB88E
+  água    #1B3D47 #24525B #2F666E #3F7F83 #5C9C9A #8CC0B8
+  folhagem #203A24 #2C4E2C #3A6237 #4C7A44 #629356 #7DAA6A
+  madeira #332218 #4A3120 #63442A #7E5936 #9A7345 #B78E5B
+  rocha   #303536 #414849 #565D5D #6E7574 #888F8C
+  variações internas de baixo contraste: grama #557440 #435E34; água #356F75 #295A62
+
+Amostra: 12x9 tiles (192x144), 1x e 4x, com o jogador existente apenas para escala.
+Proveniência: desenho original deste repositório; nenhum asset de Stardew Valley.

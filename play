@@ -1,0 +1,122 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+cd -- "$script_dir"
+
+usage() {
+    cat <<'EOF'
+Uso: ./play [opções do lançador] [-- argumentos do jogo]
+
+Opções do lançador:
+  --build       compila a solução na configuração escolhida antes de executar
+  --release     usa a configuração Release (padrão: Debug)
+  --personal    usa o diretório de save padrão do usuário (opt-in)
+  --help, -h    mostra esta ajuda
+
+Sem --personal, o save é isolado em /tmp/ccchaos-play-<UID> (ou sob TMPDIR).
+Argumentos após -- são repassados intactos ao jogo. Sem --, a primeira opção
+desconhecida inicia os argumentos do jogo (ex.: ./play --frames 180).
+
+Exemplos:
+  ./play
+  ./play --build
+  ./play --release --build
+  ./play -- --frames 180
+  ./play -- --save-directory /tmp/ccchaos-manual
+  ./play --validate-content src/CCChaos.Game
+
+Use --build quando o binário da configuração ainda não existir. O build usa
+--no-restore; execute `dotnet restore` uma vez se o checkout ainda não tiver restore.
+EOF
+}
+
+build=false
+release=false
+personal=false
+show_help=false
+game_args=()
+after_separator=false
+
+while (($# > 0)); do
+    arg="$1"
+    shift
+    if $after_separator; then
+        game_args+=("$arg")
+        continue
+    fi
+    case "$arg" in
+        --) after_separator=true ;;
+        --build) build=true ;;
+        --release) release=true ;;
+        --personal) personal=true ;;
+        --help|-h) show_help=true ;;
+        *)
+            # A primeira opção não reconhecida inicia os argumentos do jogo.
+            game_args+=("$arg")
+            if (($# > 0)); then
+                game_args+=("$@")
+            fi
+            break
+            ;;
+    esac
+done
+
+if $show_help; then
+    usage
+    exit 0
+fi
+
+sdk_root="${HOME}/.local/share/ccchaos/dotnet"
+if [[ ! -x "$sdk_root/dotnet" ]]; then
+    printf 'SDK fixado não encontrado em %s/dotnet.\n' "$sdk_root" >&2
+    printf 'Este lançador não usa o .NET do sistema. Instale o SDK 10.0.403 documentado no README.\n' >&2
+    exit 1
+fi
+export DOTNET_ROOT="$sdk_root"
+export PATH="$sdk_root:$PATH"
+
+explicit_save=false
+if ((${#game_args[@]} > 0)); then
+    for arg in "${game_args[@]}"; do
+        if [[ "$arg" == "--save-directory" ]]; then
+            explicit_save=true
+            break
+        fi
+    done
+fi
+
+if $personal && $explicit_save; then
+    printf 'Erro: --personal não pode ser combinado com --save-directory explícito.\n' >&2
+    exit 2
+fi
+
+validate_mode=false
+if ((${#game_args[@]} > 0)) && [[ "${game_args[0]}" == "--validate-content" ]]; then
+    validate_mode=true
+fi
+
+if ! $personal && ! $explicit_save && ! $validate_mode; then
+    save_dir="${TMPDIR:-/tmp}/ccchaos-play-${UID}"
+    mkdir -p -- "$save_dir"
+    save_dir="$(cd -- "$save_dir" && pwd)"
+    if [[ "$save_dir" == "$script_dir" || "$save_dir" == "$script_dir"/* ]]; then
+        printf 'Aviso: o diretório temporário aponta para o repositório; usando /tmp/ccchaos-play-%s.\n' "$UID" >&2
+        save_dir="/tmp/ccchaos-play-${UID}"
+        mkdir -p -- "$save_dir"
+        save_dir="$(cd -- "$save_dir" && pwd)"
+    fi
+    game_args+=(--save-directory "$save_dir")
+fi
+
+configuration="Debug"
+if $release; then
+    configuration="Release"
+fi
+
+if $build; then
+    printf 'Compilando CCChaos.sln em %s...\n' "$configuration" >&2
+    dotnet build CCChaos.sln -c "$configuration" --no-restore -m:1
+fi
+
+exec dotnet run --project src/CCChaos.Game -c "$configuration" --no-build --no-restore -- "${game_args[@]}"

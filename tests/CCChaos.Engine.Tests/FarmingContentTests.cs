@@ -217,27 +217,51 @@ public sealed class FarmingContentTests
     }
 
     [Fact]
-    public void AuthoredFarmlandLoadsTheGardenRegion()
+    public void AuthoredFarmlandLoadsTheGardenAndFarmRegions()
     {
         FarmlandCatalog catalog = FarmingTestData.Farmland();
 
         Assert.Equal(864000000000, catalog.DayLengthWorldTicks);
-        FarmRegionDefinition region = Assert.Single(catalog.Regions);
-        Assert.Equal("courtyard.garden", region.Id);
-        Assert.Equal("courtyard", region.AreaId);
-        Assert.Equal(12, region.TileX);
-        Assert.Equal(20, region.TileY);
-        Assert.Equal(6, region.Width);
-        Assert.Equal(4, region.Height);
-        Assert.Equal(24, region.TileCount);
+        Assert.Equal(3, catalog.Regions.Count);
+        FarmRegionDefinition garden = Assert.Single(catalog.Regions, region => region.Id == "courtyard.garden");
+        Assert.Equal("courtyard", garden.AreaId);
+        Assert.Equal(12, garden.TileX);
+        Assert.Equal(20, garden.TileY);
+        Assert.Equal(6, garden.Width);
+        Assert.Equal(4, garden.Height);
+        Assert.Equal(24, garden.TileCount);
+
+        FarmRegionDefinition main = Assert.Single(catalog.Regions, region => region.Id == "farm.main");
+        Assert.Equal("farm", main.AreaId);
+        Assert.Equal(9, main.TileX);
+        Assert.Equal(20, main.TileY);
+        Assert.Equal(22, main.Width);
+        Assert.Equal(17, main.Height);
+        Assert.Equal(374, main.TileCount);
+
+        FarmRegionDefinition secondary = Assert.Single(catalog.Regions, region => region.Id == "farm.secondary");
+        Assert.Equal("farm", secondary.AreaId);
+        Assert.Equal(36, secondary.TileX);
+        Assert.Equal(24, secondary.TileY);
+        Assert.Equal(9, secondary.Width);
+        Assert.Equal(9, secondary.Height);
+        Assert.Equal(81, secondary.TileCount);
+
         Assert.True(catalog.HasArea("courtyard"));
+        Assert.True(catalog.HasArea("farm"));
         Assert.False(catalog.HasArea("room"));
-        Assert.Same(region, catalog.FindRegion("courtyard", 12, 20));
-        Assert.Same(region, catalog.FindRegion("courtyard", 17, 23));
+        Assert.Same(garden, catalog.FindRegion("courtyard", 12, 20));
+        Assert.Same(garden, catalog.FindRegion("courtyard", 17, 23));
         Assert.Null(catalog.FindRegion("courtyard", 18, 20));
         Assert.Null(catalog.FindRegion("room", 12, 20));
-        Assert.True(region.Contains(14, 21));
-        Assert.False(region.Contains(11, 20));
+        Assert.Same(main, catalog.FindRegion("farm", 11, 23));
+        Assert.Same(main, catalog.FindRegion("farm", 30, 36));
+        Assert.Null(catalog.FindRegion("farm", 31, 36));
+        Assert.Same(secondary, catalog.FindRegion("farm", 36, 24));
+        Assert.Same(secondary, catalog.FindRegion("farm", 44, 32));
+        Assert.Null(catalog.FindRegion("farm", 45, 32));
+        Assert.True(garden.Contains(14, 21));
+        Assert.False(garden.Contains(11, 20));
     }
 
     [Fact]

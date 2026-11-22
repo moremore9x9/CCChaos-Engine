@@ -1,5 +1,177 @@
 # Progresso
 
+## World & Art Fidelity — Lote 6C: Fazenda jogável, links, farming e visita de NPC — 22/11/2026
+
+Este lote executou somente o **6C**: registrar `Farm.tmj` como área inicial jogável, conectar Fazenda↔Pátio e Fazenda↔Sala, habilitar farming nas parcelas, adicionar colisão estática de tronco e uma visita do NPC existente, com persistência e validação. **A Fase 18 não foi iniciada.** O trabalho de 6A/6B/6C permanece **não commitado**; `HEAD` observado é `51ba7a3` (já apontado pela tag existente `Fidelidade`), a última tag `phase-N` continua `phase-17`, e nenhum commit, stage, tag, push, reset ou clean foi criado. `AGENTS.md` e `docs/.obsidian/` continuam não rastreados e intocados.
+
+### Registro, links e spawns
+
+- `Data/settings.json`: `Maps/Farm.tmj` é a primeira entrada de `mapFiles`; `sceneNames` passou a `["Fazenda", "Pátio", "Sala de teste"]`. Jogo novo abre a primeira cena; save existente continua usando `areaId` como autoridade.
+- `Farm.tmj`: 80×64, `mapId=farm`, **17 camadas** (Ground, Details, 13 `Tree_*`, `Obstacles` e `Locations`) e **4 objetos**. Spawns `start (5,9)/(80,144)` e `room (10,9)/(160,144)`; transições `toCourtyard (2,9)` → `courtyard/start` e `toRoom (10,8)` → `room/farm`.
+- `Courtyard.tmj`: `toFarm (3..4,13..14)` → `farm/start`. `Room.tmj`: `toFarm (11..12,13..14)` → `farm/room` e spawn `farm (13,13)`. Pátio↔Sala foi preservado.
+- Todos os links são recíprocos e os spawns de chegada ficam fora dos retângulos de portal; não há loop imediato. Testes cobrem reciprocidade e ausência de sobreposição.
+- O gerador `scripts/art/generate_farm_map.py` foi atualizado junto com o `.tmj`; duas execuções produziram hashes idênticos. As prévias e o manifesto em `docs/art/6b/` foram atualizados para o 6C.
+
+### Farming, colisão e NPC
+
+- `Data/farmland.json`: `farm.main` `(9,20,22,17)` e `farm.secondary` `(36,24,9,9)`; `courtyard.garden` foi preservado. A parcela de teste `(11..18,23..28)` é 8×6 e permanece inteira dentro de `farm.main`.
+- Colisão de tronco: camada `Obstacles` com o tile local 63 de `FarmProps` (GID 128), transparente e `solid=true`, na base central de cada árvore `(x+1,y+3)`. São 13 células; a copa 3×4 continua livre. Cercas continuam decorativas e não colidem — limitação provisória documentada.
+- A BFS do gerador, ignorando água e troncos, confirma que canteiros, margem do lago, clareiras e reservas continuam alcançáveis a partir de `(5,9)`.
+- `Data/schedules.json`: a agenda `default` de `courtyard.greeter` viaja às 10:00 para `farm/(11,9)`, visita `(5,16)` às 11:00 e segue às 12:00 para a Sala. Reutiliza roster, scheduler e portais existentes; não há NPC novo, clone, rota multi-hop ou scheduler paralelo.
+- Testes de farming cobrem till→plant→water→sono→crescimento→colheita na Fazenda, um dia seco sem avanço e round-trip de save com progresso inativo no Pátio. A validação rejeita jogador/objeto sobre tronco, portal ou farmland e aceita saves legados no Pátio/Sala.
+
+### Ownership
+
+| Componente | Local | Decisão | Justificativa |
+|---|---|---|---|
+| Leitura Tiled, tilesets, GIDs, camadas e `IsSolid` | Engine (`TiledMapReader`, `TileSet`, `TileMap`) | KEEP | a camada `Obstacles` usa o `solid` de tile já existente; nenhuma lacuna genérica apareceu |
+| Colisão, cena, navegação e persistência | Engine | KEEP | portais, BFS, roster e save v1 já atendiam; não foi criado segundo mecanismo |
+| Registro, spawns/portais e agenda | Game (`settings.json`, mapas, `schedules.json`) | NEW/EXTEND conteúdo | política específica do jogo |
+| Regiões de farming | Game (`farmland.json`) | EXTEND conteúdo | duas regiões sobre terra já autorada; schema preservado |
+| Perfil de desempenho | Game (`DemoPerformanceRun`, `DemoGame`) | EXTEND diagnóstico | cenário inicial explícito e roteiro estável; a Engine permaneceu KEEP |
+| Testes de integração e conteúdo | `tests/CCChaos.Engine.Tests` | NEW/EXTEND testes | cobrem o comportamento concreto do 6C |
+
+A Engine **não foi alterada** e continua sem referência ao Game. Não foi criado renderizador, colisor, scheduler ou parser concorrente.
+
+### Correção do perfil de desempenho
+
+A mudança de default para a Fazenda deslocou o roteiro de `--profile` para outro cenário: o `SwitchScene` inicial é suprimido pela barreira, então o perfil passou a executar na Fazenda e falhou na amostra de diálogo (`O roteiro do perfil não atingiu diálogo/câmera livre`). A correção ficou no Game, sem alterar a Engine:
+
+- `DemoPerformanceRun.StartingAreaId = "courtyard"` declara o cenário explicitamente; `DemoGame` resolve o índice pelo `mapId` e não herda mais a primeira entrada de `mapFiles`.
+- O roteiro aproxima o jogador do NPC antes do `CheckAction`, evita o novo portal `toFarm` no caminho de colisão e concentra as quatro amostras nos primeiros 1.100 updates. O `SwitchScene` inicial, que era suprimido, foi removido.
+- `PerformanceProfileStartsWithExplicitRegisteredArea` verifica que o cenário do perfil está registrado e não é o mapa inicial de jogo novo. A suíte passou de 918 para **919** testes.
+
+### Verificação executada
+
+- **Builds:** Debug e Release com **0 warnings e 0 erros** (`dotnet build CCChaos.sln -c Debug|Release --no-restore -m:1`).
+- **Testes:** **919/919** em Debug e **919/919** em Release, 0 falhas e 0 skips (909 anteriores + 9 focais/integração do 6C + 1 da regressão do perfil).
+- **Conteúdo:** `--validate-content src/CCChaos.Game` (origem) e `--validate-content` nas saídas compiladas Debug e Release retornaram **0 erros e 0 avisos**.
+- **Smoke Debug isolado:** a primeira execução terminou com código 0, iniciou em **Cena: Fazenda**, registrou **850 updates / 180 frames** e recursos **0/0/0** após o descarte; a amostra inicial sofreu throttling (1001,44 ms entre frames). A reexecução final, após a correção do perfil, registrou **190 updates / 180 frames**, **Cena: Fazenda** e recursos **0/0/0**. O smoke prova carga/renderização inicial da Fazenda e descarte, **não** travessia, farming ou sono por input.
+- **Ciclos de cena:** `./play -- --save-directory /tmp/ccchaos-6c-cycles --scene-cycles 1000` concluiu **1.065 updates / 1.035 frames**, exercitou a Fazenda e terminou com recursos **0/0/0**.
+- **Perfil Release:** `--profile 1800` com save isolado, iniciado explicitamente no Pátio, concluiu **1.822 updates / 1.800 frames**, `inactiveUpdates=0`, os quatro cenários amostrados (`dialogue` 91/91, `walking` 162/159, `collision` 41/41, `camera` 81/81), **0 bytes de alocação no draw** em todos e recursos **0/0/0** após o descarte. A primeira tentativa, ainda sem cenário explícito, falhou no roteiro e motivou a correção acima.
+- **Não executado:** automação de teclado/mouse para atravessar portais, preparar/regar/plantar/colher, dormir e retornar; inspeção visual em runtime, áudio, Windows/Android e aceite estético.
+
+### Limitações e próximo passo
+
+- A Fazenda é tecnicamente jogável e inicial, mas a arte continua a do 6A, **provisória**: não há sprites finais de casa, estufa, celeiro, entrega ou correio, e não houve aceite estético humano.
+- Cercas não colidem; a colisão de tronco é estática e não destrutível. Portões/interações de construção continuam ausentes.
+- O smoke não substitui a verificação manual do fluxo completo. A visita do NPC é provada por testes de agenda/portal, não por inspeção visual da caminhada.
+- Próximo passo permitido: avaliação do proprietário e aceite formal do 6C; **não iniciar a Fase 18** sem autorização explícita.
+
+## World & Art Fidelity — Lote 6B: mapa Farm original e lançador `./play` — 21/11/2026
+
+Este lote executou somente o **6B**: criar e validar o mapa `Farm.tmj` (80×64) inspirado na distribuição da Standard Farm, produzir prévias estáticas e adicionar o lançador `./play`. **6C e a Fase 18 não foram iniciados.** A fazenda **não foi registrada** como área jogável; `settings.json`, `Courtyard.tmj`, `Room.tmj`, spawns, portais, NPCs, agendas, input, câmera, farming, saves e schemas não foram alterados. O trabalho do 6A e do 6B permanece **não commitado**; `HEAD` observado é `51ba7a3`, a última tag continua `phase-17`, e nenhum commit, stage, tag, push, reset ou clean foi criado. `AGENTS.md` e `docs/.obsidian/` continuam não rastreados e intocados.
+
+### Mapa e autoria
+
+- `src/CCChaos.Game/Data/Maps/Farm.tmj`: 80×64 tiles de 16×16 (1280×1024 px), `mapId=farm`, 15 camadas. Duas camadas planas (`Ground` como única `layerRole=terrain`, `Details` em `renderLayer=world`) e 13 camadas `Tree_*` (`renderLayer=world`, `depthMode=feet`, composição 3×4 por árvore).
+- Tilesets locais: `FarmTerrain` (`firstgid=1`, 64 tiles) e `FarmProps` (`firstgid=65`, 64 tiles), ambos 128×128 RGBA com `contentAsset`. Os `firstgid=9/73` do Pátio não foram reutilizados.
+- Núcleo rural no topo: pátios de trilha não farmáveis reservam casa `(6..15,3..8)`, caixa de entrega `(17..18,4..5)`, correio `(17,7)`, estufa `(21..29,2..8)` e celeiro `(31..39,2..8)`. Não há sprite de construção, porta, interação ou colisão fictícia.
+- Campo principal `(9..30,20..36)` — 22×17 tiles — e campo secundário `(36..44,24..32)` — 9×9 — em terra `farmable=true`/`diggable=true`. A parcela de teste é `(11..18,23..28)` — **8×6**, sem props, cerca, árvore ou água dentro do retângulo.
+- Lago orgânico de **367 células**, bbox `(58..76,33..57)`, com máscaras ortogonais do 6A. A água declara `terrain=water`, `solid=true`, não farmável/escavável **somente neste mapa**; `TileMap.IsSolid` já a bloqueia. O Pátio mantém a água decorativa e passável.
+- Conectividade autoral verificada por BFS a partir do spawn candidato `(5,9)` (pixel `80,144`): todas as células não-água são alcançáveis; o lago é um único componente. O gerador repete essa checagem antes de gravar.
+- Árvores: 13 composições 3×4, cada uma em camada própria `depthMode=feet`, com `FeetY=(y+4)*16` e bounds `(x*16,y*16,48,64)`. `Tree_West_B` em `(2,22)` tem `FeetY=416` e bounds `(32,352,48,64)`; a prévia mostra o jogador atrás/à frente. Nenhuma árvore colide neste lote.
+- A fonte autoral é `scripts/art/generate_farm_map.py` (determinístico, sem gerador genérico). O `.tmj` gravado é relido e as prévias são compostas a partir dele e dos PNGs finais do 6A. Duas execuções produziram hashes idênticos.
+- Correções feitas durante a autoria: o lóbulo do lago que invadia a margem foi reposicionado; a cerca oeste não duplica mais o poste; esporões de uma célula foram removidos do lago; os pátios de construção passaram de terra para trilha para não parecerem canteiros; o marcador da caixa de entrega deixou de ter silhueta de árvore. Nenhum PNG do 6A foi alterado.
+
+### Prévia estática
+
+- `docs/art/6b/farm_map_1x.png`: 1280×1024 RGBA.
+- `docs/art/6b/farm_plot_4x.png`: 1536×1344, recorte 4× nearest do campo principal/parcela de teste.
+- `docs/art/6b/farm_lake_4x.png`: 1664×2112, recorte 4× do lago e margem.
+- `docs/art/6b/farm_tree_occlusion_4x.png`: 896×896, recorte 4× da árvore com jogador atrás/à frente.
+- `docs/art/6b/farm-map-manifest.md`: dimensões, tilesets/GIDs, regiões, spawn candidato, parcela, água/colisão, árvores, lacunas e hand-off.
+- As imagens são **prévia estática**, não screenshot; não provam ordenação dinâmica, colisão em runtime, jogabilidade nem FPS da fazenda.
+
+### Lançador `./play`
+
+- `play` na raiz, Bash com `set -euo pipefail`, raiz via `${BASH_SOURCE[0]}`, arrays e sem `eval`.
+- SDK fixado em `$HOME/.local/share/ccchaos/dotnet`; se ausente, informa o caminho e para, sem fallback ao .NET do sistema.
+- Default: `--save-directory` isolado em `${TMPDIR:-/tmp}/ccchaos-play-<UID>`, injetado uma vez só em modos compatíveis. `--personal` usa o save padrão e é opt-in; combinar com `--save-directory` explícito é rejeitado. `--validate-content` não recebe injeção.
+- `--build` executa `dotnet build CCChaos.sln -c Debug|Release --no-restore -m:1`; sem ele, `dotnet run --project src/CCChaos.Game -c Debug|Release --no-build --no-restore -- ...`. Não faz restore, publish nem build implícito; o código de saída é preservado por `exec`.
+- Argumentos após `--` são repassados intactos; sem `--`, a primeira opção desconhecida inicia os argumentos do jogo (ex.: `./play --frames 180`). Flags desconhecidas não são absorvidas: chegam ao parser do jogo.
+
+### Verificação executada
+
+- **Builds:** Debug e Release com **0 warnings e 0 erros** (`dotnet build CCChaos.sln -c Debug --no-restore -m:1`; Release via `./play --release --build -- --validate-content src/CCChaos.Game`).
+- **Testes:** **909/909** em Debug e **909/909** em Release, 0 falhas e 0 skips (905 anteriores + 4 focais de `FarmMapTests`). Os testes carregam o `.tmj` pelo `TiledMapReader` real, leem `MapAssets.Definition`, validam os dois tilesets/GIDs, a camada única de terreno, água sólida, parcela 8×6, conectividade por células passáveis, lago único e a árvore `depthMode=feet` com âncora/bounds.
+- **Conteúdo:** `./play --validate-content src/CCChaos.Game` (origem, Debug) e `./play --release --validate-content` (saída compilada Release) passaram com **0 erros e 0 avisos**. A fazenda não está registrada, então o validador global continua cobrindo apenas Pátio/Sala; a prova do Farm é o teste focal.
+- **Smoke Debug:** `./play --frames 180` terminou com código 0, **223 updates / 180 frames** e recursos **0/0/0** após descarte. A primeira amostra registrou throttling (9491,71 ms entre frames); as seguintes estabilizaram perto de 59,8 FPS. O smoke usa o Pátio, **não a fazenda**.
+- **Smoke Release:** `./play --release --frames 180` terminou com código 0, **186 updates / 180 frames**, recursos **0/0/0** e ~59,8 FPS.
+- **Save explícito:** `./play -- --save-directory /tmp/ccchaos-manual --frames 60` terminou com código 0, **65 updates / 60 frames** e imprimiu `Slot de save: /tmp/ccchaos-manual/save.json`; o diretório não foi criado porque nenhum save foi gravado. O save isolado padrão `/tmp/ccchaos-play-1000` foi criado pelo lançador.
+- **Lançador:** `chmod +x play`, `bash -n play`, `./play --help`, `./play --validate-content ...`, `./play --release --build -- --validate-content ...` e a rejeição estática `./play --personal --save-directory /tmp/x` (exit 2) passaram. `--personal` não foi executado.
+- **Prévias:** dimensões conferidas (1280×1024, 1536×1344, 1664×2112, 896×896), todas RGBA; duas execuções do gerador produziram hashes idênticos para o `.tmj` e as quatro imagens.
+- **Não executado:** a fazenda não foi aberta no runtime; não há screenshot, FPS, colisão de árvore/cerca ou exploração manual da fazenda. `--profile 1800` e `--scene-cycles` não foram repetidos porque o runtime/ciclo de vida não mudou e o lote não registra a área. Windows/Android, áudio e input físico não foram verificados.
+
+### Ownership
+
+| Componente | Local | Decisão | Justificativa |
+|---|---|---|---|
+| Leitura Tiled, tilesets, GIDs, camadas e colisão por tile | Engine (`TiledMapReader`, `TileSet`, `TileMap`, `TileMapRenderer`) | KEEP | o subset existente atendeu dois atlas, camadas planas, `depthMode=feet` e `solid`; nenhuma lacuna genérica apareceu |
+| Semântica de terreno e validação de mapa | Game (`TerrainSemantics`, `MapAssets`) | KEEP | o Farm reutiliza a mesma leitura e o mesmo `layerRole=terrain` do Pátio |
+| Composição, tilesets locais e prévias | Game (`Data/Maps/Farm.tmj`, `scripts/art/generate_farm_map.py`, `docs/art/6b/`) | NEW conteúdo | autoria específica da fazenda, sem sistema novo |
+| Lançador local | raiz (`play`) | NEW ferramenta | conveniência de execução com SDK fixado e save isolado; não é build system nem parser de jogo |
+| Teste focal do mapa | `tests/CCChaos.Engine.Tests/FarmMapTests.cs` | NEW teste | prova o contrato do mapa sem registrá-lo como área |
+
+A Engine **não foi alterada** neste lote. Não foi criado renderizador, asset manager, autotiler, segundo parser Tiled ou sistema de colisão paralelo.
+
+### Limitações e próximo passo
+
+- **Mapa tecnicamente preparado ≠ mapa jogável ≠ arte aprovada.** O Farm não está em `settings.json`, não tem spawn/portal/NPC/save/região de farming e não foi carregado no runtime. A arte continua a do 6A, provisória; os pátios de construção são reservas sem sprites finais.
+- Cercas e árvores não colidem; a água colide apenas pelo `solid` do tile neste mapa. A colisão do tronco, portões, interações e eventuais construções ficam para o 6C, se autorizadas.
+- A máscara ortogonal do 6A não cobre diagonais nem autotiling avançado; a cerca tem um único canto W+N. O lago foi suavizado removendo esporões de uma célula, sem inventar peças.
+- O smoke prova o Pátio e o descarte; **não prova a fazenda**. A inspeção visual das prévias foi feita pelo agente, mas não houve aceite estético humano.
+- Próximo passo permitido: **6C**, somente com autorização explícita — registrar a área, adicionar spawn/transição, validar links, carregar no runtime e então tratar colisão/farming da fazenda. **Não iniciar a Fase 18.**
+
+## World & Art Fidelity — Lote 6A: primeira fatia visual de primavera — 21/11/2026
+
+Este lote executou somente o **6A**: criar uma primeira fatia visual original de primavera, integrá-la de forma aditiva ao Pátio e documentar o suficiente para o futuro 6B. **6B, 6C e a Fase 18 não foram iniciados.** O trabalho do 6A permanece **não commitado**; `HEAD` observado é `51ba7a3` (Lotes 5A–5C), a última tag de fase continua `phase-17`, e nenhum commit, tag, push, reset ou clean foi criado. `AGENTS.md` e `docs/.obsidian/` continuam não rastreados e intocados.
+
+### Arte produzida e procedência
+
+- Rota adotada: **C — desenho local deliberado, pixel a pixel, determinístico**. Não houve geração por modelo de imagem, download de pacote, recorte, redução ou recoloração de material de Stardew Valley ou de mods. A fonte reproduzível é `scripts/art/generate_farm_art.py` (Pillow); os PNGs finais são a saída desse script.
+- `src/CCChaos.Game/Content/Textures/FarmTerrain.png`: **128×128 RGBA**, grade 16×16, 8 colunas, IDs 0–58 usados (0–2 grama; 3–4 terra; 5 trilha central; 6–21 máscaras de trilha; 22–37 máscaras de terra; 38–53 máscaras de água; 54 água central B; 55 tufo; 56 flores brancas; 57 flores amarelas; 58 cascalho).
+- `src/CCChaos.Game/Content/Textures/FarmProps.png`: **128×128 RGBA**, grade 16×16. Árvore 48×64 (3×4 tiles), arbusto/rocha/tronco 32×32 (2×2), cerca 16×16 (trilhos E-W/N-S e canto W+N), poste isolado e placa 16×32.
+- `docs/art/6a/`: `scene_sample_1x.png` (192×144), `scene_sample_4x.png`, `farm_terrain_atlas_4x.png`, `farm_props_atlas_4x.png`, `fence_preview_4x.png` e `manifest.txt`. As prévias são derivadas dos **PNGs finais**, não de mockups separados. O jogador existente aparece na amostra apenas para escala.
+- Correção de uma iteração após inspeção: o trecho reto da cerca passou a usar `fence_h` em todas as células (os trilhos encostam nas bordas; `fence_post` ficou documentado como poste isolado, sem conexão), e terra/trilha receberam menos detalhe e bisel mais suave. Nenhum ID ou retângulo do atlas mudou.
+- Paleta: grama `#2E4228`–`#90AE6E`, terra `#3B2B1D`–`#B58D60`, trilha `#4A3D2B`–`#CEB88E`, água `#1B3D47`–`#8CC0B8`, folhagem `#203A24`–`#7DAA6A`, madeira `#332218`–`#B78E5B`, rocha `#303536`–`#888F8C`. Sombras usam alfa intencional (86/110); não há halo com RGB em pixel totalmente transparente.
+
+### Integração aditiva no Pátio
+
+- `Content/Content.mgcb` registra `Textures/FarmTerrain.png` e `Textures/FarmProps.png` com o mesmo `TextureImporter`/`TextureProcessor` das texturas existentes (sem mipmaps, `Color` premultiplicado). Os assets compilados são `Textures/FarmTerrain` e `Textures/FarmProps`.
+- `Courtyard.tmj` ganhou os tilesets embutidos `FarmTerrain` (`firstgid=9`, 64 tiles) e `FarmProps` (`firstgid=73`, 64 tiles), cada um com `contentAsset`. Os tilesets, GIDs, `firstgid`, `tilecount`, `depthMode`, spawns, portais, NPC, placa, cama, colisão, farming, relógio e save existentes foram preservados.
+- `FarmDetails` (`renderLayer=world`, plano) contém **9 overlays decorativos não colidíveis** em células livres: `(14,9)=64`, `(23,12)=66`, `(14,13)=65`, `(16,14)=66`, `(13,15)=67`, `(18,15)=64`, `(22,15)=64`, `(12,16)=67`, `(21,16)=65`. Nenhuma célula é sólida nem coincide com footprint de prop.
+- `FarmTree` (`renderLayer=world`, `depthMode=feet`) contém a árvore 3×4 em `(20..22, 8..11)`, `FeetY=192`, bounds visuais `(320,128,48,64)`. A camada é uma unidade de profundidade, como `GardenHedge`; a árvore não cria colisão. O `Overhang` continua `foreground` e cobre parte da base da árvore, demonstrando a oclusão existente sem alterar o passe.
+- O mesmo recorte 48×64 usado na amostra é o desenhado no mapa: as 12 células da árvore usam os GIDs 73–75, 81–83, 89–91 e 97–99; os overlays usam os IDs 55–58 do `FarmTerrain` (GIDs 64–67).
+
+### Ownership
+
+| Componente | Local | Decisão | Justificativa |
+|---|---|---|---|
+| Leitura de tilesets, `contentAsset`, GIDs e camadas | Engine (`TiledMapReader`, `TileMap`, `TileMapRenderer`) | KEEP | já atende múltiplos tilesets, camadas planas e `depthMode`; nenhuma lacuna genérica apareceu |
+| Ordenação por pés e desenho de células | Engine (`DepthSort`, `TileMapRenderer.DrawTileCell`) | KEEP | a árvore reutiliza a composição existente do 5B |
+| Novos atlas e recortes | Game (`Content/Textures`, `Content.mgcb`) | NEW conteúdo | arte específica do jogo, sem contrato de engine |
+| Autoria dos tilesets e camadas | Game (`Courtyard.tmj`) | NEW conteúdo | composição do Pátio, sem sistema novo |
+| Metadados/validação de terreno e props | Game (`MapAssets`, `ContentValidator`) | KEEP | os tilesets e overlays passam pela validação existente |
+
+A Engine **não foi alterada** neste lote. O caminho já existente de `contentAsset`, tilesets embutidos, camadas `world`/`foreground`, `depthMode=feet` e culling foi suficiente; criar uma API de atlas, autotiling ou “asset manager” seria infraestrutura sem demanda concreta.
+
+### Verificação executada
+
+- **Builds:** Debug e Release com **0 warnings e 0 erros**.
+- **Testes:** `dotnet test --solution CCChaos.sln -c Debug --no-build` e o equivalente Release passaram com **905/905** em cada configuração, 0 falhas e 0 skips. O teste de estrutura do mapa foi estendido para provar os dois tilesets, a camada `FarmDetails`, os 9 overlays em células livres/sem prop, a camada `FarmTree` como unidade de profundidade e a preservação do `Overhang`.
+- **Conteúdo:** `--validate-content src/CCChaos.Game` (Debug, origem) e `--validate-content` na saída compilada Release passaram com **0 erros e 0 avisos**. Os `.xnb` de `FarmTerrain` e `FarmProps` foram gerados em `Content/bin/DesktopGL/Content/Textures` e nas saídas Debug/Release.
+- **Smoke:** `--frames 180 --save-directory /tmp/opencode/ccchaos-6a-v4-save` terminou com código 0, **225 updates / 180 frames** e recursos **0/0/0** após o descarte. O smoke prova carregamento das texturas, desenho do Pátio e encerramento sem exceção; **não prova aparência**.
+- **Não executado:** `--profile 1800` (o lote só acrescenta conteúdo estático de mapa; não há trabalho novo por frame) e `--scene-cycles` (não houve mudança de ownership, ativação ou descarte de cena). Inspeção visual em jogo, áudio, input físico e Windows/Android não foram executados.
+- **Inspeção de arte:** as prévias 1×/4× e os atlas foram abertos e examinados pelo agente. A leitura de materiais é reconhecível e a água forma um lago fechado; a amostra ainda é **provisória** (textura de grama estilizada, copa compacta, contornos fortes e base do Pátio ainda diagnóstica). Não houve aprovação estética humana.
+
+### Limitações e próximo passo
+
+- **Arte provisória / aprovação estética pendente.** O 6A técnico está completo, mas o conjunto não deve ser tratado como arte final nem como equivalente à linguagem visual de Stardew Valley. A escala, a silhueta da árvore, a repetição da grama e a integração com o piso legado do Pátio precisam de avaliação do proprietário.
+- As máscaras de transição usam apenas os quatro vizinhos ortogonais; combinações de canto com apenas um vizinho diagonal não são cobertas. A cerca tem um único canto (W+N); não há variantes espelhadas, autotiling, portão ou colisão. `fence_post` é decorativo e não conecta trilhos.
+- A água é apenas desenho: não altera passabilidade, farming, save ou regras. A árvore nova não tem colisão nem interação; `FarmDetails` é decoração. O piso geral do Pátio continua sendo a arte de diagnóstico existente, portanto a cena integrada não é uma fazenda completa.
+- Próximo passo permitido: avaliação visual do proprietário sobre `docs/art/6a/` e o Pátio. O 6B só deve começar com autorização explícita; não iniciar a Fase 18.
+
 ## Fidelidade 5.0 — Lote 5C: escala independente da interface — 19/11/2026
 
 Este lote executou somente o 5C: adicionar escala independente da interface, de **75% a 150% em passos de 5%**, com controle no menu existente, preservando a resolução interna **480×270**, o zoom do mundo do 5A e a oclusão autorada do 5B. O trabalho permanece **não commitado**; `HEAD` é `5d931bd` (Lotes 1–4), a última tag aceita continua `phase-17`, e nenhum commit, tag ou push foi criado. `AGENTS.md` e `docs/.obsidian/` continuam não rastreados e intocados. A Fase 18 não foi iniciada.

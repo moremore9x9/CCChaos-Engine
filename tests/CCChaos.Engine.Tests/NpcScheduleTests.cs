@@ -88,9 +88,9 @@ public sealed class NpcScheduleTests
         Assert.Equal("06:00", first[0].TimeLabel);
 
         IReadOnlyList<NpcScheduleEntry> crossed = runner.Advance(7 * TimeSpan.TicksPerHour);
-        Assert.Equal(["09:00", "12:00"], crossed.Select(entry => entry.TimeLabel));
-        Assert.Equal(2, runner.AppliedIndex);
-        Assert.Equal(3, runner.FiredCount);
+        Assert.Equal(["09:00", "10:00", "11:00", "12:00"], crossed.Select(entry => entry.TimeLabel));
+        Assert.Equal(4, runner.AppliedIndex);
+        Assert.Equal(5, runner.FiredCount);
 
         Assert.Empty(runner.Advance(7 * TimeSpan.TicksPerHour + TimeSpan.TicksPerMinute));
     }
@@ -128,6 +128,18 @@ public sealed class NpcScheduleTests
         Assert.True(NpcTravelPlanner.TryFindRoute(room, "courtyard", new Point(17, 13), areas,
             out NpcTravelRoute toCourtyard));
         Assert.Equal("courtyard", toCourtyard.TargetAreaId);
+
+        Assert.True(NpcTravelPlanner.TryFindRoute(courtyard, "farm", new Point(17, 13), areas,
+            out NpcTravelRoute toFarm));
+        Assert.Equal("farm", toFarm.TargetAreaId);
+        Assert.Equal(new Vector2(48, 208), toFarm.Transition.Region.Position);
+        Assert.Equal(areas["farm"].GetSpawn("start"), toFarm.SpawnPosition);
+
+        Assert.True(NpcTravelPlanner.TryFindRoute(areas["farm"], "room", new Point(5, 16), areas,
+            out NpcTravelRoute farmToRoom));
+        Assert.Equal("room", farmToRoom.TargetAreaId);
+        Assert.Equal(new Vector2(160, 128), farmToRoom.Transition.Region.Position);
+        Assert.Equal(areas["room"].GetSpawn("farm"), farmToRoom.SpawnPosition);
     }
 
     [Fact]
@@ -223,20 +235,57 @@ public sealed class NpcScheduleTests
         Assert.Equal("courtyard", actor.CurrentAreaId);
         Assert.False(actor.Character.Entity.IsActive);
 
-        // Enquanto o jogador está na Sala, a agenda leva o ator do Pátio até a entrada da Sala.
+        // Enquanto o jogador está na Sala, a agenda leva o ator pelo portal da Fazenda
+        // até a entrada da Sala; a chegada usa o spawn autorado do portal.
         roster.Advance(6 * TimeSpan.TicksPerHour, "room");
         Assert.Equal("room", actor.CurrentAreaId);
-        Assert.Equal(areas["room"].GetSpawn("start"), actor.Position);
+        Assert.Equal(areas["room"].GetSpawn("farm"), actor.Position);
+        Assert.Equal(new Point(13, 13), actor.CurrentTile);
         Assert.False(actor.Character.Entity.IsActive);
 
         // O próximo marco é aplicado sem BFS visual e sem duplicar o evento.
         roster.Advance(8 * TimeSpan.TicksPerHour, "room");
         Assert.Equal(new Point(10, 18), actor.CurrentTile);
         Assert.Equal(new Point(1, 0), actor.Character.FacingDirection);
-        Assert.Equal(4, actor.Schedule!.FiredCount);
+        Assert.Equal(6, actor.Schedule!.FiredCount);
         roster.Advance(8 * TimeSpan.TicksPerHour, "room");
         Assert.Equal(new Point(10, 18), actor.CurrentTile);
-        Assert.Equal(4, actor.Schedule.FiredCount);
+        Assert.Equal(6, actor.Schedule.FiredCount);
+    }
+
+    [Fact]
+    public void ExistingNpcVisitsFarmThroughAuthoredPortalBeforeRoom()
+    {
+        MapAssets.Definition[] maps = LoadMaps();
+        var areas = maps.ToDictionary(map => map.Id, StringComparer.Ordinal);
+        PlayerAssets assets = CreateHeadlessPlayerAssets();
+        var roster = new NpcRoster(maps, LoadCatalog(), assets, interactionRange: 8,
+            responseDuration: TimeSpan.FromSeconds(1));
+        DemoNpc actor = roster.Actors.Single(npc => npc.Id == "courtyard.greeter");
+
+        roster.Advance(0, "farm");
+        Assert.Equal("courtyard", actor.CurrentAreaId);
+
+        // 10:00: a partida travel usa o portal Courtyard→Farm e chega no spawn farm/start.
+        roster.Advance(4 * TimeSpan.TicksPerHour, "farm");
+        Assert.Equal("10:00", actor.Schedule!.CurrentEntry?.TimeLabel);
+        Assert.Equal("farm", actor.CurrentAreaId);
+        Assert.Equal(areas["farm"].GetSpawn("start"), actor.Position);
+        Assert.False(actor.Character.Entity.IsActive);
+
+        // 11:00: a presença visit mantém o mesmo ator na Fazenda, sem clone nem novo scheduler.
+        roster.Advance(5 * TimeSpan.TicksPerHour, "farm");
+        Assert.Equal("11:00", actor.Schedule.CurrentEntry?.TimeLabel);
+        Assert.Equal("farm", actor.CurrentAreaId);
+        Assert.Equal(new Point(5, 16), actor.CurrentTile);
+        Assert.Equal(new Point(0, 1), actor.Character.FacingDirection);
+
+        // 12:00: a agenda retorna à Sala pelo portal Farm→Room; como o jogador continua na
+        // Fazenda, a chegada inativa usa o alvo autorado da Sala.
+        roster.Advance(6 * TimeSpan.TicksPerHour, "farm");
+        Assert.Equal("12:00", actor.Schedule.CurrentEntry?.TimeLabel);
+        Assert.Equal("room", actor.CurrentAreaId);
+        Assert.Equal(new Point(14, 13), actor.CurrentTile);
     }
 
     [Fact]
@@ -343,6 +392,8 @@ public sealed class NpcScheduleTests
 
         return
         [
+            MapAssets.Definition.Read(TiledMapReader.Load(Path.Combine(root, "Data", "Maps", "Farm.tmj")),
+                "Data/Maps/Farm.tmj", 16, PlayerSize, id => props[id]),
             MapAssets.Definition.Read(TiledMapReader.Load(Path.Combine(root, "Data", "Maps", "Courtyard.tmj")),
                 "Data/Maps/Courtyard.tmj", 16, PlayerSize, id => props[id]),
             MapAssets.Definition.Read(TiledMapReader.Load(Path.Combine(root, "Data", "Maps", "Room.tmj")),

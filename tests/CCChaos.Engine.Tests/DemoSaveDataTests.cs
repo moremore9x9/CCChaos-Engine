@@ -79,6 +79,21 @@ public sealed class DemoSaveDataTests : IDisposable
                         },
                     ],
                 },
+                new AreaSaveData
+                {
+                    AreaId = "farm",
+                    PlacedObjects =
+                    [
+                        new PlacedObjectState
+                        {
+                            Id = "placed.farm.6.9.1",
+                            DefinitionId = "tree",
+                            TileX = 6,
+                            TileY = 9,
+                        },
+                    ],
+                    LastProcessedWorldTicks = TimeSpan.TicksPerHour,
+                },
             ]);
 
         Assert.True(store.Save(data).Succeeded);
@@ -99,6 +114,10 @@ public sealed class DemoSaveDataTests : IDisposable
         Assert.True(restored.TryGet("room", out AreaWorldState? room));
         Assert.True(room!.TryGetAt(new Microsoft.Xna.Framework.Point(3, 4), out PlacedObjectState? placed));
         Assert.Equal("placed.room.3.4.1", placed!.Id);
+        Assert.True(restored.TryGet("farm", out AreaWorldState? farm));
+        Assert.Equal(TimeSpan.TicksPerHour, farm!.LastProcessedWorldTicks);
+        Assert.True(farm.TryGetAt(new Microsoft.Xna.Framework.Point(6, 9), out PlacedObjectState? farmPlaced));
+        Assert.Equal("placed.farm.6.9.1", farmPlaced!.Id);
 
         using JsonDocument document = JsonDocument.Parse(File.ReadAllBytes(store.FilePath));
         Assert.Equal(1, document.RootElement.GetProperty("version").GetInt32());

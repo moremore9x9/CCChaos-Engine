@@ -8,6 +8,22 @@
       "tileY": 20,
       "width": 6,
       "height": 4
+    },
+    {
+      "id": "farm.main",
+      "areaId": "farm",
+      "tileX": 9,
+      "tileY": 20,
+      "width": 22,
+      "height": 17
+    },
+    {
+      "id": "farm.secondary",
+      "areaId": "farm",
+      "tileX": 36,
+      "tileY": 24,
+      "width": 9,
+      "height": 9
     }
   ]
 }

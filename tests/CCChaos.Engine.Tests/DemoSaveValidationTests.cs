@@ -27,7 +27,7 @@ public sealed class DemoSaveValidationTests
 
         int index = data.Validate(maps, PlayerSize, getProp, Clock());
 
-        Assert.Equal(0, index);
+        Assert.Equal(1, index);
     }
 
     [Fact]
@@ -103,7 +103,7 @@ public sealed class DemoSaveValidationTests
 
         int index = data.Validate(maps, PlayerSize, getProp, Clock());
 
-        Assert.Equal(0, index);
+        Assert.Equal(1, index);
     }
 
     [Fact]
@@ -117,7 +117,7 @@ public sealed class DemoSaveValidationTests
 
         int index = legacy.Validate(maps, PlayerSize, getProp, Clock());
 
-        Assert.Equal(0, index);
+        Assert.Equal(1, index);
     }
 
     [Fact]
@@ -152,6 +152,108 @@ public sealed class DemoSaveValidationTests
 
         Assert.Contains("farmland", exception.Message, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void AcceptsFarmSaveWithFreeObjectAndInactiveAreaSnapshots()
+    {
+        (MapAssets.Definition[] maps, Func<string, PropAssets.PropDefinition> getProp) = LoadWorld();
+        FarmlandCatalog farmland = LoadFarmland();
+        DemoSaveData data = CreateFarmData(new Point(5, 9),
+            new PlacedObjectState { Id = "placed.farmFree", DefinitionId = "tree", TileX = 6, TileY = 9 });
+
+        int index = data.Validate(maps, PlayerSize, getProp, Clock(), farmland);
+
+        Assert.Equal(0, index);
+    }
+
+    [Fact]
+    public void AcceptsLegacySaveInRoomAfterFarmIsRegistered()
+    {
+        (MapAssets.Definition[] maps, Func<string, PropAssets.PropDefinition> getProp) = LoadWorld();
+        var data = new DemoSaveData
+        {
+            AreaId = "room",
+            Player = new EntityState("player", 15 * 16, 13 * 16),
+            Npcs =
+            [
+                new DemoNpc.State(new EntityState("room.greeter", 17 * 16, 13 * 16), 0),
+            ],
+            Audio = new DemoAudioSettings { MusicVolume = 0.1f, EffectsVolume = 0.35f, Muted = false },
+            Areas = [],
+            WorldTime = new SimulationClockState(0, 0,
+                DemoSaveData.SimulationRateNumerator, DemoSaveData.SimulationRateDenominator),
+        };
+
+        int index = data.Validate(maps, PlayerSize, getProp, Clock());
+
+        Assert.Equal(2, index);
+    }
+
+    [Fact]
+    public void RejectsFarmPlayerOnTreeTrunkOrPortal()
+    {
+        (MapAssets.Definition[] maps, Func<string, PropAssets.PropDefinition> getProp) = LoadWorld();
+        DemoSaveData trunk = CreateFarmData(new Point(3, 25));
+        DemoSaveData portal = CreateFarmData(new Point(2, 9));
+
+        InvalidDataException trunkError = Assert.Throws<InvalidDataException>(
+            () => trunk.Validate(maps, PlayerSize, getProp, Clock()));
+        InvalidDataException portalError = Assert.Throws<InvalidDataException>(
+            () => portal.Validate(maps, PlayerSize, getProp, Clock()));
+
+        Assert.Contains("posição do jogador", trunkError.Message, StringComparison.Ordinal);
+        Assert.Contains("portal", portalError.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void RejectsFarmObjectOnTrunkOrFarmland()
+    {
+        (MapAssets.Definition[] maps, Func<string, PropAssets.PropDefinition> getProp) = LoadWorld();
+        FarmlandCatalog farmland = LoadFarmland();
+        DemoSaveData trunk = CreateFarmData(new Point(5, 9),
+            new PlacedObjectState { Id = "placed.trunk", DefinitionId = "tree", TileX = 3, TileY = 25 });
+        DemoSaveData field = CreateFarmData(new Point(5, 9),
+            new PlacedObjectState { Id = "placed.field", DefinitionId = "tree", TileX = 20, TileY = 28 });
+
+        InvalidDataException trunkError = Assert.Throws<InvalidDataException>(
+            () => trunk.Validate(maps, PlayerSize, getProp, Clock(), farmland));
+        InvalidDataException fieldError = Assert.Throws<InvalidDataException>(
+            () => field.Validate(maps, PlayerSize, getProp, Clock(), farmland));
+
+        Assert.Contains("terreno sólido", trunkError.Message, StringComparison.Ordinal);
+        Assert.Contains("farmland", fieldError.Message, StringComparison.Ordinal);
+    }
+
+    private static DemoSaveData CreateFarmData(Point playerTile, PlacedObjectState? placed = null) => new()
+    {
+        AreaId = "farm",
+        Player = new EntityState("player", playerTile.X * 16, playerTile.Y * 16),
+        Npcs = [],
+        Audio = new DemoAudioSettings { MusicVolume = 0.1f, EffectsVolume = 0.35f, Muted = false },
+        Areas =
+        [
+            new AreaSaveData
+            {
+                AreaId = "farm",
+                PlacedObjects = placed is null ? [] : [placed],
+                LastProcessedWorldTicks = 0,
+            },
+            new AreaSaveData
+            {
+                AreaId = "courtyard",
+                PlacedObjects = [],
+                LastProcessedWorldTicks = 2 * TimeSpan.TicksPerHour,
+            },
+            new AreaSaveData
+            {
+                AreaId = "room",
+                PlacedObjects = [],
+                LastProcessedWorldTicks = 0,
+            },
+        ],
+        WorldTime = new SimulationClockState(2 * TimeSpan.TicksPerHour, 0,
+            DemoSaveData.SimulationRateNumerator, DemoSaveData.SimulationRateDenominator),
+    };
 
     private static SimulationClock Clock() =>
         new(DemoSaveData.SimulationRateNumerator, DemoSaveData.SimulationRateDenominator);
@@ -204,13 +306,16 @@ public sealed class DemoSaveValidationTests
         Dictionary<string, PropAssets.PropDefinition> props =
             PropAssets.BuildDefinitions(propsDefinition, textureSize: null);
 
+        TileMap farmMap = TiledMapReader.Load(Path.Combine(root, "Data", "Maps", "Farm.tmj"));
         TileMap courtyardMap = TiledMapReader.Load(Path.Combine(root, "Data", "Maps", "Courtyard.tmj"));
         TileMap roomMap = TiledMapReader.Load(Path.Combine(root, "Data", "Maps", "Room.tmj"));
+        MapAssets.Definition farm = MapAssets.Definition.Read(farmMap,
+            "Data/Maps/Farm.tmj", 16, PlayerSize, id => props[id]);
         MapAssets.Definition courtyard = MapAssets.Definition.Read(courtyardMap,
             "Data/Maps/Courtyard.tmj", 16, PlayerSize, id => props[id]);
         MapAssets.Definition room = MapAssets.Definition.Read(roomMap,
             "Data/Maps/Room.tmj", 16, PlayerSize, id => props[id]);
-        return ([courtyard, room], id => props[id]);
+        return ([farm, courtyard, room], id => props[id]);
     }
 
     private static FarmlandCatalog LoadFarmland()

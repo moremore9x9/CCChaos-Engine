@@ -358,7 +358,8 @@ public sealed class ContentStructureTests
         DemoConfiguration configuration = ReadSettings(CurrentSettings());
 
         Assert.Equal(16, configuration.TileSize);
-        Assert.Equal(["Maps/Courtyard.tmj", "Maps/Room.tmj"], configuration.MapFiles);
+        Assert.Equal(["Maps/Farm.tmj", "Maps/Courtyard.tmj", "Maps/Room.tmj"], configuration.MapFiles);
+        Assert.Equal(["Fazenda", "Pátio", "Sala de teste"], configuration.Text.SceneNames);
         Assert.True(configuration.DiagnosticsVisible);
         Assert.True(configuration.LogDiagnostics);
     }
@@ -421,19 +422,37 @@ public sealed class ContentStructureTests
         Dictionary<string, PropAssets.PropDefinition> props =
             PropAssets.BuildDefinitions(propsDefinition, textureSize: null);
 
+        TileMap farmMap = TiledMapReader.Load(Path.Combine(root, "Data", "Maps", "Farm.tmj"));
         TileMap courtyardMap = TiledMapReader.Load(Path.Combine(root, "Data", "Maps", "Courtyard.tmj"));
         TileMap roomMap = TiledMapReader.Load(Path.Combine(root, "Data", "Maps", "Room.tmj"));
+        MapAssets.Definition farm = MapAssets.Definition.Read(farmMap, "Data/Maps/Farm.tmj",
+            16, new Vector2(16, 16), id => props[id]);
         MapAssets.Definition courtyard = MapAssets.Definition.Read(courtyardMap, "Data/Maps/Courtyard.tmj",
             16, new Vector2(16, 16), id => props[id]);
         MapAssets.Definition room = MapAssets.Definition.Read(roomMap, "Data/Maps/Room.tmj",
             16, new Vector2(16, 16), id => props[id]);
 
+        Assert.Equal("farm", farm.Id);
+        Assert.Equal(new Vector2(80, 144), farm.GetSpawn("start"));
+        Assert.Equal(new Vector2(160, 144), farm.GetSpawn("room"));
+        Assert.Equal(2, farm.Transitions.Count);
+        Assert.Contains(farm.Transitions, item => item.TargetMap == "courtyard" && item.TargetSpawn == "start");
+        Assert.Contains(farm.Transitions, item => item.TargetMap == "room" && item.TargetSpawn == "farm");
+        Assert.Empty(farm.Npcs);
+        Assert.Empty(farm.Props);
+        Assert.Null(farm.SleepPoint);
+
         Assert.Equal("courtyard", courtyard.Id);
         Assert.Equal(new Vector2(240, 208), courtyard.GetSpawn("start"));
         Assert.Null(courtyard.SleepPoint);
-        MapAssets.Transition transition = Assert.Single(courtyard.Transitions);
+        Assert.Equal(2, courtyard.Transitions.Count);
+        MapAssets.Transition transition = Assert.Single(courtyard.Transitions, item => item.Region.Name == "portal");
         Assert.Equal("room", transition.TargetMap);
         Assert.Equal("start", transition.TargetSpawn);
+        MapAssets.Transition toFarm = Assert.Single(courtyard.Transitions, item => item.Region.Name == "toFarm");
+        Assert.Equal("farm", toFarm.TargetMap);
+        Assert.Equal("start", toFarm.TargetSpawn);
+        Assert.Equal(new Vector2(48, 208), toFarm.Region.Position);
         MapAssets.NpcDefinition npc = Assert.Single(courtyard.Npcs);
         Assert.Equal("courtyard.greeter", npc.Id);
         Assert.Equal("courtyard.greeting", npc.DialogueId);
@@ -444,14 +463,45 @@ public sealed class ContentStructureTests
         Assert.Equal(sign, courtyard.FindPropAt(new Point(19, 15)));
         Assert.Null(courtyard.FindPropAt(new Point(19, 16)));
 
-        MapAssets.DepthElement hedge = Assert.Single(courtyard.DepthElements);
-        Assert.Equal("depth:GardenHedge", hedge.Id);
+        Assert.Equal(2, courtyard.DepthElements.Count);
+        MapAssets.DepthElement hedge = Assert.Single(courtyard.DepthElements, element => element.Id == "depth:GardenHedge");
         Assert.Equal(192, hedge.FeetY);
         Assert.Equal(new Rectangle(256, 160, 48, 32), hedge.VisualBounds);
         Assert.Equal(6, hedge.Cells.Count);
         for (int row = 10; row <= 11; row++)
             for (int column = 16; column <= 18; column++)
                 Assert.False(courtyard.Map.IsSolid(column, row));
+
+        MapAssets.DepthElement farmTree = Assert.Single(courtyard.DepthElements, element => element.Id == "depth:FarmTree");
+        Assert.Equal(192, farmTree.FeetY);
+        Assert.Equal(new Rectangle(320, 128, 48, 64), farmTree.VisualBounds);
+        Assert.Equal(12, farmTree.Cells.Count);
+        for (int row = 8; row <= 11; row++)
+            for (int column = 20; column <= 22; column++)
+                Assert.False(courtyard.Map.IsSolid(column, row));
+
+        Assert.Contains(courtyard.Map.TileSets, set => set.Name == "FarmTerrain" && set.FirstGlobalId == 9);
+        Assert.Contains(courtyard.Map.TileSets, set => set.Name == "FarmProps" && set.FirstGlobalId == 73);
+        TileLayer farmDetails = Assert.Single(courtyard.Map.Layers, layer => layer.Name == "FarmDetails");
+        Assert.Equal(RenderLayer.World, farmDetails.RenderLayer);
+        Assert.False(farmDetails.IsDepthSorted);
+        Assert.Equal(64u, farmDetails.GetTile(14, 9));
+        Assert.Equal(65u, farmDetails.GetTile(14, 13));
+        Assert.Equal(66u, farmDetails.GetTile(16, 14));
+        Assert.Equal(67u, farmDetails.GetTile(13, 15));
+        int detailCells = 0;
+        for (int row = 0; row < farmDetails.Height; row++)
+            for (int column = 0; column < farmDetails.Width; column++)
+            {
+                if (farmDetails.GetTile(column, row) == 0) continue;
+                detailCells++;
+                Assert.False(courtyard.Map.IsSolid(column, row));
+                Assert.Null(courtyard.FindPropAt(new Point(column, row)));
+            }
+        Assert.Equal(9, detailCells);
+        TileLayer farmTreeLayer = Assert.Single(courtyard.Map.Layers, layer => layer.Name == "FarmTree");
+        Assert.Equal(RenderLayer.World, farmTreeLayer.RenderLayer);
+        Assert.True(farmTreeLayer.IsDepthSorted);
         TileLayer overhang = Assert.Single(courtyard.Map.Layers, layer => layer.Name == "Overhang");
         Assert.Equal(RenderLayer.Foreground, overhang.RenderLayer);
         Assert.False(overhang.IsDepthSorted);
@@ -460,17 +510,34 @@ public sealed class ContentStructureTests
         Assert.Equal("room", room.Id);
         Assert.Equal(new Vector2(304, 176), room.SleepPoint);
         Assert.Equal(room.SleepPoint, room.GetSpawn(MapAssets.WakeSpawnName));
+        Assert.Equal(new Vector2(208, 208), room.GetSpawn("farm"));
+        Assert.Equal(2, room.Transitions.Count);
+        Assert.Contains(room.Transitions, item => item.TargetMap == "courtyard" && item.TargetSpawn == "start");
+        Assert.Contains(room.Transitions, item => item.TargetMap == "farm" && item.TargetSpawn == "room");
         MapAssets.PropPlacement bed = Assert.Single(room.Props, candidate => candidate.Id == "bed.room");
         Assert.Equal(new Vector2(304, 192), bed.Position);
         for (int column = 19; column <= 21; column++)
             Assert.True(room.Map.IsSolid(column, 12));
         Assert.False(room.Map.IsSolid(19, 11));
-        Assert.Empty(MapAssets.Definition.FindLinkErrors([courtyard, room], "start",
+        Assert.Empty(MapAssets.Definition.FindLinkErrors([farm, courtyard, room], "start",
             requireSleepPoint: true));
         MapAssets.LinkError missingSleep = Assert.Single(
-            MapAssets.Definition.FindLinkErrors([courtyard], "start", requireSleepPoint: true),
+            MapAssets.Definition.FindLinkErrors([farm, courtyard], "start", requireSleepPoint: true),
             error => error.Name == "sleep");
         Assert.Contains("ponto de sono", missingSleep.Message, StringComparison.Ordinal);
+
+        // Cada link é recíproco e o spawn de chegada nunca cai no portal de retorno.
+        MapAssets.Definition[] maps = [farm, courtyard, room];
+        foreach (MapAssets.Definition source in maps)
+            foreach (MapAssets.Transition link in source.Transitions)
+            {
+                MapAssets.Definition target = Assert.Single(maps, map => map.Id == link.TargetMap);
+                Assert.Contains(target.Transitions, back => back.TargetMap == source.Id);
+                Vector2 arrival = target.GetSpawn(link.TargetSpawn);
+                foreach (MapAssets.Transition targetPortal in target.Transitions)
+                    Assert.False(targetPortal.Region.Intersects(arrival, new Vector2(16, 16)),
+                        $"Chegada '{link.TargetSpawn}' em '{target.Id}' sobrepõe '{targetPortal.Region.Name}'.");
+            }
     }
 
     [Fact]

@@ -8,6 +8,12 @@ namespace CCChaos.Game;
 // Prova da demo, não uma fonte de input de gameplay. As janelas estáveis excluem eventos e aquecimento.
 internal sealed class DemoPerformanceRun : IInputSource<DemoAction>
 {
+    /// <summary>
+    /// Área inicial explícita do roteiro. O mapa inicial de jogo novo pode mudar sem
+    /// deslocar as amostras de diálogo, colisão e câmera para outro cenário.
+    /// </summary>
+    public const string StartingAreaId = "courtyard";
+
     private readonly Samples[] _samples;
     private long _tick = -1;
     private ulong _held;
@@ -18,8 +24,8 @@ internal sealed class DemoPerformanceRun : IInputSource<DemoAction>
     private readonly int[] _initialCollections = [GC.CollectionCount(0), GC.CollectionCount(1), GC.CollectionCount(2)];
 
     public int FrameLimit { get; }
-    private int CycleTick => (int)(_tick % 1200);
-    private int SampleIndex => CycleTick switch
+    private int Tick => (int)_tick;
+    private int SampleIndex => Tick switch
     {
         >= 140 and <= 230 => 0,
         >= 270 and <= 350 or >= 390 and <= 470 => 1,
@@ -38,14 +44,16 @@ internal sealed class DemoPerformanceRun : IInputSource<DemoAction>
     public void Poll()
     {
         _tick++;
-        DemoAction? action = CycleTick switch
+        DemoAction? action = Tick switch
         {
-            0 => DemoAction.SwitchScene,
+            >= 60 and <= 80 => DemoAction.MoveRight,
             120 => DemoAction.CheckAction,
             240 => DemoAction.CancelDialogue,
-            >= 246 and <= 365 or >= 606 and <= 725 => DemoAction.MoveLeft,
-            >= 366 and <= 605 or >= 727 and <= 846 => DemoAction.MoveRight,
+            >= 246 and <= 365 => DemoAction.MoveDown,
+            >= 366 and <= 605 => DemoAction.MoveLeft,
+            >= 606 and <= 724 => DemoAction.MoveRight,
             726 or 847 => DemoAction.ToggleCamera,
+            >= 727 and <= 846 => DemoAction.MoveRight,
             >= 848 and <= 967 => DemoAction.MoveDown,
             >= 968 and <= 1087 => DemoAction.MoveUp,
             _ => null,
@@ -64,11 +72,11 @@ internal sealed class DemoPerformanceRun : IInputSource<DemoAction>
         if (index >= 0)
         {
             if (index == 0 && !dialogueOpen || index == 3 && !scene.FreeCamera)
-                throw new InvalidOperationException("O roteiro do perfil não atingiu diálogo/câmera livre.");
+                throw new InvalidOperationException($"O roteiro do perfil não atingiu diálogo/câmera livre (amostra {index}).");
             if (_hasPreviousPlayer && index == 2 && scene.PlayerPosition != _previousPlayer)
-                throw new InvalidOperationException("O roteiro do perfil não manteve contato com a parede.");
+                throw new InvalidOperationException($"O roteiro do perfil não manteve contato com a parede (amostra {index}).");
             if (_hasPreviousPlayer && index == 1 && scene.PlayerPosition == _previousPlayer)
-                throw new InvalidOperationException("O roteiro do perfil não produziu movimento livre.");
+                throw new InvalidOperationException($"O roteiro do perfil não produziu movimento livre (amostra {index}).");
             Samples sample = _samples[index];
             sample.Updates++;
             sample.UpdateTicks += duration.Ticks;

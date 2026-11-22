@@ -1,5 +1,6 @@
 using CCChaos.Engine.Entities;
 using CCChaos.Engine.Persistence;
+using CCChaos.Engine.Simulation;
 using CCChaos.Game;
 using CCChaos.Game.Farming;
 using Xunit;
@@ -66,6 +67,92 @@ public sealed class FarmingIntegrationTests : IDisposable
         Assert.Null(session.State.GetTile(AreaId, TileX, TileY).Crop);
         Assert.Equal(FarmingActionStatus.NothingToHarvest,
             session.Harvest(AreaId, TileX, TileY).Status);
+    }
+
+    [Fact]
+    public void FarmAreaSupportsTillingWateringGrowthSleepAndHarvest()
+    {
+        const string farm = "farm";
+        const int tileX = 20;
+        const int tileY = 28;
+        FarmingSession session = NewSession();
+        Assert.True(session.OverlapsFarmland(farm, tileX, tileY, 1, 1));
+
+        Assert.Equal(FarmingActionStatus.Success,
+            session.UseTool(farm, tileX, tileY, FarmingItemIds.Hoe).Status);
+        Assert.Equal(FarmingActionStatus.Success,
+            session.Plant(farm, tileX, tileY, FarmingItemIds.CropASeed).Status);
+
+        // AdvanceToDay é a fronteira acionada pelo sono; quatro regas completam o ciclo.
+        for (int day = 0; day < 4; day++)
+        {
+            Assert.Equal(FarmingActionStatus.Success,
+                session.UseTool(farm, tileX, tileY, FarmingItemIds.WateringCan).Status);
+            session.AdvanceToDay(session.LastProcessedDay + 1);
+        }
+
+        FarmTileState mature = session.State.GetTile(farm, tileX, tileY);
+        Assert.True(mature.IsMature(session.Crops));
+        Assert.Equal(FarmingActionStatus.Success, session.Harvest(farm, tileX, tileY).Status);
+        Assert.Equal(1, session.Inventory.Count(FarmingItemIds.CropAProduce));
+        Assert.Null(session.State.GetTile(farm, tileX, tileY).Crop);
+
+        // Um dia seco não avança a fase: a rega é consumida no primeiro limite.
+        Assert.Equal(FarmingActionStatus.Success,
+            session.Plant(farm, tileX, tileY, FarmingItemIds.CropASeed).Status);
+        session.AdvanceToDay(session.LastProcessedDay + 1);
+        FarmTileState dry = session.State.GetTile(farm, tileX, tileY);
+        Assert.False(dry.IsWatered);
+        Assert.Equal(0, dry.Crop!.Phase);
+        Assert.Equal(0, dry.Crop.DaysInPhase);
+    }
+
+    [Fact]
+    public void FarmFarmingStateSurvivesSaveRoundTripWithInactiveCourtyardProgress()
+    {
+        const string farm = "farm";
+        const int tileX = 36;
+        const int tileY = 24;
+        FarmingSession session = NewSession();
+        session.UseTool(farm, tileX, tileY, FarmingItemIds.Hoe);
+        session.Plant(farm, tileX, tileY, FarmingItemIds.CropASeed);
+
+        var store = new JsonSaveStore<DemoSaveData>(new TestLocation(_directory), "save.json", version: 1);
+        var data = new DemoSaveData
+        {
+            AreaId = farm,
+            Player = new EntityState("player", 5 * 16, 9 * 16),
+            Npcs = [],
+            Audio = new DemoAudioSettings { MusicVolume = 0.1f, EffectsVolume = 0.35f, Muted = false },
+            Areas =
+            [
+                new AreaSaveData
+                {
+                    AreaId = "courtyard",
+                    PlacedObjects = [],
+                    LastProcessedWorldTicks = 2 * TimeSpan.TicksPerHour,
+                },
+            ],
+            WorldTime = new SimulationClockState(0, 0,
+                DemoSaveData.SimulationRateNumerator, DemoSaveData.SimulationRateDenominator),
+            Farming = session.State.CaptureState(),
+        };
+        Assert.True(store.Save(data).Succeeded);
+
+        SaveLoadResult<DemoSaveData> loaded = new JsonSaveStore<DemoSaveData>(
+            new TestLocation(_directory), "save.json", version: 1).Load();
+        Assert.Equal(SaveLoadStatus.Loaded, loaded.Status);
+        Assert.Equal("farm", loaded.Value!.AreaId);
+        AreaSaveData courtyard = Assert.Single(loaded.Value.Areas!);
+        Assert.Equal("courtyard", courtyard.AreaId);
+        Assert.Equal(2 * TimeSpan.TicksPerHour, courtyard.LastProcessedWorldTicks);
+
+        FarmingSession restored = FarmingSession.RestoreForWorldDay(loaded.Value.Farming, Items(), Crops(),
+            Farmland(), Messages(), currentDay: 0);
+        FarmTileState tile = restored.State.GetTile(farm, tileX, tileY);
+        Assert.True(tile.IsTilled);
+        Assert.Equal(FarmingCropIds.CropA, tile.Crop!.CropId);
+        Assert.False(restored.OverlapsFarmland("courtyard", tileX, tileY, 1, 1));
     }
 
     [Fact]

@@ -1,0 +1,295 @@
+using CCChaos.Engine.Maps;
+using CCChaos.Engine.Rendering;
+using CCChaos.Game;
+using Microsoft.Xna.Framework;
+using Xunit;
+
+namespace CCChaos.Engine.Tests;
+
+/// <summary>
+/// Caracteriza o Farm.tmj como área jogável do Lote 6C pelo mesmo leitor usado em
+/// runtime: terreno, colisão de tronco, objetos autorados e composições de profundidade.
+/// </summary>
+public sealed class FarmMapTests
+{
+    private const int TileSize = 16;
+
+    [Fact]
+    public void FarmMapUsesLocalTilesetsAndOneTerrainLayer()
+    {
+        TileMap map = LoadFarm();
+
+        Assert.Equal(new Point(80, 64), new Point(map.Width, map.Height));
+        Assert.Equal(new Point(TileSize, TileSize), map.TileSize);
+        Assert.Equal(new Point(1280, 1024), map.PixelSize);
+        Assert.Equal(2, map.TileSets.Count);
+
+        TileSet terrain = map.TileSets[0];
+        Assert.Equal("FarmTerrain", terrain.Name);
+        Assert.Equal(1u, terrain.FirstGlobalId);
+        Assert.Equal(64, terrain.TileCount);
+        Assert.Equal(8, terrain.Sheet.Columns);
+        Assert.Equal(64, terrain.Sheet.FrameCount);
+        Assert.EndsWith("FarmTerrain.png", terrain.Image, StringComparison.Ordinal);
+        Assert.Equal("Textures/FarmTerrain", PropertyText(terrain.Properties, "contentAsset"));
+
+        TileSet props = map.TileSets[1];
+        Assert.Equal("FarmProps", props.Name);
+        Assert.Equal(65u, props.FirstGlobalId);
+        Assert.Equal(64, props.TileCount);
+        Assert.Equal(8, props.Sheet.Columns);
+        Assert.Equal(64, props.Sheet.FrameCount);
+        Assert.EndsWith("FarmProps.png", props.Image, StringComparison.Ordinal);
+        Assert.Equal("Textures/FarmProps", PropertyText(props.Properties, "contentAsset"));
+
+        TileLayer ground = TerrainSemantics.RequireTerrainLayer(map);
+        Assert.Equal("Ground", ground.Name);
+        Assert.Equal(RenderLayer.Background, ground.RenderLayer);
+        Assert.False(ground.IsDepthSorted);
+        Assert.Equal("terrain", PropertyText(ground.Properties, "layerRole"));
+        Assert.Single(map.Layers, layer => layer.Properties.ContainsKey(TerrainSemantics.LayerRoleProperty));
+
+        // O validador compartilhado percorre todas as 5.120 células de terreno.
+        TerrainSemantics.Validate(map, "Data/Maps/Farm.tmj");
+        Assert.Equal(4, map.Objects.Count);
+
+        TileLayer details = Assert.Single(map.Layers, layer => layer.Name == "Details");
+        Assert.Equal(RenderLayer.World, details.RenderLayer);
+        Assert.False(details.IsDepthSorted);
+        int solidDetailCells = 0;
+        for (int row = 0; row < map.Height; row++)
+            for (int column = 0; column < map.Width; column++)
+                if (details.GetTile(column, row) != 0 && map.IsSolid(column, row)) solidDetailCells++;
+        Assert.Equal(0, solidDetailCells);
+
+        TileLayer obstacles = Assert.Single(map.Layers, layer => layer.Name == "Obstacles");
+        Assert.Equal(RenderLayer.World, obstacles.RenderLayer);
+        Assert.False(obstacles.IsDepthSorted);
+        int obstacleCells = 0;
+        for (int row = 0; row < map.Height; row++)
+            for (int column = 0; column < map.Width; column++)
+                if (obstacles.GetTile(column, row) != 0)
+                {
+                    obstacleCells++;
+                    Assert.Equal(128u, obstacles.GetTile(column, row));
+                    Assert.True(map.IsSolid(column, row));
+                }
+        Assert.Equal(13, obstacleCells);
+
+        Assert.Equal(13, map.Layers.Count(layer => layer.IsDepthSorted));
+        Assert.All(map.Layers.Where(layer => layer.IsDepthSorted), layer =>
+        {
+            Assert.StartsWith("Tree_", layer.Name, StringComparison.Ordinal);
+            Assert.Equal(RenderLayer.World, layer.RenderLayer);
+            Assert.True(layer.Visible);
+            int solidCells = 0;
+            for (int row = 0; row < map.Height; row++)
+                for (int column = 0; column < map.Width; column++)
+                    if (layer.GetTile(column, row) != 0 && map.IsSolid(column, row)) solidCells++;
+            Assert.Equal(1, solidCells);
+        });
+    }
+
+    [Fact]
+    public void FarmMapBlocksWaterAndKeepsTheTestPlotFarmable()
+    {
+        TileMap map = LoadFarm();
+
+        TerrainCell water = TerrainSemantics.GetCell(map, 60, 40);
+        Assert.Equal("water", water.Id);
+        Assert.False(water.Farmable);
+        Assert.False(water.Diggable);
+        Assert.False(water.Passable);
+        Assert.True(map.IsSolid(60, 40));
+
+        TerrainCell shore = TerrainSemantics.GetCell(map, 57, 40);
+        Assert.Equal("grass", shore.Id);
+        Assert.True(shore.Passable);
+        Assert.False(map.IsSolid(57, 40));
+
+        for (int row = 23; row <= 28; row++)
+        {
+            for (int column = 11; column <= 18; column++)
+            {
+                TerrainCell cell = TerrainSemantics.GetCell(map, column, row);
+                Assert.Equal("dirt", cell.Id);
+                Assert.True(cell.IsFarmable);
+                Assert.True(cell.IsDiggable);
+                Assert.False(map.IsSolid(column, row));
+            }
+        }
+
+        TerrainCell housePad = TerrainSemantics.GetCell(map, 10, 5);
+        Assert.Equal("dirtPath", housePad.Id);
+        Assert.False(housePad.IsFarmable);
+        Assert.True(housePad.IsDiggable);
+        Assert.True(housePad.Passable);
+        Assert.False(map.IsSolid(10, 5));
+
+        TerrainCell path = TerrainSemantics.GetCell(map, 5, 9);
+        Assert.Equal("dirtPath", path.Id);
+        Assert.True(path.Passable);
+        Assert.False(map.IsSolid(5, 9));
+
+        // A colisão do tronco é apenas o tile central da base; a copa 3×4 continua livre.
+        Assert.True(map.IsSolid(3, 25));
+        Assert.False(map.IsSolid(2, 22));
+        Assert.False(map.IsSolid(4, 22));
+        Assert.False(map.IsSolid(3, 24));
+    }
+
+    [Fact]
+    public void FarmMapKeepsZonesConnectedAndTheLakeAsOneWaterComponent()
+    {
+        TileMap map = LoadFarm();
+        var start = new Point(5, 9);
+        Assert.False(map.IsSolid(start.X, start.Y));
+
+        HashSet<Point> reachable = FloodFill(map, start, cell => !map.IsSolid(cell.X, cell.Y));
+        Point[] targets =
+        [
+            new(11, 23), // área de teste
+            new(20, 28), // canteiro principal
+            new(40, 28), // canteiro secundário
+            new(57, 40), // margem do lago
+            new(3, 27),  // clareira da árvore de oclusão
+            new(10, 5),  // reserva da casa
+            new(17, 4),  // caixa de entrega
+            new(25, 5),  // estufa
+            new(35, 5),  // celeiro
+        ];
+        Assert.All(targets, target => Assert.Contains(target, reachable));
+        Assert.Contains(new Point(2, 22), reachable);
+        Assert.DoesNotContain(new Point(3, 25), reachable);
+
+        int passable = 0;
+        for (int row = 0; row < map.Height; row++)
+            for (int column = 0; column < map.Width; column++)
+                if (!map.IsSolid(column, row)) passable++;
+        Assert.Equal(passable, reachable.Count);
+
+        var waterCells = new HashSet<Point>();
+        for (int row = 0; row < map.Height; row++)
+        {
+            for (int column = 0; column < map.Width; column++)
+            {
+                if (TerrainSemantics.GetCell(map, column, row).Id == "water")
+                    waterCells.Add(new Point(column, row));
+            }
+        }
+        Assert.Equal(367, waterCells.Count);
+        Assert.Equal(58, waterCells.Min(cell => cell.X));
+        Assert.Equal(76, waterCells.Max(cell => cell.X));
+        Assert.Equal(33, waterCells.Min(cell => cell.Y));
+        Assert.Equal(57, waterCells.Max(cell => cell.Y));
+
+        Point firstWater = waterCells.OrderBy(cell => cell.Y).ThenBy(cell => cell.X).First();
+        HashSet<Point> lake = FloodFill(map, firstWater, waterCells.Contains);
+        Assert.Equal(waterCells.Count, lake.Count);
+    }
+
+    [Fact]
+    public void FarmMapReadsSpawnsTransitionsAndDepthElementsWithoutGameplayObjects()
+    {
+        TileMap map = LoadFarm();
+        MapAssets.Definition definition = MapAssets.Definition.Read(
+            map, "Data/Maps/Farm.tmj", TileSize, new Vector2(TileSize, TileSize),
+            _ => throw new InvalidOperationException("Farm.tmj não deve referenciar props.json."));
+
+        Assert.Equal("farm", definition.Id);
+        Assert.Equal(new Vector2(80, 144), definition.GetSpawn("start"));
+        Assert.Equal(new Vector2(160, 144), definition.GetSpawn("room"));
+        Assert.Equal(2, definition.Spawns.Count);
+        Assert.Equal(2, definition.Transitions.Count);
+        Assert.Empty(definition.Npcs);
+        Assert.Empty(definition.Props);
+        Assert.Null(definition.SleepPoint);
+        Assert.Equal(13, definition.DepthElements.Count);
+        Assert.Equal(13, definition.DepthElements.Select(element => element.Id).Distinct().Count());
+
+        MapAssets.Transition toCourtyard = Assert.Single(
+            definition.Transitions, transition => transition.Region.Name == "toCourtyard");
+        Assert.Equal("courtyard", toCourtyard.TargetMap);
+        Assert.Equal("start", toCourtyard.TargetSpawn);
+        Assert.Equal(new Vector2(32, 144), toCourtyard.Region.Position);
+        Assert.Equal(new Vector2(16, 16), toCourtyard.Region.Size);
+
+        MapAssets.Transition toRoom = Assert.Single(
+            definition.Transitions, transition => transition.Region.Name == "toRoom");
+        Assert.Equal("room", toRoom.TargetMap);
+        Assert.Equal("farm", toRoom.TargetSpawn);
+        Assert.Equal(new Vector2(160, 128), toRoom.Region.Position);
+        Assert.Equal(new Vector2(16, 16), toRoom.Region.Size);
+
+        // O spawn de chegada não pode nascer dentro do gatilho de retorno.
+        foreach (MapAssets.Transition transition in definition.Transitions)
+            foreach ((string name, Vector2 spawn) in definition.Spawns)
+                Assert.False(transition.Region.Intersects(spawn, new Vector2(TileSize, TileSize)),
+                    $"Spawn '{name}' sobrepõe o portal '{transition.Region.Name}'.");
+
+        MapAssets.DepthElement tree = Assert.Single(
+            definition.DepthElements, element => element.Id == "depth:Tree_West_B");
+        Assert.Equal("Tree_West_B", tree.Layer.Name);
+        Assert.True(tree.Layer.IsDepthSorted);
+        Assert.Equal(RenderLayer.World, tree.Layer.RenderLayer);
+        Assert.Equal((22 + 4) * TileSize, tree.FeetY);
+        Assert.Equal(new Rectangle(2 * TileSize, 22 * TileSize, 48, 64), tree.VisualBounds);
+        Assert.Equal(12, tree.Cells.Count);
+        Assert.Equal(12, tree.Cells.Select(cell => (cell.Column, cell.Row)).Distinct().Count());
+        Assert.All(tree.Cells, cell =>
+        {
+            Assert.InRange(cell.Column, 2, 4);
+            Assert.InRange(cell.Row, 22, 25);
+            Assert.Equal(new Rectangle(cell.Column * TileSize, cell.Row * TileSize, TileSize, TileSize), cell.Bounds);
+        });
+        Assert.Equal(65u, tree.Layer.GetTile(2, 22));
+        Assert.Equal(91u, tree.Layer.GetTile(4, 25));
+        Assert.Single(map.Layers, layer => layer.Name == "Tree_West_B");
+
+        Assert.All(definition.DepthElements, element =>
+        {
+            Assert.Equal(12, element.Cells.Count);
+            Assert.Equal(RenderLayer.World, element.Layer.RenderLayer);
+            Assert.True(element.Layer.IsDepthSorted);
+        });
+    }
+
+    private static TileMap LoadFarm() =>
+        TiledMapReader.Load(Path.Combine(RepositoryRoot(), "src", "CCChaos.Game", "Data", "Maps", "Farm.tmj"));
+
+    private static HashSet<Point> FloodFill(TileMap map, Point start, Func<Point, bool> canEnter)
+    {
+        var visited = new HashSet<Point> { start };
+        var queue = new Queue<Point>();
+        queue.Enqueue(start);
+        ReadOnlySpan<Point> directions = [new(1, 0), new(-1, 0), new(0, 1), new(0, -1)];
+        while (queue.Count > 0)
+        {
+            Point current = queue.Dequeue();
+            foreach (Point direction in directions)
+            {
+                var next = new Point(current.X + direction.X, current.Y + direction.Y);
+                if ((uint)next.X >= (uint)map.Width || (uint)next.Y >= (uint)map.Height) continue;
+                if (!canEnter(next) || !visited.Add(next)) continue;
+                queue.Enqueue(next);
+            }
+        }
+        return visited;
+    }
+
+    private static string PropertyText(IReadOnlyDictionary<string, System.Text.Json.JsonElement> properties, string name)
+    {
+        Assert.True(properties.TryGetValue(name, out System.Text.Json.JsonElement value), $"Propriedade ausente: {name}");
+        Assert.Equal(System.Text.Json.JsonValueKind.String, value.ValueKind);
+        return value.GetString()!;
+    }
+
+    private static string RepositoryRoot()
+    {
+        DirectoryInfo? directory = new(AppContext.BaseDirectory);
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "CCChaos.sln")))
+            directory = directory.Parent;
+        return directory?.FullName
+            ?? throw new InvalidOperationException("Raiz do repositório não encontrada a partir do diretório de testes.");
+    }
+}
