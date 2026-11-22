@@ -2,7 +2,7 @@
 
 ## World & Art Fidelity — Lote 6C: Fazenda jogável, links, farming e visita de NPC — 22/11/2026
 
-Este lote executou somente o **6C**: registrar `Farm.tmj` como área inicial jogável, conectar Fazenda↔Pátio e Fazenda↔Sala, habilitar farming nas parcelas, adicionar colisão estática de tronco e uma visita do NPC existente, com persistência e validação. **A Fase 18 não foi iniciada.** O trabalho de 6A/6B/6C permanece **não commitado**; `HEAD` observado é `51ba7a3` (já apontado pela tag existente `Fidelidade`), a última tag `phase-N` continua `phase-17`, e nenhum commit, stage, tag, push, reset ou clean foi criado. `AGENTS.md` e `docs/.obsidian/` continuam não rastreados e intocados.
+Este lote executou somente o **6C**: registrar `Farm.tmj` como área inicial jogável, conectar Fazenda↔Pátio e Fazenda↔Sala, habilitar farming nas parcelas, adicionar colisão estática de tronco e uma visita do NPC existente, com persistência e validação. **A Fase 18 não foi iniciada.** O trabalho de 6A/6B/6C foi registrado no commit local `8f9b024`; o `HEAD` anterior era `51ba7a3` (tag `Fidelidade`), a última tag `phase-N` continua `phase-17`, e nenhuma tag, push, reset ou clean adicional foi criado. `AGENTS.md` e `docs/.obsidian/` continuam não rastreados e intocados.
 
 ### Registro, links e spawns
 

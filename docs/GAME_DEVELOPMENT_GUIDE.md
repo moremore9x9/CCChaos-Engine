@@ -4,9 +4,9 @@
 Metadados do Documento:
 - Projeto: CCChaos Engine
 - Finalidade: Guia técnico oficial para desenvolvimento de jogos 2D sobre a CCChaos Engine
-- Última Fase Automatizada: Fidelidade 5.0 — Lote 6C (Fazenda jogável; não commitado)
+- Última Fase Automatizada: Fidelidade 5.0 — Lote 6C (Fazenda jogável; commit local `8f9b024`)
 - Última Fase Aceita: Fase 17 (tag: phase-17)
-- Revisão Git de Referência: HEAD `51ba7a3` (tag `Fidelidade`); `phase-17` é a última tag de fase; lotes 6A–6C não commitados
+- Revisão Git de Referência: HEAD `8f9b024` (Lotes 6A–6C); tag `Fidelidade` em `51ba7a3`; `phase-17` é a última tag de fase
 - Data de Publicação: Novembro de 2026
 - Última Revisão: 22/11/2026
 - Escopo: Guia completo para desenvolvedores de jogos (C#, .NET 10, MonoGame 3.8.6 DesktopGL), capítulos 1–20
