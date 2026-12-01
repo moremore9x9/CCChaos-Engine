@@ -30,6 +30,10 @@ internal sealed class FarmingMessages
     public required string SelectTool { get; init; }
     public required string SelectSeed { get; init; }
     public required string Blocked { get; init; }
+    public required string ResourceDamaged { get; init; }
+    public required string ResourceStump { get; init; }
+    public required string ResourceRemoved { get; init; }
+    public required string ResourceWrongTool { get; init; }
 
     internal static FarmingMessages ReadDocument(Stream stream)
     {
@@ -65,6 +69,10 @@ internal sealed class FarmingMessages
         ValidateText(SelectTool, nameof(SelectTool), argumentCount: 0);
         ValidateText(SelectSeed, nameof(SelectSeed), argumentCount: 0);
         ValidateText(Blocked, nameof(Blocked), argumentCount: 0);
+        ValidateText(ResourceDamaged, nameof(ResourceDamaged), argumentCount: 2);
+        ValidateText(ResourceStump, nameof(ResourceStump), argumentCount: 2);
+        ValidateText(ResourceRemoved, nameof(ResourceRemoved), argumentCount: 1);
+        ValidateText(ResourceWrongTool, nameof(ResourceWrongTool), argumentCount: 0);
     }
 
     private static void ValidateText(string value, string name, int argumentCount)

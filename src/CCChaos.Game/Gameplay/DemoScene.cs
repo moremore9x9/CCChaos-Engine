@@ -9,6 +9,7 @@ using CCChaos.Engine.Simulation;
 using CCChaos.Engine.Targeting;
 using CCChaos.Engine.World;
 using CCChaos.Game.Farming;
+using CCChaos.Game.Resources;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 
@@ -37,8 +38,11 @@ internal sealed class DemoScene : IScene
     private readonly PropAssets _propAssets;
     private readonly AreaWorldState _areaState;
     private readonly DynamicObstacleGrid _collisionGrid;
+    private readonly ResourceCollisionHydrator _resourceCollision;
+    private readonly ResourceActionExecutor _resourceActions;
     private readonly TargetResolver _targetResolver;
     private readonly FarmingSession _farming;
+    private readonly ResourceSession _worldResources;
     private readonly Texture2D _farmingTexture;
     private readonly Texture2D _farmingPlantTexture;
     private readonly Func<string?> _getSelectedItemId;
@@ -93,7 +97,8 @@ internal sealed class DemoScene : IScene
         SceneResourceCounts resources, PlayerAssets playerAssets, PropAssets propAssets, NpcRoster roster,
         MapAssets area, string spawn, Action<MapAssets.Transition> requestTransition, Func<string, bool> tryOpenDialogue,
         Func<bool> requestSleep, AreaWorldState areaState, Texture2D farmingTexture, Texture2D farmingPlantTexture,
-        FarmingSession farming, Func<string?> getSelectedItemId, DemoSaveData? state = null)
+        FarmingSession farming, ResourceSession worldResources, Func<string?> getSelectedItemId,
+        DemoSaveData? state = null)
     {
         _graphicsDevice = graphicsDevice;
         _renderer = renderer;
@@ -114,10 +119,14 @@ internal sealed class DemoScene : IScene
         _farmingTexture = farmingTexture;
         _farmingPlantTexture = farmingPlantTexture;
         _farming = farming;
+        _worldResources = worldResources;
         _getSelectedItemId = getSelectedItemId;
         _farmSlots = CreateFarmSlots(farming.Farmland, area.Id, configuration.TileSize);
         _farmDrawOrder = new DrawItem[Math.Max(1, _farmSlots.Length)];
         _collisionGrid = new DynamicObstacleGrid(_area.Map);
+        _resourceCollision = new ResourceCollisionHydrator(_collisionGrid);
+        _resourceActions = new ResourceActionExecutor(_worldResources, _farming, _resourceCollision,
+            area.Id, InvalidateNpcNavigation, RebuildStaticDrawItems);
         _targetResolver = new TargetResolver(_collisionGrid, _areaState, _entities.Items,
             _configuration.TileSize, _configuration.InteractionRange);
         Camera.Zoom = _configuration.WorldZoomPercent / 100f;
@@ -129,6 +138,9 @@ internal sealed class DemoScene : IScene
             int tilesY = (int)(def.FootprintSize.Y / _configuration.TileSize);
             _collisionGrid.AddObstacle(new Point(placed.TileX, placed.TileY), new Point(tilesX, tilesY));
         }
+        // O mapa autorado deixa as células conversíveis livres; a cena restaura a colisão
+        // inicial a partir do estado da sessão, que sobrevive às transições de área.
+        _resourceCollision.Apply(_worldResources, area.Id);
 
         _player = new DemoCharacter("player", area.GetSpawn(spawn), playerAssets, Color.White);
         _npcs = _roster.Actors.ToArray();
@@ -153,7 +165,8 @@ internal sealed class DemoScene : IScene
         SimulationClockState worldTime, DemoNpc.State[] npcs)
     {
         return DemoSaveData.Capture(_area.Id, _player.Entity.CaptureState(), npcs, audio, worldState, worldTime,
-            _farming.State.CaptureState(), DemoSaveData.CurrentCalendarVersion);
+            _farming.State.CaptureState(), _worldResources.CaptureState(),
+            DemoSaveData.CurrentCalendarVersion);
     }
 
     public void Enter()
@@ -201,6 +214,8 @@ internal sealed class DemoScene : IScene
         SyncNpcActivation(updateResources: true);
         // O primeiro update aplica a transição sem alterar o snapshot por teclas que já estavam mantidas.
         if (_skipRestoredUpdate) { _skipRestoredUpdate = false; return; }
+        // Uma alteração de estado de recurso atualiza a colisão antes de mover atores.
+        _resourceCollision.Apply(_worldResources, _area.Id);
         if (_input.IsPressed(DemoAction.ToggleCamera)) FreeCamera = !FreeCamera;
         Vector2 direction = _input.GetMovement(DemoAction.MoveLeft, DemoAction.MoveRight, DemoAction.MoveUp, DemoAction.MoveDown);
         float moveSpeed = _configuration.PlayerSpeed
@@ -289,12 +304,27 @@ internal sealed class DemoScene : IScene
     }
 
     /// <summary>
-    /// Resolve a ação contextual de uso: ferramenta selecionada prepara/rega e semente planta.
-    /// Um item de outra categoria mantém a mensagem de seleção de ferramenta sem mutar o mundo.
+    /// Resolve a ação contextual de uso: recurso bloqueante recebe a ferramenta autorada;
+    /// caso contrário, ferramenta de farming prepara/rega e semente planta. Um item de outra
+    /// categoria mantém a mensagem de seleção sem mutar o mundo.
     /// </summary>
     private void ExecuteToolAction(TileTarget? actionTarget)
     {
-        if (actionTarget is not TileTarget target || !IsFarmingTarget(target.TilePosition))
+        if (actionTarget is not TileTarget target)
+        {
+            _farmingStatusText = _farming.Messages.NotFarmland;
+            return;
+        }
+
+        Point tile = target.TilePosition;
+        if (_worldResources.TryGetAt(_area.Id, tile.X, tile.Y, out ResourceState? resource)
+            && resource is not null)
+        {
+            ExecuteResourceHit(resource);
+            return;
+        }
+
+        if (!IsFarmingTarget(tile))
         {
             _farmingStatusText = _farming.Messages.NotFarmland;
             return;
@@ -309,13 +339,22 @@ internal sealed class DemoScene : IScene
         string? selectedItemId = _getSelectedItemId();
         ItemDefinition? item = null;
         if (selectedItemId is not null) _farming.Items.TryGet(selectedItemId, out item);
-        Point tile = target.TilePosition;
         FarmingActionResult result = item?.Category == ItemCategory.Seed
             ? _farming.Plant(_area.Id, tile.X, tile.Y, selectedItemId)
             : _farming.UseTool(_area.Id, tile.X, tile.Y, selectedItemId);
         _farmingStatusText = result.SecondaryMessage is null
             ? result.Message
             : $"{result.Message} {result.SecondaryMessage}";
+    }
+
+    /// <summary>
+    /// Aplica o acerto na sessão de recursos e atualiza colisão, navegação e desenho somente
+    /// quando o estágio realmente muda. Ferramenta errada e alvo já removido não mutam nada.
+    /// </summary>
+    private void ExecuteResourceHit(ResourceState resource)
+    {
+        ResourceActionResult result = _resourceActions.Execute(resource, _getSelectedItemId());
+        _farmingStatusText = result.Message;
     }
 
     /// <summary>
@@ -407,6 +446,10 @@ internal sealed class DemoScene : IScene
         if (required > _staticDrawOrder.Length)
             Array.Resize(ref _staticDrawOrder, Math.Max(_staticDrawOrder.Length * 2, required));
 
+        var resourcesByLayer = new Dictionary<string, ResourceState>(StringComparer.Ordinal);
+        foreach (ResourceState resource in _worldResources.ForArea(_area.Id))
+            resourcesByLayer[resource.Instance.Visual.LayerId] = resource;
+
         int staticIndex = 0;
         _staticDrawOrder[staticIndex++] = new DrawItem(_player, null);
         for (int i = 0; i < _area.Props.Count; i++)
@@ -419,7 +462,18 @@ internal sealed class DemoScene : IScene
             _staticDrawOrder[staticIndex++] = new DrawItem(null, new MapAssets.PropPlacement(placed.Id, pixelPos, def));
         }
         for (int i = 0; i < _area.DepthElements.Count; i++)
-            _staticDrawOrder[staticIndex++] = new DrawItem(_area.DepthElements[i]);
+        {
+            MapAssets.DepthElement depth = _area.DepthElements[i];
+            if (resourcesByLayer.TryGetValue(depth.Layer.Name, out ResourceState? resource))
+            {
+                if (resource.VisibleMinimumRow is not int minimumRow) continue;
+                _staticDrawOrder[staticIndex++] = new DrawItem(depth, minimumRow);
+            }
+            else
+            {
+                _staticDrawOrder[staticIndex++] = new DrawItem(depth);
+            }
+        }
         _staticDrawCount = staticIndex;
 
         int workingCapacity = _staticDrawCount + _npcs.Length;
@@ -699,6 +753,7 @@ internal sealed class DemoScene : IScene
         public readonly FarmSlot Farm;
         public readonly int FarmFrame;
         public readonly bool IsFarm;
+        public readonly int MinimumRow;
 
         public DrawItem(DemoCharacter? character, MapAssets.PropPlacement? prop)
         {
@@ -709,9 +764,14 @@ internal sealed class DemoScene : IScene
             Farm = default;
             FarmFrame = -1;
             IsFarm = false;
+            MinimumRow = 0;
         }
 
-        public DrawItem(MapAssets.DepthElement depth)
+        public DrawItem(MapAssets.DepthElement depth) : this(depth, minimumRow: 0)
+        {
+        }
+
+        public DrawItem(MapAssets.DepthElement depth, int minimumRow)
         {
             Key = default;
             Character = null;
@@ -720,6 +780,7 @@ internal sealed class DemoScene : IScene
             Farm = default;
             FarmFrame = -1;
             IsFarm = false;
+            MinimumRow = minimumRow;
         }
 
         public DrawItem(FarmSlot farm, int frame)
@@ -731,6 +792,7 @@ internal sealed class DemoScene : IScene
             Farm = farm;
             FarmFrame = frame;
             IsFarm = true;
+            MinimumRow = 0;
         }
 
         public void RefreshKey(int sequence)
@@ -781,6 +843,7 @@ internal sealed class DemoScene : IScene
                 for (int i = 0; i < depth.Cells.Count; i++)
                 {
                     MapAssets.DepthCell cell = depth.Cells[i];
+                    if (cell.Row < MinimumRow) continue;
                     if (cell.Bounds.Intersects(worldView))
                         mapRenderer.DrawTileCell(renderer, depth.Layer, cell.Column, cell.Row);
                 }

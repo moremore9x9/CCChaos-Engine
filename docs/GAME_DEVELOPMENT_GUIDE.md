@@ -247,7 +247,7 @@ Todos os comandos devem ser executados a partir da raiz do repositório:
    dotnet build CCChaos.sln -c Release --no-restore -m:1
    ```
 
-3. **Executar a suíte completa de testes automatizados (919 testes):**
+3. **Executar a suíte completa de testes automatizados (1020 testes):**
    ```bash
    dotnet test --solution CCChaos.sln -c Debug --no-build
    ```
@@ -308,7 +308,7 @@ A solução `CCChaos.sln` possui três projetos bem definidos:
 |---|---|---|---|
 | `CCChaos.Engine` | `src/CCChaos.Engine/` | Biblioteca de Classes (`net10.0`) | Infraestrutura técnica reutilizável e agnóstica de gameplay |
 | `CCChaos.Game` | `src/CCChaos.Game/` | Executável (`net10.0`, DesktopGL) | Implementação concreta do jogo, cenas, assets e regras |
-| `CCChaos.Engine.Tests` | `tests/CCChaos.Engine.Tests/` | Projeto de Testes xUnit v3 | 919 testes cobrindo subsistemas, targeting, clock, scheduler, persistência temporal, calendário/sono, navegação em grade, validação de conteúdo, farming, persistência/legado, terreno autorado, a Fazenda jogável do 6C (links, colisão de tronco, farming e NPC), UI de slots, layout do HUD, roda/bordas de mouse e controles contextuais |
+| `CCChaos.Engine.Tests` | `tests/CCChaos.Engine.Tests/` | Projeto de Testes xUnit v3 | 1020 testes cobrindo subsistemas, targeting, clock, scheduler, persistência temporal, calendário/sono, navegação em grade, validação de conteúdo, farming, persistência/legado, terreno autorado, a Fazenda jogável do 6C (links, colisão de tronco, farming e NPC), recursos conversíveis 18A/18B/18C/18D (ferramenta, estágios, recompensa/capacidade, snapshot real, caminho de produção e transação de sono), UI de slots, layout do HUD, roda/bordas de mouse e controles contextuais |
 
 ### 3.2 O Projeto `CCChaos.Engine`
 A engine está dividida nos seguintes namespaces:
@@ -907,7 +907,7 @@ Limites de adjacência: as 16 máscaras cobrem os quatro vizinhos ortogonais, in
 
 **Hand-off para o 6B**
 
-- Use `FarmTerrain` para a primeira fatia de primavera; **não** substitua nem reindexe `Farming.png` (24 IDs ativos) ou `Props.png`/`props.json`. Os atlas novos são aditivos.
+- Use `FarmTerrain` para a primeira fatia de primavera; **não** substitua nem reindexe `Farming.png` (frames 0–27 usados; 23 e 28–31 reservados no atlas 128×64) ou `Props.png`/`props.json`. Os atlas novos são aditivos.
 - Para cada célula de terra/trilha/água, escolha a máscara pelos quatro vizinhos ortogonais. Não presuma cobertura diagonal, cantos espelhados ou autotiling. Se o mapa precisar de mais orientações de cerca, acrescente peças em um lote próprio, com novos IDs e testes.
 - Para props altos, prefira uma camada `depthMode=feet` por composição (como `FarmTree`) ou uma definição runtime em `props.json`; mantenha `FeetY` na base e não marque a árvore inteira como `AlwaysFront`/foreground.
 - Água é somente desenho; não altere passabilidade, farming ou save. Overlays 55–58 são decoração sem colisão.
@@ -915,17 +915,17 @@ Limites de adjacência: as 16 máscaras cobrem os quatro vizinhos ortogonais, in
 
 ### 7.8 Mapa Farm — Lotes 6B/6C (área jogável)
 
-`src/CCChaos.Game/Data/Maps/Farm.tmj` é a **primeira entrada de `mapFiles`** e a cena inicial de um jogo novo; o `areaId` salvo continua sendo a autoridade no load. O mapa tem 80×64 tiles (1280×1024 px), `mapId=farm` e 17 camadas: `Ground` (única `layerRole=terrain`, `renderLayer=background`), `Details` (`renderLayer=world`, plana), 13 camadas `Tree_*` (`renderLayer=world`, `depthMode=feet`), `Obstacles` (`renderLayer=world`, invisível) e `Locations` (`objectgroup`). A fonte reproduzível é `scripts/art/generate_farm_map.py`; as prévias estáticas e o manifesto ficam em `docs/art/6b/`.
+`src/CCChaos.Game/Data/Maps/Farm.tmj` é a **primeira entrada de `mapFiles`** e a cena inicial de um jogo novo; o `areaId` salvo continua sendo a autoridade no load. O mapa tem 80×64 tiles (1280×1024 px), `mapId=farm` e 22 camadas: `Ground` (única `layerRole=terrain`, `renderLayer=background`), `Details` (`renderLayer=world`, plana), 13 camadas `Tree_*` e 5 `Rock_*` (`renderLayer=world`, `depthMode=feet`), `Obstacles` (`renderLayer=world`, invisível) e `Locations` (`objectgroup`). A fonte reproduzível é `scripts/art/generate_farm_map.py`; as prévias estáticas e o manifesto ficam em `docs/art/6b/`.
 
 **Tilesets/GIDs locais:** `FarmTerrain` `firstgid=1`, 64 tiles; `FarmProps` `firstgid=65`, 64 tiles. Não reutilize `9/73` do Pátio nem reindexe os GIDs sem regenerar o mapa e os testes.
 
-**Objetos autorais:** `start` em `(5,9)`/`(80,144)`, `room` em `(10,9)`/`(160,144)`, `toCourtyard` em `(2,9)` 16×16 → `courtyard/start` e `toRoom` em `(10,8)` 16×16 → `room/farm`. O Pátio recebeu `toFarm` em `(3..4,13..14)` → `farm/start`; a Sala recebeu `toFarm` em `(11..12,13..14)` → `farm/room`. Os spawns de chegada não sobrepõem os portais de retorno; Pátio↔Sala foi preservado.
+**Objetos autorais:** `start` em `(5,9)`/`(80,144)` e `toCourtyard` em `(2,9)` 16×16 → `courtyard/start`. O Pátio recebeu `toFarm` em `(3..4,13..14)` → `farm/start`. O portal Farm→Room e o link reverso Room→Farm foram removidos; a Sala continua acessível por `F3` e pelo Pátio. Os spawns de chegada não sobrepõem os portais de retorno; Pátio↔Sala foi preservado.
 
 **Regiões autorais:** casa `(6..15,3..8)`, entrega `(17..18,4..5)`, correio `(17,7)`, estufa `(21..29,2..8)` e celeiro `(31..39,2..8)` são pátios de trilha não farmáveis, sem sprite, porta ou interação. `farm.main` `(9..30,20..36)` (22×17), `farm.secondary` `(36..44,24..32)` (9×9) e a parcela de teste `(11..18,23..28)` (8×6, dentro de `farm.main`) são terra farmável/escavável. O lago tem 367 células, bbox `(58..76,33..57)`, e é sólido via `solid=true` apenas neste mapa.
 
-**Colisão de tronco:** `Obstacles` usa o tile local 63 de `FarmProps` (GID 128), totalmente transparente e marcado `solid=true`, na célula central da base de cada árvore `(x+1,y+3)`. São 13 células; a copa 3×4 continua sem colisão. Cercas permanecem decorativas e não colidem — a colisão de cerca/portão continua provisória. O gerador executa BFS a partir de `(5,9)` ignorando água e troncos e confirma que todos os acessos e canteiros continuam alcançáveis.
+**Colisão de recursos:** `Obstacles` mantém 120 células permanentes (cercas, arbustos e troncos caídos), usando o tile local 63 de `FarmProps` (GID 128), transparente e `solid=true`. Os 23 footprints das 13 árvores e 5 pedras saíram dessa camada e são reidratados por `Data/resources.json`: cada árvore bloqueia o tronco `(x+1,y+3)` e cada pedra, a linha inferior 2×1; copa/corpo superior continuam sem colisão. O gerador executa BFS a partir de `(5,9)` ignorando água, obstáculos permanentes e footprints de recursos e confirma que todos os acessos e canteiros continuam alcançáveis.
 
-**NPC e save:** a agenda `default` de `courtyard.greeter` viaja às 10:00 para `farm/(11,9)`, visita `(5,16)` às 11:00 e segue às 12:00 para a Sala, usando os portais diretos existentes e sem novo scheduler. O save v1 continua aceitando Pátio/Sala legados e preserva snapshots de áreas inativas, inclusive da Fazenda. A prova automatizada de 6C cobre registro/default, links recíprocos, ausência de loop, colisão de tronco, farming na Fazenda, round-trip e visita do NPC; a suíte tem **919 testes** em Debug e Release. O perfil de desempenho inicia explicitamente no Pátio (`DemoPerformanceRun.StartingAreaId`), independente do mapa inicial de jogo novo, e concentra as amostras nos primeiros 1.100 updates. A arte continua provisória e a travessia/farming por input físico não foram automatizados.
+**NPC e save:** a agenda `default` de `courtyard.greeter` viaja às 10:00 para `farm/(11,9)`, visita `(5,16)` às 11:00 e segue às 12:00 para a Sala, usando os portais diretos existentes e sem novo scheduler. O save v1 continua aceitando Pátio/Sala legados e preserva snapshots de áreas inativas, inclusive da Fazenda. A prova automatizada de 6C cobre registro/default, links recíprocos, ausência de loop, colisão de tronco, farming na Fazenda, round-trip e visita do NPC; o 18A–18D acrescentou catálogo, ferramenta, estágios, recompensa, snapshot e a transação de sono. A suíte tem **1020 testes** em Debug e Release. O perfil de desempenho inicia explicitamente no Pátio (`DemoPerformanceRun.StartingAreaId`), independente do mapa inicial de jogo novo, e concentra as amostras nos primeiros 1.100 updates. A arte continua provisória e a travessia/farming por input físico não foram automatizados.
 
 ---
 
@@ -1923,6 +1923,47 @@ if (result.Succeeded)
 
 **Carga e desempenho.** `FarmingWorkloadTests` planta 12 células de cada cultivo nas 24 células de `courtyard.garden`, rega e avança quatro dias, colhe, verifica o regrowth do Cultivo B, atualiza a UI e faz round-trip de save. Em Debug, quatro limites de dia custaram 5,46 ms e a captura/restauração, 19,57 ms, com guarda de 5 s. A carga de runtime com save isolado cruzou o limite de dia e manteve 0 bytes de alocação no draw. O perfil padrão de 1800 frames passou na terceira tentativa, após duas falhas iniciais sob throttling próximo de 1 FPS, com 1.824 updates / 1.800 frames, 0 bytes de draw e 59,8 FPS.
 
+### 16.6.1 Recursos Conversíveis (18A/18B/18C/18D)
+O 18A criou o domínio Game-owned de recursos destrutíveis; o 18B conectou machado/picareta ao `UseTool`, aplicou dano e transições `intact`→`stump`→`removed` e adicionou o recorte visual mínimo do toco; o 18C adicionou recompensa determinística no inventário real, recusa atômica por capacidade e persistência do estágio/HP/colisão no save principal; o 18D consolidou o caminho de produção e a transação de sono/colapso. A autoria fica em `Data/resources.json`, emitido por `scripts/art/generate_farm_map.py` a partir das mesmas listas que geram `Farm.tmj`.
+
+**Formato e invariantes.**
+- `types` declara `id`, `displayName`, `intactHits`, `stumpHits`, `toolItemId`, `intactReward` e `stumpReward`; `stumpHits: 0` remove direto do intacto. A ferramenta precisa existir em `items.json` e ser da categoria `tool`; a recompensa precisa ser item existente, empilhável e compatível com o estágio.
+- Valores autorados: árvore intacta→toco = 12 wood; toco→removida = 5 wood; pedra intacta→removida = 1 stone. Golpe intermediário e ferramenta errada não rendem material.
+- `instances` declara `id` estável, `areaId`, `typeId`, `visual` (camada `depthMode=feet`, retângulo e `stumpRows`) e `blockingCells`. `stumpRows` deve ser coerente com `stumpHits`; em tipo com toco, as células de bloqueio precisam ficar na linha inferior visível.
+- Cada camada visual pertence a uma única instância; o footprint é subconjunto do retângulo visual e não pode compartilhar célula com outro recurso.
+- Células convertidas **não podem** permanecer em `Obstacles`. O mapa estático preserva apenas colisão permanente; a colisão inicial do recurso é reidratada em runtime.
+- A camada `Tree_*`/`Rock_*` continua sendo a única representação visual. Não crie sprite paralelo nem camada por estágio.
+
+**Uso no runtime.**
+```csharp
+// Game-owned; a Engine só fornece DynamicObstacleGrid e DepthElement.
+ResourceSession session = ResourceSession.CreateStarting(catalog);
+var grid = new DynamicObstacleGrid(area.Map);
+var hydrator = new ResourceCollisionHydrator(grid);
+hydrator.Apply(session, area.Id);
+
+session.TryGetAt(area.Id, tileX, tileY, out ResourceState? resource);
+ResourceHitOutcome outcome = session.ApplyHit("farm.tree.west_b", FarmingItemIds.Axe,
+    reward => inventory.CanAdd(reward.ItemId, reward.Quantity, items));
+if (outcome.Reward is ResourceRewardDefinition reward)
+    inventory.Add(reward.ItemId, reward.Quantity, items);
+hydrator.Apply(session, area.Id); // reaplica só quando Version/área mudam
+```
+
+`DemoGame` é dono da sessão, que sobrevive às trocas de área; cada cena tem seu próprio hidratador. `DemoScene.ExecuteToolAction` consulta o recurso bloqueante antes do farmland; em mudança de estágio, reaplica a colisão, invalida a navegação de NPCs e reconstrói a faixa estática do draw. O hidratador remove somente a contribuição que adicionou, e `DynamicObstacleGrid` continua compondo com `TileMap.IsSolid`, então uma cerca ou água nunca é liberada pela remoção de um recurso. A recompensa é adicionada ao mesmo `Inventory` vivo, nunca a uma cópia publicada depois.
+
+**Desenho e ferramenta.** `ApplyHit(id, selectedItemId)` devolve `WrongTool` sem mutar quando o item selecionado não é o autorado. O desenho por profundidade usa uma linha mínima local: intacto desenha todas as células, toco desenha apenas as `stumpRows` inferiores e removido não desenha a camada. Os ícones `axe`/`pickaxe` usam os frames 24/25 do atlas `Farming.png` 128×64; `wood`/`stone` usam 26/27, com `maxStack=99`. O inventário inicial inclui as duas ferramentas e continua sem os materiais.
+
+**Capacidade e atomicidade.** `DemoScene` pré-valida a recompensa inteira com `Inventory.CanAdd` antes do golpe conclusivo. `InventoryFull` preserva HP, estágio, `Version`, colisão e itens e mostra `"Inventário cheio."` pela barra existente; doze slots ocupados com espaço em pilha compatível não são inventário cheio. A consulta não modifica o inventário, e só o resultado de transição publica a recompensa.
+
+**Validação e save.** `ResourceValidator` é compartilhado por `DemoGame.LoadContent` e `--validate-content`, recebe o `ItemCatalog` e rejeita área/camada ausente, bounds divergentes, footprint estático, sobreposição de recursos, farmland, prop, spawn, portal, corredor de NPC, ferramenta ausente/não-tool e recompensa inválida. `DemoSaveData.Resources` é opcional e aditivo: lista esparsa de `areaId`, `instanceId` estável, `stage` e `remainingHits`; ausência é o estado autoral inicial. `ResourceSession.Restore` valida o snapshot inteiro antes de publicar. O envelope do save continua v1, `CalendarVersion=1`, escrita atômica e limite de 1 MiB.
+
+**Legado.** Saves sem `resources` restauram as 18 instâncias intactas. Inventários legados sem axe/pickaxe recebem uma reconciliação única em slots vazios, nunca sobrescrevendo itens; se não couber, `ToolReconciliationPending` persiste e é consumido apenas por um evento real de capacidade (plantar a última semente), não por reload/polling.
+
+**Integração 18D.** `ResourceActionExecutor` é a execução única chamada por `DemoScene.ExecuteToolAction`; ele recebe o alvo já resolvido, pré-valida a recompensa inteira, aplica o golpe e, em transição, reaplica o hidratador, invalida a navegação e reconstrói o draw. `DayTransitionRunner` é a transação compartilhada chamada por `DemoGame` no sono voluntário e no colapso: prepara o candidato de farming/clock/NPCs, captura recursos e inventário, valida, cria a cena de destino, grava e só então publica. Falha de validação/escrita não publica e preserva o estado vivo; o retry avança exatamente um dia. A cena candidata é descartada quando a gravação falha.
+
+**Limites do 18D.** A suíte passou a **1020 testes** em Debug e Release, 0 falhas/0 skips; `--validate-content` retornou 0 erros/0 avisos nas três formas; smoke, perfil Release e 1000 ciclos de cena encerraram com código 0 e sem crescimento de recursos de cena. Os testes não instanciam `DemoScene`/`DemoGame` porque exigem `GraphicsDevice`; exercitam as mesmas classes de produção. Não há drop físico, RNG, regeneração, profissão, energia/XP, crafting, ferramenta melhorada nem UI nova. A inspeção manual de golpes, ícones/tooltips, inventário cheio, F5/F9, sono, troca de área e reinício continua pendente, assim como aparência, input físico, áudio, Windows e Android; o perfil não mede destruição de recursos na Fazenda. O 18D termina aqui; a Fase 19 não foi iniciada.
+
 ### 16.7 Inventário, Combate e Crafting
 Padrões que costumam funcionar:
 - **Inventário como dados puros:** `ItemStack { ItemId, Quantity }` e uma lista de slots; valide IDs contra um catálogo carregado no startup. Não guarde `Texture2D` no inventário.
@@ -2058,7 +2099,7 @@ A UI pode ser ampliada ou reduzida sem tocar no mundo. Configure `uiScalePercent
 > **Status:** **implementado e verificado** para a suíte atual, builds, smoke, ciclos e perfil da demo. **Parcial** para CI remoto e validação headless de gráficos, que não existem.
 
 ### 17.1 Estratégia de Testes
-A suíte atual tem **919 casos** em **55 arquivos `.cs`** do projeto `tests/CCChaos.Engine.Tests` (incluindo dois helpers de fixture), usando xUnit v3 4.0.2 sobre Microsoft Testing Platform. Os testes cobrem lógica pura da engine e não instanciam `Game`, `GraphicsDevice`, `SpriteBatch` ou áudio — por isso rodam em qualquer terminal, inclusive sem display.
+A suíte atual tem **998 casos** em **57 arquivos `.cs`** do projeto `tests/CCChaos.Engine.Tests` (incluindo dois helpers de fixture), usando xUnit v3 4.0.2 sobre Microsoft Testing Platform. Os testes cobrem lógica pura da engine e não instanciam `Game`, `GraphicsDevice`, `SpriteBatch` ou áudio — por isso rodam em qualquer terminal, inclusive sem display.
 
 | Área | Arquivo(s) representativos | O que é verificado |
 |---|---|---|
@@ -2076,6 +2117,7 @@ A suíte atual tem **919 casos** em **55 arquivos `.cs`** do projeto `tests/CCCh
 | Diálogo/UI | `DialogueSessionTests`, `TextWrapperTests` | páginas, Unicode, largura |
 | UI de slots | `SlotGridLayoutTests`, `SlotSelectionTests`, `DemoUiStateTests`, `DemoUiPointerTests`, `DemoTooltipPlacementTests` | geometria, hit testing, clamp/wrap, menu modal, hotbar, tooltip, consumo de ponteiro, escala 75–150 e controle do menu |
 | Farming | `FarmingContentTests`, `FarmingDomainTests`, `FarmingIntegrationTests`, `FarmingPersistenceTests`, `FarmingWorkloadTests` | catálogos e atlas, inventário de 12 slots, crescimento/regrowth, dias, save/load, legado, limites, rejeição de corrupção, frames visuais e carga de 24 células |
+| Recursos conversíveis | `ResourceTests` | catálogo v2, ferramenta autorada, hits, estágios, toco, consulta por célula, colisão reidratada e validação negativa |
 | Persistência | `JsonSaveStoreTests`, `WorldStateTests` | envelope, versão, limites, preservação do slot e restauração |
 | Diagnósticos | `FrameDiagnosticsTests` | contadores e janelas |
 
@@ -2282,7 +2324,7 @@ O objetivo é “zero alocações no caminho medido quando nada muda”, não �
 
 ## Capítulo 19: Limitações Atuais e Roadmap de Desenvolvimento
 
-> **Status:** `phase-17` é a última tag aceita. A Fase 17 foi implementada e verificada automaticamente: o Stage 17A concluiu a fundação de farming, o Stage 17B integrou inventário real, ações, renderização e save ao jogo, o Stage 17C fechou persistência, legado, limites e reconciliação de áreas inativas, e o Stage 17D executou a regressão completa, a carga de 24 células e a documentação. Em 17/11/2026, o proprietário aceitou formalmente os controles atuais e o avanço natural de dia como desvio documentado (D066), e a fase foi encerrada com a tag anotada `phase-17` (D067). Os lotes 5A (zoom do mundo) e 5B (oclusão condicional autorada) da Fidelidade 5.0 estão implementados e **não commitados**; consulte o [PROGRESS.md](PROGRESS.md). F5/F9 interativo, a inspeção visual de farming e as checklists manuais não foram executados pelo agente.
+> **Status:** `phase-17` é a última tag aceita. A Fase 17 foi implementada e verificada automaticamente: o Stage 17A concluiu a fundação de farming, o Stage 17B integrou inventário real, ações, renderização e save ao jogo, o Stage 17C fechou persistência, legado, limites e reconciliação de áreas inativas, e o Stage 17D executou a regressão completa, a carga de 24 células e a documentação. Em 17/11/2026, o proprietário aceitou formalmente os controles atuais e o avanço natural de dia como desvio documentado (D066), e a fase foi encerrada com a tag anotada `phase-17` (D067). Os lotes 5A (zoom do mundo) e 5B (oclusão condicional autorada) da Fidelidade 5.0 e as Fases 18A/18B/18C/18D (recursos conversíveis, ferramenta, recompensa, persistência e integração) estão implementados e **não commitados**; consulte o [PROGRESS.md](PROGRESS.md). O 18D consolidou `ResourceActionExecutor` e `DayTransitionRunner`, fechou a transação de sono/colapso e elevou a suíte a 1020 testes, sem drop físico. F5/F9 interativo, a inspeção visual de farming/recursos e as checklists manuais não foram executados pelo agente; o 18D termina aqui e a Fase 19 não foi iniciada.
 
 ### 19.1 Matriz de Estado
 | Área | Status | Limite principal |
@@ -2300,9 +2342,10 @@ O objetivo é “zero alocações no caminho medido quando nada muda”, não �
 | UI de apresentação e inventário | **Implementado e verificado automaticamente (17B/17C/17D)** | Hotbar, menu modal e tooltip ligados ao inventário real de 12 slots, com farming e save embutido; persistência validada, legado e limites no 17C; carga de 24 células e UI sincronizada no 17D; sem equipamento, slots de save na UI ou widgets genéricos. `phase-17` é a última tag aceita; o lote 1 da Fidelidade 5.0 permanece não commitado |
 | Áudio | **Implementado e verificado** | Dois canais na demo; sem mixer, pooling, posicional ou streaming |
 | Persistência | **Implementado e verificado** | Um slot, síncrona, sem checksum/criptografia ou garantia contra queda de energia |
-| Mundo mutável | **Implementado e verificado** | Apenas objetos de runtime; props autorados não são removíveis |
+| Mundo mutável | **Implementado e verificado automaticamente (18A/18B/18C/18D)** | Objetos de runtime e recursos conversíveis (árvore/pedra) com recompensa no inventário e estágio/HP/colisão persistidos; caminho de produção e transação de sono cobertos; props autorados continuam não removíveis |
 | Relógio de simulação | **Implementado e verificado (13D + lote 2)** | Clock e cursor temporal salvos; scheduler one-shot com descarte de eventos vencidos; calendário de 4×28 dias e sono/colapso game-owned |
-| Gameplay de gênero | **Parcial (farming na demo, 17B/17C/17D; agenda de NPCs no lote 4)** | Farming e inventário de 12 slots existem no jogo, com persistência, legado, processamento noturno e reconciliação; o lote 4 acrescentou agenda simples, roster e travessia de NPCs. Mining, combate, crafting e progressão ainda não existem |
+| Gameplay de gênero | **Parcial (farming 17B–17D; agenda de NPCs no lote 4; recursos 18A/18B/18C/18D)** | Farming e inventário de 12 slots existem no jogo, com persistência, legado, processamento noturno e reconciliação; o lote 4 acrescentou agenda simples, roster e travessia de NPCs; o 18B permite derrubar árvores e quebrar pedras, o 18C concede madeira/pedra com recusa atômica por capacidade e persiste o estado, e o 18D consolida a execução e a transação de dia. Mining, combate, crafting e progressão ainda não existem |
+| Recursos conversíveis | **Implementado e verificado automaticamente (18A/18B/18C/18D)** | 13 árvores e 5 pedras com ferramenta autorada, dano, toco/remoção, recompensa de 12/5/1 itens e colisão/estágio persistidos; execução e transação de dia cobertas; sem drop físico, regeneração ou RNG |
 | Calendário/progressão temporal | **Parcial (lote 2)** | Data/horário, sono, colapso, processamento noturno e migração de save; sem clima, festivais, aniversários ou rotina geral de NPC |
 | Navegação/pathfinding | **Implementado e verificado automaticamente (14E)** | BFS em quatro direções para NPC de 1×1 tile; sem A*, navmesh, custo por terreno, ocupação entre agentes ou pegadas maiores |
 | Pipeline genérico de ações/ferramentas | **Planejado** | Ações são específicas da demo; não há framework de ferramentas |
@@ -2338,7 +2381,7 @@ O pacote publicado é autocontido em relação ao .NET, mas ainda depende de dri
 - **Validação de conteúdo limitada:** a CLI valida dados, mapas, referências de textura e vínculos semânticos, mas não assets fixos no código, o manifesto `.mgcb`, dimensões de `.xnb`, formatos de origem diferentes de PNG, o caminho `image` do tileset, glifos ou paginação de diálogo.
 
 ### 19.4 Roadmap Registrado
-O Plano 3.0 continua autoritativo. As Fases 12 e 13 foram aceitas e tagueadas. A Fase 14 adiciona navegação em grade para NPCs de 1×1 tile, foi verificada automaticamente pela regressão 14E e foi aceita e tagueada como `phase-14` em 13/11/2026. A Fase 15 adiciona validação headless de conteúdo e a CLI `--validate-content`; ela foi verificada automaticamente pela regressão 15E e foi aceita e tagueada como `phase-15` em 15/11/2026. A Fase 16 adiciona `SlotGridLayout`/`SlotSelection` na engine e hotbar, menu modal e tooltip na demo; foi verificada automaticamente pela regressão 16E e foi aceita e tagueada como `phase-16` em 16/11/2026. A conferência interativa F5/F9, a validação visual do marcador, a inspeção visual de desvios e a checklist manual da UI da Fase 16 não foram executadas pelo agente. A Fase 17 está implementada e verificada automaticamente: o Stage 17A criou conteúdo e domínio puro de farming, o Stage 17B integrou inventário real de 12 slots, ações `G`/`H`/`N`, renderização, dias e save embutido, o Stage 17C fechou save/load, legado, limites e reconciliação de áreas inativas, e o Stage 17D executou a regressão completa, a carga de 24 células e a documentação. Em 17/11/2026, o proprietário aceitou formalmente os controles e a ausência de salto manual de dia como desvio documentado (D066), e a fase foi encerrada com a tag anotada `phase-17` (D067). O lote 1 da Fidelidade 5.0, ainda não commitado, substituiu o esquema `G`/`H`/`N` por `UseTool`/`CheckAction` contextuais, completou a infraestrutura de mouse da engine e reorganizou `CCChaos.Game` (D068). O lote 2, também não commitado, adicionou calendário 6h–2h, sono/colapso, processamento noturno, migração de save e validações de conteúdo (D069); mineração, combate, clima, festivais e crafting continuam fora do escopo implementado. A Fase 18 não foi iniciada.
+O Plano 3.0 continua autoritativo. As Fases 12 e 13 foram aceitas e tagueadas. A Fase 14 adiciona navegação em grade para NPCs de 1×1 tile, foi verificada automaticamente pela regressão 14E e foi aceita e tagueada como `phase-14` em 13/11/2026. A Fase 15 adiciona validação headless de conteúdo e a CLI `--validate-content`; ela foi verificada automaticamente pela regressão 15E e foi aceita e tagueada como `phase-15` em 15/11/2026. A Fase 16 adiciona `SlotGridLayout`/`SlotSelection` na engine e hotbar, menu modal e tooltip na demo; foi verificada automaticamente pela regressão 16E e foi aceita e tagueada como `phase-16` em 16/11/2026. A conferência interativa F5/F9, a validação visual do marcador, a inspeção visual de desvios e a checklist manual da UI da Fase 16 não foram executadas pelo agente. A Fase 17 está implementada e verificada automaticamente: o Stage 17A criou conteúdo e domínio puro de farming, o Stage 17B integrou inventário real de 12 slots, ações `G`/`H`/`N`, renderização, dias e save embutido, o Stage 17C fechou save/load, legado, limites e reconciliação de áreas inativas, e o Stage 17D executou a regressão completa, a carga de 24 células e a documentação. Em 17/11/2026, o proprietário aceitou formalmente os controles e a ausência de salto manual de dia como desvio documentado (D066), e a fase foi encerrada com a tag anotada `phase-17` (D067). O lote 1 da Fidelidade 5.0, ainda não commitado, substituiu o esquema `G`/`H`/`N` por `UseTool`/`CheckAction` contextuais, completou a infraestrutura de mouse da engine e reorganizou `CCChaos.Game` (D068). O lote 2, também não commitado, adicionou calendário 6h–2h, sono/colapso, processamento noturno, migração de save e validações de conteúdo (D069); mineração, combate, clima, festivais e crafting continuam fora do escopo implementado. O 18A, ainda não commitado, criou o catálogo Game-owned de recursos e reidratou a colisão (D075); o 18B adicionou machado/picareta, dano, toco e remoção com atualização de colisão (D076); o 18C adicionou recompensa atômica de madeira/pedra ao inventário real, snapshot esparso de estágio/HP/colisão e reconciliação de ferramentas legadas (D077). O 18D consolidou `ResourceActionExecutor`/`DayTransitionRunner`, fechou a transação de sono/colapso e elevou a suíte a 1020 testes (D078); o 18D está implementado e verificado automaticamente e nenhuma fase seguinte está autorizada.
 
 Capacidades ainda **planejadas ou não implementadas**:
 1. **Pipeline genérico de ações/ferramentas:** validação, custo, cooldown, alvo e efeitos desacoplados do input.
@@ -2348,7 +2391,7 @@ Capacidades ainda **planejadas ou não implementadas**:
 5. **Plataformas:** execução Windows verificada e, depois, Android com projeto próprio.
 
 ### 19.5 Estado Documental
-O README e este guia registram as Fases 12 a 17 aceitas, o Ajuste 16.1 e os Stages 17A/17B/17C/17D verificados automaticamente; `phase-17` é a última tag. Os lotes 1, 2 e 3 da Fidelidade 5.0 (controles/mouse/organização, calendário/sono/processamento noturno e terreno/interação de mapa) estão aplicados e verificados com **684 testes**, mas permanecem não commitados e não aceitos. Em 17/11/2026, o proprietário aceitou formalmente o desvio de controles e avanço natural de dia da Fase 17 (D066), e a fase foi encerrada com a tag anotada `phase-17` (D067); o esquema `G`/`H`/`N` é histórico e foi substituído por `UseTool`/`CheckAction` (D068). A confirmação de sono por input físico, F5/F9 interativos, a inspeção visual de farming/placa e as checklists manuais dos Stages 17B/17C/17D e dos lotes 1/2/3 não foram executados pelo agente; consulte `docs/PROGRESS.md` para as checklists e os resultados da regressão. `PROGRESS.md`, `ARCHITECTURE.md`, `DECISIONS.md` e o README continuam sendo as fontes autoritativas do estado do projeto.
+O README e este guia registram as Fases 12 a 17 aceitas, o Ajuste 16.1, os Stages 17A–17D, os lotes da Fidelidade 5.0 e as Fases 18A/18B/18C/18D verificadas automaticamente; `phase-17` é a última tag. O conjunto atual tem **1020 testes** em Debug e Release; o 18A/18B/18C/18D permanecem não commitados e não aceitos. Em 17/11/2026, o proprietário aceitou formalmente o desvio de controles e avanço natural de dia da Fase 17 (D066), e a fase foi encerrada com a tag anotada `phase-17` (D067); o esquema `G`/`H`/`N` é histórico e foi substituído por `UseTool`/`CheckAction` (D068). A confirmação de sono por input físico, F5/F9 interativos, a inspeção visual de farming/placa/recursos e as checklists manuais dos Stages 17B/17C/17D, dos lotes da Fidelidade 5.0 e do 18D não foram executados pelo agente; consulte `docs/PROGRESS.md` para as checklists e os resultados da regressão. `PROGRESS.md`, `ARCHITECTURE.md`, `DECISIONS.md` e o README continuam sendo as fontes autoritativas do estado do projeto.
 
 ### 19.6 O Que Não Prometer
 - Não prometa “zero alocações” em qualquer jogo/cenário; a demo comprova o caminho estável dela.

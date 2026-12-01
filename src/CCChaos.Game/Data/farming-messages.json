@@ -16,5 +16,9 @@
   "notFarmland": "Esta célula não é solo farmável.",
   "selectTool": "Selecione a enxada ou o regador na hotbar.",
   "selectSeed": "Selecione uma semente na hotbar.",
-  "blocked": "A célula alvo está bloqueada."
+  "blocked": "A célula alvo está bloqueada.",
+  "resourceDamaged": "{0} atingido. Acertos restantes: {1}.",
+  "resourceStump": "{0} virou toco. Acertos restantes: {1}.",
+  "resourceRemoved": "{0} removido.",
+  "resourceWrongTool": "Use o machado nas árvores e a picareta nas pedras."
 }

@@ -63,6 +63,23 @@ internal sealed class FarmingSession
         return session;
     }
 
+    /// <summary>
+    /// Tenta devolver machado/picareta ausentes em saves anteriores ao 18B. É uma reconciliação
+    /// de compatibilidade: não recria o kit inicial e não altera itens já existentes.
+    /// </summary>
+    public bool ReconcileLegacyTools() => Inventory.ReconcileLegacyTools(Items);
+
+    /// <summary>
+    /// Reconciliação única permitida no carregamento. Se o save já registra uma pendência,
+    /// ela não é reinterpretada como nova oportunidade a cada F9/sono; somente um evento real
+    /// de capacidade (por exemplo, plantar a última semente) tenta conceder as ferramentas.
+    /// </summary>
+    public bool ReconcileLegacyToolsOnLoad()
+    {
+        if (Inventory.ToolReconciliationPending) return true;
+        return Inventory.ReconcileLegacyTools(Items);
+    }
+
     public bool IsFarmland(string areaId, int tileX, int tileY) =>
         Farmland.FindRegion(areaId, tileX, tileY) is not null;
 
@@ -121,7 +138,11 @@ internal sealed class FarmingSession
 
         FarmingActionResult result = FarmingActions.Plant(tile, selectedItemId, Inventory, Items, Crops,
             Messages);
-        return Commit(areaId, tileX, tileY, result);
+        result = Commit(areaId, tileX, tileY, result);
+        // Consumir a última semente pode abrir um slot real; só esse evento de capacidade
+        // tenta concluir a pendência legada, nunca um polling por update.
+        if (result.Succeeded && Inventory.ToolReconciliationPending) Inventory.ReconcileLegacyTools(Items);
+        return result;
     }
 
     /// <summary>Colhe o cultivo da célula alvo, independente do item selecionado.</summary>

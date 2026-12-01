@@ -4,6 +4,7 @@ using CCChaos.Engine.Simulation;
 using CCChaos.Engine.World;
 using CCChaos.Game;
 using CCChaos.Game.Farming;
+using CCChaos.Game.Resources;
 using Microsoft.Xna.Framework;
 using Xunit;
 
@@ -197,9 +198,9 @@ public sealed class DemoSaveValidationTests
         DemoSaveData portal = CreateFarmData(new Point(2, 9));
 
         InvalidDataException trunkError = Assert.Throws<InvalidDataException>(
-            () => trunk.Validate(maps, PlayerSize, getProp, Clock()));
+            () => trunk.Validate(maps, PlayerSize, getProp, Clock(), resources: LoadResources()));
         InvalidDataException portalError = Assert.Throws<InvalidDataException>(
-            () => portal.Validate(maps, PlayerSize, getProp, Clock()));
+            () => portal.Validate(maps, PlayerSize, getProp, Clock(), resources: LoadResources()));
 
         Assert.Contains("posição do jogador", trunkError.Message, StringComparison.Ordinal);
         Assert.Contains("portal", portalError.Message, StringComparison.Ordinal);
@@ -216,12 +217,95 @@ public sealed class DemoSaveValidationTests
             new PlacedObjectState { Id = "placed.field", DefinitionId = "tree", TileX = 20, TileY = 28 });
 
         InvalidDataException trunkError = Assert.Throws<InvalidDataException>(
-            () => trunk.Validate(maps, PlayerSize, getProp, Clock(), farmland));
+            () => trunk.Validate(maps, PlayerSize, getProp, Clock(), farmland, LoadResources()));
         InvalidDataException fieldError = Assert.Throws<InvalidDataException>(
-            () => field.Validate(maps, PlayerSize, getProp, Clock(), farmland));
+            () => field.Validate(maps, PlayerSize, getProp, Clock(), farmland, LoadResources()));
 
         Assert.Contains("terreno sólido", trunkError.Message, StringComparison.Ordinal);
         Assert.Contains("farmland", fieldError.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ValidatesTheWholeResourceSnapshotBeforePublishingTheRestoredSession()
+    {
+        (MapAssets.Definition[] maps, Func<string, PropAssets.PropDefinition> getProp) = LoadWorld();
+        ResourceCatalog catalog = LoadResources();
+        DemoSaveData removed = CreateFarmData(new Point(5, 9),
+            new PlacedObjectState { Id = "placed.removedTrunk", DefinitionId = "tree", TileX = 3, TileY = 25 })
+            with
+            {
+                Resources = new ResourceSaveData
+                {
+                    Instances =
+                    [
+                        new ResourceInstanceSaveData
+                        {
+                            AreaId = "farm",
+                            InstanceId = "farm.tree.west_b",
+                            Stage = ResourceSession.RemovedStage,
+                            RemainingHits = 0,
+                        },
+                    ],
+                },
+            };
+
+        int index = removed.Validate(maps, PlayerSize, getProp, Clock(), null, catalog,
+            out ResourceSession? restored);
+
+        Assert.Equal(0, index);
+        Assert.NotNull(restored);
+        Assert.Equal(ResourceStage.Removed, restored.Get("farm.tree.west_b").Stage);
+
+        DemoSaveData duplicate = removed with
+        {
+            Resources = new ResourceSaveData
+            {
+                Instances =
+                [
+                    removed.Resources!.Instances[0],
+                    removed.Resources.Instances[0],
+                ],
+            },
+        };
+        DemoSaveData unknown = removed with
+        {
+            Resources = new ResourceSaveData
+            {
+                Instances =
+                [
+                    new ResourceInstanceSaveData
+                    {
+                        AreaId = "farm",
+                        InstanceId = "farm.tree.unknown",
+                        Stage = ResourceSession.IntactStage,
+                        RemainingHits = 10,
+                    },
+                ],
+            },
+        };
+        DemoSaveData badHits = removed with
+        {
+            Resources = new ResourceSaveData
+            {
+                Instances =
+                [
+                    new ResourceInstanceSaveData
+                    {
+                        AreaId = "farm",
+                        InstanceId = "farm.tree.west_b",
+                        Stage = ResourceSession.StumpStage,
+                        RemainingHits = 6,
+                    },
+                ],
+            },
+        };
+
+        Assert.Throws<InvalidDataException>(() => duplicate.Validate(maps, PlayerSize, getProp, Clock(),
+            resources: catalog));
+        Assert.Throws<InvalidDataException>(() => unknown.Validate(maps, PlayerSize, getProp, Clock(),
+            resources: catalog));
+        Assert.Throws<InvalidDataException>(() => badHits.Validate(maps, PlayerSize, getProp, Clock(),
+            resources: catalog));
     }
 
     private static DemoSaveData CreateFarmData(Point playerTile, PlacedObjectState? placed = null) => new()
@@ -323,6 +407,13 @@ public sealed class DemoSaveValidationTests
         string path = Path.Combine(RepositoryRoot(), "src", "CCChaos.Game", "Data", "farmland.json");
         using FileStream stream = File.OpenRead(path);
         return FarmlandCatalog.ReadDocument(stream);
+    }
+
+    private static ResourceCatalog LoadResources()
+    {
+        string path = Path.Combine(RepositoryRoot(), "src", "CCChaos.Game", "Data", "resources.json");
+        using FileStream stream = File.OpenRead(path);
+        return ResourceCatalog.ReadDocument(stream);
     }
 
     private static string RepositoryRoot()

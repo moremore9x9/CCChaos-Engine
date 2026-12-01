@@ -27,15 +27,19 @@ public sealed class FarmingDomainTests
         Assert.Equal(12, inventory.Slots.Count);
         Assert.Equal(1, inventory.Count(FarmingItemIds.Hoe));
         Assert.Equal(1, inventory.Count(FarmingItemIds.WateringCan));
+        Assert.Equal(1, inventory.Count(FarmingItemIds.Axe));
+        Assert.Equal(1, inventory.Count(FarmingItemIds.Pickaxe));
         Assert.Equal(6, inventory.Count(FarmingItemIds.CropASeed));
         Assert.Equal(4, inventory.Count(FarmingItemIds.CropBSeed));
-        Assert.Equal(8, inventory.Slots.Count(slot => slot.IsEmpty));
+        Assert.Equal(6, inventory.Slots.Count(slot => slot.IsEmpty));
         Assert.Equal(FarmingItemIds.Hoe, inventory.Slots[0].ItemId);
         Assert.Equal(FarmingItemIds.WateringCan, inventory.Slots[1].ItemId);
-        Assert.Equal(FarmingItemIds.CropASeed, inventory.Slots[2].ItemId);
-        Assert.Equal(6, inventory.Slots[2].Quantity);
-        Assert.Equal(FarmingItemIds.CropBSeed, inventory.Slots[3].ItemId);
-        Assert.Equal(4, inventory.Slots[3].Quantity);
+        Assert.Equal(FarmingItemIds.Axe, inventory.Slots[2].ItemId);
+        Assert.Equal(FarmingItemIds.Pickaxe, inventory.Slots[3].ItemId);
+        Assert.Equal(FarmingItemIds.CropASeed, inventory.Slots[4].ItemId);
+        Assert.Equal(6, inventory.Slots[4].Quantity);
+        Assert.Equal(FarmingItemIds.CropBSeed, inventory.Slots[5].ItemId);
+        Assert.Equal(4, inventory.Slots[5].Quantity);
     }
 
     [Fact]
@@ -48,15 +52,15 @@ public sealed class FarmingDomainTests
 
         Assert.Equal(93, added);
         Assert.Equal(99, inventory.Count(FarmingItemIds.CropASeed));
-        Assert.Equal(99, inventory.Slots[2].Quantity);
-        Assert.True(inventory.Slots[4].IsEmpty);
+        Assert.Equal(99, inventory.Slots[4].Quantity);
+        Assert.True(inventory.Slots[6].IsEmpty);
 
         added = inventory.Add(FarmingItemIds.CropASeed, 2, items);
         Assert.Equal(2, added);
         Assert.Equal(101, inventory.Count(FarmingItemIds.CropASeed));
-        Assert.Equal(99, inventory.Slots[2].Quantity);
-        Assert.Equal(FarmingItemIds.CropASeed, inventory.Slots[4].ItemId);
-        Assert.Equal(2, inventory.Slots[4].Quantity);
+        Assert.Equal(99, inventory.Slots[4].Quantity);
+        Assert.Equal(FarmingItemIds.CropASeed, inventory.Slots[6].ItemId);
+        Assert.Equal(2, inventory.Slots[6].Quantity);
     }
 
     [Fact]
@@ -87,8 +91,8 @@ public sealed class FarmingDomainTests
         ItemCatalog items = Items();
         Inventory inventory = Inventory.CreateStarting(items);
 
-        Assert.True(inventory.CanAdd(FarmingItemIds.CropAProduce, 99 * 8, items));
-        Assert.Equal(99 * 8, inventory.Add(FarmingItemIds.CropAProduce, 99 * 8, items));
+        Assert.True(inventory.CanAdd(FarmingItemIds.CropAProduce, 99 * 6, items));
+        Assert.Equal(99 * 6, inventory.Add(FarmingItemIds.CropAProduce, 99 * 6, items));
         Assert.False(inventory.CanAdd(FarmingItemIds.CropAProduce, 1, items));
         Assert.Equal(0, inventory.Add(FarmingItemIds.CropAProduce, 1, items));
 
@@ -98,7 +102,7 @@ public sealed class FarmingDomainTests
         Assert.Equal(2, inventory.Count(FarmingItemIds.CropBSeed));
         Assert.True(inventory.Remove(FarmingItemIds.CropBSeed, 2, items));
         Assert.Equal(0, inventory.Count(FarmingItemIds.CropBSeed));
-        Assert.True(inventory.Slots[3].IsEmpty);
+        Assert.True(inventory.Slots[5].IsEmpty);
     }
 
     [Fact]
@@ -364,7 +368,7 @@ public sealed class FarmingDomainTests
         ItemCatalog items = Items();
         CropCatalog crops = Crops();
         Inventory inventory = Inventory.CreateStarting(items);
-        Assert.Equal(99 * 8, inventory.Add(FarmingItemIds.CropAProduce, 99 * 8, items));
+        Assert.Equal(99 * 6, inventory.Add(FarmingItemIds.CropAProduce, 99 * 6, items));
         CropDefinition cropA = crops.Get("cropA");
         FarmTileState tile = Grown(FarmTileState.Untilled.Till().Plant(cropA), cropA, crops);
 
@@ -372,7 +376,7 @@ public sealed class FarmingDomainTests
 
         Assert.Equal(FarmingActionStatus.InventoryFull, result.Status);
         Assert.NotNull(result.Tile.Crop);
-        Assert.Equal(99 * 8, inventory.Count(FarmingItemIds.CropAProduce));
+        Assert.Equal(99 * 6, inventory.Count(FarmingItemIds.CropAProduce));
     }
 
     [Fact]

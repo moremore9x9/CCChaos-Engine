@@ -787,3 +787,70 @@ A documentação final registra a navegação como implementada e verificada aut
 **Alternativas rejeitadas:** criar sistema de colisão dinâmico para cercas antes da Fase 18; modificar os arquivos PNG de arte provisória; criar atalho de teclado global para ocultar dicas fora do menu; persistir o toggle em `settings.json` ou `save.json`; forçar reamostragem bilinear na UI.
 
 **Consequências:** a suíte passou para **987 testes** em Debug e Release (0 falhas, 0 skips). Builds Debug/Release com 0 warnings/0 erros; `--validate-content` com 0 erros/0 avisos. Smokes de 180 frames e perfil Release de 1.800 frames confirmaram encerramento normal com 0/0/0 recursos e **0 bytes de alocação no draw** nos quatro cenários. A validação física final com `./play` permanece como responsabilidade manual do proprietário. Nenhum commit, stage, tag, push, reset ou clean foi criado.
+
+## D075 — Catálogo Game-owned de recursos e colisão reidratada no 18A
+
+**Contexto:** a Fazenda já tinha 13 árvores e 5 pedras em camadas visuais `Tree_*`/`Rock_*`, mas seus 23 footprints físicos viviam na camada estática `Obstacles` (143 células). O 18A foi autorizado a introduzir recursos conversíveis com IDs estáveis, provar os estados puros `intact`/`stump`/`removed` e reidratar a colisão inicial, **sem** ferramentas, recompensas, mudança de save ou migração visual. Remover um recurso não pode liberar uma célula estática compartilhada com cerca, água ou outro obstáculo permanente.
+
+**Decisão:** criar um domínio de recursos Game-owned e manter a Engine em KEEP.
+
+- `Data/resources.json` é a autoridade de tipos e instâncias e é **emitido pelo mesmo gerador** de `Farm.tmj` a partir das listas `TREES`/`ROCKS`. O documento v1 declara 2 tipos (árvore 10+5 acertos; pedra 1 acerto) e 18 instâncias com ID estável, área, tipo, camada visual e `blockingCells`.
+- Somente as 23 células convertidas saíram de `Obstacles` (143→120). O gerador rejeita footprint de recurso sobre obstáculo permanente; cercas, arbustos, troncos caídos, água, spawns, portais, farmland e corredores de NPC permanecem intocados.
+- `ResourceState`/`ResourceSession` são puros e versionados; `DemoGame` é dono da sessão, que sobrevive às trocas de área. Cada `DemoScene` usa `ResourceCollisionHydrator` sobre o `DynamicObstacleGrid` existente, mantendo uma contribuição por célula e removendo apenas o que adicionou.
+- A camada visual `Tree_*`/`Rock_*` continua sendo a única representação no 18A. Não há sprite paralelo, entidade de recurso na cena ou migração de desenho.
+- `ResourceValidator` é compartilhado por `DemoGame.LoadContent` e `--validate-content`; `DemoSaveData.Validate` recebe o catálogo opcional e trata todo recurso como intacto, sem alterar o schema de save.
+- A Engine não foi alterada: `DynamicObstacleGrid` já compõe bloqueadores dinâmicos independentes com `TileMap.IsSolid` e já oferece `AddObstacle`/`RemoveObstacle`.
+
+**Alternativas rejeitadas:** manter o footprint na camada estática e “descontar” colisão em runtime; criar uma segunda grade de colisão ou mover o catálogo para a Engine; marcar a copa 3×4 inteira como sólida; persistir o estágio no save do 18A; migrar a renderização para sprites de recurso neste lote; remover uma célula estática compartilhada com cerca/água para “liberar” o recurso.
+
+**Consequências:** builds Debug/Release com 0 warnings/0 erros; **996 testes** em cada configuração (0 falhas, 0 skips); `--validate-content` com 0 erros/0 avisos na origem e na saída compilada; gerador determinístico em duas execuções; smoke de 180 frames iniciado na Fazenda com 346 updates/180 frames, recursos 0/0/0 e código 0. O 18A não expõe ferramenta/dano/recompensa, não atualiza o visual do toco, não grava estado no save e não prova a remoção por input físico. O próximo passo permitido era o 18B, executado em seguida e registrado em D076. O trabalho permanece não commitado; `HEAD` é `a2aeb9b`, `phase-17` continua a última tag e nenhum commit, stage, tag, push, reset ou clean foi criado.
+
+## D076 — Ferramenta autorada, toco por linha e colisão reidratada no 18B
+
+**Contexto:** o 18A deixou os 18 recursos com estado puro e colisão reidratada, mas sem uso jogável: `UseTool` só conhecia enxada/regador, nenhuma ferramenta alcançava árvore/pedra e o desenho permanecia estático. O 18B foi autorizado a expor machado/picareta, dano, transições `intact`→`stump`→`removed`, atualização de colisão/navegação e recorte visual mínimo do toco, **sem** recompensa, regeneração, persistência ou migração de save.
+
+**Decisão:** manter o domínio em Game e expressar ferramenta e toco como dados autorados, reutilizando a camada visual e a grade dinâmica existentes.
+
+- `Data/resources.json` v2 adiciona `toolItemId` por tipo e `stumpRows` por visual. O gerador emite ambos; o parser rejeita ferramenta inválida e incoerência entre `stumpRows` e `HasStump`. Para tipo com toco, as células de bloqueio precisam ficar na linha inferior visível.
+- `ResourceValidator` recebe o `ItemCatalog` e exige ferramenta existente e de categoria `tool`; `DemoGame.LoadContent` e `--validate-content` passam a mesma instância. O catálogo continua sendo a autoridade de IDs e footprints.
+- `ResourceSession.ApplyHit(id, selectedItemId)` só muta com a ferramenta autorada; `WrongTool` e recurso removido não incrementam `Version`. `TryGetAt` só encontra células bloqueantes vivas, nunca a copa.
+- `DemoScene` resolve recurso antes do farmland. Em mudança de estágio, reaplica o hidratador, invalida a navegação de NPCs e reconstrói a faixa estática. O toco continua bloqueando; a remoção libera apenas a contribuição dinâmica.
+- O recorte do toco usa a linha local da própria camada (`Height - StumpRows`), sem sprite, atlas ou camada novos. Removido não gera item de desenho.
+- `axe`/`pickaxe` entram em `items.json` (frames 24/25) e no inventário inicial, após envasar/regador. `Farming.png` cresce para 128×64 (8×4); os frames 0–23 são preservados e 26–31 ficam reservados.
+- A Engine permanece em **KEEP**: `DepthElement` já expõe as células locais e `DynamicObstacleGrid` já compõe a colisão.
+
+**Alternativas rejeitadas:** criar sprite/atlas separado para toco; adicionar uma camada de mapa por estágio; guardar ferramenta no tipo de tile ou no mapa; permitir qualquer ferramenta e “descontar” dano; persistir o estágio no save do 18B; migrar inventários já salvos para inserir machado/picareta; implementar recompensa/queda de item neste lote.
+
+**Consequências:** builds Debug/Release com 0 warnings/0 erros; **998 testes** em cada configuração (0 falhas, 0 skips); `--validate-content` com 0 erros/0 avisos na origem e na saída compilada; gerador determinístico em duas execuções; smoke de 180 frames iniciado na Fazenda com 241 updates/180 frames, recursos 0/0/0 e 0 bytes de alocação no draw estável. O 18B não concede recompensa, não regenera recursos, não grava o estágio no save e não migra inventários antigos; carregar save reinicia os recursos intactos. A inspeção manual dos golpes, do toco, da colisão removida, dos ícones e do save/load continua pendente. O próximo lote dependia de autorização explícita e foi executado como 18C, registrado em D077. O trabalho permanece não commitado; `HEAD` é `a2aeb9b`, `phase-17` continua a última tag e nenhum commit, stage, tag, push, reset ou clean foi criado.
+
+## D077 — Recompensa atômica e snapshot de recursos no 18C
+
+**Contexto:** o 18B tornou árvores e pedras conversíveis, mas não concedia materiais, não persistia estágio/HP/colisão e não reconciliava inventários legados anteriores ao machado/picareta. O 18C foi autorizado a completar somente esse ciclo, mantendo o save v1 e sem drop físico, RNG, regeneração ou UI nova.
+
+**Decisão:** manter recompensa, capacidade, catálogo e persistência no Game e reutilizar as APIs existentes da Engine e do inventário.
+
+- `resources.json` v2 declara `intactReward`/`stumpReward` com item e quantidade explícitos: 12 wood ao derrubar a árvore, 5 wood ao remover o toco e 1 stone por pedra. `wood`/`stone` são itens empilháveis (`maxStack=99`) nos frames 26/27 do atlas existente; o validador compartilhado exige item existente, empilhável e compatível com o estágio.
+- `ResourceSession.ApplyHit` devolve `ResourceHitOutcome` com a recompensa apenas na transição concluída. `DemoScene` pré-valida a recompensa inteira com `Inventory.CanAdd`; `InventoryFull` não altera HP, estágio, colisão, `Version` nem itens. A publicação adiciona ao mesmo `Inventory` vivo e reaplica somente o footprint dinâmico afetado.
+- `DemoSaveData.Resources` é um campo opcional e aditivo com lista esparsa por `areaId` + `instanceId` estável, `stage` e `remainingHits`; ausência é o estado autoral inicial. `ResourceSession.Restore` valida o candidato inteiro antes da publicação, e a validação do save usa a colisão restaurada. O envelope v1, `CalendarVersion=1`, a escrita atômica e o limite de 1 MiB não mudaram.
+- F5 captura inventário e recursos no mesmo snapshot; F9 valida e constrói a cena antes de substituir a sessão viva; o candidato de sono/colapso inclui ambos e só publica após gravação bem-sucedida. Nenhum desses caminhos concede loot.
+- Inventários legados sem machado/picareta recebem uma reconciliação única em slots vazios; se faltar espaço, o marcador persistente `ToolReconciliationPending` é salvo e consumido apenas quando uma operação real libera capacidade (plantar a última semente). O kit inicial nunca é recriado sobre inventário existente.
+- A Engine permaneceu em **KEEP**: `DynamicObstacleGrid`, `DepthElement`/`DepthSort` e `JsonSaveStore` já ofereciam os mecanismos necessários.
+
+**Alternativas rejeitadas:** usar `Add` como teste de capacidade e aceitar escrita parcial; conceder loot no load/reidratação/troca de área/sono; criar segundo inventário, fila de loot, drop físico ou RNG; persistir por GID/índice de camada; trocar a instância viva de `Inventory`; recriar o kit inicial em save legado; incrementar o envelope do save ou criar arquivo separado; mover regras de recurso para a Engine.
+
+**Consequências:** builds Debug/Release com 0 warnings/0 erros; **1012 testes** em cada configuração (0 falhas, 0 skips); `--validate-content` com 0 erros/0 avisos na origem e na saída Release; smoke de 180 frames iniciado na Fazenda com 215 updates/180 frames, recursos 0/0/0 e 0 bytes de alocação no draw estável. O 18C não implementa drop físico, RNG, profissão, regeneração, energia/XP, crafting, ferramenta melhorada ou UI nova. A inspeção manual de golpes, ícones/tooltips, inventário cheio, F5/F9, sono e troca de área continua pendente. O 18D foi executado em seguida e está registrado em D078. O trabalho permanece não commitado; `HEAD` é `a2aeb9b`, `phase-17` continua a última tag e nenhum commit, stage, tag, push, reset ou clean foi criado.
+
+## D078 — Integração de produção e transação de sono no 18D
+
+**Contexto:** o 18C tinha o domínio e o save de recursos, mas a suíte não provava o caminho de produção do golpe nem a orquestração completa de sono/colapso. O 18D foi autorizado a fechar somente essas lacunas, sem nova mecânica, novo save ou Fase 19.
+
+**Decisão:** manter a execução e a transação no Game, reutilizando as APIs existentes, e provar as duas pelos mesmos tipos chamados pelo jogo.
+
+- `ResourceActionExecutor` é a execução única de `DemoScene.ExecuteToolAction`: recebe o alvo resolvido, pré-valida a recompensa inteira, aplica o golpe e publica material/colisão/navegação/draw somente em transição. O caminho de input, alcance, ferramenta errada, alvo removido e inventário cheio passa por ele; não há segundo resolver ou executor de teste.
+- `DayTransitionRunner` é a transação compartilhada de `DemoGame` para sono voluntário e colapso: planeja, prepara farming/clock/NPCs, captura recursos e inventário, valida o candidato, cria a cena de destino, grava e só então publica. Falha de validação/escrita descarta a cena candidata, preserva o estado vivo e não publica; o retry avança exatamente um dia. A escolha entre sono voluntário e colapso permanece no `DemoGame`.
+- A cena/entidade só é publicada pelo callback de sucesso; a falha de validação também não cria nem grava candidato. F5 continua distinto: o último arquivo válido sobrevive, embora loot já obtido em memória possa não estar nele.
+- A Engine permaneceu em **KEEP**: `DynamicObstacleGrid`, `DepthElement`/`DepthSort` e `JsonSaveStore` já eram suficientes. Nenhum manager, renderer, textura ou store novo foi criado.
+
+**Alternativas rejeitadas:** manter um executor/runner exclusivo de teste; publicar cena ou estado vivo antes da gravação; refazer a transação de sono em paralelo; tratar falha de validação como sucesso; criar um segundo save ou envelope; mover a política de recursos para a Engine.
+
+**Consequências:** builds Debug/Release com 0 warnings/0 erros; **1020 testes** em cada configuração (0 falhas, 0 skips); `--validate-content` com 0 erros/0 avisos nas três formas; smoke de 180 frames na Fazenda com 318 updates/180 frames e 0 bytes no draw estável; perfil Release de 1800 frames no Pátio com 1845 updates/1800 frames, `inactiveUpdates=0` e 0 bytes estáveis; 1000 ciclos com cenas/texturas/entidades em `1/1/2` e recursos `0/0/0`. Os testes não instanciam `DemoScene`/`DemoGame` por exigirem `GraphicsDevice`; exercitam as mesmas classes de produção. A inspeção manual de golpes, toco, ícones, inventário cheio, F5/F9, sono, troca de área e reinício continua pendente, assim como aparência, input físico, áudio, Windows e Android. O perfil não mede destruição de recursos na Fazenda. O 18D termina aqui; a Fase 19 não foi iniciada. O trabalho permanece não commitado; `HEAD` é `a2aeb9b`, `phase-17` continua a última tag e nenhum commit, stage, tag, push, reset ou clean foi criado.

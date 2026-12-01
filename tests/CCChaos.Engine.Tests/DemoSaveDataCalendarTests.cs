@@ -130,7 +130,7 @@ public sealed class DemoSaveDataCalendarTests
             new DemoAudioSettings { MusicVolume = 0.1f, EffectsVolume = 0.35f, Muted = false },
             world, new SimulationClockState(TimeSpan.TicksPerHour, 0,
                 DemoSaveData.SimulationRateNumerator, DemoSaveData.SimulationRateDenominator),
-            null, DemoSaveData.CurrentCalendarVersion);
+            null, null, DemoSaveData.CurrentCalendarVersion);
 
         AreaSaveData area = Assert.Single(data.Areas!);
         Assert.Equal("courtyard", area.AreaId);

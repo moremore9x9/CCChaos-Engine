@@ -30,6 +30,8 @@ internal static class FarmingContentValidator
     {
         RequireItem(items, FarmingItemIds.Hoe, ItemCategory.Tool, expectedCropId: null, errors);
         RequireItem(items, FarmingItemIds.WateringCan, ItemCategory.Tool, expectedCropId: null, errors);
+        RequireItem(items, FarmingItemIds.Axe, ItemCategory.Tool, expectedCropId: null, errors);
+        RequireItem(items, FarmingItemIds.Pickaxe, ItemCategory.Tool, expectedCropId: null, errors);
         RequireItem(items, FarmingItemIds.CropASeed, ItemCategory.Seed, FarmingCropIds.CropA, errors);
         RequireItem(items, FarmingItemIds.CropBSeed, ItemCategory.Seed, FarmingCropIds.CropB, errors);
     }
@@ -141,6 +143,8 @@ internal static class FarmingContentValidator
         [
             FarmingItemIds.Hoe,
             FarmingItemIds.WateringCan,
+            FarmingItemIds.Axe,
+            FarmingItemIds.Pickaxe,
             FarmingItemIds.CropASeed,
             FarmingItemIds.CropBSeed,
         ];

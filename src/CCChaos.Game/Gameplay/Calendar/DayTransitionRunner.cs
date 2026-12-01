@@ -1,0 +1,117 @@
+using CCChaos.Engine.Entities;
+using CCChaos.Engine.Persistence;
+using CCChaos.Engine.Simulation;
+using CCChaos.Engine.World;
+using CCChaos.Game.Farming;
+using CCChaos.Game.Resources;
+using Microsoft.Xna.Framework;
+
+namespace CCChaos.Game.Calendar;
+
+/// <summary>Entradas Game-owned imutáveis da transação de dia; a cena de despertar é criada por callback.</summary>
+internal sealed record DayTransitionContext(
+    FarmingSession Farming,
+    ResourceSession Resources,
+    WorldState WorldState,
+    SimulationClockState ClockState,
+    DemoAudioSettings Audio,
+    Vector2 PlayerSize,
+    IReadOnlyList<MapAssets.Definition> Maps,
+    Func<string, PropAssets.PropDefinition> GetProp,
+    SimulationClock ValidationClock,
+    FarmlandCatalog Farmland);
+
+/// <summary>Candidato preparado e já validado; só existe depois que a gravação teve sucesso.</summary>
+internal sealed record DayTransitionPrepared<TScene>(
+    DayTransitionPlan Plan,
+    int SleepIndex,
+    DemoSaveData Candidate,
+    FarmingSession Farming,
+    TScene WakeScene) where TScene : class;
+
+/// <summary>
+/// Orquestra a transação compartilhada por sono voluntário e colapso: prepara um candidato a
+/// partir do estado vivo, valida, grava e publica somente depois da gravação bem-sucedida.
+/// A cena concreta é injetada pelo chamador, que mantém a posse de câmera, gráficos e input.
+/// </summary>
+internal static class DayTransitionRunner
+{
+    public static bool TryRun<TScene>(long worldTicks, bool voluntarySleep,
+        DayTransitionContext context,
+        Func<MapAssets.Definition, long, DemoNpc.State[]> captureWakeNpcStates,
+        Func<DayTransitionPlan, int, DemoSaveData, FarmingSession, TScene> createWakeScene,
+        Func<DemoSaveData, SaveWriteResult> write,
+        Action<DayTransitionPrepared<TScene>> publish,
+        Action<TScene> dispose,
+        Action<string> onInvalid,
+        Action<SaveWriteResult> onSaveFailed) where TScene : class
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(captureWakeNpcStates);
+        ArgumentNullException.ThrowIfNull(createWakeScene);
+        ArgumentNullException.ThrowIfNull(write);
+        ArgumentNullException.ThrowIfNull(publish);
+        ArgumentNullException.ThrowIfNull(dispose);
+        ArgumentNullException.ThrowIfNull(onInvalid);
+        ArgumentNullException.ThrowIfNull(onSaveFailed);
+
+        if (voluntarySleep ? !DayTransitionPlanner.CanSleep(worldTicks)
+            : !DayTransitionPlanner.RequiresCollapse(worldTicks))
+        {
+            return false;
+        }
+
+        DayTransitionPlan plan = voluntarySleep
+            ? DayTransitionPlanner.PlanSleep(worldTicks)
+            : DayTransitionPlanner.PlanCollapse(worldTicks);
+        int sleepIndex = -1;
+        for (int i = 0; i < context.Maps.Count; i++)
+        {
+            if (!context.Maps[i].SleepPoint.HasValue) continue;
+            sleepIndex = i;
+            break;
+        }
+        if (sleepIndex < 0)
+        {
+            onInvalid("Nenhum mapa declara ponto de sono.");
+            return false;
+        }
+
+        MapAssets.Definition wakeMap = context.Maps[sleepIndex];
+        TScene? wakeScene = null;
+        DemoSaveData candidate;
+        FarmingSession candidateFarming;
+        try
+        {
+            candidateFarming = plan.PrepareFarming(context.Farming);
+            Vector2 wake = wakeMap.GetSpawn(MapAssets.WakeSpawnName);
+            DemoNpc.State[] npcs = captureWakeNpcStates(wakeMap, plan.WakeWorldTicks);
+            candidate = DemoSaveData.Capture(wakeMap.Id, new EntityState("player", wake.X, wake.Y), npcs,
+                context.Audio, context.WorldState, plan.CreateClockState(context.ClockState),
+                candidateFarming.State.CaptureState(), context.Resources.CaptureState(),
+                DemoSaveData.CurrentCalendarVersion);
+            // A validação usa a sessão de recursos ativa e confere colisão restaurada antes de
+            // player, NPCs e objetos persistidos, preservando posições liberadas por recursos.
+            candidate.Validate(context.Maps, context.PlayerSize, context.GetProp,
+                context.ValidationClock, context.Farmland, context.Resources.Catalog);
+            wakeScene = createWakeScene(plan, sleepIndex, candidate, candidateFarming);
+        }
+        catch (Exception exception) when (exception is InvalidDataException or ArgumentException)
+        {
+            if (wakeScene is not null) dispose(wakeScene);
+            onInvalid(exception.Message);
+            return false;
+        }
+
+        SaveWriteResult result = write(candidate);
+        if (!result.Succeeded)
+        {
+            dispose(wakeScene);
+            onSaveFailed(result);
+            return false;
+        }
+
+        publish(new DayTransitionPrepared<TScene>(plan, sleepIndex, candidate, candidateFarming, wakeScene));
+        return true;
+    }
+}

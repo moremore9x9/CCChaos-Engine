@@ -1110,7 +1110,7 @@ public sealed class ContentValidatorTests
             ContentDiagnostic diagnostic = Assert.Single(report.Diagnostics);
             Assert.Equal("Data/items.json", diagnostic.Path);
             Assert.Equal("textureAsset", diagnostic.Name);
-            Assert.Contains("128x48", diagnostic.Message, StringComparison.Ordinal);
+            Assert.Contains("128x64", diagnostic.Message, StringComparison.Ordinal);
         }
         finally
         {
@@ -1382,7 +1382,7 @@ public sealed class ContentValidatorTests
         try
         {
             JsonObject items = ReadJsonFixture(root, "Data/items.json");
-            items["items"]![2]!["cropId"] = "cropB";
+            items["items"]![4]!["cropId"] = "cropB";
             WriteFixture(root, "Data/items.json", items.ToJsonString());
 
             ContentValidationReport report = ContentValidator.Validate(root);

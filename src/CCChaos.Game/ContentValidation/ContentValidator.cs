@@ -3,6 +3,7 @@ using System.Text.Json;
 using CCChaos.Engine.Maps;
 using CCChaos.Game.Calendar;
 using CCChaos.Game.Farming;
+using CCChaos.Game.Resources;
 using Microsoft.Xna.Framework;
 
 namespace CCChaos.Game.ContentValidation;
@@ -31,6 +32,9 @@ internal static class ContentValidator
         PlayerReadResult? player = ValidatePlayerAnimation(report, dataDirectory);
         HashSet<string>? dialogueIds = ValidateDialogue(report, dataDirectory);
         FarmingReadResult? farming = ValidateFarming(report, dataDirectory);
+        ResourceCatalog? resources = ReadJsonFile(report, dataDirectory, "resources.json",
+            "os tipos e recursos devem ter IDs estáveis, hits, camada visual e footprint válidos.",
+            ResourceCatalog.ReadDocument);
         NpcScheduleCatalog? schedules = ReadJsonFile(report, dataDirectory, "schedules.json",
             "cada NPC autorado deve ter um default e as partidas devem avançar em blocos de 10 minutos entre 06:00 e 26:00.",
             NpcScheduleCatalog.ReadDocument);
@@ -38,7 +42,7 @@ internal static class ContentValidator
         ValidateAssetReferences(report, root, props, player, maps, farming);
         if (configuration is not null && props is not null && player is not null)
             ValidateMapSemantics(report, maps, configuration, props.Definitions, player.FrameSize, dialogueIds,
-                farming, schedules);
+                farming, schedules, resources);
         return report;
     }
 
@@ -354,7 +358,8 @@ internal static class ContentValidator
 
     private static void ValidateMapSemantics(ContentValidationReport report, List<MapDocument> maps,
         DemoConfiguration configuration, Dictionary<string, PropAssets.PropDefinition> props, Point playerSize,
-        HashSet<string>? dialogueIds, FarmingReadResult? farming, NpcScheduleCatalog? schedules)
+        HashSet<string>? dialogueIds, FarmingReadResult? farming, NpcScheduleCatalog? schedules,
+        ResourceCatalog? resources)
     {
         var definitions = new List<MapAssets.Definition>(maps.Count);
         var tilesBySource = new Dictionary<string, TileMap>(StringComparer.Ordinal);
@@ -398,6 +403,15 @@ internal static class ContentValidator
 
         if (farming is not null && complete)
             ValidateFarmland(report, farming.Farmland, definitions, tilesBySource, configuration.TileSize, playerSize);
+
+        if (resources is not null && complete)
+        {
+            foreach (ResourceContentError error in ResourceValidator.Validate(resources, definitions,
+                farming?.Farmland, playerSize.ToVector2(), farming?.Items))
+            {
+                report.Error("Data/resources.json", null, error.Name, error.Message, error.Requirement);
+            }
+        }
 
         if (!complete) return;
 

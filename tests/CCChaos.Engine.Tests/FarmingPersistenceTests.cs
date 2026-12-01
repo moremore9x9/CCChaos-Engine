@@ -58,9 +58,11 @@ public sealed class FarmingPersistenceTests : IDisposable
         Assert.Equal(Inventory.SlotCount, session.Inventory.Slots.Count);
         AssertSlot(session.Inventory, 0, FarmingItemIds.Hoe, 1);
         AssertSlot(session.Inventory, 1, FarmingItemIds.WateringCan, 1);
-        AssertSlot(session.Inventory, 2, FarmingItemIds.CropASeed, 6);
-        AssertSlot(session.Inventory, 3, FarmingItemIds.CropBSeed, 4);
-        for (int index = 4; index < Inventory.SlotCount; index++)
+        AssertSlot(session.Inventory, 2, FarmingItemIds.Axe, 1);
+        AssertSlot(session.Inventory, 3, FarmingItemIds.Pickaxe, 1);
+        AssertSlot(session.Inventory, 4, FarmingItemIds.CropASeed, 6);
+        AssertSlot(session.Inventory, 5, FarmingItemIds.CropBSeed, 4);
+        for (int index = 6; index < Inventory.SlotCount; index++)
             Assert.True(session.Inventory.Slots[index].IsEmpty);
     }
 
@@ -78,8 +80,10 @@ public sealed class FarmingPersistenceTests : IDisposable
         Assert.Equal(0, restored.LastProcessedDay);
         AssertSlot(restored.Inventory, 0, FarmingItemIds.Hoe, 1);
         AssertSlot(restored.Inventory, 1, FarmingItemIds.WateringCan, 1);
-        AssertSlot(restored.Inventory, 2, FarmingItemIds.CropASeed, 5);
-        AssertSlot(restored.Inventory, 3, FarmingItemIds.CropBSeed, 4);
+        AssertSlot(restored.Inventory, 2, FarmingItemIds.Axe, 1);
+        AssertSlot(restored.Inventory, 3, FarmingItemIds.Pickaxe, 1);
+        AssertSlot(restored.Inventory, 4, FarmingItemIds.CropASeed, 5);
+        AssertSlot(restored.Inventory, 5, FarmingItemIds.CropBSeed, 4);
         FarmTileState tile = restored.State.GetTile(Courtyard, TileX, TileY);
         Assert.True(tile.IsTilled);
         Assert.True(tile.IsWatered);
@@ -267,6 +271,127 @@ public sealed class FarmingPersistenceTests : IDisposable
     }
 
     [Fact]
+    public void LegacyInventoryMissingToolsIsReconciledWithoutRecreatingTheStartingKit()
+    {
+        Inventory inventory = LegacyInventory(
+            Stack(FarmingItemIds.Hoe, 1),
+            Stack(FarmingItemIds.WateringCan, 1),
+            Stack(FarmingItemIds.CropASeed, 6),
+            Stack(FarmingItemIds.CropBSeed, 4));
+
+        Assert.False(inventory.ReconcileLegacyTools(Items()));
+        Assert.False(inventory.ToolReconciliationPending);
+        Assert.Equal(1, inventory.Count(FarmingItemIds.Axe));
+        Assert.Equal(1, inventory.Count(FarmingItemIds.Pickaxe));
+        Assert.Equal(6, inventory.Count(FarmingItemIds.CropASeed));
+        Assert.Equal(4, inventory.Count(FarmingItemIds.CropBSeed));
+
+        Assert.False(inventory.ReconcileLegacyTools(Items()));
+        Assert.Equal(1, inventory.Count(FarmingItemIds.Axe));
+        Assert.Equal(1, inventory.Count(FarmingItemIds.Pickaxe));
+    }
+
+    [Fact]
+    public void FullLegacyInventoryKeepsThePendingMarkerUntilRealSpaceAppears()
+    {
+        Inventory inventory = LegacyInventory(Enumerable.Range(0, Inventory.SlotCount)
+            .Select(_ => Stack(FarmingItemIds.CropASeed, 99)).ToArray());
+        Assert.True(inventory.ReconcileLegacyTools(Items()));
+        Assert.True(inventory.ToolReconciliationPending);
+        Assert.Equal(0, inventory.Count(FarmingItemIds.Axe));
+        Assert.Equal(0, inventory.Count(FarmingItemIds.Pickaxe));
+
+        Inventory restored = Inventory.Restore(inventory.CaptureState(), Items());
+        Assert.True(restored.ToolReconciliationPending);
+        Assert.True(restored.ReconcileLegacyTools(Items()));
+        Assert.Equal(0, restored.Count(FarmingItemIds.Axe));
+
+        Assert.True(restored.Remove(FarmingItemIds.CropASeed, 99, Items()));
+        Assert.True(restored.ReconcileLegacyTools(Items()));
+        Assert.Equal(1, restored.Count(FarmingItemIds.Axe));
+        Assert.Equal(0, restored.Count(FarmingItemIds.Pickaxe));
+        Assert.True(restored.ToolReconciliationPending);
+
+        Assert.True(restored.Remove(FarmingItemIds.CropASeed, 99, Items()));
+        Assert.False(restored.ReconcileLegacyTools(Items()));
+        Assert.Equal(1, restored.Count(FarmingItemIds.Axe));
+        Assert.Equal(1, restored.Count(FarmingItemIds.Pickaxe));
+        Assert.False(restored.ToolReconciliationPending);
+        Assert.Equal(10 * 99, restored.Count(FarmingItemIds.CropASeed));
+    }
+
+    [Fact]
+    public void LegacyToolReconciliationOnLoadIsOneShotAndPendingBlocksRetry()
+    {
+        Inventory legacy = LegacyInventory(
+            Stack(FarmingItemIds.Hoe, 1),
+            Stack(FarmingItemIds.WateringCan, 1),
+            Stack(FarmingItemIds.CropASeed, 6),
+            Stack(FarmingItemIds.CropBSeed, 4));
+        FarmingSession firstLoad = SessionWith(legacy);
+
+        Assert.False(firstLoad.ReconcileLegacyToolsOnLoad());
+        Assert.Equal(1, firstLoad.Inventory.Count(FarmingItemIds.Axe));
+        Assert.Equal(1, firstLoad.Inventory.Count(FarmingItemIds.Pickaxe));
+        Assert.False(firstLoad.Inventory.ToolReconciliationPending);
+
+        Inventory full = LegacyInventory(Enumerable.Range(0, Inventory.SlotCount)
+            .Select(_ => Stack(FarmingItemIds.CropASeed, 99)).ToArray());
+        Assert.True(full.ReconcileLegacyTools(Items()));
+        Assert.True(full.Remove(FarmingItemIds.CropASeed, 99, Items()));
+        FarmingSession pendingWithSpace = SessionWith(full);
+
+        // O load não reinterpreta a pendência como nova oportunidade, mesmo com slot livre.
+        Assert.True(pendingWithSpace.ReconcileLegacyToolsOnLoad());
+        Assert.Equal(0, pendingWithSpace.Inventory.Count(FarmingItemIds.Axe));
+        Assert.True(pendingWithSpace.Inventory.ToolReconciliationPending);
+
+        // Um evento explícito de capacidade consome a pendência e concede só o que cabe.
+        Assert.True(pendingWithSpace.ReconcileLegacyTools());
+        Assert.Equal(1, pendingWithSpace.Inventory.Count(FarmingItemIds.Axe));
+        Assert.Equal(0, pendingWithSpace.Inventory.Count(FarmingItemIds.Pickaxe));
+        Assert.True(pendingWithSpace.Inventory.ToolReconciliationPending);
+    }
+
+    [Fact]
+    public void PlantingTheLastSeedConsumesThePendingToolReconciliation()
+    {
+        Inventory inventory = LegacyInventory(
+            new[]
+            {
+                Stack(FarmingItemIds.Hoe, 1),
+                Stack(FarmingItemIds.WateringCan, 1),
+                Stack(FarmingItemIds.CropASeed, 1),
+            }.Concat(Enumerable.Range(0, 9)
+                .Select(_ => Stack(FarmingItemIds.CropBSeed, 99))).ToArray());
+        var state = new FarmingStateSaveData
+        {
+            LastProcessedDay = 0,
+            Inventory = inventory.CaptureState(),
+            Areas = [],
+        };
+        FarmingSession session = FarmingSession.Restore(state, Items(), Crops(), Farmland(), Messages());
+        Assert.True(session.ReconcileLegacyTools());
+        Assert.True(session.Inventory.ToolReconciliationPending);
+
+        Assert.Equal(FarmingActionStatus.Success,
+            session.UseTool(Courtyard, TileX, TileY, FarmingItemIds.Hoe).Status);
+        Assert.Equal(FarmingActionStatus.Success,
+            session.Plant(Courtyard, TileX, TileY, FarmingItemIds.CropASeed).Status);
+
+        Assert.Equal(0, session.Inventory.Count(FarmingItemIds.CropASeed));
+        Assert.Equal(1, session.Inventory.Count(FarmingItemIds.Axe));
+        Assert.Equal(0, session.Inventory.Count(FarmingItemIds.Pickaxe));
+        Assert.True(session.Inventory.ToolReconciliationPending);
+
+        Assert.True(session.Inventory.Remove(FarmingItemIds.CropBSeed, 99, Items()));
+        Assert.False(session.ReconcileLegacyTools());
+        Assert.Equal(1, session.Inventory.Count(FarmingItemIds.Axe));
+        Assert.Equal(1, session.Inventory.Count(FarmingItemIds.Pickaxe));
+        Assert.False(session.Inventory.ToolReconciliationPending);
+    }
+
+    [Fact]
     public void FixtureH_CorruptFarmingDataIsRejectedWithoutReplacingTheLiveSession()
     {
         FarmingSession live = PlantedSession(FarmingItemIds.CropASeed);
@@ -291,7 +416,7 @@ public sealed class FarmingPersistenceTests : IDisposable
         AssertRejected(live, valid with { Inventory = wrongSlots }, currentDay: 1);
 
         InventorySaveData overflow = Inventory.CreateStarting(Items()).CaptureState();
-        overflow.Slots[2] = overflow.Slots[2] with { Quantity = 100 };
+        overflow.Slots[4] = overflow.Slots[4] with { Quantity = 100 };
         AssertRejected(live, valid with { Inventory = overflow }, currentDay: 1);
 
         InventorySaveData unknownItem = Inventory.CreateStarting(Items()).CaptureState();
@@ -368,6 +493,25 @@ public sealed class FarmingPersistenceTests : IDisposable
         Assert.Equal(SaveLoadStatus.Invalid, result.Status);
         Assert.Equal(oversized, File.ReadAllBytes(store.FilePath));
     }
+
+    private static FarmingSession SessionWith(Inventory inventory) =>
+        FarmingSession.Restore(new FarmingStateSaveData
+        {
+            LastProcessedDay = 0,
+            Inventory = inventory.CaptureState(),
+            Areas = [],
+        }, Items(), Crops(), Farmland(), Messages());
+
+    private static Inventory LegacyInventory(params InventorySlotSaveData[] entries)
+    {
+        var slots = new InventorySlotSaveData[Inventory.SlotCount];
+        for (int index = 0; index < slots.Length; index++)
+            slots[index] = index < entries.Length ? entries[index] : Stack(null, 0);
+        return Inventory.Restore(new InventorySaveData { Slots = slots }, Items());
+    }
+
+    private static InventorySlotSaveData Stack(string? itemId, int quantity) =>
+        new() { ItemId = itemId, Quantity = quantity };
 
     private static void AssertSlot(Inventory inventory, int index, string itemId, int quantity)
     {

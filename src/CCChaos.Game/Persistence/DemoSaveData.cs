@@ -4,6 +4,7 @@ using CCChaos.Engine.Simulation;
 using CCChaos.Engine.World;
 using CCChaos.Game.Calendar;
 using CCChaos.Game.Farming;
+using CCChaos.Game.Resources;
 using Microsoft.Xna.Framework;
 
 namespace CCChaos.Game;
@@ -30,6 +31,12 @@ internal sealed record DemoSaveData
 
     /// <summary>Estado de farming embutido; saves anteriores ao 17B não possuem este campo.</summary>
     public FarmingStateSaveData? Farming { get; init; }
+
+    /// <summary>
+    /// Estado dos recursos conversíveis; saves anteriores ao 18C não possuem este campo e
+    /// restauram todas as instâncias no estado autoral intacto.
+    /// </summary>
+    public ResourceSaveData? Resources { get; init; }
 
     /// <summary>
     /// Migra uma única vez o horário contínuo legado para a janela jogável, preservando o dia e o
@@ -65,7 +72,14 @@ internal sealed record DemoSaveData
     }
 
     public int Validate(MapAssets[] maps, Vector2 playerSize, PropAssets propAssets, SimulationClock clock,
-        FarmlandCatalog? farmland = null)
+        FarmlandCatalog? farmland = null, ResourceCatalog? resources = null)
+    {
+        return Validate(maps, playerSize, propAssets, clock, farmland, resources,
+            out _);
+    }
+
+    internal int Validate(MapAssets[] maps, Vector2 playerSize, PropAssets propAssets, SimulationClock clock,
+        FarmlandCatalog? farmland, ResourceCatalog? resources, out ResourceSession? restoredResources)
     {
         ArgumentNullException.ThrowIfNull(maps);
         ArgumentNullException.ThrowIfNull(propAssets);
@@ -75,7 +89,8 @@ internal sealed record DemoSaveData
             ArgumentNullException.ThrowIfNull(maps[i]);
             definitions[i] = maps[i].Data;
         }
-        return Validate(definitions, playerSize, propAssets.Get, clock, farmland);
+        return Validate(definitions, playerSize, propAssets.Get, clock, farmland, resources,
+            out restoredResources);
     }
 
     /// <summary>
@@ -83,7 +98,15 @@ internal sealed record DemoSaveData
     /// O delegado deve lançar para IDs desconhecidos, como <see cref="PropAssets.Get"/>.
     /// </summary>
     internal int Validate(IReadOnlyList<MapAssets.Definition> maps, Vector2 playerSize,
-        Func<string, PropAssets.PropDefinition> getProp, SimulationClock clock, FarmlandCatalog? farmland = null)
+        Func<string, PropAssets.PropDefinition> getProp, SimulationClock clock,
+        FarmlandCatalog? farmland = null, ResourceCatalog? resources = null)
+    {
+        return Validate(maps, playerSize, getProp, clock, farmland, resources, out _);
+    }
+
+    internal int Validate(IReadOnlyList<MapAssets.Definition> maps, Vector2 playerSize,
+        Func<string, PropAssets.PropDefinition> getProp, SimulationClock clock,
+        FarmlandCatalog? farmland, ResourceCatalog? resources, out ResourceSession? restoredResources)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(AreaId);
         ArgumentNullException.ThrowIfNull(maps);
@@ -92,6 +115,18 @@ internal sealed record DemoSaveData
         ArgumentNullException.ThrowIfNull(Audio);
         ArgumentNullException.ThrowIfNull(getProp);
         ArgumentNullException.ThrowIfNull(clock);
+        restoredResources = null;
+        if (resources is not null)
+        {
+            // A validação usa o estado restaurado, não o catálogo autoral: uma árvore removida
+            // não pode bloquear o jogador nem um objeto salvo na antiga célula do tronco.
+            restoredResources = ResourceSession.Restore(resources, Resources);
+        }
+        else if (Resources is not null)
+        {
+            throw new InvalidDataException(
+                "O save contém estado de recursos, mas nenhum catálogo foi fornecido para validá-lo.");
+        }
         ValidateCalendarState();
         ValidateTemporalState(clock);
         Audio.Validate();
@@ -105,7 +140,8 @@ internal sealed record DemoSaveData
         if (index < 0) throw new InvalidDataException($"Área salva não existe: '{AreaId}'.");
         MapAssets.Definition area = maps[index];
         var playerPosition = new Vector2(Player.X, Player.Y);
-        if (Player.Id != "player" || TileCollision.IsBlocked(area.Map, playerPosition, playerSize))
+        if (Player.Id != "player" || TileCollision.IsBlocked(area.Map, playerPosition, playerSize)
+            || ResourceBlocks(restoredResources, area, playerPosition, playerSize))
             throw new InvalidDataException("Identidade/posição do jogador salvo inválida.");
         foreach (MapAssets.Transition transition in area.Transitions)
             if (transition.Region.Intersects(playerPosition, playerSize)) throw new InvalidDataException("Jogador salvo sobre um portal.");
@@ -140,7 +176,8 @@ internal sealed record DemoSaveData
             if (!npcAreas.TryGetValue(stateAreaId, out MapAssets.Definition? stateArea))
                 throw new InvalidDataException($"Área do NPC salvo não existe: '{stateAreaId}'.");
 
-            if (TileCollision.IsBlocked(stateArea.Map, new Vector2(state.Entity.X, state.Entity.Y), playerSize))
+            if (TileCollision.IsBlocked(stateArea.Map, new Vector2(state.Entity.X, state.Entity.Y), playerSize)
+                || ResourceBlocks(restoredResources, stateArea, new Vector2(state.Entity.X, state.Entity.Y), playerSize))
                 throw new InvalidDataException($"Posição salva do NPC '{state.Entity.Id}' está obstruída em '{stateAreaId}'.");
         }
 
@@ -200,7 +237,8 @@ internal sealed record DemoSaveData
                             if (!occupiedPositions.Add(pt))
                                 throw new InvalidDataException($"Sobreposição de objetos salvos na célula ({x}, {y}) do mapa '{areaSave.AreaId}'.");
 
-                            if (targetMap.Map.IsSolid(x, y))
+                            if (targetMap.Map.IsSolid(x, y)
+                                || restoredResources?.BlocksCell(areaSave.AreaId, x, y) == true)
                                 throw new InvalidDataException($"Objeto salvo '{obj.Id}' sobrepõe terreno sólido no mapa '{areaSave.AreaId}'.");
                             if (farmland?.FindRegion(areaSave.AreaId, x, y) is not null)
                                 throw new InvalidDataException($"Objeto salvo '{obj.Id}' ocupa farmland na célula ({x}, {y}) da área '{areaSave.AreaId}'.");
@@ -253,7 +291,7 @@ internal sealed record DemoSaveData
     /// </summary>
     internal static DemoSaveData Capture(string areaId, EntityState player, DemoNpc.State[] npcs,
         DemoAudioSettings audio, WorldState worldState, SimulationClockState worldTime,
-        FarmingStateSaveData? farming, int calendarVersion)
+        FarmingStateSaveData? farming, ResourceSaveData? resources, int calendarVersion)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(areaId);
         ArgumentNullException.ThrowIfNull(player);
@@ -285,6 +323,7 @@ internal sealed record DemoSaveData
             WorldTime = worldTime,
             CalendarVersion = calendarVersion,
             Farming = farming,
+            Resources = resources,
         };
     }
 
@@ -338,6 +377,25 @@ internal sealed record DemoSaveData
         var restoredClock = new SimulationClock(clockTemplate.RateNumerator, clockTemplate.RateDenominator);
         restoredClock.RestoreState(WorldTime);
         return (restoredClock, CreateWorldState());
+    }
+
+    /// <summary>
+    /// Consulta a colisão do estado restaurado. Save legado sem recursos usa a sessão intacta,
+    /// portanto qualquer célula autoral continua bloqueada.
+    /// </summary>
+    private static bool ResourceBlocks(ResourceSession? resources, MapAssets.Definition area,
+        Vector2 position, Vector2 size)
+    {
+        if (resources is null) return false;
+        Point tileSize = area.Map.TileSize;
+        int left = (int)MathF.Floor(position.X / tileSize.X);
+        int top = (int)MathF.Floor(position.Y / tileSize.Y);
+        int right = (int)MathF.Ceiling((position.X + size.X) / tileSize.X) - 1;
+        int bottom = (int)MathF.Ceiling((position.Y + size.Y) / tileSize.Y) - 1;
+        for (int y = top; y <= bottom; y++)
+            for (int x = left; x <= right; x++)
+                if (resources.BlocksCell(area.Id, x, y)) return true;
+        return false;
     }
 }
 

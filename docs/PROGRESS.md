@@ -1,5 +1,117 @@
 # Progresso
 
+## Fase 18D — Integração jogável, fidelidade e validação final — 30/11/2026
+
+Este lote executou **somente o 18D** e encerra a Fase 18 no código e na verificação automática, sem commit, stage, tag ou push. O 18D não adiciona uma nova mecânica de recursos: consolida o caminho de produção já usado pelo jogo, prova a transação de sono/colapso e cobre a integração entre ação, inventário, colisão, navegação e save. **A Fase 19 não foi iniciada.**
+
+### Integração de produção
+
+- `ResourceActionExecutor` é o caminho único usado por `DemoScene.ExecuteToolAction`: recebe o `ResourceState` resolvido pelo `TargetResolver`, consulta o item selecionado, pré-valida a recompensa inteira com `Inventory.CanAdd`, aplica o golpe e só publica a recompensa quando o resultado é uma transição. Em mudança de estágio, reaplica `ResourceCollisionHydrator`, invalida a navegação de NPCs e reconstrói a faixa estática; não existe resolver, renderer ou inventário paralelo.
+- `DayTransitionRunner` extrai a orquestração compartilhada de sono voluntário e colapso usada por `DemoGame`: planeja, prepara farming/clock/NPCs, captura recursos e inventário, valida o candidato, cria a cena de destino, grava e só então publica. Falha de validação ou de escrita descarta a cena candidata, não altera o estado vivo e não publica; a nova tentativa avança exatamente um dia. A política de sono voluntário versus colapso automático permanece no `DemoGame`.
+- A Engine continuou em **KEEP**: `DynamicObstacleGrid`, `DepthElement`/`DepthSort`, `JsonSaveStore` e as APIs de cena já atendiam. Catálogo, recompensa, capacidade, colisão, save e diagnóstico continuam Game-owned.
+
+### Verificação executada
+
+- **Builds:** Debug e Release com **0 warnings e 0 erros** (`dotnet build CCChaos.sln -c Debug/Release --no-restore -m:1`).
+- **Testes:** **1020/1020** em Debug e **1020/1020** em Release (0 falhas, 0 skips). O 18D adicionou/ajustou provas focais: caminho de produção com +12/+5/+1, ferramenta errada, alvo fora de alcance, recusa atômica com inventário cheio, aceitação com doze slots ocupados e pilha compatível, invalidação/replanilha de navegação, round-trip com área inativa e rebind Fazenda→Pátio→Fazenda, candidato noturno sem mutação viva, falha de escrita/validação sem publicação e retry de um dia, além do legado sem recursos e dos snapshots malformados.
+- **Validação de conteúdo:** `--validate-content src/CCChaos.Game`, `--validate-content` e `--release --validate-content` concluíram com **0 erros e 0 avisos**.
+- **Smoke gráfico (180 frames, save isolado em `/tmp/ccchaos-18d-smoke.393Poi`):** iniciou na **Fazenda**, encerrou com código 0, **318 updates / 180 frames**, recursos de cena descartados `0/0/0` e **0 bytes de alocação no draw** nos frames estáveis.
+- **Perfil Release (1800 frames, save isolado em `/tmp/ccchaos-18d-profile.T382rb`):** iniciou no **Pátio**, encerrou com código 0, **1845 updates / 1800 frames**, quatro cenários, **0 bytes** de alocação estável em draw/update, `inactiveUpdates=0`, recursos `0/0/0`. O perfil não mede a destruição de recursos na Fazenda.
+- **Ciclos de cena (1000 transições, save isolado em `/tmp/ccchaos-18d-cycles.nPOOTR`):** encerrou com código 0, **1000 transições**, **1065 updates / 1051 frames**, cenas/texturas/entidades estáveis em `1/1/2`, recursos finais `0/0/0` e heap entre 3.883.640 e 8.076.528 bytes. A alocação de update observada (~4,4 MB por 60 ciclos) vem da reconstrução de cena, não do draw por frame.
+- **Pendente de inspeção manual:** golpes reais, toco/remoção, ícones e tooltips de madeira/pedra, inventário cheio, F5/F9 em novo processo, sono, troca de área e reinício. Os testes não instanciam `DemoScene`/`DemoGame` porque exigem `GraphicsDevice`; exercitam as mesmas classes de produção `ResourceActionExecutor` e `DayTransitionRunner`. A aparência, o input físico, o áudio, Windows e Android não foram verificados. O próximo passo depende de autorização explícita; o 18D termina aqui.
+
+---
+
+## Fase 18C — Recompensas, inventário e persistência dos recursos — 30/11/2026
+
+Este lote executou **somente o 18C** sobre o 18A/18B: madeira e pedra entram no inventário real ao concluir transições elegíveis, o último golpe é recusado atomicamente quando a recompensa não cabe, e estágio/HP/remoção/colisão dos 18 recursos passam a acompanhar o save. **O 18D e a Fase 19 não foram iniciados.** Não há drop físico, RNG, regeneração, profissão, energia/XP, crafting, ferramenta melhorada ou UI nova. Nenhum commit, stage, tag ou push foi criado.
+
+### Recompensas e inventário
+
+- `Data/resources.json` v2 declara `intactReward`/`stumpReward` por tipo: árvore `intact→stump` = **12 wood**, `stump→removed` = **5 wood**; pedra `intact→removed` = **1 stone**. O parser exige quantidade entre 1 e 999; o validador compartilhado exige item existente, empilhável e compatível com o estágio (toco só existe em tipo com `stumpHits > 0`).
+- `wood` e `stone` são itens `produce`/`maxStack=99` nos frames **26/27** de `Farming.png` 128×64; os frames 0–25 permanecem intactos e 28–31 continuam reservados. Os ícones foram gerados por `scripts/art/generate_farming_materials.py` na pipeline existente; não há textura criada por frame nem `SpriteBatch` paralelo.
+- `ResourceSession.ApplyHit` devolve `ResourceHitOutcome(Result, Reward)`: golpe intermediário, ferramenta errada e recurso removido não devolvem recompensa. Antes de concluir a transição, `DemoScene` consulta `Inventory.CanAdd` para a recompensa **inteira**; se não couber, devolve `InventoryFull` sem alterar HP, estágio, `Version`, colisão ou itens e mostra `"Inventário cheio."`. Doze slots ocupados com espaço em stack compatível **não** são inventário cheio.
+- `DemoScene.ExecuteResourceHit` só publica a recompensa depois do resultado de transição, adiciona ao mesmo `Inventory` vivo (sem trocar a instância) e só então reaplica o hidratador, invalida a navegação e reconstrói o desenho. Nenhuma recompensa é concedida em load, reidratação, reconstrução de cena, troca de área ou processamento noturno.
+
+### Persistência e legado
+
+- `DemoSaveData.Resources` é um campo **opcional e aditivo**: lista esparsa de divergências com `areaId`, `instanceId` estável, `stage` (`intact`/`stump`/`removed`) e `remainingHits`. Ausência significa estado autoral inicial, nunca removido. A ordem de captura segue o catálogo, sem GID, índice de camada ou posição visual.
+- `ResourceSession.Restore` valida o DTO inteiro antes de publicar: duplicata, ID desconhecido, área divergente, estágio inválido, HP fora de `1..intactHits`/`1..stumpHits`, removido com HP diferente de zero, coleção nula e excesso de entradas. `DemoSaveData.Validate` usa a sessão restaurada para validar jogador/NPC/objetos sobre células que deixaram de bloquear; save inválido não altera o estado vivo.
+- O envelope do save continua **v1**, `CalendarVersion=1`, escrita atômica e limite de 1 MiB. F5 captura inventário e recursos no mesmo `DemoSaveData`; F9 só substitui `_worldResources` depois de validar e construir a cena candidata. Trocas de área compartilham a mesma sessão viva. O candidato de sono/colapso inclui recursos, inventário, clock, farming e NPCs e só publica depois da gravação bem-sucedida.
+- Saves sem `resources` restauram as 18 instâncias intactas. Inventários legados sem axe/pickaxe recebem **uma única reconciliação** em slots vazios, sem recriar o kit inicial nem sobrescrever itens; se não houver espaço, `ToolReconciliationPending` persiste e só é consumido por um evento real de capacidade (plantar a última semente), nunca por polling ou reload.
+- A Engine permaneceu em **KEEP**: `DynamicObstacleGrid`, `DepthElement`/`DepthSort`, `JsonSaveStore` e as APIs de cena já bastavam. Toda a política de recompensa, capacidade, catálogo, colisão e save continua Game-owned.
+
+### Verificação executada
+
+- **Builds:** Debug e Release com **0 warnings e 0 erros** (`dotnet build CCChaos.sln -c Debug/Release --no-restore -m:1`).
+- **Testes:** **1012/1012** em Debug e **1012/1012** em Release (0 falhas, 0 skips; +14 focais sobre os 998 do 18B), cobrindo recompensa única por transição, ferramenta errada, atomicidade de inventário cheio, 12 slots com stack compatível, round-trip real no `JsonSaveStore`, área inativa, F9 repetido sem duplicação, candidato noturno, save legado sem recursos, snapshots malformados e reconciliação pendente de ferramentas.
+- **Validação de conteúdo:** `--validate-content src/CCChaos.Game` e `--validate-content` na saída Release concluíram com **0 erros e 0 avisos**.
+- **Smoke gráfico (180 frames, save isolado em `/tmp/opencode/ccchaos-18c-20261130-065003/save`):** iniciou na **Fazenda**, encerrou com código 0, **215 updates / 180 frames**, recursos de cena descartados `0/0/0` e **0 bytes de alocação no draw** nos frames estáveis.
+- **Pendente de inspeção manual:** derrubar/remover árvore e quebrar pedra com as teclas reais; conferir ícones/tooltips de madeira e pedra; encher o inventário e validar a recusa sem perda; testar F5/F9 em novo processo, sono e troca de área. Windows, Android e áudio não foram testados. O próximo passo depende de autorização explícita; o 18D **não foi iniciado**.
+
+---
+
+## Fase 18B — Uso de ferramenta, dano e estágios visuais de recursos — 28/11/2026
+
+Este lote executou **somente o 18B**: expôs machado/picareta via `UseTool`, aplicou dano e transições `intact` → `stump` → `removed` nas 13 árvores e 5 pedras, atualizou colisão/navegação e adicionou o recorte visual mínimo do toco. **O 18C, o 18D e a Fase 19 não foram iniciados.** Não há recompensa, queda de item, regeneração, persistência do estágio no save nem migração de inventário. Nenhum commit, stage, tag ou push foi criado.
+
+### Contrato de dados e itens
+
+- `Data/resources.json` passou ao **v2**: cada tipo declara `toolItemId` (`tree` → `axe`, `rock` → `pickaxe`) e cada `visual` declara `stumpRows` (árvore `1`, pedra `0`). O gerador `scripts/art/generate_farm_map.py` emite os dois campos a partir das mesmas listas de `Farm.tmj`; duas execuções produziram hashes idênticos.
+- O parser rejeita ferramenta ausente/inválida, `stumpRows` fora da altura, tipo com toco sem linha visível e tipo sem toco com `stumpRows` diferente de zero. O validador exige que a ferramenta exista em `items.json` e pertença à categoria `tool`; `DemoGame.LoadContent` e `--validate-content` passam o `ItemCatalog` real.
+- `Data/items.json` ganhou `axe` (frame 24) e `pickaxe` (frame 25), ambos `tool`/`maxStack=1`. `Content/Farming.png` foi ampliado de 128×48 para **128×64** (8×4, 32 células); os frames 0–23 permanecem intactos e 26–31 ficam reservados. `FarmingAtlas` acompanhou o novo layout.
+- O inventário inicial de um jogo novo passou a ser: enxada, regador, machado, picareta, 6 sementes A e 4 sementes B; os seis slots restantes continuam vazios. Saves legados sem o bloco `farming` recebem esse inventário uma única vez; saves com inventário persistido **não** ganham as ferramentas automaticamente, pois não houve migração neste lote.
+
+### Runtime e apresentação
+
+- `ResourceSession.ApplyHit(id, selectedItemId)` só muta com a ferramenta autorada. Ferramenta errada devolve `WrongTool` sem incrementar `Version`; recurso removido devolve `Unchanged`. `TryGetAt(areaId, x, y)` localiza apenas células bloqueantes vivas — copas e células livres não são alvo.
+- `DemoScene.ExecuteToolAction` consulta o recurso bloqueante **antes** do farmland. Em mudança de estágio, reaplica `ResourceCollisionHydrator`, invalida a navegação de NPCs e reconstrói os itens estáticos de desenho. O toco continua bloqueando; a remoção libera somente a contribuição dinâmica, nunca uma célula estática compartilhada.
+- O desenho por profundidade ganhou uma linha mínima visível por item: intacto desenha todas as células, toco desenha apenas as `stumpRows` inferiores e removido não desenha a camada. Não há sprite paralelo nem camada extra.
+- A barra de dicas usa `farming-messages.json` para informar dano com acertos restantes, entrada no toco, remoção e ferramenta errada.
+
+### Verificação executada
+
+- **Builds:** Debug e Release com **0 warnings e 0 erros** (`dotnet build CCChaos.sln -c Debug/Release --no-restore -m:1`).
+- **Testes:** **998/998** em Debug e **998/998** em Release (0 falhas, 0 skips; +2 focais em relação ao 18A: `TryGetAt` em células bloqueantes e rejeição de ferramenta inexistente/não-tool; os testes existentes de árvore/pedra/colisão foram estendidos para ferramenta e `stumpRows`).
+- **Validação de conteúdo:** `--validate-content src/CCChaos.Game` e `--validate-content` na saída compilada concluíram com **0 erros e 0 avisos**.
+- **Gerador:** duas execuções consecutivas produziram hashes idênticos de `Farm.tmj`, `resources.json`, manifesto e prévias; `Farm.tmj` e as prévias não mudaram, somente o catálogo e o texto do manifesto.
+- **Smoke gráfico (180 frames, save isolado em `/tmp/ccchaos-18b-smoke`):** iniciou na **Fazenda**, encerrou com código 0, **241 updates / 180 frames**, recursos de cena descartados `0/0/0` e **0 bytes de alocação no draw** nos frames estáveis.
+- **Pendente de inspeção manual:** golpear uma árvore 15 vezes (10 intacto + 5 toco), uma pedra 1 vez, conferir a mensagem de ferramenta errada, o recorte do toco, a colisão após remoção e a seleção dos novos ícones na hotbar/menu; confirmar que carregar save reinicia os recursos intactos. Windows, Android e áudio não foram testados. O próximo lote depende de autorização explícita; o 18C **não foi iniciado**.
+
+---
+
+## Fase 18A — Autoria e domínio de recursos / colisão de base — 27/11/2026
+
+Este lote executou **somente o 18A**: criou o catálogo Game-owned de recursos conversíveis, retirou da colisão estática apenas os 23 footprints convertidos, reidratou essa colisão pela sessão de recursos e comprovou os estados puros `intact`/`stump`/`removed`. **O 18B, o 18C, o 18D e a Fase 19 não foram iniciados.** Não há ferramenta, dano jogável, recompensa, migração visual nem persistência de estado de recurso neste lote. Nenhum commit, stage, tag ou push foi criado.
+
+### Catálogo e autoria
+
+- `src/CCChaos.Game/Data/resources.json` é **gerado por `scripts/art/generate_farm_map.py`** a partir das mesmas listas `TREES` e `ROCKS` que produzem `Farm.tmj`; IDs, camadas visuais e footprints não podem divergir do mapa. Duas execuções do gerador produziram hashes idênticos para `.tmj`, catálogo, manifesto e prévias.
+- O catálogo v1 declara 2 tipos (`tree`: 10 acertos intacto + 5 toco; `rock`: 1 acerto, sem toco) e **18 instâncias** — 13 árvores e 5 pedras — com IDs estáveis (`farm.tree.west_a` … `farm.rock.south`), `areaId`, `typeId`, retângulo visual da camada `Tree_*`/`Rock_*` e `blockingCells`.
+- Footprints: árvore bloqueia apenas o tronco 1×1 `(x+1,y+3)`; pedra bloqueia a linha inferior 2×1. Copa/corpo superior continuam livres. Cercas, arbustos, troncos caídos e demais props permanecem estáticos e intocáveis.
+- `Farm.tmj` passou de **143 para 120 células** em `Obstacles`: foram removidas somente as 23 células dos recursos convertidos, sem compartilhar célula com cerca, poste, prop, spawn, portal, farmland ou rota de NPC. O gerador rejeita interseção entre footprint de recurso e obstáculo permanente.
+- A representação visual continua sendo **apenas** as camadas `Tree_*`/`Rock_*`; o 18A não duplica sprites nem migra o desenho.
+
+### Runtime, colisão e validação
+
+- Novos tipos Game-owned em `Gameplay/Resources/`: `ResourceCatalog` (leitura/limites), `ResourceState`/`ResourceSession` (estado puro e versão), `ResourceCollisionHydrator` (reidratação) e `ResourceValidator` (autoria contra os mapas reais).
+- `DemoGame` é dono de uma única `ResourceSession`, como já ocorre com `FarmingSession`; ela sobrevive a trocas de área durante a sessão e é reiniciada ao carregar save. Cada `DemoScene` cria seu `DynamicObstacleGrid`, aplica props/objetos colocados e reidrata os recursos da área ativa; o `Update` reaplica somente quando a versão da sessão muda.
+- O hidratador mantém exatamente uma contribuição por célula, remove só o que ele próprio adicionou e nunca altera `TileMap.IsSolid`. Uma célula estática compartilhada por cerca/água permanece sólida mesmo após a remoção do recurso.
+- `ResourceValidator` é compartilhado por `DemoGame.LoadContent` e `--validate-content`: confere área carregada, camada de profundidade existente, bounds visuais exatos, retângulo completo, footprint dentro do visual, células disjuntas, ausência de colisão estática, farmland, props, spawns, portais e área protegida de NPC.
+- `DemoSaveData.Validate` recebe o catálogo opcional e trata todo recurso como intacto ao validar jogador/NPC/objeto, já que o save 18A não persiste o estágio. O envelope e o schema de save **não mudaram**; carregar um save reinicia os recursos intactos.
+- **Ownership:** Engine em **KEEP** — `DynamicObstacleGrid` já oferece contagem independente por célula, `add/remove` e composição com a base estática. Catálogo, regras de tipo, estado e validação são política do Game. Nenhuma API da Engine foi alterada.
+
+### Verificação executada
+
+- **Builds:** Debug e Release com **0 warnings e 0 erros** (`dotnet build CCChaos.sln -c Debug/Release --no-restore -m:1`).
+- **Testes:** **996/996** em Debug e **996/996** em Release (0 falhas, 0 skips; +7 focais: catálogo, hidratação, árvore intacto→toco→removido, pedra em um acerto, troca de área, autorias inválidas e validador negativo).
+- **Validação de conteúdo:** `--validate-content src/CCChaos.Game` e `--validate-content` na saída compilada concluíram com **0 erros e 0 avisos**.
+- **Gerador:** duas execuções consecutivas produziram hashes idênticos de `Farm.tmj`, `resources.json`, manifesto e prévias.
+- **Smoke gráfico (180 frames, save isolado em `/tmp/ccchaos-18a-smoke`):** iniciou na **Fazenda**, encerrou com código 0, **346 updates / 180 frames**, recursos de cena descartados `0/0/0` e **0 bytes de alocação no draw**.
+- **Pendente:** inspeção manual do bloqueio das árvores/pedras, da troca de área e do save/load no runtime; aceite do proprietário. O `NpcScheduleValidator` ainda raciocina sobre a colisão estática; as rotas atuais da Fazenda não cruzam os recursos, mas a integração com o catálogo dinâmico deve ser reavaliada quando o catálogo crescer. A remoção visual, ferramentas, recompensas e persistência pertencem ao 18B+ e **não foram iniciadas**.
+
+---
+
 ## Fase 17.3 — Correções de colisão localizada e ocultação de dicas na Fazenda — 22/11/2026
 
 Este lote executou **somente o patch corretivo 17.3**, tratando pontualmente os três defeitos residuais observados pelo proprietário em teste manual após a Fase 17.2. **A Fase 18 não foi iniciada**, nenhum asset novo foi adicionado e os contratos existentes foram preservados.

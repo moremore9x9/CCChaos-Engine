@@ -15,6 +15,12 @@ internal sealed record InventorySlotSaveData
 internal sealed record InventorySaveData
 {
     public required InventorySlotSaveData[] Slots { get; init; }
+
+    /// <summary>
+    /// Marca que uma reconciliação legada ainda não pôde devolver machado/picareta por falta
+    /// de slot. O marcador é persistido e a próxima restauração tenta novamente.
+    /// </summary>
+    public bool ToolReconciliationPending { get; init; }
 }
 
 /// <summary>
@@ -25,6 +31,8 @@ internal sealed class Inventory
 {
     public const int SlotCount = 12;
 
+    private static readonly string[] LegacyTools = [FarmingItemIds.Axe, FarmingItemIds.Pickaxe];
+
     private readonly InventorySlot[] _slots;
     private readonly IReadOnlyList<InventorySlot> _slotsView;
 
@@ -32,6 +40,9 @@ internal sealed class Inventory
 
     /// <summary>Versão monotônica usada pela apresentação para evitar reconstruir entradas sem mudança.</summary>
     public long Revision { get; private set; }
+
+    /// <summary>Indica que a reconciliação de ferramentas legadas ainda está pendente.</summary>
+    public bool ToolReconciliationPending { get; private set; }
 
     private Inventory(InventorySlot[] slots)
     {
@@ -47,6 +58,8 @@ internal sealed class Inventory
         var inventory = new Inventory(slots);
         inventory.AddRequired(catalog, FarmingItemIds.Hoe, 1);
         inventory.AddRequired(catalog, FarmingItemIds.WateringCan, 1);
+        inventory.AddRequired(catalog, FarmingItemIds.Axe, 1);
+        inventory.AddRequired(catalog, FarmingItemIds.Pickaxe, 1);
         inventory.AddRequired(catalog, FarmingItemIds.CropASeed, 6);
         inventory.AddRequired(catalog, FarmingItemIds.CropBSeed, 4);
         return inventory;
@@ -119,6 +132,26 @@ internal sealed class Inventory
         return capacity >= quantity;
     }
 
+    /// <summary>
+    /// Reconciliação única de saves legados anteriores ao machado/picareta. Adiciona somente
+    /// ferramentas ausentes em slots vazios, nunca recria o kit inicial nem sobrescreve itens.
+    /// Se não houver slot, mantém o marcador pendente para uma nova tentativa.
+    /// </summary>
+    public bool ReconcileLegacyTools(ItemCatalog catalog)
+    {
+        ArgumentNullException.ThrowIfNull(catalog);
+        bool pending = false;
+        foreach (string toolId in LegacyTools)
+        {
+            if (Count(toolId) > 0) continue;
+            if (Add(toolId, 1, catalog) == 1) continue;
+            pending = true;
+        }
+
+        ToolReconciliationPending = pending;
+        return pending;
+    }
+
     public bool Remove(string itemId, int quantity, ItemCatalog catalog)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(itemId);
@@ -150,7 +183,11 @@ internal sealed class Inventory
                 ItemId = _slots[index].ItemId,
                 Quantity = _slots[index].Quantity,
             };
-        return new InventorySaveData { Slots = slots };
+        return new InventorySaveData
+        {
+            Slots = slots,
+            ToolReconciliationPending = ToolReconciliationPending,
+        };
     }
 
     /// <summary>Valida o DTO completo e só então constrói o inventário; a entrada não é modificada.</summary>
@@ -183,7 +220,7 @@ internal sealed class Inventory
                 throw new InvalidDataException($"A ferramenta '{item.Id}' aparece mais de uma vez no inventário salvo.");
             slots[index] = new InventorySlot(item.Id, slot.Quantity);
         }
-        return new Inventory(slots);
+        return new Inventory(slots) { ToolReconciliationPending = data.ToolReconciliationPending };
     }
 
     private void AddRequired(ItemCatalog catalog, string itemId, int quantity)

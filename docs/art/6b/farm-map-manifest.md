@@ -8,7 +8,9 @@ e não faz parte do mapa.
 ## Status
 
 - **Técnico:** o 6B criou o mapa e o 6C o registrou como área jogável, com spawn,
-  portal para o Pátio, colisão estática de troncos/cercas/props e regiões de farming.
+  portal para o Pátio, colisão permanente de cercas/props, recursos com colisão
+  reidratada e regiões de farming. O 18A converteu árvores/pedras em catálogo próprio;
+  o 18B expôs machado/picareta, dano, toco e remoção com colisão atualizada.
 - **Visual:** provisório/parcial. Usa a arte do 6A, não tem prédios finais e não
   passou por aprovação estética nem por screenshot de runtime.
 
@@ -23,8 +25,10 @@ e não faz parte do mapa.
 - 13 camadas `Tree_*`: `renderLayer=world`, `depthMode=feet`, uma composição 3×4 por árvore.
 - 5 camadas `Rock_*`: `renderLayer=world`, `depthMode=feet`, uma composição 2×2 por pedra com oclusão correta.
 - `Obstacles`: `renderLayer=world`, invisível (tile 63 de `FarmProps` é transparente),
-  sólida nos footprints físicos (143 células: troncos, cercas e base de props 2×2).
+  sólida nos footprints permanentes (120 células: cercas, arbustos e troncos caídos).
 - `Locations`: `objectgroup` com 1 spawn e 1 transição.
+- `Data/resources.json`: catálogo Game-owned de 18 recursos conversíveis (13 árvores e 5 pedras).
+  Seus 23 tiles de colisão não estão em `Obstacles`; a cena os reidrata em runtime.
 
 ## Objetos autorados
 
@@ -75,13 +79,32 @@ de `farm.main` e não recebe uma região separada.
 
 - O lago é um único componente de água com 367 células, dentro da margem do mapa.
 - A caixa delimitadora é `(58..76, 33..57)`; a forma é orgânica, com lóbulos.
-- Cercas bloqueiam cada célula ocupada, mantendo as aberturas autoradas. Arbustos,
-  pedras e troncos caídos bloqueiam somente a linha inferior 2×1 do footprint.
-- Cada árvore tem colisão estática apenas no tile do tronco `(x+1,y+3)`, via
-  `Obstacles`. A copa 3×4 continua sem colisão.
-- O gerador executa BFS a partir de `(5,9)` ignorando água e footprints; todas as
-  células restantes são alcançáveis. A rede de trilhas e os acessos aos canteiros
-  continuam abertos.
+- Cercas bloqueiam cada célula ocupada, mantendo as aberturas autoradas. Arbustos
+  e troncos caídos bloqueiam somente a linha inferior 2×1 do footprint.
+- Cada árvore tem colisão apenas no tile do tronco `(x+1,y+3)`, fornecida por
+  `resources.json` e reidratada como obstáculo dinâmico. A copa 3×4 continua sem colisão.
+- Cada pedra 2×2 bloqueia apenas a linha inferior de 2 tiles, também reidratada.
+- O gerador executa BFS a partir de `(5,9)` ignorando água, obstáculos permanentes e
+  footprints de recursos; todas as células restantes são alcançáveis. A rede de trilhas
+  e os acessos aos canteiros continuam abertos.
+
+## Recursos conversíveis
+
+`Data/resources.json` é emitido pelo mesmo gerador a partir das listas `TREES` e `ROCKS`,
+portanto IDs, camadas e footprints não podem divergir do mapa. O catálogo é autoridade de
+gameplay; a arte continua nas camadas `Tree_*`/`Rock_*`.
+
+| Tipo | IDs | Ferramenta | Estágios | Hits | Recompensa | Footprint |
+|---|---|---|---|---:|---|---|
+| `tree` | `farm.tree.*` (13) | `axe` | intacto → toco → removido | 10 + 5 | 12 madeira + 5 madeira | tronco 1×1 |
+| `rock` | `farm.rock.*` (5) | `pickaxe` | intacto → removido | 1 | 1 pedra | base 2×1 |
+
+O 18C aplica a ferramenta autorada por `UseTool` e concede a recompensa somente ao
+concluir cada transição. Ferramenta errada e golpes intermediários não geram itens.
+Se a recompensa inteira não couber no inventário, o golpe final não altera estágio,
+HP, colisão nem itens. No toco, a árvore desenha apenas a linha inferior da camada;
+ao remover, a camada deixa de ser desenhada e o footprint sai da colisão. Estágio e
+HP restante são persistidos no save principal; não há regeneração.
 
 ## Árvores
 
@@ -119,7 +142,9 @@ PNGs finais. Não há asset, recorte ou coordenada de Stardew Valley.
 - Sem sprites finais de casa, estufa, celeiro, caixa de envio ou correio;
   os pátios de trilha são apenas reservas de footprint.
 - Sem portas interativas, construção, clima, estações no mapa ou animação.
-- Cercas, arbustos, pedras e troncos caídos têm colisão estática e não são destrutíveis.
+- Cercas, arbustos e troncos caídos têm colisão estática e não são destrutíveis.
+- Árvores e pedras já aceitam machado/picareta, dano, toco e remoção, mas ainda não
+  concedem recompensa, não regeneram e não gravam o estágio no save.
 - A agenda de `courtyard.greeter` visita a fazenda pelo Pátio e retorna por lá;
   a Sala continua no fluxo por Pátio e `F3`, sem portal direto Farm↔Room.
 - A arte continua provisória e não houve aceite estético humano.

@@ -22,9 +22,11 @@ public sealed class DemoUiStateTests
         Assert.Equal(12, state.HotbarEntries.Count);
         Assert.Equal(FarmingItemIds.Hoe, state.HotbarEntries[0].ItemId);
         Assert.Equal(FarmingItemIds.WateringCan, state.HotbarEntries[1].ItemId);
-        Assert.Equal(FarmingItemIds.CropASeed, state.HotbarEntries[2].ItemId);
-        Assert.Equal(FarmingItemIds.CropBSeed, state.HotbarEntries[3].ItemId);
-        Assert.All(state.HotbarEntries.Skip(4), entry => Assert.True(entry.IsEmpty));
+        Assert.Equal(FarmingItemIds.Axe, state.HotbarEntries[2].ItemId);
+        Assert.Equal(FarmingItemIds.Pickaxe, state.HotbarEntries[3].ItemId);
+        Assert.Equal(FarmingItemIds.CropASeed, state.HotbarEntries[4].ItemId);
+        Assert.Equal(FarmingItemIds.CropBSeed, state.HotbarEntries[5].ItemId);
+        Assert.All(state.HotbarEntries.Skip(6), entry => Assert.True(entry.IsEmpty));
 
         foreach (DemoHotbarEntry entry in state.HotbarEntries.Where(entry => !entry.IsEmpty))
         {
@@ -44,11 +46,11 @@ public sealed class DemoUiStateTests
         Inventory inventory = Inventory.CreateStarting(items);
 
         state.RefreshInventory(inventory, items);
-        Assert.Equal("6", state.HotbarEntries[2].Quantity);
+        Assert.Equal("6", state.HotbarEntries[4].Quantity);
 
         Assert.True(inventory.Remove(FarmingItemIds.CropASeed, 1, items));
         state.RefreshInventory(inventory, items);
-        Assert.Equal("5", state.HotbarEntries[2].Quantity);
+        Assert.Equal("5", state.HotbarEntries[4].Quantity);
     }
 
     [Fact]

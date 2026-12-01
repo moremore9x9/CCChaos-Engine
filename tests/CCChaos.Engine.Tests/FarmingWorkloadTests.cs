@@ -41,8 +41,8 @@ public sealed class FarmingWorkloadTests
 
         var ui = new DemoUiState(new Point(480, 270));
         ui.RefreshInventory(session.Inventory, items);
-        Assert.Equal("20", ui.HotbarEntries[2].Quantity);
-        Assert.Equal("24", ui.HotbarEntries[3].Quantity);
+        Assert.Equal("20", ui.HotbarEntries[4].Quantity);
+        Assert.Equal("24", ui.HotbarEntries[5].Quantity);
 
         var cells = new List<(int X, int Y)>(CellCount);
         for (int y = FirstTileY; y < FirstTileY + Height; y++)
@@ -66,8 +66,8 @@ public sealed class FarmingWorkloadTests
         Assert.Equal(8, session.Inventory.Count(FarmingItemIds.CropASeed));
         Assert.Equal(12, session.Inventory.Count(FarmingItemIds.CropBSeed));
         ui.RefreshInventory(session.Inventory, items);
-        Assert.Equal("8", ui.HotbarEntries[2].Quantity);
-        Assert.Equal("12", ui.HotbarEntries[3].Quantity);
+        Assert.Equal("8", ui.HotbarEntries[4].Quantity);
+        Assert.Equal("12", ui.HotbarEntries[5].Quantity);
 
         var dayWatch = Stopwatch.StartNew();
         for (int day = 0; day < 4; day++)

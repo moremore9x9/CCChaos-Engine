@@ -3,14 +3,14 @@ using Microsoft.Xna.Framework;
 namespace CCChaos.Game.Farming;
 
 /// <summary>
-/// Layout do atlas original de farming. O PNG tem 128x48 px, com 24 células de 16x16
-/// organizadas em 8 colunas e 3 linhas. Não depende de GraphicsDevice.
+/// Layout do atlas original de farming e ferramentas. O PNG tem 128x64 px, com 32 células
+/// de 16x16 organizadas em 8 colunas e 4 linhas. Não depende de GraphicsDevice.
 /// </summary>
 internal static class FarmingAtlas
 {
     public const int CellSize = 16;
     public const int Columns = 8;
-    public const int Rows = 3;
+    public const int Rows = 4;
     public const int FrameCount = Columns * Rows;
     public const int TextureWidth = Columns * CellSize;
     public const int TextureHeight = Rows * CellSize;
@@ -22,6 +22,14 @@ internal static class FarmingAtlas
     public const int WaterOverlayFrame = 7;
     public const int EmptySlotFrame = 12;
     public const int LockedSlotFrame = 13;
+
+    // Ferramentas de recurso no início da quarta linha.
+    public const int AxeFrame = 24;
+    public const int PickaxeFrame = 25;
+
+    // Materiais obtidos de recursos; reaproveitam células reservadas da quarta linha.
+    public const int WoodFrame = 26;
+    public const int StoneFrame = 27;
 
     // Fases visuais dos cultivos.
     public const int CropASeedlingFrame = 2;

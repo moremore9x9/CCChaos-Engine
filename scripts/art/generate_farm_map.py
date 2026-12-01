@@ -17,6 +17,7 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parents[2]
 GAME = ROOT / "src" / "CCChaos.Game"
 MAP_PATH = GAME / "Data" / "Maps" / "Farm.tmj"
+RESOURCE_PATH = GAME / "Data" / "resources.json"
 PREVIEW = ROOT / "docs" / "art" / "6b"
 TILE = 16
 W, H = 80, 64
@@ -57,6 +58,8 @@ OBSTACLE_LOCAL = 63
 OBSTACLE_GID = PROPS_FIRST + OBSTACLE_LOCAL
 TREE_TRUNK_ROW = 3
 TREE_TRUNK_COLUMN = 1
+TREE_STUMP_ROWS = 1
+ROCK_STUMP_ROWS = 0
 
 TREES = (
     ("Tree_West_A", 1, 12),
@@ -81,6 +84,96 @@ ROCKS = (
     ("Rock_Lake", 50, 44),
     ("Rock_South", 18, 52),
 )
+
+
+def resource_id(layer_name: str) -> str:
+    """ID estável derivado da camada visual: Tree_West_A -> farm.tree.west_a."""
+    kind, _, rest = layer_name.partition("_")
+    if not kind or not rest:
+        raise ValueError(f"Camada de recurso sem tipo/nome: '{layer_name}'.")
+    return f"farm.{kind.lower()}.{rest.lower()}"
+
+
+def tree_footprint(x: int, y: int) -> tuple[tuple[int, int], ...]:
+    return ((x + TREE_TRUNK_COLUMN, y + TREE_TRUNK_ROW),)
+
+
+def rock_footprint(x: int, y: int) -> tuple[tuple[int, int], ...]:
+    return ((x, y + 1), (x + 1, y + 1))
+
+
+def resource_catalog(trees: tuple[tuple[str, int, int], ...],
+                     rocks: tuple[tuple[str, int, int], ...]) -> dict[str, object]:
+    """Catálogo Game-owned derivado da mesma autoria do mapa, sem depender do .tmj gravado."""
+    instances: list[dict[str, object]] = []
+    for name, x, y in trees:
+        instances.append({
+            "id": resource_id(name),
+            "areaId": "farm",
+            "typeId": "tree",
+            "visual": {
+                "layerId": name,
+                "tileX": x,
+                "tileY": y,
+                "width": 3,
+                "height": 4,
+                "stumpRows": TREE_STUMP_ROWS,
+            },
+            "blockingCells": [{"x": cx, "y": cy} for cx, cy in tree_footprint(x, y)],
+        })
+    for name, x, y in rocks:
+        instances.append({
+            "id": resource_id(name),
+            "areaId": "farm",
+            "typeId": "rock",
+            "visual": {
+                "layerId": name,
+                "tileX": x,
+                "tileY": y,
+                "width": 2,
+                "height": 2,
+                "stumpRows": ROCK_STUMP_ROWS,
+            },
+            "blockingCells": [{"x": cx, "y": cy} for cx, cy in rock_footprint(x, y)],
+        })
+    ids = [instance["id"] for instance in instances]
+    layers = [instance["visual"]["layerId"] for instance in instances]
+    if len(ids) != len(set(ids)) or len(layers) != len(set(layers)):
+        raise ValueError("IDs ou camadas de recurso duplicados na autoria.")
+    return {
+        "version": 2,
+        "types": [
+            {
+                "id": "tree",
+                "displayName": "Árvore",
+                "intactHits": 10,
+                "stumpHits": 5,
+                "toolItemId": "axe",
+                "intactReward": {"itemId": "wood", "quantity": 12},
+                "stumpReward": {"itemId": "wood", "quantity": 5},
+            },
+            {
+                "id": "rock",
+                "displayName": "Pedra",
+                "intactHits": 1,
+                "stumpHits": 0,
+                "toolItemId": "pickaxe",
+                "intactReward": {"itemId": "stone", "quantity": 1},
+            },
+        ],
+        "instances": instances,
+    }
+
+
+def resource_cells() -> set[tuple[int, int]]:
+    cells: list[tuple[int, int]] = []
+    for _, x, y in TREES:
+        cells.extend(tree_footprint(x, y))
+    for _, x, y in ROCKS:
+        cells.extend(rock_footprint(x, y))
+    if len(cells) != len(set(cells)):
+        raise ValueError("Footprints de recursos sobrepostos na autoria.")
+    return set(cells)
 
 
 def hash2(x: int, y: int, seed: int) -> int:
@@ -289,10 +382,8 @@ def build_layout() -> tuple[list[list[int]], set[tuple[int, int]], dict[tuple[in
     put_2x2(47, 52, LOG)
     put_2x2(70, 24, LOG)
 
-    # Pegada sólida das pedras 2×2 (apenas a linha inferior, onde apoiam fisicamente).
-    for _, rx, ry in ROCKS:
-        obstacles.add((rx, ry + 1))
-        obstacles.add((rx + 1, ry + 1))
+    # Árvores e pedras conversíveis não entram na camada Obstacles: seu footprint é
+    # reidratado em runtime a partir de resources.json e pode ser removido por estado.
 
     # Flores explícitas junto ao quintal, antes dos overlays determinísticos.
     explicit_overlays = (
@@ -316,10 +407,6 @@ def build_layout() -> tuple[list[list[int]], set[tuple[int, int]], dict[tuple[in
                 if cell in details:
                     raise ValueError(f"Árvore sobre detalhe em {cell}.")
                 tree_cells.add(cell)
-        trunk = (x + TREE_TRUNK_COLUMN, y + TREE_TRUNK_ROW)
-        if trunk in obstacles:
-            raise ValueError(f"Troncos sobrepostos em {trunk}.")
-        obstacles.add(trunk)
 
     # Overlays de baixa frequência apenas em grama livre.
     for y in range(H):
@@ -335,6 +422,12 @@ def build_layout() -> tuple[list[list[int]], set[tuple[int, int]], dict[tuple[in
                 details[(x, y)] = TERRAIN_FIRST + FLOWERS_YELLOW
             elif h % 173 == 0:
                 details[(x, y)] = TERRAIN_FIRST + PEBBLES
+
+    # Uma célula de recurso não pode pertencer a cerca, arbusto, tronco caído ou
+    # outro obstáculo permanente: remover o recurso jamais deve liberar colisão alheia.
+    shared = resource_cells() & obstacles
+    if shared:
+        raise ValueError(f"Recurso compartilha célula com obstáculo permanente: {sorted(shared)[:8]}")
 
     return grid, lake, details, obstacles
 
@@ -554,6 +647,12 @@ def write_map(map_data: dict[str, object]) -> None:
     MAP_PATH.write_text(text + "\n", encoding="utf-8")
 
 
+def write_resources() -> None:
+    text = json.dumps(resource_catalog(TREES, ROCKS), indent=2, ensure_ascii=False)
+    RESOURCE_PATH.parent.mkdir(parents=True, exist_ok=True)
+    RESOURCE_PATH.write_text(text + "\n", encoding="utf-8")
+
+
 def load_tilesets(map_data: dict[str, object]) -> list[tuple[int, int, int, Image.Image]]:
     tilesets = []
     for entry in map_data["tilesets"]:
@@ -646,7 +745,7 @@ def tree_occlusion_preview(canvas: Image.Image, map_data: dict[str, object]) -> 
     return preview
 
 
-def write_manifest(lake: set[tuple[int, int]], obstacle_count: int) -> None:
+def write_manifest(lake: set[tuple[int, int]], obstacle_count: int, resource_count: int) -> None:
     lines = [
         "# Lote 6B/6C — mapa Farm",
         "",
@@ -658,7 +757,9 @@ def write_manifest(lake: set[tuple[int, int]], obstacle_count: int) -> None:
         "## Status",
         "",
         "- **Técnico:** o 6B criou o mapa e o 6C o registrou como área jogável, com spawn,",
-        "  portal para o Pátio, colisão estática de troncos/cercas/props e regiões de farming.",
+        "  portal para o Pátio, colisão permanente de cercas/props, recursos com colisão",
+        "  reidratada e regiões de farming. O 18A converteu árvores/pedras em catálogo próprio;",
+        "  o 18B expôs machado/picareta, dano, toco e remoção com colisão atualizada.",
         "- **Visual:** provisório/parcial. Usa a arte do 6A, não tem prédios finais e não",
         "  passou por aprovação estética nem por screenshot de runtime.",
         "",
@@ -673,8 +774,10 @@ def write_manifest(lake: set[tuple[int, int]], obstacle_count: int) -> None:
         "- 13 camadas `Tree_*`: `renderLayer=world`, `depthMode=feet`, uma composição 3×4 por árvore.",
         "- 5 camadas `Rock_*`: `renderLayer=world`, `depthMode=feet`, uma composição 2×2 por pedra com oclusão correta.",
         "- `Obstacles`: `renderLayer=world`, invisível (tile 63 de `FarmProps` é transparente),",
-        f"  sólida nos footprints físicos ({obstacle_count} células: troncos, cercas e base de props 2×2).",
+        f"  sólida nos footprints permanentes ({obstacle_count} células: cercas, arbustos e troncos caídos).",
         "- `Locations`: `objectgroup` com 1 spawn e 1 transição.",
+        "- `Data/resources.json`: catálogo Game-owned de 18 recursos conversíveis (13 árvores e 5 pedras).",
+        f"  Seus {resource_count} tiles de colisão não estão em `Obstacles`; a cena os reidrata em runtime.",
         "",
         "## Objetos autorados",
         "",
@@ -726,13 +829,32 @@ def write_manifest(lake: set[tuple[int, int]], obstacle_count: int) -> None:
         f"- O lago é um único componente de água com {len(lake)} células, dentro da margem do mapa.",
         f"- A caixa delimitadora é `({min(x for x, _ in lake)}..{max(x for x, _ in lake)}, "
         f"{min(y for _, y in lake)}..{max(y for _, y in lake)})`; a forma é orgânica, com lóbulos.",
-        "- Cercas bloqueiam cada célula ocupada, mantendo as aberturas autoradas. Arbustos,",
-        "  pedras e troncos caídos bloqueiam somente a linha inferior 2×1 do footprint.",
-        "- Cada árvore tem colisão estática apenas no tile do tronco `(x+1,y+3)`, via",
-        "  `Obstacles`. A copa 3×4 continua sem colisão.",
-        "- O gerador executa BFS a partir de `(5,9)` ignorando água e footprints; todas as",
-        "  células restantes são alcançáveis. A rede de trilhas e os acessos aos canteiros",
-        "  continuam abertos.",
+        "- Cercas bloqueiam cada célula ocupada, mantendo as aberturas autoradas. Arbustos",
+        "  e troncos caídos bloqueiam somente a linha inferior 2×1 do footprint.",
+        "- Cada árvore tem colisão apenas no tile do tronco `(x+1,y+3)`, fornecida por",
+        "  `resources.json` e reidratada como obstáculo dinâmico. A copa 3×4 continua sem colisão.",
+        "- Cada pedra 2×2 bloqueia apenas a linha inferior de 2 tiles, também reidratada.",
+        "- O gerador executa BFS a partir de `(5,9)` ignorando água, obstáculos permanentes e",
+        "  footprints de recursos; todas as células restantes são alcançáveis. A rede de trilhas",
+        "  e os acessos aos canteiros continuam abertos.",
+        "",
+        "## Recursos conversíveis",
+        "",
+        "`Data/resources.json` é emitido pelo mesmo gerador a partir das listas `TREES` e `ROCKS`,",
+        "portanto IDs, camadas e footprints não podem divergir do mapa. O catálogo é autoridade de",
+        "gameplay; a arte continua nas camadas `Tree_*`/`Rock_*`.",
+        "",
+        "| Tipo | IDs | Ferramenta | Estágios | Hits | Recompensa | Footprint |",
+        "|---|---|---|---|---:|---|---|",
+        "| `tree` | `farm.tree.*` (13) | `axe` | intacto → toco → removido | 10 + 5 | 12 madeira + 5 madeira | tronco 1×1 |",
+        "| `rock` | `farm.rock.*` (5) | `pickaxe` | intacto → removido | 1 | 1 pedra | base 2×1 |",
+        "",
+        "O 18C aplica a ferramenta autorada por `UseTool` e concede a recompensa somente ao",
+        "concluir cada transição. Ferramenta errada e golpes intermediários não geram itens.",
+        "Se a recompensa inteira não couber no inventário, o golpe final não altera estágio,",
+        "HP, colisão nem itens. No toco, a árvore desenha apenas a linha inferior da camada;",
+        "ao remover, a camada deixa de ser desenhada e o footprint sai da colisão. Estágio e",
+        "HP restante são persistidos no save principal; não há regeneração.",
         "",
         "## Árvores",
         "",
@@ -770,7 +892,9 @@ def write_manifest(lake: set[tuple[int, int]], obstacle_count: int) -> None:
         "- Sem sprites finais de casa, estufa, celeiro, caixa de envio ou correio;",
         "  os pátios de trilha são apenas reservas de footprint.",
         "- Sem portas interativas, construção, clima, estações no mapa ou animação.",
-        "- Cercas, arbustos, pedras e troncos caídos têm colisão estática e não são destrutíveis.",
+        "- Cercas, arbustos e troncos caídos têm colisão estática e não são destrutíveis.",
+        "- Árvores e pedras já aceitam machado/picareta, dano, toco e remoção, mas ainda não",
+        "  concedem recompensa, não regeneram e não gravam o estágio no save.",
         "- A agenda de `courtyard.greeter` visita a fazenda pelo Pátio e retorna por lá;",
         "  a Sala continua no fluxo por Pátio e `F3`, sem portal direto Farm↔Room.",
         "- A arte continua provisória e não houve aceite estético humano.",
@@ -781,17 +905,19 @@ def write_manifest(lake: set[tuple[int, int]], obstacle_count: int) -> None:
 
 def main() -> None:
     grid, lake, details, obstacles = build_layout()
-    assert_connectivity(grid, (5, 9), obstacles)
-    if any(9 <= x <= 30 and 20 <= y <= 36 for x, y in obstacles):
-        raise ValueError("Obstáculo dentro do campo principal.")
-    if any(36 <= x <= 44 and 24 <= y <= 32 for x, y in obstacles):
-        raise ValueError("Obstáculo dentro do campo secundário.")
-    if (5, 9) in obstacles:
-        raise ValueError("Obstáculo sobre o spawn autorado.")
-    if (2, 9) in obstacles:
-        raise ValueError("Obstáculo sobre o portal autorado.")
+    footprints = resource_cells()
+    assert_connectivity(grid, (5, 9), obstacles | footprints)
+    if any((x, y) in footprints for x in range(9, 31) for y in range(20, 37)):
+        raise ValueError("Recurso dentro do campo principal.")
+    if any((x, y) in footprints for x in range(36, 45) for y in range(24, 33)):
+        raise ValueError("Recurso dentro do campo secundário.")
+    if (5, 9) in footprints:
+        raise ValueError("Recurso sobre o spawn autorado.")
+    if (2, 9) in footprints:
+        raise ValueError("Recurso sobre o portal autorado.")
     map_data = build_map(grid, details, obstacles)
     write_map(map_data)
+    write_resources()
     map_data = json.loads(MAP_PATH.read_text(encoding="utf-8"))
     canvas = render_map(map_data)
     PREVIEW.mkdir(parents=True, exist_ok=True)
@@ -803,9 +929,10 @@ def main() -> None:
     occlusion = tree_occlusion_preview(canvas, map_data)
     crop_scaled(occlusion, (0, 17 * TILE, 14 * TILE, 31 * TILE), 4,
                 PREVIEW / "farm_tree_occlusion_4x.png")
-    write_manifest(lake, len(obstacles))
+    write_manifest(lake, len(obstacles), len(footprints))
     print(f"Farm.tmj: {W}x{H}, {len(map_data['layers'])} camadas")
-    print(f"Água: {len(lake)} células; obstáculos: {len(obstacles)}; prévias em {PREVIEW}")
+    print(f"Água: {len(lake)} células; obstáculos estáticos: {len(obstacles)}; "
+          f"footprints de recursos: {len(footprints)}; prévias em {PREVIEW}")
 
 
 if __name__ == "__main__":

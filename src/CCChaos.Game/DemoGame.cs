@@ -13,6 +13,7 @@ using CCChaos.Engine.UI;
 using CCChaos.Engine.World;
 using CCChaos.Game.Calendar;
 using CCChaos.Game.Farming;
+using CCChaos.Game.Resources;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 
@@ -57,6 +58,7 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
     private PropAssets? _propAssets;
     private FarmingAssets? _farmingAssets;
     private FarmingSession? _farming;
+    private ResourceSession? _worldResources;
     private DemoDialogue? _dialogue;
     private DialogueCatalog? _dialogues;
     private NpcScheduleCatalog? _schedules;
@@ -177,6 +179,17 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
             _maps[i] = MapAssets.Load(Content, _configuration.MapFiles[i], _configuration.TileSize,
                 _playerAssets.Sheet.FrameSize.ToVector2(), _propAssets);
         MapAssets.ValidateLinks(_maps, _configuration.InitialSpawn, requireSleepPoint: true);
+        ResourceCatalog resourceCatalog = ResourceCatalog.Load();
+        IReadOnlyList<ResourceContentError> resourceErrors = ResourceValidator.Validate(resourceCatalog,
+            MapDefinitions(), _farmingAssets!.Farmland, _playerAssets!.Sheet.FrameSize.ToVector2(),
+            _farmingAssets.Items);
+        if (resourceErrors.Count > 0)
+        {
+            ResourceContentError error = resourceErrors[0];
+            throw new InvalidDataException(
+                $"Recursos inválidos em 'Data/resources.json' ({error.Name}): {error.Message} Requisito: {error.Requirement}");
+        }
+        _worldResources = ResourceSession.CreateStarting(resourceCatalog);
         if (_performanceRun is not null)
         {
             // O perfil depende de um cenário fixo; não herda o mapa inicial de jogo novo.
@@ -398,7 +411,7 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
                     DemoSaveData state = scene.CaptureState(_audio.Settings, _worldState,
                         _simulationClock.CaptureState(), _npcRoster!.CaptureStates(scene.AreaId));
                     _ = state.Validate(_maps, _playerAssets!.Sheet.FrameSize.ToVector2(), _propAssets!,
-                        _simulationClock, _farmingAssets!.Farmland);
+                        _simulationClock, _farmingAssets!.Farmland, _worldResources!.Catalog);
                     SaveWriteResult result = _saveStore.Save(state);
                     Notify(result.Succeeded ? _configuration.Text.SaveSucceeded : _configuration.Text.SaveFailed, result.Error);
                 }
@@ -615,7 +628,7 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
 
     private DemoScene CreateScene(string? spawn = null, DemoSaveData? state = null,
         WorldState? worldState = null, int? sceneIndex = null, FarmingSession? farming = null,
-        NpcRoster? roster = null)
+        NpcRoster? roster = null, ResourceSession? resources = null)
     {
         _uiState.CloseMenu();
         int index = sceneIndex ?? _sceneIndex;
@@ -625,7 +638,8 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
             _sceneResources, _playerAssets!, _propAssets!,
             roster ?? _npcRoster!, _maps[index], spawn ?? _configuration.InitialSpawn, RequestAreaTransition,
             TryOpenDialogue, RequestSleep, owner.GetOrCreate(_maps[index].Id), _farmingAssets!.Texture,
-            _farmingAssets.PlantTexture, farming ?? _farming!, GetSelectedItemId, state);
+            _farmingAssets.PlantTexture, farming ?? _farming!, resources ?? _worldResources!,
+            GetSelectedItemId, state);
     }
 
     private string? GetSelectedItemId()
@@ -643,8 +657,13 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
     private FarmingSession RestoreFarming(DemoSaveData data)
     {
         FarmingAssets assets = _farmingAssets!;
-        return FarmingSession.RestoreForWorldDay(data.Farming, assets.Items, assets.Crops,
+        FarmingSession restored = FarmingSession.RestoreForWorldDay(data.Farming, assets.Items, assets.Crops,
             assets.Farmland, assets.Messages, GameCalendar.DayIndex(data.WorldTime.WorldTicks));
+        // Saves anteriores ao 18B não tinham machado/picareta; a reconciliação tenta devolvê-los
+        // sem recriar o kit inicial e mantém um marcador persistente se não houver slot. Uma
+        // pendência já registrada só é consumida por um evento real de capacidade, não pelo load.
+        restored.ReconcileLegacyToolsOnLoad();
+        return restored;
     }
 
     /// <summary>
@@ -683,70 +702,48 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
         _transitionInProgress = true;
         try
         {
-            DayTransitionPlan plan = voluntarySleep
-                ? DayTransitionPlanner.PlanSleep(worldTicks)
-                : DayTransitionPlanner.PlanCollapse(worldTicks);
-            int sleepIndex = Array.FindIndex(_maps, map => map.SleepPoint.HasValue);
-            if (sleepIndex < 0)
-            {
-                Notify(_configuration.Text.SaveInvalid, "Nenhum mapa declara ponto de sono.");
-                return false;
-            }
-
-            MapAssets wakeMap = _maps[sleepIndex];
-            FarmingSession candidateFarming;
-            DemoScene? wakeScene = null;
+            var context = new DayTransitionContext(_farming!, _worldResources!, _worldState,
+                _simulationClock.CaptureState(), _audio!.Settings,
+                _playerAssets!.Sheet.FrameSize.ToVector2(), MapDefinitions(), _propAssets!.Get,
+                _simulationClock, _farmingAssets!.Farmland);
             NpcRoster? candidateRoster = null;
-            DemoSaveData candidate;
-            try
-            {
-                candidateFarming = plan.PrepareFarming(_farming!);
-                Vector2 wake = wakeMap.GetSpawn(MapAssets.WakeSpawnName);
-                candidateRoster = new NpcRoster(MapDefinitions(), _schedules!, _playerAssets!,
-                    _configuration.InteractionRange,
-                    TimeSpan.FromSeconds(_configuration.InteractionResponseSeconds), plan.WakeWorldTicks);
-                DemoNpc.State[] npcs = candidateRoster.CaptureStates(wakeMap.Id);
-
-                candidate = DemoSaveData.Capture(wakeMap.Id,
-                    new EntityState("player", wake.X, wake.Y), npcs, _audio!.Settings, _worldState,
-                    plan.CreateClockState(_simulationClock.CaptureState()),
-                    candidateFarming.State.CaptureState(), DemoSaveData.CurrentCalendarVersion);
-                _ = candidate.Validate(_maps, _playerAssets!.Sheet.FrameSize.ToVector2(), _propAssets!,
-                    _simulationClock, _farmingAssets!.Farmland);
-                wakeScene = CreateScene(spawn: MapAssets.WakeSpawnName, state: candidate,
-                    sceneIndex: sleepIndex, farming: candidateFarming, roster: candidateRoster);
-            }
-            catch (Exception exception) when (exception is InvalidDataException or ArgumentException)
-            {
-                wakeScene?.Dispose();
-                Notify(_configuration.Text.SaveInvalid, $"Transição de dia inválida: {exception.Message}");
-                return false;
-            }
-
-            SaveWriteResult result = _saveStore.Save(candidate);
-            if (!result.Succeeded)
-            {
-                wakeScene.Dispose();
-                Notify(_configuration.Text.SaveFailed, result.Error);
-                return false;
-            }
-
-            // Publicação somente depois da gravação bem-sucedida. O descarte do scheduler
-            // não altera o estado salvo e é feito antes da troca de cena.
-            _npcRoster = candidateRoster;
-            _simulationScheduler.DiscardDue(plan.DiscardThroughTicks);
-            if (plan.DiscardThroughTicks >= DiagnosticBoundaryTicks) _diagnosticBoundaryReached = true;
-            _simulationClock.RestoreState(candidate.WorldTime);
-            _farming = candidateFarming;
-            _sceneIndex = sleepIndex;
-            _collapseBlocked = false;
-            _collapseRetryRemaining = TimeSpan.Zero;
-            _uiState.CloseSleepPrompt();
-            _uiState.RefreshInventory(candidateFarming.Inventory, candidateFarming.Items);
-            PublishWakeScene(wakeScene!);
-            RefreshCalendarText(force: true);
-            Notify(voluntarySleep ? _configuration.Text.SleepSucceeded : _configuration.Text.CollapseSucceeded);
-            return true;
+            return DayTransitionRunner.TryRun(worldTicks, voluntarySleep, context,
+                (wakeMap, wakeTicks) =>
+                {
+                    candidateRoster = new NpcRoster(MapDefinitions(), _schedules!, _playerAssets!,
+                        _configuration.InteractionRange,
+                        TimeSpan.FromSeconds(_configuration.InteractionResponseSeconds), wakeTicks);
+                    return candidateRoster.CaptureStates(wakeMap.Id);
+                },
+                (plan, sleepIndex, candidate, candidateFarming) => CreateScene(
+                    spawn: MapAssets.WakeSpawnName, state: candidate, sceneIndex: sleepIndex,
+                    farming: candidateFarming, roster: candidateRoster, resources: _worldResources),
+                _saveStore.Save,
+                prepared =>
+                {
+                    // Publicação somente depois da gravação bem-sucedida. O descarte do scheduler
+                    // não altera o estado salvo e é feito antes da troca de cena.
+                    _npcRoster = candidateRoster!;
+                    _simulationScheduler.DiscardDue(prepared.Plan.DiscardThroughTicks);
+                    if (prepared.Plan.DiscardThroughTicks >= DiagnosticBoundaryTicks)
+                        _diagnosticBoundaryReached = true;
+                    _simulationClock.RestoreState(prepared.Candidate.WorldTime);
+                    _farming = prepared.Farming;
+                    _sceneIndex = prepared.SleepIndex;
+                    _collapseBlocked = false;
+                    _collapseRetryRemaining = TimeSpan.Zero;
+                    _uiState.CloseSleepPrompt();
+                    _uiState.RefreshInventory(prepared.Farming.Inventory, prepared.Farming.Items);
+                    PublishWakeScene(prepared.WakeScene);
+                    RefreshCalendarText(force: true);
+                    Notify(voluntarySleep
+                        ? _configuration.Text.SleepSucceeded
+                        : _configuration.Text.CollapseSucceeded);
+                },
+                scene => scene.Dispose(),
+                message => Notify(_configuration.Text.SaveInvalid,
+                    $"Transição de dia inválida: {message}"),
+                result => Notify(_configuration.Text.SaveFailed, result.Error));
         }
         finally
         {
@@ -791,6 +788,7 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
             int index;
             (SimulationClock Clock, WorldState World) restoredState;
             FarmingSession restoredFarming;
+            ResourceSession? restoredResources;
             NpcRoster? restoredRoster = null;
             DemoSaveData data;
             try
@@ -798,7 +796,8 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
                 // Migração única do calendário contínuo legado antes de qualquer validação cursorial.
                 data = result.Value!.MigrateCalendar();
                 index = data.Validate(_maps, _playerAssets!.Sheet.FrameSize.ToVector2(), _propAssets!,
-                    _simulationClock, _farmingAssets!.Farmland);
+                    _simulationClock, _farmingAssets!.Farmland, _worldResources!.Catalog,
+                    out restoredResources);
                 restoredState = data.CreateRestoredState(_simulationClock);
                 restoredFarming = RestoreFarming(data);
                 restoredRoster = new NpcRoster(MapDefinitions(), _schedules!, _playerAssets!,
@@ -813,8 +812,14 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
                 return false;
             }
 
+            // A sessão restaurada só é publicada depois da validação; save legado sem recursos
+            // produz uma sessão intacta. A cena nova reidrata a colisão a partir dela. A sessão
+            // viva só é substituída depois que a cena candidata foi construída com sucesso.
+            ResourceSession nextResources = restoredResources
+                ?? throw new InvalidOperationException("O save carregado não produziu uma sessão de recursos.");
             DemoScene nextScene = CreateScene(state: data, worldState: restoredState.World, sceneIndex: index,
-                farming: restoredFarming, roster: restoredRoster);
+                farming: restoredFarming, roster: restoredRoster, resources: nextResources);
+            _worldResources = nextResources;
             _scenes.RequestChange(nextScene);
             _sceneIndex = index;
             _worldState = restoredState.World;

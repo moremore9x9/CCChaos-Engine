@@ -16,6 +16,20 @@
       "atlasFrame": 17
     },
     {
+      "id": "axe",
+      "displayName": "Machado",
+      "category": "tool",
+      "maxStack": 1,
+      "atlasFrame": 24
+    },
+    {
+      "id": "pickaxe",
+      "displayName": "Picareta",
+      "category": "tool",
+      "maxStack": 1,
+      "atlasFrame": 25
+    },
+    {
       "id": "cropASeed",
       "displayName": "Sementes de Cultivo A",
       "category": "seed",
@@ -44,6 +58,20 @@
       "category": "produce",
       "maxStack": 99,
       "atlasFrame": 21
+    },
+    {
+      "id": "wood",
+      "displayName": "Madeira",
+      "category": "produce",
+      "maxStack": 99,
+      "atlasFrame": 26
+    },
+    {
+      "id": "stone",
+      "displayName": "Pedra",
+      "category": "produce",
+      "maxStack": 99,
+      "atlasFrame": 27
     }
   ]
 }

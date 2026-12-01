@@ -1,6 +1,8 @@
+using CCChaos.Engine.Collision;
 using CCChaos.Engine.Maps;
 using CCChaos.Engine.Rendering;
 using CCChaos.Game;
+using CCChaos.Game.Resources;
 using Microsoft.Xna.Framework;
 using Xunit;
 
@@ -69,10 +71,12 @@ public sealed class FarmMapTests
                     Assert.Equal(128u, obstacles.GetTile(column, row));
                     Assert.True(map.IsSolid(column, row));
                 }
-        Assert.Equal(143, obstacleCells);
+        // 18A: os 23 footprints conversíveis (13 troncos + 10 bases de rocha) saíram de
+        // Obstacles e passaram a ser reidratados pela sessão de recursos.
+        Assert.Equal(120, obstacleCells);
 
-        // A arte de Details não carrega colisão própria: cercas, arbustos, pedras e
-        // troncos caídos só bloqueiam onde a camada Obstacles autora o footprint.
+        // A arte de Details não carrega colisão própria: cercas, arbustos e troncos
+        // caídos só bloqueiam onde a camada Obstacles autora o footprint.
         int solidDetailCells = 0;
         for (int row = 0; row < map.Height; row++)
         {
@@ -83,7 +87,7 @@ public sealed class FarmMapTests
                 Assert.NotEqual(0u, obstacles.GetTile(column, row));
             }
         }
-        Assert.Equal(120, solidDetailCells); // 143 footprints - 13 troncos (Tree_*) - 10 bases de pedras (Rock_*).
+        Assert.Equal(120, solidDetailCells); // Detalhes permanentes (cercas, arbustos, troncos caídos).
 
         Assert.Equal(18, map.Layers.Count(layer => layer.IsDepthSorted));
         Assert.All(map.Layers.Where(layer => layer.IsDepthSorted), layer =>
@@ -95,10 +99,9 @@ public sealed class FarmMapTests
             for (int row = 0; row < map.Height; row++)
                 for (int column = 0; column < map.Width; column++)
                     if (layer.GetTile(column, row) != 0 && map.IsSolid(column, row)) solidCells++;
-            if (layer.Name.StartsWith("Tree_", StringComparison.Ordinal))
-                Assert.Equal(1, solidCells);
-            else
-                Assert.Equal(2, solidCells); // Cada rocha 2×2 tem apenas sua base inferior sólida (2 células).
+            // A camada visual nunca adiciona colisão estática; no 18A o footprint é
+            // declarado no catálogo e reidratado dinamicamente pela cena.
+            Assert.Equal(0, solidCells);
         });
     }
 
@@ -143,11 +146,18 @@ public sealed class FarmMapTests
         Assert.True(path.Passable);
         Assert.False(map.IsSolid(5, 9));
 
-        // A colisão do tronco é apenas o tile central da base; a copa 3×4 continua livre.
-        Assert.True(map.IsSolid(3, 25));
-        Assert.False(map.IsSolid(2, 22));
-        Assert.False(map.IsSolid(4, 22));
-        Assert.False(map.IsSolid(3, 24));
+        // 18A: o tronco saiu da colisão estática do mapa; a colisão inicial é reidratada
+        // pelo catálogo de recursos. A copa 3×4 continua livre.
+        ResourceCatalog resources = LoadResources();
+        var collision = new DynamicObstacleGrid(map);
+        new ResourceCollisionHydrator(collision).Apply(
+            ResourceSession.CreateStarting(resources), "farm");
+        Assert.False(map.IsSolid(3, 25));
+        Assert.True(resources.BlocksCell("farm", 3, 25));
+        Assert.True(collision.IsSolid(3, 25));
+        Assert.False(collision.IsSolid(2, 22));
+        Assert.False(collision.IsSolid(4, 22));
+        Assert.False(collision.IsSolid(3, 24));
 
         // Cercas bloqueiam as células ocupadas e preservam as aberturas autoradas de 2 tiles (32px).
         Assert.True(map.IsSolid(9, 19));
@@ -162,14 +172,17 @@ public sealed class FarmMapTests
         Assert.False(map.IsSolid(8, 24));
         Assert.False(map.IsSolid(8, 25));
 
-        // Arbustos, pedras e troncos caídos bloqueiam somente a linha inferior 2×1.
+        // Arbustos e troncos caídos bloqueiam somente a linha inferior 2×1; a base da
+        // rocha oeste também é dinâmica e some do mapa estático no 18A.
         Assert.True(map.IsSolid(5, 18));
         Assert.True(map.IsSolid(6, 18));
         Assert.False(map.IsSolid(5, 17));
         Assert.False(map.IsSolid(6, 17));
-        Assert.True(map.IsSolid(4, 27));
-        Assert.True(map.IsSolid(5, 27));
-        Assert.False(map.IsSolid(4, 26));
+        Assert.False(map.IsSolid(4, 27));
+        Assert.False(map.IsSolid(5, 27));
+        Assert.True(collision.IsSolid(4, 27));
+        Assert.True(collision.IsSolid(5, 27));
+        Assert.False(collision.IsSolid(4, 26));
         Assert.True(map.IsSolid(5, 33));
         Assert.True(map.IsSolid(6, 33));
         Assert.False(map.IsSolid(5, 32));
@@ -179,10 +192,13 @@ public sealed class FarmMapTests
     public void FarmMapKeepsZonesConnectedAndTheLakeAsOneWaterComponent()
     {
         TileMap map = LoadFarm();
+        var collision = new DynamicObstacleGrid(map);
+        new ResourceCollisionHydrator(collision).Apply(
+            ResourceSession.CreateStarting(LoadResources()), "farm");
         var start = new Point(5, 9);
-        Assert.False(map.IsSolid(start.X, start.Y));
+        Assert.False(collision.IsSolid(start.X, start.Y));
 
-        HashSet<Point> reachable = FloodFill(map, start, cell => !map.IsSolid(cell.X, cell.Y));
+        HashSet<Point> reachable = FloodFill(map, start, cell => !collision.IsSolid(cell.X, cell.Y));
         Point[] targets =
         [
             new(11, 23), // área de teste
@@ -202,7 +218,7 @@ public sealed class FarmMapTests
         int passable = 0;
         for (int row = 0; row < map.Height; row++)
             for (int column = 0; column < map.Width; column++)
-                if (!map.IsSolid(column, row)) passable++;
+                if (!collision.IsSolid(column, row)) passable++;
         Assert.Equal(passable, reachable.Count);
 
         var waterCells = new HashSet<Point>();
@@ -373,6 +389,13 @@ public sealed class FarmMapTests
 
     private static TileMap LoadFarm() =>
         TiledMapReader.Load(Path.Combine(RepositoryRoot(), "src", "CCChaos.Game", "Data", "Maps", "Farm.tmj"));
+
+    private static ResourceCatalog LoadResources()
+    {
+        string path = Path.Combine(RepositoryRoot(), "src", "CCChaos.Game", "Data", "resources.json");
+        using FileStream stream = File.OpenRead(path);
+        return ResourceCatalog.ReadDocument(stream);
+    }
 
     private static HashSet<Point> FloodFill(TileMap map, Point start, Func<Point, bool> canEnter)
     {

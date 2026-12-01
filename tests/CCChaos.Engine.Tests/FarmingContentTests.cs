@@ -12,10 +12,10 @@ public sealed class FarmingContentTests
     public void AtlasLayoutMatchesTheAuthoredTexture()
     {
         Assert.Equal(8, FarmingAtlas.Columns);
-        Assert.Equal(3, FarmingAtlas.Rows);
-        Assert.Equal(24, FarmingAtlas.FrameCount);
+        Assert.Equal(4, FarmingAtlas.Rows);
+        Assert.Equal(32, FarmingAtlas.FrameCount);
         Assert.Equal(128, FarmingAtlas.TextureWidth);
-        Assert.Equal(48, FarmingAtlas.TextureHeight);
+        Assert.Equal(64, FarmingAtlas.TextureHeight);
         Assert.Equal(16, FarmingAtlas.CellSize);
 
         FarmAtlasCell first = FarmingAtlas.GetCell(0);
@@ -28,16 +28,18 @@ public sealed class FarmingContentTests
         Assert.Equal(0, wrapped.X);
         Assert.Equal(16, wrapped.Y);
 
-        FarmAtlasCell last = FarmingAtlas.GetCell(23);
+        FarmAtlasCell last = FarmingAtlas.GetCell(31);
         Assert.Equal(7, last.Column);
-        Assert.Equal(2, last.Row);
+        Assert.Equal(3, last.Row);
         Assert.Equal(112, last.X);
-        Assert.Equal(32, last.Y);
+        Assert.Equal(48, last.Y);
         Assert.Throws<ArgumentOutOfRangeException>(() => FarmingAtlas.GetCell(-1));
-        Assert.Throws<ArgumentOutOfRangeException>(() => FarmingAtlas.GetCell(24));
+        Assert.Throws<ArgumentOutOfRangeException>(() => FarmingAtlas.GetCell(32));
         Assert.False(FarmingAtlas.IsValidFrame(-1));
-        Assert.False(FarmingAtlas.IsValidFrame(24));
-        Assert.True(FarmingAtlas.IsValidFrame(23));
+        Assert.False(FarmingAtlas.IsValidFrame(32));
+        Assert.True(FarmingAtlas.IsValidFrame(31));
+        Assert.Equal(new FarmAtlasCell(0, 3, 16, 16), FarmingAtlas.GetCell(FarmingAtlas.AxeFrame));
+        Assert.Equal(new FarmAtlasCell(1, 3, 16, 16), FarmingAtlas.GetCell(FarmingAtlas.PickaxeFrame));
     }
 
     [Fact]
@@ -98,12 +100,20 @@ public sealed class FarmingContentTests
         ItemCatalog catalog = FarmingTestData.Items();
 
         Assert.Equal("Farming", catalog.TextureAsset);
-        Assert.Equal(6, catalog.Items.Count);
+        Assert.Equal(10, catalog.Items.Count);
         Assert.Same(catalog.Get(FarmingItemIds.Hoe), catalog.Get(FarmingItemIds.Hoe));
         Assert.Equal(ItemCategory.Tool, catalog.Get(FarmingItemIds.Hoe).Category);
         Assert.Equal(1, catalog.Get(FarmingItemIds.Hoe).MaxStack);
         Assert.Equal(16, catalog.Get(FarmingItemIds.Hoe).AtlasFrame);
         Assert.Equal(17, catalog.Get(FarmingItemIds.WateringCan).AtlasFrame);
+        Assert.Equal(24, catalog.Get(FarmingItemIds.Axe).AtlasFrame);
+        Assert.Equal(25, catalog.Get(FarmingItemIds.Pickaxe).AtlasFrame);
+        Assert.Equal(ItemCategory.Produce, catalog.Get(FarmingItemIds.Wood).Category);
+        Assert.Equal(99, catalog.Get(FarmingItemIds.Wood).MaxStack);
+        Assert.Equal(26, catalog.Get(FarmingItemIds.Wood).AtlasFrame);
+        Assert.Equal(ItemCategory.Produce, catalog.Get(FarmingItemIds.Stone).Category);
+        Assert.Equal(99, catalog.Get(FarmingItemIds.Stone).MaxStack);
+        Assert.Equal(27, catalog.Get(FarmingItemIds.Stone).AtlasFrame);
         Assert.Equal("cropA", catalog.Get(FarmingItemIds.CropASeed).CropId);
         Assert.Equal("cropB", catalog.Get(FarmingItemIds.CropBSeed).CropId);
         Assert.Equal(ItemCategory.Seed, catalog.Get(FarmingItemIds.CropASeed).Category);
@@ -111,6 +121,12 @@ public sealed class FarmingContentTests
         Assert.Equal(ItemCategory.Produce, catalog.Get(FarmingItemIds.CropAProduce).Category);
         Assert.Equal(20, catalog.Get(FarmingItemIds.CropAProduce).AtlasFrame);
         Assert.Equal(21, catalog.Get(FarmingItemIds.CropBProduce).AtlasFrame);
+        Assert.Equal(ItemCategory.Produce, catalog.Get(FarmingItemIds.Wood).Category);
+        Assert.Equal(99, catalog.Get(FarmingItemIds.Wood).MaxStack);
+        Assert.Equal(FarmingAtlas.WoodFrame, catalog.Get(FarmingItemIds.Wood).AtlasFrame);
+        Assert.Equal(ItemCategory.Produce, catalog.Get(FarmingItemIds.Stone).Category);
+        Assert.Equal(99, catalog.Get(FarmingItemIds.Stone).MaxStack);
+        Assert.Equal(FarmingAtlas.StoneFrame, catalog.Get(FarmingItemIds.Stone).AtlasFrame);
         Assert.Throws<InvalidDataException>(() => catalog.Get("missing"));
         Assert.False(catalog.TryGet("missing", out _));
     }
@@ -146,7 +162,7 @@ public sealed class FarmingContentTests
     public void ItemCatalogRejectsSeedWithoutCropId()
     {
         string json = FarmingTestData.MutateContentFile("Data/items.json", root =>
-            root["items"]![2]!.AsObject().Remove("cropId"));
+            root["items"]![4]!.AsObject().Remove("cropId"));
 
         Assert.Throws<JsonException>(() => FarmingTestData.Read(json, ItemCatalog.ReadDocument));
     }
@@ -425,7 +441,7 @@ public sealed class FarmingContentTests
     public void CrossReferenceValidationReportsASeedPointingToAnotherCrop()
     {
         string json = FarmingTestData.MutateContentFile("Data/items.json", root =>
-            root["items"]![2]!["cropId"] = "cropB");
+            root["items"]![4]!["cropId"] = "cropB");
         ItemCatalog items = FarmingTestData.Read(json, ItemCatalog.ReadDocument);
 
         IReadOnlyList<FarmingContentError> errors = FarmingContentValidator.Validate(

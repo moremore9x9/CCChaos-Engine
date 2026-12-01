@@ -341,15 +341,15 @@ Na resolução interna 480×270, a geometria é governada por `DemoHudLayout`: a
 
 O foco modal da demo usa `dialogue.IsOpen || menu.IsOpen` e mantém o frame de fechamento barrado. `E`/`Esc` alternam o menu, e `F10` só encerra com o gameplay liberado; `GameplayInputGate` exige a liberação das ações de gameplay antes de retomar. `TryOpenDialogue` rejeita a abertura com menu ativo. `DemoUiPointer` consome cliques no cabeçalho, barra de dicas e hotbar via `DemoHudLayout`, e no painel do menu via `menuBounds`. Com o menu aberto, a hotbar permanece visível e consome cliques, mas não muda a seleção. Tooltips não consomem nada.
 
-A Fase 16 deixou fora inventário real, itens, equipamento, slots de save, sistema genérico de widgets, escolhas de diálogo, ação de confirmação e ícones texturizados. O Stage 17B acrescentou inventário real de farming, ícones do atlas e quantidades; o 17C fechou a persistência e a reconciliação de dias; o 17D executou a regressão e a carga de 24 células sem alterar a geometria. O Lote 1 da Fidelidade 5.0 acrescentou seleção direta da hotbar por `1`–`0`/numpad, `-`/`+`, roda do mouse e clique em slot, com `DemoUiState.SelectHotbar` e guards de consumo de ponteiro; `E`/`Esc` alternam o menu e `F10` encerra somente com o gameplay liberado. Continuam fora inventário multi-linha/`Tab`, equipamento, slots de save na UI, widgets genéricos, escolhas de diálogo, confirmação e arrastar-e-soltar. A suíte cobre layout, hit testing, seleção com clamp/wrap, transições do menu, tooltip, bindings, inventário real, persistência de farming, workload, roda/bordas de mouse e consumo de ponteiro, além do calendário/sono do lote 2, da agenda/presença lógica do lote 4 e da escala independente da UI do lote 5C, com **905 testes** em Debug e Release. O perfil de 1800 frames não abre menu nem tooltip; a prova de zero bytes no draw cobre apenas os cenários instrumentados. A Fase 16 está formalmente aceita e tagueada como `phase-16`; o Ajuste 16.1 é a evolução aprovada correspondente. O esquema de controles da Fase 17 foi substituído pelo modelo contextual da Fidelidade 5.0 (D068); o aceite histórico do desvio `G`/`H`/`N` permanece em D066.
+A Fase 16 deixou fora inventário real, itens, equipamento, slots de save, sistema genérico de widgets, escolhas de diálogo, ação de confirmação e ícones texturizados. O Stage 17B acrescentou inventário real de farming, ícones do atlas e quantidades; o 17C fechou a persistência e a reconciliação de dias; o 17D executou a regressão e a carga de 24 células sem alterar a geometria. O Lote 1 da Fidelidade 5.0 acrescentou seleção direta da hotbar por `1`–`0`/numpad, `-`/`+`, roda do mouse e clique em slot, com `DemoUiState.SelectHotbar` e guards de consumo de ponteiro; `E`/`Esc` alternam o menu e `F10` encerra somente com o gameplay liberado. Continuam fora inventário multi-linha/`Tab`, equipamento, slots de save na UI, widgets genéricos, escolhas de diálogo, confirmação e arrastar-e-soltar. A suíte cobre layout, hit testing, seleção com clamp/wrap, transições do menu, tooltip, bindings, inventário real, persistência de farming, workload, roda/bordas de mouse e consumo de ponteiro, além do calendário/sono do lote 2, da agenda/presença lógica do lote 4, da escala independente da UI do lote 5C e dos recursos do 18A/18B/18C/18D, com **1020 testes** em Debug e Release. O perfil de 1800 frames não abre menu nem tooltip; a prova de zero bytes no draw cobre apenas os cenários instrumentados. A Fase 16 está formalmente aceita e tagueada como `phase-16`; o Ajuste 16.1 é a evolução aprovada correspondente. O esquema de controles da Fase 17 foi substituído pelo modelo contextual da Fidelidade 5.0 (D068); o aceite histórico do desvio `G`/`H`/`N` permanece em D066.
 
 ## Farming — Stages 17B, 17C e 17D
 
-O farming é **game-owned** em `CCChaos.Game.Farming`; `CCChaos.Engine` não ganhou API, tipo ou dependência de farming. `FarmingAssets` carrega uma única vez os catálogos de `Data/items.json`, `crops.json`, `farmland.json` e `farming-messages.json`, além do atlas original `Content/Farming.png` (128×48, 8×3 células de 16×16). `DemoGame` possui uma única `FarmingSession`, emprestada às cenas e preservada nas trocas de área; a cena reconstrói a apresentação a partir do estado persistente, sem inventário ou sessão paralela.
+O farming é **game-owned** em `CCChaos.Game.Farming`; `CCChaos.Engine` não ganhou API, tipo ou dependência de farming. `FarmingAssets` carrega uma única vez os catálogos de `Data/items.json`, `crops.json`, `farmland.json` e `farming-messages.json`, além do atlas original `Content/Farming.png` (128×64, 8×4 células de 16×16; frames 0–25 existentes, com 23 e 26–31 reservados desde o 18B). `DemoGame` possui uma única `FarmingSession`, emprestada às cenas e preservada nas trocas de área; a cena reconstrói a apresentação a partir do estado persistente, sem inventário ou sessão paralela.
 
-O domínio é puro e testável sem `Game` ou `GraphicsDevice`: `ItemCatalog`, `CropCatalog` e `FarmlandCatalog` validam IDs, frames e referências; `Inventory` tem exatamente 12 slots, pilhas limitadas, remoção transacional e `Revision` para sincronizar a UI; `FarmTileState`/`CropState` são imutáveis; `FarmingActions` executa till/water/plant/harvest validando antes de mutar inventário e células; `FarmingState` mantém células esparsas por área e um marcador monotônico de dia. A composição inicial é enxada, regador, 6 sementes do Cultivo A e 4 do Cultivo B.
+O domínio é puro e testável sem `Game` ou `GraphicsDevice`: `ItemCatalog`, `CropCatalog` e `FarmlandCatalog` validam IDs, frames e referências; `Inventory` tem exatamente 12 slots, pilhas limitadas, remoção transacional e `Revision` para sincronizar a UI; `FarmTileState`/`CropState` são imutáveis; `FarmingActions` executa till/water/plant/harvest validando antes de mutar inventário e células; `FarmingState` mantém células esparsas por área e um marcador monotônico de dia. A composição inicial é enxada, regador, machado, picareta, 6 sementes do Cultivo A e 4 do Cultivo B.
 
-As ações são contextuais desde a Fidelidade 5.0: `UseTool` resolve o item selecionado — enxada prepara, regador rega e semente planta — e `CheckAction` prioriza um NPC no tile alvo e, sem NPC, colhe um cultivo maduro. Mouse usa o alvo do cursor e teclado o tile à frente; ambas entram em `DemoGameplayBarrier` e usam o `TargetResolver` e o alcance existentes. A célula alvo precisa pertencer ao farmland autorado (`courtyard.garden`, `courtyard`, `x=12..17`, `y=20..23`); alvos ocupados por entidade ou objeto colocados usam `Blocked`, e a mutação só ocorre após sucesso da transação pura. O dia tem `864000000000` ticks simulados. `DemoGame.AdvanceFarmingDay` deriva o dia de `SimulationClock.WorldTicks` e chama `FarmingSession.AdvanceToDay`, que reconcilia o salto em uma única passagem por célula, consome a rega no primeiro limite e processa todas as áreas persistidas, inclusive inativas. Uma rega registrada vale no máximo um passo de crescimento; o marcador `LastProcessedDay` impede repetir o mesmo limite. Não há segundo relógio nem calendário.
+As ações são contextuais desde a Fidelidade 5.0: `UseTool` resolve o item selecionado — enxada prepara, regador rega, semente planta e, desde o 18B, machado/picareta atingem recursos bloqueantes antes do farmland — e `CheckAction` prioriza um NPC no tile alvo e, sem NPC, colhe um cultivo maduro. Mouse usa o alvo do cursor e teclado o tile à frente; ambas entram em `DemoGameplayBarrier` e usam o `TargetResolver` e o alcance existentes. A célula alvo precisa pertencer ao farmland autorado (`courtyard.garden`, `courtyard`, `x=12..17`, `y=20..23`); alvos ocupados por entidade ou objeto colocados usam `Blocked`, e a mutação só ocorre após sucesso da transação pura. O dia tem `864000000000` ticks simulados. `DemoGame.AdvanceFarmingDay` deriva o dia de `SimulationClock.WorldTicks` e chama `FarmingSession.AdvanceToDay`, que reconcilia o salto em uma única passagem por célula, consome a rega no primeiro limite e processa todas as áreas persistidas, inclusive inativas. Uma rega registrada vale no máximo um passo de crescimento; o marcador `LastProcessedDay` impede repetir o mesmo limite. Não há segundo relógio nem calendário.
 
 Solo é desenhado antes de props/personagens; cultivos entram na mesma ordenação determinística por pés/ID/sequência, com ID estável `farm:x,y`. O atlas é emprestado do `ContentManager`, e o caminho estável de draw não cria textura, fonte, render target nem alocação por frame. Cultivos são caminháveis e não geram bloqueadores dinâmicos.
 
@@ -652,3 +652,140 @@ O rodapé “Escala da interface” do menu existente desenha `−`, valor e `+`
 Builds Debug/Release com 0 warnings/erros; **905 testes** em cada configuração, 0 falhas e 0 skips; `--validate-content` com 0 erros/0 avisos na origem. Smoke Debug de 180 frames passou em 100% e em uma cópia isolada com 150%, ambos com **188 updates / 180 frames** e recursos 0/0/0. O perfil Release de 1.800 frames terminou com **1.826 updates**, 0 bytes de draw nos quatro cenários e 344 bytes no update de `walking`. `--scene-cycles` não foi executado porque o lote não altera ativação/descarte de cenas nem criação de recursos.
 
 A aparência em 75/125/150%, a legibilidade dos textos re-quebrados, o clique nos botões `−`/`+`, F2/resize, a troca de área, o áudio e o input físico continuam pendentes de verificação manual. A escala do menu não é persistida; reiniciar restaura `uiScalePercent` do arquivo. Windows e Android não foram testados.
+
+## Fase 18A — Recursos destrutíveis e colisão reidratada
+
+O 18A introduziu o primeiro domínio Game-owned de recursos conversíveis da Fazenda. A decisão está em D075. O lote é deliberadamente parcial: catálogo, colisão e estados puros existem; ferramenta, dano jogável, recompensa, atualização visual e persistência pertencem aos lotes seguintes. A Engine permaneceu em **KEEP**.
+
+### Catálogo e instâncias
+
+- `Data/resources.json` é a autoridade Game-owned de tipos e instâncias. Ele é emitido por `scripts/art/generate_farm_map.py` a partir das mesmas listas que geram `Farm.tmj`, junto do manifesto e das prévias.
+- O documento v1 contém `types` (`tree` 10+5 acertos; `rock` 1 acerto) e `instances` com `id`, `areaId`, `typeId`, `visual` (`layerId`, `tileX`, `tileY`, `width`, `height`) e `blockingCells`.
+- Cada instância referencia exatamente uma camada `Tree_*`/`Rock_*` já existente; a camada visual continua sendo a única representação do 18A. Não há sprite, atlas ou entidade duplicada.
+- Os 23 footprints convertidos (13 troncos 1×1 e 10 células de base 2×1) saíram de `Obstacles`. Cercas, arbustos, troncos caídos, água e demais obstáculos permanecem estáticos e não são destrutíveis.
+
+### Estado, sessão e colisão
+
+- `ResourceState` guarda `Stage` (`Intact`/`Stump`/`Removed`) e `RemainingHits`; `ApplyHit` é puro e devolve `Damaged`, `BecameStump`, `Removed` ou `Unchanged`.
+- `ResourceSession` pertence a `DemoGame`, sobrevive às trocas de área e expõe `Version`; carregar save recria a sessão intacta porque o 18A não persiste o estágio.
+- `DemoScene` cria um `DynamicObstacleGrid` sobre `TileMap`, adiciona props/objetos colocados e chama `ResourceCollisionHydrator.Apply(session, areaId)`. O update só reaplica quando `Version` ou área mudam.
+- O hidratador registra as células que adicionou, mantém uma contribuição por célula e remove somente essa contribuição. `DynamicObstacleGrid` compõe contagem dinâmica com `TileMap.IsSolid`, então remover um recurso nunca libera água, cerca ou outro blocker estático.
+- Áreas sem recursos (Pátio/Sala) não recebem blockers; ao trocar de área, o hidratador da nova cena é construído do zero e a sessão permanece a mesma.
+
+### Validação compartilhada
+
+`ResourceValidator` roda no `DemoGame.LoadContent` e em `--validate-content`. Ele exige área carregada, camada de profundidade `depthMode=feet`, bounds visuais exatos, preenchimento completo do retângulo, células dentro do visual, footprints disjuntos, células não estáticas e ausência de conflito com farmland, props, spawns, portais e área protegida de NPC. O parser do catálogo rejeita IDs/versão/hits/dimensões inválidos, tipos desconhecidos, camadas repetidas e células fora do visual.
+
+`DemoSaveData.Validate` recebe `ResourceCatalog?` opcional. Como não há estado de recurso no save, toda célula catalogada é tratada como bloqueada ao validar jogador, NPC e objeto colocado. O schema e o envelope de save não mudaram.
+
+### Ownership
+
+| Componente | Local | Decisão | Justificativa |
+|---|---|---|---|
+| Catálogo, tipos, estado e validação de autoria | Game (`Gameplay/Resources`) | NEW | regras e conteúdo específicos da Fazenda |
+| Sessão de recursos entre áreas | Game (`DemoGame`) | NEW | mesma política de `FarmingSession` |
+| Reidratação por cena | Game (`DemoScene`, `ResourceCollisionHydrator`) | NEW | composição de política sobre a grade existente |
+| Grade dinâmica e contagem por célula | Engine (`DynamicObstacleGrid`) | KEEP | `AddObstacle`/`RemoveObstacle` e base estática já bastavam |
+| Leitura Tiled, camadas e `IsSolid` | Engine | KEEP | nenhum formato ou contrato novo |
+| Save/validação de colisão | Game (`DemoSaveData`) | EXTEND | parâmetro opcional, sem mudança de schema |
+
+### Verificação e limites
+
+Builds Debug/Release com 0 warnings/erros; **996 testes** em cada configuração, 0 falhas e 0 skips. `--validate-content` na origem e na saída compilada retornou 0 erros/0 avisos. O gerador foi executado duas vezes com hashes idênticos. Smoke de 180 frames iniciou na Fazenda, encerrou com código 0, 346 updates/180 frames e recursos 0/0/0.
+
+O 18A não implementa uso de ferramenta, dano por input, queda de item, regeneração, toco visual, colisão de atores com o estágio removido em save, nem qualquer escrita de estado no save. O `NpcScheduleValidator` ainda usa a colisão estática; as rotas atuais não cruzam recursos, mas a integração deve ser reavaliada quando o catálogo crescer. A inspeção manual do bloqueio e da troca de área continua pendente. O 18B e o 18C foram executados em seguida e estão registrados abaixo.
+
+## Fase 18B — Ferramentas, dano e estágios visuais de recursos
+
+O 18B conecta o domínio do 18A ao `UseTool` e ao desenho por profundidade, **sem** recompensa, regeneração, persistência ou migração de save. A decisão está em D076. A Engine permaneceu em **KEEP**: o corte visual reutiliza as células já fornecidas por `DepthElement`, e a colisão continua no `DynamicObstacleGrid`.
+
+### Catálogo, ferramenta e toco
+
+- `Data/resources.json` v2 adiciona `toolItemId` por tipo (`tree` → `axe`; `rock` → `pickaxe`) e `stumpRows` por `visual` (árvore `1`; pedra `0`). O gerador emite ambos a partir das mesmas listas de `Farm.tmj`.
+- O parser rejeita ferramenta ausente/inválida e incoerência entre `stumpRows` e `HasStump`; para tipos com toco, toda célula de bloqueio precisa permanecer visível na linha inferior. O validador recebe o `ItemCatalog` e exige item existente e de categoria `tool`.
+- `Data/items.json` define `axe` (frame 24) e `pickaxe` (frame 25), ambos `maxStack=1`. O atlas `Farming.png` passou a 128×64 (8×4); os frames 0–23 foram preservados e 26–31 estão reservados.
+- O inventário inicial de jogo novo é enxada, regador, machado, picareta, sementes A e sementes B. Saves legados sem `farming` recebem esse inventário uma vez; inventários já persistidos não são migrados neste lote.
+
+### Uso, colisão e desenho
+
+- `ResourceSession.TryGetAt(areaId, x, y)` pesquisa somente células bloqueantes vivas. `ApplyHit(id, selectedItemId)` devolve `WrongTool` sem mutar quando o item não é o autorado e `Unchanged` para recurso removido; `Version` só avança em mudança real de estágio.
+- `DemoScene.ExecuteToolAction` resolve o recurso bloqueante antes do farmland. Em `BecameStump`/`Removed`, reaplica o hidratador, invalida a navegação de NPCs e reconstrói a faixa estática do draw. O toco continua sólido; a remoção retira apenas a contribuição dinâmica.
+- `DrawItem` carrega uma linha mínima visível: intacto desenha todas as células; toco desenha apenas as `stumpRows` inferiores da camada; removido não gera item. A linha é local à camada de profundidade, não coordenada absoluta do mapa.
+- Mensagens de dano/toco/remoção/ferramenta errada usam `farming-messages.json` e a barra de dicas existente.
+
+### Ownership
+
+| Componente | Local | Decisão | Justificativa |
+|---|---|---|---|
+| Mapeamento ferramenta↔tipo, dano e mensagens | Game (`Gameplay/Resources`, `Gameplay/Farming`) | EXTEND | regras específicas da Fazenda |
+| Consulta por célula e recorte de estágio | Game (`ResourceSession`, `DemoScene`) | EXTEND | composição sobre catálogo e `DepthElement` existentes |
+| Células visuais e ordenação | Engine (`MapAssets.DepthElement`, `DepthSort`) | KEEP | nenhum contrato novo necessário |
+| Colisão dinâmica | Engine (`DynamicObstacleGrid`) | KEEP | `AddObstacle`/`RemoveObstacle` já bastavam |
+
+### Verificação e limites
+
+Builds Debug/Release com 0 warnings/erros; **998 testes** em cada configuração, 0 falhas e 0 skips. `--validate-content` na origem e na saída compilada retornou 0 erros/0 avisos. O gerador foi executado duas vezes com hashes idênticos. Smoke de 180 frames iniciou na Fazenda, encerrou com código 0, 241 updates/180 frames, recursos 0/0/0 e 0 bytes de alocação no draw estável.
+
+Não há recompensa, queda de item, regeneração, persistência do estágio no save nem migração de inventários antigos. Carregar save recria os recursos intactos. A inspeção manual dos golpes, do toco, da colisão removida, dos ícones e do round-trip de save continua pendente. O 18C foi executado em seguida e está registrado abaixo.
+
+## Fase 18C — Recompensas, inventário e persistência dos recursos
+
+O 18C fecha o ciclo de coleta do 18A/18B: recompensa determinística no inventário real, recusa atômica quando não há capacidade, snapshot de estágio/HP/colisão no save principal e reconciliação de ferramentas legadas. A decisão está em D077. A Engine permaneceu em **KEEP**; todo o domínio continua Game-owned.
+
+### Recompensa e capacidade
+
+- `ResourceTypeDefinition` declara `intactReward`/`stumpReward` com `itemId` e `quantity`; os valores autorados são 12 wood (árvore intacta→toco), 5 wood (toco→removida) e 1 stone (pedra→removida). O parser exige quantidade 1–999 e o validador exige item existente, empilhável e compatível com o estágio.
+- `wood`/`stone` são itens `produce` de `maxStack=99` nos frames 26/27 do atlas `Farming.png`; os frames 0–25 e as demais texturas não foram reindexados. O gerador de materiais usa o mesmo pipeline MGCB/`ContentManager`; não há textura por frame.
+- `ResourceSession.ApplyHit` devolve `ResourceHitOutcome(Result, Reward)`. A recompensa só existe quando o golpe conclui uma transição; dano intermediário, ferramenta errada e recurso já removido devolvem `null`.
+- `DemoScene` chama `Inventory.CanAdd` antes do golpe conclusivo. `InventoryFull` preserva HP, estágio, `Version`, colisão e itens. A publicação adiciona a recompensa ao mesmo `Inventory` e, somente em mudança de estágio, reaplica o hidratador, invalida a navegação e reconstrói o desenho. A instância viva de inventário nunca é substituída.
+
+### Persistência e legado
+
+- `DemoSaveData.Resources` é opcional e aditivo. `ResourceSaveData.Instances` é uma lista esparsa de `areaId`, `instanceId` estável, `stage` (`intact`/`stump`/`removed`) e `remainingHits`; a ausência representa o estado autoral inicial. A captura percorre o catálogo em ordem estável e omite instâncias intactas com HP cheio.
+- `ResourceSession.Restore` valida o snapshot completo antes de construir a sessão candidata: coleção nula, excesso de entradas, IDs duplicados/desconhecidos, área divergente, estágio desconhecido e HP fora do intervalo do estágio são rejeitados. `DemoSaveData.Validate` usa a sessão restaurada para validar jogador, NPCs e objetos sobre células que deixaram de bloquear; save inválido não publica nada.
+- F5 captura inventário e recursos no mesmo `DemoSaveData`; F9 valida, restaura farming/recursos e constrói a cena antes de substituir `_worldResources` e o estado vivo. O candidato de sono/colapso inclui recursos, inventário, clock, farming e NPCs e só publica após a gravação atômica bem-sucedida.
+- O envelope do save continua v1, `CalendarVersion=1`, limite de 1 MiB e publicação atômica. Saves sem `resources` restauram todas as instâncias intactas.
+- Inventários legados sem axe/pickaxe recebem uma reconciliação única em slots vazios, nunca sobre itens existentes. Se não houver espaço, `ToolReconciliationPending` é persistido e consumido apenas por um evento real de capacidade (`FarmingSession.Plant` ao consumir a última semente), não por nova carga ou polling.
+
+### Ownership
+
+| Componente | Local | Decisão | Justificativa |
+|---|---|---|---|
+| Valores de recompensa e materiais | Game (`Data/resources.json`, `Data/items.json`) | NEW | conteúdo específico da Fazenda |
+| Pré-validação e publicação da recompensa | Game (`DemoScene`, `ResourceSession`) | EXTEND | regra de gameplay sobre inventário existente |
+| Snapshot esparso e validação | Game (`ResourceSession`, `DemoSaveData`) | EXTEND | DTO opcional no save v1, sem novo store |
+| Reconciliação de ferramentas legadas | Game (`Inventory`, `FarmingSession`) | EXTEND | marcador persistente e evento real de capacidade |
+| Grade dinâmica, depth sort e store | Engine | KEEP | `DynamicObstacleGrid`, `DepthElement`/`DepthSort` e `JsonSaveStore` já bastavam |
+
+### Verificação e limites
+
+Builds Debug/Release com 0 warnings/erros; **1012 testes** em cada configuração, 0 falhas e 0 skips; `--validate-content` na origem e na saída Release retornou 0 erros/0 avisos; smoke de 180 frames iniciou na Fazenda, encerrou com código 0, **215 updates/180 frames**, recursos 0/0/0 e 0 bytes de alocação no draw estável.
+
+Não há drop físico, RNG, regeneração, profissão, energia/XP, crafting, ferramenta melhorada ou UI nova. A inspeção manual de golpes, ícones/tooltips, inventário cheio, F5/F9, sono e troca de área continua pendente. O 18D foi executado em seguida e está registrado abaixo.
+
+## Fase 18D — Integração jogável e validação final
+
+O 18D fecha a Fase 18 sem ampliar o escopo de gameplay. Ele consolida dois seams de produção e prova que ação, recompensa, colisão, navegação, save e virada de dia usam o mesmo estado, sem um segundo caminho de teste.
+
+### Ação e recompensa no caminho de produção
+
+`ResourceActionExecutor` é a única implementação de golpe chamada por `DemoScene.ExecuteToolAction`. O alvo vem do `TargetResolver` e o item selecionado da hotbar; o executor pré-valida a recompensa inteira com `Inventory.CanAdd`, aplica `ResourceSession.ApplyHit` e publica o material somente quando o resultado é uma transição. Em mudança de estágio, o mesmo executor reaplica `ResourceCollisionHydrator`, invalida a navegação e reconstrói a faixa estática. Ferramenta errada, alvo removido/fora de alcance e inventário cheio não mutam HP, estágio, `Version`, colisão nem itens. Uma pilha compatível com espaço, mesmo com os doze slots ocupados, aceita a recompensa.
+
+### Transação de sono e colapso
+
+`DayTransitionRunner` concentra a orquestração compartilhada chamada por `DemoGame` para sono voluntário e colapso automático. A ordem é: validar o planner, preparar farming/clock/NPCs, capturar recursos e inventário no `DemoSaveData` candidato, validar o candidato com o catálogo e o mundo restaurados, criar a cena de destino, gravar pelo `JsonSaveStore` e só então publicar. Falha de validação ou de escrita descarta a cena candidata, preserva o save válido e o estado vivo e não chama a publicação; a nova tentativa avança exatamente um dia. A política de quando o sono é voluntário ou colapso continua em `DemoGame`. F5 continua sendo um snapshot imediato: uma falha de escrita preserva o último arquivo válido, mas loot já obtido em memória pode não estar nesse arquivo.
+
+### Ownership
+
+| Responsabilidade | Dono | Classificação | Justificativa |
+|---|---|---|---|
+| Execução de golpe, recompensa e mensagens | Game (`ResourceActionExecutor`, `DemoScene`) | NEW | política concreta de recurso sobre inventário e colisão existentes |
+| Transação de sono/colapso | Game (`DayTransitionRunner`, `DemoGame`) | NEW | orquestração de regras do jogo sobre store e cena existentes |
+| Grade dinâmica, depth sort e save atômico | Engine | KEEP | `DynamicObstacleGrid`, `DepthElement`/`DepthSort` e `JsonSaveStore` já bastavam |
+| Catálogo, snapshot e validação | Game (`ResourceSession`, `DemoSaveData`) | KEEP/EXTEND | schema v1 aditivo já existente; nenhuma API genérica nova foi necessária |
+
+### Verificação e limites
+
+Builds Debug/Release com 0 warnings/erros; **1020 testes** em cada configuração, 0 falhas e 0 skips. `--validate-content` na origem, na saída padrão e na saída Release retornou 0 erros/0 avisos. O smoke de 180 frames iniciou na Fazenda, encerrou com código 0, **318 updates/180 frames**, recursos `0/0/0` e 0 bytes de alocação no draw estável. O perfil Release de 1800 frames iniciou no Pátio, encerrou com código 0, **1845 updates/1800 frames**, `inactiveUpdates=0`, 0 bytes estáveis em draw/update e recursos `0/0/0`; ele não mede a destruição de recursos na Fazenda. Mil ciclos de cena encerraram com código 0, **1000 transições**, cenas/texturas/entidades estáveis em `1/1/2` e recursos finais `0/0/0`; a alocação de update (~4,4 MB por 60 ciclos) vem da reconstrução de cena, não do draw.
+
+Os testes não instanciam `DemoScene`/`DemoGame` porque exigem `GraphicsDevice`; eles exercitam as mesmas classes `ResourceActionExecutor` e `DayTransitionRunner` chamadas por esses tipos. A inspeção manual de golpes, toco/remoção, ícones/tooltips, inventário cheio, F5/F9, sono, troca de área e reinício continua pendente, assim como aparência, input físico, áudio, Windows e Android. O 18D termina aqui; a Fase 19 não foi iniciada.
