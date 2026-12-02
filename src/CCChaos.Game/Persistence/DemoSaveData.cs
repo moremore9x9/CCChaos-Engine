@@ -1,4 +1,5 @@
 using CCChaos.Engine.Collision;
+using CCChaos.Engine.Combat;
 using CCChaos.Engine.Entities;
 using CCChaos.Engine.Simulation;
 using CCChaos.Engine.World;
@@ -252,7 +253,8 @@ internal sealed record DemoSaveData
                     int tilesX = (int)(def.FootprintSize.X / targetMap.Map.TileSize.X);
                     int tilesY = (int)(def.FootprintSize.Y / targetMap.Map.TileSize.Y);
 
-                    if (obj.TileX < 0 || obj.TileY < 0 || obj.TileX + tilesX > targetMap.Map.Width || obj.TileY + tilesY > targetMap.Map.Height)
+                    if (obj.TileX < 0 || obj.TileY < 0
+                        || obj.TileX > targetMap.Map.Width - tilesX || obj.TileY > targetMap.Map.Height - tilesY)
                         throw new InvalidDataException($"Objeto '{obj.Id}' fora dos limites do mapa '{areaSave.AreaId}'.");
 
                     for (int y = obj.TileY; y < obj.TileY + tilesY; y++)
@@ -297,13 +299,10 @@ internal sealed record DemoSaveData
                                 $"Objeto salvo '{obj.Id}' sobrepõe o spawn '{spawnName}' na área '{areaSave.AreaId}'.");
                     }
 
-                    if (areaSave.AreaId == AreaId)
-                    {
-                        var playerPixelRect = new Rectangle((int)Player.X, (int)Player.Y,
-                            (int)playerSize.X, (int)playerSize.Y);
-                        if (objectRect.Intersects(playerPixelRect))
-                            throw new InvalidDataException($"Objeto salvo '{obj.Id}' sobrepõe a posição salva do jogador.");
-                    }
+                    if (areaSave.AreaId == AreaId
+                        && CombatBox.FromPosition(playerPosition, playerSize).Intersects(CombatBox.FromPosition(
+                            new Vector2(objectRect.X, objectRect.Y), new Vector2(objectRect.Width, objectRect.Height))))
+                        throw new InvalidDataException($"Objeto salvo '{obj.Id}' sobrepõe a posição salva do jogador.");
                 }
             }
         }

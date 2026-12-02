@@ -22,6 +22,18 @@ internal static class GameCalendar
     public const long PlayableTicks = PlayableHours * TimeSpan.TicksPerHour;
     public const long DayLengthTicks = 24 * TimeSpan.TicksPerHour;
 
+    private static readonly string[] BlockTexts = CreateBlockTexts();
+
+    public static string DisplayBlockText(int index) => BlockTexts[index];
+
+    private static string[] CreateBlockTexts()
+    {
+        var texts = new string[DisplayBlocksPerDay];
+        for (int index = 0; index < texts.Length; index++)
+            texts[index] = FormatTime(index * DisplayBlockMinutes * TicksPerMinute);
+        return texts;
+    }
+
     public static long DayIndex(long worldTicks)
     {
         if (worldTicks < 0) throw new ArgumentOutOfRangeException(nameof(worldTicks));

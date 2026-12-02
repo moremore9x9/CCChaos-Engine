@@ -206,6 +206,37 @@ public sealed class DemoSaveValidationTests
         Assert.Contains("portal", portalError.Message, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData(int.MaxValue, 9)]
+    [InlineData(6, int.MaxValue)]
+    public void RejectsPlacedCoordinatesThatWouldWrapFootprintArithmetic(int x, int y)
+    {
+        (MapAssets.Definition[] maps, Func<string, PropAssets.PropDefinition> getProp) = LoadWorld();
+        DemoSaveData data = CreateFarmData(new Point(5, 9),
+            new PlacedObjectState { Id = "placed.overflow", DefinitionId = "tree", TileX = x, TileY = y });
+
+        InvalidDataException error = Assert.Throws<InvalidDataException>(
+            () => data.Validate(maps, PlayerSize, getProp, Clock(), LoadFarmland(), LoadResources()));
+
+        Assert.Contains("fora dos limites", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void RejectsObjectOverlappingFractionalPlayerPosition()
+    {
+        (MapAssets.Definition[] maps, Func<string, PropAssets.PropDefinition> getProp) = LoadWorld();
+        DemoSaveData touching = CreateFarmData(new Point(5, 9),
+            new PlacedObjectState { Id = "placed.farmFree", DefinitionId = "tree", TileX = 6, TileY = 9 });
+        Assert.Equal(0, touching.Validate(maps, PlayerSize, getProp, Clock(), LoadFarmland(), LoadResources()));
+        DemoSaveData overlapping = touching with
+        {
+            Player = new EntityState("player", touching.Player.X + .5f, touching.Player.Y),
+        };
+        Assert.Contains("posição salva do jogador", Assert.Throws<InvalidDataException>(
+            () => overlapping.Validate(maps, PlayerSize, getProp, Clock(), LoadFarmland(), LoadResources())).Message,
+            StringComparison.Ordinal);
+    }
+
     [Fact]
     public void RejectsFarmObjectOnTrunkOrFarmland()
     {

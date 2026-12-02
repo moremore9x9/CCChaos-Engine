@@ -290,7 +290,6 @@ internal sealed class DemoScene : IScene
         _resources.EntitiesAdded(_entities.Count);
         _entered = true;
         _resources.SceneEntered();
-        if (HasCombatArea) _playerCombat.ProtectArenaEntry();
     }
 
     public void ValidateCombatSnapshot(EnemyCatalog catalog, CombatSaveData snapshot)
@@ -326,7 +325,9 @@ internal sealed class DemoScene : IScene
         _graphicsDevice.DeviceReset -= OnDeviceReset;
         for (int index = 0; index < _npcs.Length; index++)
         {
-            if (_npcs[index].Character.Entity.IsActive) _npcs[index].Deactivate();
+            DemoNpc npc = _npcs[index];
+            if (_entities.TryGet(npc.Id, out Entity? entity)
+                && ReferenceEquals(entity, npc.Character.Entity)) npc.Deactivate();
         }
         _resources.EntitiesRemoved(_entities.Count);
         _entities.Clear();
@@ -338,7 +339,6 @@ internal sealed class DemoScene : IScene
         _effects.Clear();
         _fallingCount = 0;
         _shakingTree = null;
-        _playerCombat.ClearTransient();
         _defeatPending = false;
         _entered = false;
         _resources.SceneExited();

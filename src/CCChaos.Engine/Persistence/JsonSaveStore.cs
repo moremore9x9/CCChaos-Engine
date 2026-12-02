@@ -1,7 +1,14 @@
+using System.Buffers;
+using System.Diagnostics;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace CCChaos.Engine.Persistence;
+
+/// <summary>Medições síncronas por operação. Zero indica etapa não alcançada.</summary>
+public readonly record struct SaveWriteMetrics(long Bytes, TimeSpan Serialize, TimeSpan Flush, TimeSpan Publish);
+
+internal enum SaveWritePhase { OpenTemporary, Serialize, Flush, Publish }
 
 /// <summary>
 /// Um slot JSON versionado. Possui streams/temporários, sem capturar estado de jogo ou escolher diretório de plataforma.
@@ -40,11 +47,20 @@ public sealed class JsonSaveStore<T> where T : class
     /// <summary>Lê sem criar diretórios ou alterar arquivos, inclusive versões antigas/desconhecidas e dados inválidos.</summary>
     public SaveLoadResult<T> Load()
     {
+        byte[]? buffer = null;
         try
         {
             using var stream = new FileStream(FilePath, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
-            if (stream.Length > _maxFileBytes) return new(SaveLoadStatus.Invalid, Error: "Save excede o limite de tamanho.");
-            using JsonDocument document = JsonDocument.Parse(stream, new JsonDocumentOptions { AllowDuplicateProperties = false });
+            long length = stream.Length;
+            if (length > _maxFileBytes || length > Array.MaxLength)
+                return new(SaveLoadStatus.Invalid, Error: "Save excede o limite de tamanho.");
+            buffer = ArrayPool<byte>.Shared.Rent((int)length);
+            Memory<byte> json = buffer.AsMemory(0, (int)length);
+            stream.ReadExactly(json.Span);
+            if (stream.ReadByte() >= 0)
+                return new(SaveLoadStatus.Invalid, Error: "O save mudou de tamanho durante a leitura.");
+            if (json.Span.StartsWith("\uFEFF"u8)) json = json[3..];
+            using JsonDocument document = JsonDocument.Parse(json, new JsonDocumentOptions { AllowDuplicateProperties = false });
             JsonElement root = document.RootElement;
             if (root.ValueKind != JsonValueKind.Object) return new(SaveLoadStatus.Invalid, Error: "Envelope de save inválido.");
             int versionFields = 0;
@@ -75,14 +91,23 @@ public sealed class JsonSaveStore<T> where T : class
         {
             return new(SaveLoadStatus.IoError, Error: $"Falha ao ler '{FilePath}': {exception.Message}");
         }
+        finally
+        {
+            if (buffer is not null) ArrayPool<byte>.Shared.Return(buffer, clearArray: true);
+        }
     }
 
     /// <summary>
     /// Publica só após serializar/flush/fechar o temporário no mesmo diretório. Preserva o slot em falhas anteriores à publicação.
     /// Não garante durabilidade contra falta de energia; não apaga temporários órfãos de outras execuções.
     /// </summary>
-    public SaveWriteResult Save(T data)
+    public SaveWriteResult Save(T data) => Save(data, out _);
+
+    public SaveWriteResult Save(T data, out SaveWriteMetrics metrics) => Save(data, out metrics, null);
+
+    internal SaveWriteResult Save(T data, out SaveWriteMetrics metrics, Action<SaveWritePhase>? beforePhase)
     {
+        metrics = default;
         ArgumentNullException.ThrowIfNull(data);
         string directory = Path.GetDirectoryName(FilePath)!;
         string temporary = Path.Combine(directory, "." + Path.GetFileName(FilePath) + "." + Guid.NewGuid().ToString("N") + ".tmp");
@@ -90,9 +115,12 @@ public sealed class JsonSaveStore<T> where T : class
         try
         {
             Directory.CreateDirectory(directory);
+            beforePhase?.Invoke(SaveWritePhase.OpenTemporary);
             using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
             {
                 ownsTemporary = true;
+                long started = Stopwatch.GetTimestamp();
+                beforePhase?.Invoke(SaveWritePhase.Serialize);
                 using (var writer = new Utf8JsonWriter(stream, new JsonWriterOptions { Indented = true }))
                 {
                     writer.WriteStartObject();
@@ -101,11 +129,25 @@ public sealed class JsonSaveStore<T> where T : class
                     JsonSerializer.Serialize(writer, data, _options);
                     writer.WriteEndObject();
                 }
-                if (stream.Length > _maxFileBytes) return new(false, "Save excede o limite de tamanho.");
-                stream.Flush(flushToDisk: true);
+                metrics = new(stream.Length, Stopwatch.GetElapsedTime(started), default, default);
+                if (metrics.Bytes > _maxFileBytes) return new(false, "Save excede o limite de tamanho.");
+                started = Stopwatch.GetTimestamp();
+                try
+                {
+                    beforePhase?.Invoke(SaveWritePhase.Flush);
+                    stream.Flush(flushToDisk: true);
+                }
+                finally { metrics = metrics with { Flush = Stopwatch.GetElapsedTime(started) }; }
             }
-            File.Move(temporary, FilePath, overwrite: true);
-            return new(true);
+            long publishStarted = Stopwatch.GetTimestamp();
+            try
+            {
+                beforePhase?.Invoke(SaveWritePhase.Publish);
+                File.Move(temporary, FilePath, overwrite: true);
+                ownsTemporary = false;
+                return new(true);
+            }
+            finally { metrics = metrics with { Publish = Stopwatch.GetElapsedTime(publishStarted) }; }
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {

@@ -19,7 +19,7 @@ internal sealed record DemoAudioSettings
     }
 }
 
-// Content possui os clips; este componente possui exatamente os dois canais e não modifica o mixer global do sistema.
+// Content possui os clips. Este componente possui as instâncias e mantém o mixer global intacto.
 internal sealed class DemoAudio : IDisposable
 {
     private readonly AudioChannel? _music;
@@ -30,6 +30,10 @@ internal sealed class DemoAudio : IDisposable
     private bool _active;
     private bool _disposed;
     public bool IsAvailable => _music is not null;
+    public bool WeatherPlaying => _weatherChannel is { IsDisposed: false, State: SoundState.Playing };
+    public int OwnedChannels => CountOwned(_music) + CountOwned(_interaction) + CountOwned(_rain) + CountOwned(_wind);
+
+    private static int CountOwned(AudioChannel? channel) => channel is { IsDisposed: false } ? 1 : 0;
     public DemoAudioSettings Settings { get; private set; }
 
     private DemoAudio(DemoAudioSettings settings, AudioChannel? music, AudioChannel? interaction,

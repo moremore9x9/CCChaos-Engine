@@ -84,6 +84,35 @@ public sealed class JsonSaveStoreTests : IDisposable
     }
 
     [Fact]
+    public void ExactMegabyteIsAcceptedAndAnExtraByteDoesNotReplaceTheSlot()
+    {
+        JsonSaveStore<Snapshot> store = Store();
+        var sample = new Snapshot("x", new("player", 1, 2));
+        Assert.True(store.Save(sample, out SaveWriteMetrics first).Succeeded);
+        int count = checked(1024 * 1024 - (int)first.Bytes + 1);
+        Snapshot maximum = sample with { Label = new string('x', count) };
+        Assert.True(store.Save(maximum, out SaveWriteMetrics bound).Succeeded);
+        Assert.Equal(1024 * 1024, bound.Bytes);
+        Assert.Equal(maximum, store.Load().Value);
+
+        Assert.False(store.Save(maximum with { Label = maximum.Label + "x" }).Succeeded);
+        Assert.Equal(maximum, store.Load().Value);
+        using (Stream append = File.Open(store.FilePath, FileMode.Append)) append.WriteByte((byte)' ');
+        Assert.Equal(SaveLoadStatus.Invalid, store.Load().Status);
+        Assert.Single(Directory.GetFiles(_directory));
+    }
+
+    [Fact]
+    public void AcceptsUtf8ByteOrderMarkFromAnExistingSlot()
+    {
+        JsonSaveStore<Snapshot> store = Store();
+        Assert.True(store.Save(new("original", new("player", 1, 2))).Succeeded);
+        string json = File.ReadAllText(store.FilePath);
+        File.WriteAllText(store.FilePath, json, new System.Text.UTF8Encoding(true));
+        Assert.Equal("original", store.Load().Value!.Label);
+    }
+
+    [Fact]
     public void SerializationFailureKeepsPublishedBytesAndCleansOnlyItsOwnTemporary()
     {
         JsonSaveStore<Snapshot> store = Store();
@@ -95,6 +124,32 @@ public sealed class JsonSaveStoreTests : IDisposable
         Assert.Throws<JsonException>(() => cyclicStore.Save(cycle));
         Assert.Equal(original, File.ReadAllBytes(store.FilePath));
         Assert.Single(Directory.GetFiles(_directory));
+    }
+
+    [Theory]
+    [InlineData("OpenTemporary")]
+    [InlineData("Serialize")]
+    [InlineData("Flush")]
+    [InlineData("Publish")]
+    public void InjectedIoFailureBeforePublicationRetainsPreviousSnapshotAndAllowsRetry(string failure)
+    {
+        JsonSaveStore<Snapshot> store = Store();
+        var first = new Snapshot("anterior", new("player", 1, 2));
+        var next = new Snapshot("novo", new("player", 3, 4));
+        Assert.True(store.Save(first).Succeeded);
+        byte[] previous = File.ReadAllBytes(store.FilePath);
+        SaveWritePhase failedPhase = Enum.Parse<SaveWritePhase>(failure);
+        SaveWriteResult result = store.Save(next, out _, phase =>
+        {
+            if (phase == failedPhase) throw new IOException("falha de teste antes de " + failure);
+        });
+        Assert.False(result.Succeeded);
+        Assert.Contains(failure, result.Error, StringComparison.Ordinal);
+        Assert.Equal(previous, File.ReadAllBytes(store.FilePath));
+        Assert.Equal(first, store.Load().Value);
+        Assert.Single(Directory.GetFiles(_directory));
+        Assert.True(store.Save(next).Succeeded);
+        Assert.Equal(next, store.Load().Value);
     }
 
     [Fact]

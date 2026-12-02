@@ -1,14 +1,15 @@
 namespace CCChaos.Engine.Scenes;
 
 /// <summary>
-/// Possui uma cena ativa e, no máximo, uma pendente. Aplica transições somente no início de Update;
-/// pedidos feitos por callbacks aguardam o próximo Update. Não cria filas nem registra tipos por reflection.
+/// Possui uma cena ativa e, no máximo, uma pendente. Trocas comuns ocorrem no início de Update.
+/// Uma troca preparada espera publicação ou cancelamento explícito pelo host.
 /// O host deve usar esta instância em um único thread.
 /// </summary>
 public sealed class SceneManager : IDisposable
 {
     private IScene? _current;
     private IScene? _pending;
+    private bool _pendingPrepared;
     private IScene? _transitionTarget;
     private IScene? _releasing;
     private bool _inCallback;
@@ -36,17 +37,65 @@ public sealed class SceneManager : IDisposable
     }
 
     /// <summary>
-    /// Descarta sem ativar a cena pendente, se houver. A cena foi transferida ao gerenciador em
-    /// <see cref="RequestChange"/> e é liberada aqui; a cena ativa permanece inalterada.
+    /// Ativa um candidato independente sem retirar a cena corrente. O chamador conserva a posse
+    /// se Enter falhar. Até o commit, apenas a cena corrente recebe Update e Draw.
+    /// </summary>
+    public void PrepareChange(IScene next)
+    {
+        RequireOutsideCallback();
+        RequestChange(next);
+        _inCallback = true;
+        try
+        {
+            next.Enter();
+            _pendingPrepared = true;
+        }
+        catch
+        {
+            _pending = null;
+            throw;
+        }
+        finally
+        {
+            _inCallback = false;
+        }
+    }
+
+    /// <summary>Publica o candidato preparado sem chamar Enter ou Update novamente.</summary>
+    public void CommitPreparedChange()
+    {
+        RequireOutsideCallback();
+        if (!_pendingPrepared || _pending is not IScene next)
+            throw new InvalidOperationException("Nenhuma cena preparada para publicação.");
+        _pending = null;
+        _pendingPrepared = false;
+        _transitionTarget = next;
+        _inCallback = true;
+        try
+        {
+            ReleaseCurrent();
+        }
+        finally
+        {
+            // Uma falha inesperada de teardown já é posterior ao ponto de publicação.
+            // O candidato continua possuído pelo gerenciador e será descartado normalmente.
+            _current = next;
+            TransitionCount++;
+            _transitionTarget = null;
+            _inCallback = false;
+        }
+    }
+
+    /// <summary>
+    /// Descarta a cena pendente e chama Exit se sua ativação já foi preparada.
+    /// A cena corrente permanece inalterada.
     /// </summary>
     public bool DiscardPendingChange()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         RequireOutsideCallback();
-        IScene? pending = _pending;
-        _pending = null;
-        if (pending is null) return false;
-        pending.Dispose();
+        if (_pending is null) return false;
+        ReleasePending();
         return true;
     }
 
@@ -61,7 +110,7 @@ public sealed class SceneManager : IDisposable
         _inCallback = true;
         try
         {
-            if (_pending is not null)
+            if (_pending is not null && !_pendingPrepared)
             {
                 IScene next = _pending;
                 _pending = null;
@@ -126,12 +175,39 @@ public sealed class SceneManager : IDisposable
         }
     }
 
+    private void ReleasePending()
+    {
+        IScene? pending = _pending;
+        bool prepared = _pendingPrepared;
+        _pending = null;
+        _pendingPrepared = false;
+        if (pending is null) return;
+        if (!prepared)
+        {
+            pending.Dispose();
+            return;
+        }
+
+        _releasing = pending;
+        _inCallback = true;
+        try
+        {
+            try { pending.Exit(); }
+            finally { pending.Dispose(); }
+        }
+        finally
+        {
+            _releasing = null;
+            _inCallback = false;
+        }
+    }
+
     private void RequireOutsideCallback()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         if (_inCallback)
         {
-            throw new InvalidOperationException("Update, Draw e Dispose não podem ser reentrantes.");
+            throw new InvalidOperationException("Operações de ciclo de vida não podem ser reentrantes.");
         }
     }
 
@@ -144,15 +220,13 @@ public sealed class SceneManager : IDisposable
 
         RequireOutsideCallback();
         _disposed = true;
-        IScene? pending = _pending;
-        _pending = null;
         try
         {
             ReleaseCurrent();
         }
         finally
         {
-            pending?.Dispose();
+            ReleasePending();
         }
     }
 }

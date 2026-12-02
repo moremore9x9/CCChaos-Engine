@@ -321,7 +321,7 @@ public sealed class CombatLifecycleTests
         Assert.Equal(good.Pickups, live.Capture().Pickups);
     }
 
-    private static GreenGel Defeat(ArenaTestWorld world, ArenaVisit visit)
+    internal static GreenGel Defeat(ArenaTestWorld world, ArenaVisit visit)
     {
         GreenGel gel = new(visit.Enemies[0], world.EnemyCollision);
         var executor = new CombatActionExecutor(world.Grid, [gel], visit.RecordDefeat);
@@ -345,7 +345,7 @@ public sealed class CombatLifecycleTests
 
     private sealed record TestLocation(string DirectoryPath) : IStorageLocation;
 
-    private sealed class ArenaTestWorld
+    internal sealed class ArenaTestWorld
     {
         public EnemyCatalog Catalog { get; }
         public MapAssets.Definition Map { get; }

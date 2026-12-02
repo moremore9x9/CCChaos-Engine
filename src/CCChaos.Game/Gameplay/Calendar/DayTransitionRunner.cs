@@ -24,7 +24,7 @@ internal sealed record DayTransitionContext(
     int PlayerHealth = PlayerCombatState.MaximumHealth,
     ValleyWeather? Weather = null);
 
-/// <summary>Candidato preparado e já validado; só existe depois que a gravação teve sucesso.</summary>
+/// <summary>Candidato validado, entregue para publicação somente após a gravação bem-sucedida.</summary>
 internal sealed record DayTransitionPrepared<TScene>(
     DayTransitionPlan Plan,
     int SleepIndex,
@@ -47,7 +47,7 @@ internal static class DayTransitionRunner
         Action<DayTransitionPrepared<TScene>> publish,
         Action<TScene> dispose,
         Action<string> onInvalid,
-        Action<SaveWriteResult> onSaveFailed) where TScene : class
+        Action<SaveWriteResult> onSaveFailed, Action<TScene>? prepareActivation = null) where TScene : class
     {
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(captureWakeNpcStates);
@@ -102,6 +102,7 @@ internal static class DayTransitionRunner
             candidate.Validate(context.Maps, context.PlayerSize, context.GetProp,
                 context.ValidationClock, context.Farmland, context.Resources.Catalog);
             wakeScene = createWakeScene(plan, sleepIndex, candidate, candidateFarming);
+            prepareActivation?.Invoke(wakeScene);
         }
         catch (Exception exception) when (exception is InvalidDataException or ArgumentException
             or InvalidOperationException)
@@ -111,15 +112,21 @@ internal static class DayTransitionRunner
             return false;
         }
 
-        SaveWriteResult result = write(candidate);
+        // O registro e a ativação do candidato são preparados antes da publicação no disco.
+        var prepared = new DayTransitionPrepared<TScene>(plan, sleepIndex, candidate, candidateFarming, wakeScene);
+        SaveWriteResult result = default;
+        try { result = write(candidate); }
+        finally
+        {
+            if (!result.Succeeded) dispose(wakeScene);
+        }
         if (!result.Succeeded)
         {
-            dispose(wakeScene);
             onSaveFailed(result);
             return false;
         }
 
-        publish(new DayTransitionPrepared<TScene>(plan, sleepIndex, candidate, candidateFarming, wakeScene));
+        publish(prepared);
         return true;
     }
 }

@@ -17,6 +17,7 @@ using CCChaos.Game.Farming;
 using CCChaos.Game.Resources;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using ProfileStage = CCChaos.Game.DemoPerformanceRun.Stage;
 
 namespace CCChaos.Game;
 
@@ -95,7 +96,10 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
     private bool _collapseBlocked;
     private bool _transitionInProgress;
     private TimeSpan _collapseRetryRemaining;
-    private string _calendarText = string.Empty;
+    private readonly StringBuilder _calendarText = new(96);
+    private readonly CompositeFormat _calendarFormat;
+    private long _calendarDateDay = -1;
+    private string _calendarDate = string.Empty;
     private long _calendarBlock = -1;
     private string[] _diagnosticsLines = [];
     private int _diagnosticsLineCount;
@@ -141,6 +145,7 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
         IStorageLocation? storageLocation = null, DemoPerformanceRun? performanceRun = null)
     {
         _configuration = configuration;
+        _calendarFormat = CompositeFormat.Parse(configuration.Text.CalendarFormat);
         _saveStore = new JsonSaveStore<DemoSaveData>(storageLocation ?? new DesktopStorageLocation(), "save.json", version: 1);
         _performanceRun = performanceRun;
         _frameLimit = performanceRun?.FrameLimit ?? frameLimit;
@@ -266,9 +271,11 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
             throw new InvalidDataException(
                 $"Agenda inválida em 'Data/schedules.json' ({error.Name}): {error.Message} Requisito: {error.Requirement}");
         }
-        if (_performanceRun?.Atmosphere is AtmospherePerformanceScenario atmosphere)
+        ValleyWeather? fixture = _performanceRun?.Atmosphere?.Fixture;
+        if (_sceneCheck is not null) fixture = ValleyWeather.Create(seed: 1, day: 2);
+        if (fixture is not null)
         {
-            _weather = atmosphere.Fixture;
+            _weather = fixture;
             long fixtureTicks = _weather.Day * GameCalendar.DayLengthTicks + 16 * TimeSpan.TicksPerHour;
             _simulationClock.RestoreState(_simulationClock.CaptureState() with { WorldTicks = fixtureTicks });
             _farming.AdvanceToDay(_weather.Day);
@@ -321,8 +328,20 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
             : _notificationRemaining - gameTime.ElapsedGameTime;
         if (_input.IsPressed(DemoAction.ToggleDiagnostics) && _uiState.ShowDiagnosticsAndHints)
             _diagnosticsVisible = !_diagnosticsVisible;
-        if (_input.IsPressed(DemoAction.ToggleScaling))
+        bool exerciseScaling = _sceneCheck?.RequestsScaleChange == true;
+        if (_input.IsPressed(DemoAction.ToggleScaling) || exerciseScaling)
+        {
             _renderer!.ScalingMode = _renderer.ScalingMode == ScalingMode.Integer ? ScalingMode.Fit : ScalingMode.Integer;
+            if (exerciseScaling) _sceneCheck!.ScaleChanges++;
+        }
+        if (_sceneCheck?.RequestsResize == true && !_graphics.IsFullScreen)
+        {
+            int delta = _sceneCheck.ResizeDelta;
+            _graphics.PreferredBackBufferWidth = _configuration.Window.Width + delta;
+            _graphics.PreferredBackBufferHeight = _configuration.Window.Height + delta;
+            _graphics.ApplyChanges();
+            _sceneCheck.Resizes++;
+        }
 
         bool dialogueOpen = _dialogue!.IsOpen;
         bool sceneActive = _scenes.Current is DemoScene;
@@ -437,8 +456,9 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
             UpdateGameplay(gameTime.ElapsedGameTime);
 
         RefreshCalendarText(force: false);
-        int expectedEntities = (_scenes.Current as DemoScene)?.EntityCount ?? 0;
-        _sceneCheck?.Observe(_scenes.TransitionCount - 1, _sceneResources, expectedEntities);
+        if (_sceneCheck is not null && _scenes.Current is DemoScene checkedScene)
+            _sceneCheck.Observe(_scenes.TransitionCount - 1, _sceneResources, checkedScene,
+                _renderer!.OwnedLightingResources, _audio.OwnedChannels, _audio.WeatherPlaying);
         UpdateCount++;
         base.Update(gameTime);
 
@@ -515,18 +535,32 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
     {
         try
         {
-            DemoSaveData state = scene.CaptureState(_audio!.Settings, _worldState,
-                _simulationClock.CaptureState(), _npcRoster!.CaptureStates(scene.AreaId)) with { Weather = _weather };
-            _ = state.Validate(_maps, _playerAssets!.Sheet.FrameSize.ToVector2(), _propAssets!,
-                _simulationClock, _farmingAssets!.Farmland, _worldResources!.Catalog);
-            scene.ValidateCombatSnapshot(_enemyCatalog!, state.Combat!);
-            SaveWriteResult result = _saveStore.Save(state);
+            DemoSaveData state;
+            using (Measure(ProfileStage.Capture))
+                state = scene.CaptureState(_audio!.Settings, _worldState,
+                    _simulationClock.CaptureState(), _npcRoster!.CaptureStates(scene.AreaId)) with { Weather = _weather };
+            using (Measure(ProfileStage.Validate))
+            {
+                _ = state.Validate(_maps, _playerAssets!.Sheet.FrameSize.ToVector2(), _propAssets!,
+                    _simulationClock, _farmingAssets!.Farmland, _worldResources!.Catalog);
+                scene.ValidateCombatSnapshot(_enemyCatalog!, state.Combat!);
+            }
+            SaveWriteResult result = WriteSave(state);
             Notify(result.Succeeded ? _configuration.Text.SaveSucceeded : _configuration.Text.SaveFailed, result.Error);
         }
         catch (Exception exception) when (exception is InvalidDataException or ArgumentException or JsonException)
         {
             Notify(_configuration.Text.SaveInvalid, exception.Message);
         }
+    }
+
+    private DemoPerformanceRun.Measurement Measure(ProfileStage stage) => new(_performanceRun, stage);
+
+    private SaveWriteResult WriteSave(DemoSaveData state)
+    {
+        SaveWriteResult result = _saveStore.Save(state, out SaveWriteMetrics metrics);
+        _performanceRun?.RecordWrite(metrics);
+        return result;
     }
 
     protected override void Draw(GameTime gameTime)
@@ -789,6 +823,7 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
         WorldState? worldState = null, int? sceneIndex = null, FarmingSession? farming = null,
         NpcRoster? roster = null, ResourceSession? resources = null, Vector2? initialPosition = null)
     {
+        using var measurement = Measure(ProfileStage.SceneConstruction);
         int index = sceneIndex ?? _sceneIndex;
         WorldState owner = worldState ?? _worldState;
         return new DemoScene(GraphicsDevice, _renderer!, _configuration, _input, _mouseSource,
@@ -884,7 +919,7 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
                 (plan, sleepIndex, candidate, candidateFarming) => CreateScene(
                     spawn: MapAssets.WakeSpawnName, state: candidate, sceneIndex: sleepIndex,
                     farming: candidateFarming, roster: candidateRoster, resources: _worldResources),
-                _saveStore.Save,
+                WriteSave,
                 prepared =>
                 {
                     // Publicação somente depois da gravação bem-sucedida. O descarte do scheduler
@@ -900,16 +935,21 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
                     _collapseRetryRemaining = TimeSpan.Zero;
                     _uiState.CloseSleepPrompt();
                     _uiState.RefreshInventory(prepared.Farming.Inventory, prepared.Farming.Items);
-                    PublishScene(prepared.WakeScene, prepared.SleepIndex, prepared.Candidate.SavedPlayerHealth);
+                    PublishScene(prepared.WakeScene, prepared.SleepIndex, prepared.Candidate.SavedPlayerHealth,
+                        alreadyPrepared: true);
                     RefreshCalendarText(force: true);
                     Notify(voluntarySleep
                         ? _configuration.Text.SleepSucceeded
                         : _configuration.Text.CollapseSucceeded);
                 },
-                scene => scene.Dispose(),
+                scene =>
+                {
+                    if (!_scenes.DiscardPendingChange()) scene.Dispose();
+                },
                 message => Notify(_configuration.Text.SaveInvalid,
                     $"Transição de dia inválida: {message}"),
-                result => Notify(_configuration.Text.SaveFailed, result.Error));
+                result => Notify(_configuration.Text.SaveFailed, result.Error),
+                PrepareSceneActivation);
         }
         finally
         {
@@ -920,41 +960,67 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
     private void TryReturnAfterCombatDefeat(bool retryRequested)
     {
         int courtyardIndex = Array.FindIndex(_maps, map => map.Id == "courtyard");
+        NpcRoster? roster = null;
         if (_playerCombat.TryRescue(retryRequested,
             () =>
             {
                 if (courtyardIndex < 0 || !_maps[courtyardIndex].Spawns.ContainsKey("arenaReturn"))
                     throw new InvalidDataException("A área 'courtyard' precisa do spawn 'arenaReturn'.");
-                return CreateScene("arenaReturn", sceneIndex: courtyardIndex);
+                string source = _maps[_sceneIndex].Id;
+                roster = new NpcRoster(MapDefinitions(), _schedules!, _playerAssets!,
+                    _configuration.InteractionRange, TimeSpan.FromSeconds(_configuration.InteractionResponseSeconds));
+                roster.RestoreStates(_npcRoster!.CaptureStates(source), source, _simulationClock.WorldTicks);
+                return CreateScene("arenaReturn", sceneIndex: courtyardIndex, roster: roster);
             },
-            scene => scene.ValidateRescueSpawn(),
-            scene => PublishScene(scene, courtyardIndex),
-            scene => scene.Dispose(),
+            scene =>
+            {
+                scene.ValidateRescueSpawn();
+                PrepareSceneActivation(scene);
+            },
+            scene =>
+            {
+                PublishScene(scene, courtyardIndex, alreadyPrepared: true);
+                _npcRoster = roster!;
+            },
+            scene =>
+            {
+                if (!_scenes.DiscardPendingChange()) scene.Dispose();
+            },
             error => NotifyCombat("Resgate bloqueado. X ou clique direito tenta de novo.", error)))
         {
             NotifyCombat("Você desmaiou e voltou ao Pátio com 10 HP.");
         }
     }
 
-    /// <summary>Ativa um candidato já preparado sem executar gameplay neste update.</summary>
-    private void PublishScene(DemoScene scene, int index, int? health = null, bool suppressInput = true)
+    private void PrepareSceneActivation(DemoScene scene)
     {
+        using var measurement = Measure(ProfileStage.SceneActivation);
+        _scenes.PrepareChange(scene);
+    }
+
+    /// <summary>Publica a cena sem executar gameplay neste update.</summary>
+    private void PublishScene(DemoScene scene, int index, int? health = null, bool suppressInput = true,
+        bool alreadyPrepared = false)
+    {
+        using var measurement = Measure(ProfileStage.ScenePublication);
         if (suppressInput)
         {
             _input.SuppressUntilAllReleased();
             _suppressInputUntilRelease = true;
         }
         _pendingAreaTransition = null;
-        _scenes.RequestChange(scene);
-        _scenes.Update(TimeSpan.Zero);
+        if (alreadyPrepared) _scenes.CommitPreparedChange();
+        else
+        {
+            _scenes.RequestChange(scene);
+            _scenes.Update(TimeSpan.Zero);
+        }
         _sceneIndex = index;
         _arenaVisit = scene.Visit;
         _audio!.SetWeather(scene.OutdoorWeather);
-        if (health is int value)
-        {
-            _playerCombat.Restore(value);
-            if (scene.HasCombatArea) _playerCombat.ProtectArenaEntry();
-        }
+        if (health is int value) _playerCombat.Restore(value);
+        else _playerCombat.ClearTransient();
+        if (scene.HasCombatArea) _playerCombat.ProtectArenaEntry();
         _uiState.CloseMenu();
     }
 
@@ -967,14 +1033,24 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
         long block = GameCalendar.DisplayBlockIndex(_simulationClock.WorldTicks);
         if (!force && block == _calendarBlock) return;
 
+        using var measurement = Measure(ProfileStage.Calendar);
         _calendarBlock = block;
-        _calendarText = GameCalendar.Format(_simulationClock.WorldTicks, _configuration.Text.SeasonNames,
-            _configuration.Text.DateFormat, _configuration.Text.CalendarFormat);
+        long day = block / GameCalendar.DisplayBlocksPerDay;
+        if (day != _calendarDateDay)
+        {
+            _calendarDateDay = day;
+            _calendarDate = GameCalendar.FormatDate(_simulationClock.WorldTicks,
+                _configuration.Text.SeasonNames, _configuration.Text.DateFormat);
+        }
+        _calendarText.Clear();
+        _calendarText.AppendFormat(CultureInfo.InvariantCulture, _calendarFormat, _calendarDate,
+            GameCalendar.DisplayBlockText((int)(block % GameCalendar.DisplayBlocksPerDay)));
     }
 
     private bool LoadSavedScene(bool notifyMissing = true)
     {
-        SaveLoadResult<DemoSaveData> result = _saveStore.Load();
+        SaveLoadResult<DemoSaveData> result;
+        using (Measure(ProfileStage.Read)) result = _saveStore.Load();
         if (result.Status == SaveLoadStatus.Loaded)
         {
             int index;
@@ -983,32 +1059,42 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
             ResourceSession? restoredResources;
             NpcRoster restoredRoster;
             DemoSaveData data;
-            DemoScene nextScene;
+            DemoScene? nextScene = null;
             try
             {
-                // Migração única do calendário contínuo legado antes de qualquer validação cursorial.
-                data = result.Value!.MigrateCalendar();
-                index = data.Validate(_maps, _playerAssets!.Sheet.FrameSize.ToVector2(), _propAssets!,
-                    _simulationClock, _farmingAssets!.Farmland, _worldResources!.Catalog,
-                    out restoredResources);
-                restoredState = data.CreateRestoredState(_simulationClock);
-                InitializeWorldAreas(restoredState.World);
-                restoredFarming = RestoreFarming(data);
-                restoredRoster = new NpcRoster(MapDefinitions(), _schedules!, _playerAssets!,
-                    _configuration.InteractionRange,
-                    TimeSpan.FromSeconds(_configuration.InteractionResponseSeconds));
-                restoredRoster.RestoreStates(data.Npcs, data.AreaId, data.WorldTime.WorldTicks);
+                // O candidato migra e valida antes de adquirir recursos de cena.
+                using (Measure(ProfileStage.Validate))
+                {
+                    data = result.Value!.MigrateCalendar();
+                    index = data.Validate(_maps, _playerAssets!.Sheet.FrameSize.ToVector2(), _propAssets!,
+                        _simulationClock, _farmingAssets!.Farmland, _worldResources!.Catalog,
+                        out restoredResources);
+                }
+                using (Measure(ProfileStage.Restore))
+                {
+                    restoredState = data.CreateRestoredState(_simulationClock);
+                    InitializeWorldAreas(restoredState.World);
+                    restoredFarming = RestoreFarming(data);
+                    restoredRoster = new NpcRoster(MapDefinitions(), _schedules!, _playerAssets!,
+                        _configuration.InteractionRange,
+                        TimeSpan.FromSeconds(_configuration.InteractionResponseSeconds));
+                    restoredRoster.RestoreStates(data.Npcs, data.AreaId, data.WorldTime.WorldTicks);
+                }
                 nextScene = CreateScene(state: data, worldState: restoredState.World, sceneIndex: index,
                     farming: restoredFarming, roster: restoredRoster, resources: restoredResources!);
+                PrepareSceneActivation(nextScene);
             }
             catch (Exception exception) when (exception is ArgumentException or InvalidDataException
                 or InvalidOperationException)
             {
-                Notify(_configuration.Text.SaveInvalid, $"Save inválido '{_saveStore.FilePath}': {exception.Message}");
+                nextScene?.Dispose();
+                string reason = $"Save inválido '{_saveStore.FilePath}': {exception.Message}";
+                if (!notifyMissing) throw new InvalidDataException(reason, exception);
+                Notify(_configuration.Text.SaveInvalid, reason);
                 return false;
             }
 
-            PublishScene(nextScene, index, data.SavedPlayerHealth);
+            PublishScene(nextScene, index, data.SavedPlayerHealth, alreadyPrepared: true);
             _worldResources = restoredResources;
             _worldState = restoredState.World;
             _simulationClock = restoredState.Clock;
@@ -1027,7 +1113,9 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
             else Notify(_configuration.Text.LoadSucceeded);
             return true;
         }
-        if (notifyMissing || result.Status != SaveLoadStatus.Missing)
+        if (!notifyMissing && result.Status != SaveLoadStatus.Missing)
+            throw new InvalidDataException(result.Error ?? $"Não foi possível carregar '{_saveStore.FilePath}'.");
+        if (notifyMissing)
             Notify(result.Status switch
             {
                 SaveLoadStatus.Missing => _configuration.Text.SaveMissing,
@@ -1280,7 +1368,13 @@ internal sealed class DemoGame : Microsoft.Xna.Framework.Game
                     try { _farmingAssets?.Dispose(); _farmingAssets = null; }
                     finally
                     {
-                        try { _audio?.Dispose(); _audio = null; }
+                        try
+                        {
+                            _audio?.Dispose();
+                            if (_sceneCheck is not null && _audio is not null)
+                                Console.WriteLine($"Canais de áudio após descarte: {_audio.OwnedChannels}.");
+                            _audio = null;
+                        }
                         finally
                         {
                             _renderer?.Dispose();

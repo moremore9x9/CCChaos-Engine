@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Text.Json;
 using CCChaos.Engine.Input;
+using CCChaos.Engine.Persistence;
 using Microsoft.Xna.Framework;
 
 namespace CCChaos.Game;
@@ -15,6 +16,52 @@ internal sealed class DemoPerformanceRun : IInputSource<DemoAction>
     public const string StartingAreaId = "courtyard";
 
     private readonly Samples[] _samples;
+    private readonly StageSample[] _stages = new StageSample[(int)Stage.Count];
+    private long _saveBytes;
+
+    internal enum Stage
+    {
+        Calendar, Capture, Validate, Read, Restore, SceneConstruction, SceneActivation,
+        ScenePublication, Serialize, Flush, PublishFile, Count
+    }
+
+    private struct StageSample
+    {
+        public int Count;
+        public long ElapsedTicks;
+        public long MaximumTicks;
+        public long AllocatedBytes;
+    }
+
+    internal readonly struct Measurement(DemoPerformanceRun? run, Stage stage) : IDisposable
+    {
+        private readonly long _started = run is null ? 0 : Stopwatch.GetTimestamp();
+        private readonly long _allocated = run is null ? 0 : GC.GetAllocatedBytesForCurrentThread();
+
+        public void Dispose()
+        {
+            if (run is not null) run.AddStage(stage, Stopwatch.GetElapsedTime(_started),
+                GC.GetAllocatedBytesForCurrentThread() - _allocated);
+        }
+    }
+
+    private void AddStage(Stage stage, TimeSpan elapsed, long allocatedBytes = 0)
+    {
+        ref StageSample sample = ref _stages[(int)stage];
+        sample.Count++;
+        sample.ElapsedTicks += elapsed.Ticks;
+        sample.MaximumTicks = Math.Max(sample.MaximumTicks, elapsed.Ticks);
+        sample.AllocatedBytes += allocatedBytes;
+    }
+
+    public void RecordWrite(SaveWriteMetrics metrics)
+    {
+        _saveBytes = Math.Max(_saveBytes, metrics.Bytes);
+        if (metrics.Serialize != TimeSpan.Zero) AddStage(Stage.Serialize, metrics.Serialize);
+        if (metrics.Flush != TimeSpan.Zero) AddStage(Stage.Flush, metrics.Flush);
+        if (metrics.Publish != TimeSpan.Zero) AddStage(Stage.PublishFile, metrics.Publish);
+    }
+
     private readonly ArenaPerformanceScenario? _arena;
     public AtmospherePerformanceScenario? Atmosphere { get; }
     private long _tick = -1;
@@ -132,6 +179,23 @@ internal sealed class DemoPerformanceRun : IInputSource<DemoAction>
     public void Report()
     {
         _arena?.Report();
+        for (int index = 0; index < _stages.Length; index++)
+        {
+            StageSample sample = _stages[index];
+            if (sample.Count == 0) continue;
+            Stage stage = (Stage)index;
+            Console.WriteLine("PROFILE_STAGE " + JsonSerializer.Serialize(new
+            {
+                area = AreaId,
+                stage = stage.ToString(),
+                calls = sample.Count,
+                totalMs = TimeSpan.FromTicks(sample.ElapsedTicks).TotalMilliseconds,
+                maxMs = TimeSpan.FromTicks(sample.MaximumTicks).TotalMilliseconds,
+                allocatedBytes = stage is Stage.Serialize or Stage.Flush or Stage.PublishFile
+                    ? (long?)null : sample.AllocatedBytes,
+                maxSaveBytes = stage == Stage.Serialize ? (long?)_saveBytes : null,
+            }));
+        }
         Atmosphere?.Report();
         if (Atmosphere is not null && _samples[0].PeakVisibleLights == 0)
             throw new InvalidOperationException("O perfil da Fazenda não desenhou luz local na janela estável.");

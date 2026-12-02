@@ -1,3 +1,73 @@
+## Fase 21 — Integração, persistência e estabilidade
+
+A sessão começou em `b4a8b75` (`phase-20`), com `phase-19` em `f1aee7a` e `phase-18` em `699e36d`. As únicas entradas iniciais no status eram os arquivos e diretórios locais do proprietário. A baseline Debug com o SDK local **10.0.403** teve **1.108 testes aprovados**, zero falhas, avisos ou skips. Ao encerrar a verificação técnica, o HEAD ainda estava em `b4a8b75` e o índice estava vazio.
+
+### Correções e propriedade
+
+| Projeto | Classificação | Arquivos e contrato |
+|---|---|---|
+| Engine | EXTEND | `Scenes/SceneManager.cs` agora prepara e cancela uma cena candidata sem tirar do ar a corrente. A publicação não repete a ativação. A API existente `RequestChange` conserva a ordem original de saída e entrada. |
+| Engine | EXTEND | `Persistence/JsonSaveStore.cs` limita a leitura entregue ao parser, mede serialização/flush/renomeação e preserva o contrato de publicação no mesmo diretório. Testes usam leitores, DTOs e cenas mínimos independentes do Game. |
+| Engine | KEEP | Relógio, scheduler, input, colisão, BFS, targeting, timeline, layout, partículas, iluminação, renderização, navegação e áudio genérico continuam proprietários das mesmas infraestruturas. A Engine não referencia Game. |
+| Game | EXTEND | `DemoGame`, `DayTransitionRunner` e `DemoScene` preparam a ativação no sono, colapso, F9 e resgate. O candidato noturno descartado não muda o estado vivo. `DemoSaveData` reprova coordenadas de prop que estouravam a soma inteira e verifica sobreposição com o footprint fracionário do jogador. Um save inválido no boot não recebe novo jogo de fallback. |
+| Game | EXTEND | O calendário reaproveita as horas formatadas, armazena a data por dia e escreve o cabeçalho em buffer reutilizável. O diagnóstico registra etapas de captura, validação, arquivo e cena. O roteiro de ciclos usa chuva e luz noturnas, observa canais próprios e alterna apresentação e dimensões. |
+| Game | KEEP | Agricultura, recursos, inventário, agendas, dano, HP estável, loot, clima do vale e visita da Arena mantêm as autoridades de domínio. Sem mudanças de balanceamento, mapas, conteúdo, esquema de save ou bindings. |
+
+D083 registra a fronteira da publicação. Antes, `Enter` do novo dia podia falhar depois de publicar o arquivo e retirar a cena viva. A injeção de falha antes da publicação confirma propriedade e cancelamento em `SceneManagerTests` e `DayTransitionTransactionTests`. O store mantém a expectativa de um escritor e renomeação no mesmo filesystem. A evidência não garante durabilidade contra falta de energia. Falhas inesperadas de teardown após o commit são fatais e não reabrem o slot anterior.
+
+### Evidência funcional e de persistência
+
+- A suíte composta `SeasonalIntegrationTests` usa os mapas/catálogos reais, `SimulationClock`, `NpcRoster`, executores de farming/recursos/combate, `DayTransitionRunner` e `JsonSaveStore`. Confere recusa/retentativa da pedra com inventário cheio, 12+5 madeiras, 1 pedra, cerca preservada, objeto colocado, solo vazio e cultivo da área inativa. Na Primavera 3 do ano 1 usa chuva, ataque em 12 golpes, guarda, contato, recuo e o snapshot de Gel morto antes e depois da coleta. O inventário final tem 2 Cultivos B, 1 Cultivo A, 17 madeiras, 1 pedra e 1 Gosma. A prova headless usa o limite de criação de cena do runner e as provas de projeção e input ficam nos modos gráficos e nos testes de agenda/layout.
+- Seed `0xC21A2026`. **114 amanheceres publicados no percurso principal**, até Primavera 3 do Ano 2. O replay abre o quarto checkpoint e grava dois amanheceres em outro slot. Os checkpoints são os dias absolutos 28, 56, 84 e 112 (base zero). Houve 114 escritas de noite no percurso, duas escritas da visita à Arena e duas de replay. Uma recusa por limite de bytes na virada 27→28 manteve clima, roster, solo e slot, seguida de retry. A comparação do final com o replay é semântica em JSON.
+- `SaveCompatibilityIntegrationTests` cria cinco formatos sintéticos representativos, de antes do farming até o v1 atual, com migração e regravação idempotentes. A espada é concedida pela ação da placa. Foram testados um snapshot de 176.548 bytes com os 479 solos autorados, cultivados e regados, e o teto real de 1.048.576 bytes no store genérico. O byte excedente é rejeitado sem perder o slot anterior. Casos de rejeição também cobrem JSON truncado, formatos/versões desconhecidos, duplicatas, coordenadas, inventário, previsão/rega, HP e visita/pickup incoerentes. Falhas de I/O injetadas antes da abertura do temporário, serialização, flush e renomeação preservaram os bytes publicados, liberaram o temporário e aceitaram retry.
+
+### Execuções Linux
+
+- **Build e regressão.** Debug e Release sem erros/avisos, **1.127 testes aprovados em cada**, zero falhas/skips. Validadores de origem, output Debug e output Release com **0 erros/0 avisos**. Smoke Fazenda `--frames 180` em Debug deu 204 updates. Reinício Release com o slot isolado da Arena fez 202 updates/180 draws e restaurou o snapshot gravado. O boot com JSON truncado saiu com código 1, informou o caminho e preservou os bytes.
+- **Transições no jogo.** Com `--frames` em cópias do save isolado da Arena, o colapso partiu de 1 s simulado antes das 26h e publicou Sala, 06:00, HP 50, previsão promovida, inventário/recursos preservados e visita encerrada. A prova de resgate começou com 1 HP e Gel vivo na vizinhança do jogador. O dano real levou ao Pátio com 10 HP exatamente uma vez e o slot ficou idêntico. Foram 310 updates/180 draws no colapso e 561/300 no resgate. O sono voluntário tem prova do runner, com interação física da cama pendente.
+- **Ciclos.** `--scene-cycles 1000` em Release executou 1.000 trocas após 64 de aquecimento (1.064 updates/1.032 draws). Cada área recebeu 250 entradas. Entidades observadas Fazenda/Pátio/Sala/Arena foram 1/2/2/1, com uma cena e uma textura próprias. Os quatro recursos de luz e quatro canais próprios permaneceram estáveis. O loop de chuva esteve em reprodução em 250 entradas em cada exterior e em zero na Sala e Arena. Houve 16 trocas Integer/Fit e oito mudanças de tamanho pelo manager gráfico. Heap gerenciado de 8.447.512 a 8.648.360 bytes. No final, cena/textura/entidade 0/0/0, luz 0 e canais 0. O ciclo mede descarte. O combate com estado modificado foi exercitado pelo perfil e pela suíte.
+- **Perfis.** `--profile-atmosphere 1800`, `--profile-arena 1800`, `--profile 1800` e `--profile-atmosphere 1800 --preview-season 2`, todos Release com pastas isoladas e sequência sem janelas gráficas concorrentes. Fazenda repetida após 2.740 updates inativos e validada com zero inativos, 1.828 updates e 1.800 draws. Pátio com zero inativos, 1.823/1.800. Arena e outono completaram os roteiros funcionais, mas permaneceram parciais para comparação de latência, mesmo após uma repetição isolada. Arena teve 264 e 754 updates inativos. Outono teve 1.483 e 3.242. Os dados abaixo para ambos são da repetição e incluem esse efeito.
+- **Roteiros e atmosfera.** Fazenda chuvosa às 22h com duas luzes visíveis, uma queda, uma aração molhada e duas transições com F9 restaurando os estados. Pico de 271 partículas. Outono com vento executou a mesma rota, com pico de 198. Arena registrou 13 perseguições, duas investidas, 12 golpes, uma guarda, um contato aceito, uma derrota do Gel, duas coletas separadas pelo rollback intencional, dois F5/F9, cinco trocas e 16 eventos visuais. O estado final preservou 95 HP e uma Gosma. Pico de 18 partículas. Nenhum descarte de partículas nos roteiros.
+
+Os intervalos são medianas, P95 e máximos entre draws. As alocações são totais gerenciados no thread da janela de medição, em bytes.
+
+| Janela Release | Updates / draws | Update / Draw (B) | Mediana / P95 / máx. (ms) |
+|---|---:|---:|---:|
+| Fazenda estável antes | 1.446 / 1.445 | 1.376 / 0 | 16,66 / 18,78 / 24,16 |
+| Fazenda estável final | 1.445 / 1.444 | 0 / 0 | 16,66 / 18,27 / 21,75 |
+| Fazenda ações | 259 / 258 | 27.856 / 0 | 16,58 / 18,49 / 45,54 |
+| Fazenda F5/F9 e troca | 3 / 2 | 1.270.768 / 0 | 45,49 / 99,51 / 99,51 |
+| Pátio diálogo | 91 / 91 | 0 / 0 | 16,62 / 18,07 / 19,69 |
+| Pátio movimento | 162 / 162 | 0 / 0 | 16,56 / 18,73 / 21,75 |
+| Pátio colisão | 41 / 41 | 0 / 0 | 16,61 / 18,12 / 18,55 |
+| Pátio câmera | 81 / 81 | 0 / 0 | 16,82 / 18,41 / 20,04 |
+| Arena estável, inatividade | 289 / 145 | 40 / 0 | 32,05 / 34,45 / 39,02 |
+| Arena combate, inatividade | 459 / 234 | 2.264 / 0 | 32,39 / 34,73 / 79,74 |
+| Arena F5/F9 e trocas | 7 / 6 | 1.316.072 / 32 | 33,91 / 135,80 / 135,80 |
+| Outono estável, inatividade | 3.040 / 1.560 | 0 / 0 | 32,58 / 34,10 / 40,49 |
+| Outono ações, inatividade | 259 / 154 | 27.864 / 0 | 32,15 / 35,56 / 53,86 |
+| Outono F5/F9 e troca | 3 / 2 | 1.270.560 / 0 | 84,77 / 120,27 / 120,27 |
+
+A comparação direcionada na Fazenda reproduziu quatro ocorrências de 344 bytes no cabeçalho antigo. As strings intermediárias de data e hora eram recalculadas a cada mudança de bloco. O cache eliminou a recorrência na janela estável ativa. O primeiro uso do cabeçalho no perfil, fora da janela estável, continuou pagando a inicialização das tabelas e do formatador. Os 40 B isolados em algumas janelas afetadas pelo foco e os 32 B de Draw durante troca continuam registrados.
+
+`PROFILE_STAGE` separou os custos do slot da Fazenda (2.681 B). Captura 22,79 ms, duas validações 9,20 ms somadas, serialização 46,62 ms, flush 0,017 ms, renomeação 0,14 ms, leitura 21,33 ms e restauração 5,65 ms. São amostras com primeira utilização dos codecs. A construção das três cenas somou 16,76 ms, com 0,11 ms para ativar a candidata de F9 e 8,39 ms de publicação agregada. Trocas comuns ainda contabilizam ativação na troca em si. Na Arena, o slot chegou a 2.706 B e duas serializações somaram 62,74 ms, com 62,49 ms na primeira. Essas latências referem-se ao host e filesystem usados. Sono tem evidência funcional e de falha/retry, sem amostra dedicada de latência. O probe GLX independente encontrou `llvmpipe` (Mesa 26.2.4) e registrou falha ao carregar crocus. Os logs da demo também registraram falha de consulta DRM. As medidas não representam VRAM nem sustentam inferência de desempenho em GPU acelerada ou em outro host.
+
+### Gates e encaminhamento
+
+| Gate | Resultado |
+|---|---|
+| A — Integração funcional | **PASS automatizado**, com a suíte composta, agendas/portais autorados, Arena ativa, colapso e resgate no host. Sono voluntário e pausa/layout têm provas headless. Input físico, inspeção de toda a rota jogada e aparência ficam pendentes. |
+| B — Saves e falhas | **PASS automatizado**. Migração, write/retry, recusa de boot, restart da Arena e separação da fronteira pós-commit. |
+| C — Simulação de 114 dias | **PASS automatizado**. Quatro checkpoints, um retry de fronteira e dois dias de replay comparável. |
+| D — Desempenho e lifetime | **PARTIAL**. Fazenda/Pátio medidos com janela ativa, Arena/outono com limitação de foco. Descarte e prova funcional dos perfis passaram. |
+| E — Regressão e documentação | **PASS automatizado Linux**. Inspeção manual, qualidade de áudio, Windows e Android **NOT VERIFIED**. |
+
+Para repetir o soak, compile Debug e rode `dotnet test --solution CCChaos.sln -c Debug --no-build -- --filter-class '*SeasonalIntegrationTests' '*SaveCompatibilityIntegrationTests'`. Os comandos dos perfis, roteiro manual e recuperação por cópia isolada estão no [README](../README.md#verificação-integrada-da-fase-21). As provas do host usaram o diretório de logs temporário `/tmp/ccchaos-21-verify.xle1GO`.
+
+Os contratos mantêm a aproximação a Stardew Valley, incluindo crescimento diário com umidade e retorno seguro da exploração. O inventário de 12 slots, dano e loot determinísticos, vida após colapso, ausência de morte sazonal, mapas fixos e F5/F9 continuam escolhas locais.
+
+**Inventário para a Fase 22.** SDK 10.0.403, runtime local 10.0.14 e TFM `net10.0`. DesktopGL e MGCB usam MonoGame 3.8.6. O output carrega `Content/` com XNB de fontes, atlas e áudio, além de `Data/` com JSON e mapas Tiled, relativos ao diretório do executável. Preserve maiúsculas/minúsculas em caminhos. SDL2 e OpenAL aparecem nas dependências nativas DesktopGL. O host precisa de backend gráfico e diretório de save absoluto com escrita. `play` usa slot temporário por padrão e aceita `--save-directory`. O executável sem override usa LocalApplicationData/CCChaos/Demo. O `scripts/publish.sh` existente referencia linux-x64 e win-x64. Windows carece de execução real e não há projeto Android nem workloads instalados. Nenhum pacote foi gerado nesta fase. A próxima fase depende de autorização explícita e o aceite manual permanece com o proprietário.
+
 ## Fase 20 — Partículas, luz, clima e apresentação
 
 A Fase 20 está integrada ao `./play` sobre o working tree de 19A–C em `699e36d` (`phase-18`). A Engine mantém animação, câmera, colisão, sprites, cenas e store. O lote introduz `ParticlePool` e `Light2D`, estende o renderer com passes multiplicativos e reutiliza os recortes Tiled para a queda lateral. O Game mantém a política sazonal e a emissão por resultados confirmados. Farming, inventário, recursos, HP e visita da Arena continuam com as autoridades anteriores.

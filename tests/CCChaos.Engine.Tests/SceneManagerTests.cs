@@ -253,6 +253,59 @@ public sealed class SceneManagerTests
         Assert.Equal(10000, manager.TransitionCount);
     }
 
+    [Fact]
+    public void PreparedSceneDoesNotRunOrReplaceCurrentUntilExplicitPublication()
+    {
+        using var manager = new SceneManager();
+        var live = new FakeScene("live");
+        manager.RequestChange(live);
+        manager.Update(TimeSpan.Zero);
+
+        var failed = new FakeScene("failed") { FailEnter = true };
+        Assert.Throws<InvalidOperationException>(() => manager.PrepareChange(failed));
+        Assert.Same(live, manager.Current);
+        Assert.Equal(0, failed.DisposeCount);
+        Assert.False(manager.DiscardPendingChange());
+        failed.Dispose();
+
+        var discarded = new FakeScene("discarded");
+        manager.PrepareChange(discarded);
+        manager.Update(TimeSpan.FromMilliseconds(16));
+        manager.Draw();
+        Assert.Same(live, manager.Current);
+        Assert.Equal(0, discarded.UpdateCount);
+        Assert.True(manager.DiscardPendingChange());
+        Assert.Equal(1, discarded.ExitCount);
+        Assert.Equal(1, discarded.DisposeCount);
+        Assert.Equal(1, manager.TransitionCount);
+
+        var next = new FakeScene("next");
+        manager.PrepareChange(next);
+        manager.CommitPreparedChange();
+        Assert.Same(next, manager.Current);
+        Assert.Equal(1, live.DisposeCount);
+        Assert.Equal(1, next.EnterCount);
+        Assert.Equal(0, next.UpdateCount);
+        Assert.Equal(2, manager.TransitionCount);
+        Assert.Throws<InvalidOperationException>(manager.CommitPreparedChange);
+    }
+
+    [Fact]
+    public void FailureInPreviousTeardownAfterCommitKeepsNewSceneOwned()
+    {
+        using var manager = new SceneManager();
+        var live = new FakeScene("live") { FailExit = true };
+        manager.RequestChange(live);
+        manager.Update(TimeSpan.Zero);
+        var next = new FakeScene("next");
+        manager.PrepareChange(next);
+        Assert.Throws<InvalidOperationException>(manager.CommitPreparedChange);
+        Assert.Same(next, manager.Current);
+        Assert.Equal(2, manager.TransitionCount);
+        Assert.Equal(1, live.DisposeCount);
+        Assert.False(manager.DiscardPendingChange());
+    }
+
     private sealed class FakeScene(string name, List<string>? log = null) : IScene
     {
         public int EnterCount { get; private set; }

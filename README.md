@@ -539,3 +539,34 @@ SAVE_DIR="$(mktemp -d /tmp/ccchaos-20-manual.XXXXXX)"
 3. Confira a previsão na Sala, durma até primavera 3 e compare a terra seca do dia anterior com a umidade ao amanhecer. Are solo externo na chuva, plante e confira a umidade após F5/F9 e reinício.
 4. Confira luzes, portais, interface 75–150%, zoom 75–200%, resize, F2 e opções de neve/clarão. Use as fixtures de estação em diretórios isolados para testar vento, neve e tempestade.
 5. Confira o volume e o mute da ambiência e atravesse para uma área coberta. Consulte [as evidências automatizadas](docs/PROGRESS.md).
+
+## Verificação integrada da Fase 21
+
+Com o SDK local `10.0.403` e build Debug disponível, use os comandos abaixo.
+
+```bash
+dotnet test --solution CCChaos.sln -c Debug --no-build -- --filter-class '*SeasonalIntegrationTests' '*SaveCompatibilityIntegrationTests'
+./play --release -- --save-directory "$(mktemp -d /tmp/ccchaos-21-weather.XXXXXX)" --profile-atmosphere 1800
+./play --release -- --save-directory "$(mktemp -d /tmp/ccchaos-21-autumn.XXXXXX)" --profile-atmosphere 1800 --preview-season 2
+./play --release -- --save-directory "$(mktemp -d /tmp/ccchaos-21-arena.XXXXXX)" --profile-arena 1800
+./play --release -- --save-directory "$(mktemp -d /tmp/ccchaos-21-cycles.XXXXXX)" --scene-cycles 1000
+```
+
+Mantenha a janela ativa durante o perfil. Compare a contagem de updates, draws e inatividade antes de comparar latências. `PROFILE_STAGE` separa etapas de save, load e troca. O ciclo usa chuva à noite em exteriores, luz nas quatro áreas e mudanças de geometria de janela e de apresentação.
+
+### Inspeção manual
+
+```bash
+SAVE_DIR="$(mktemp -d /tmp/ccchaos-21-manual.XXXXXX)"
+echo "$SAVE_DIR"
+./play --build -- --save-directory "$SAVE_DIR"
+# Após fechar, reabra o mesmo slot de teste.
+./play -- --save-directory "$SAVE_DIR"
+```
+
+- Na Fazenda, are, plante, regue, colha, derrube árvore/toco e quebre pedra. Confira quantidades, descarte de prop colocado e colisão de cercas e água.
+- Passe pelo Pátio e Sala, verifique agenda, previsões e portais. Confirme a chuva da primeira Primavera dia 3, regrowth e sono às 06:00. Para outros climas, abra no launcher comum o diretório criado por um dos perfis sazonais.
+- Na Arena, experimente ataque, guarda, recuo, derrota e coleta de Gosma. Use F5/F9 e reabra o slot para conferir restauração. Saia e volte para reiniciar a visita.
+- Confira foco, input mantido, zoom, UI, F2, redimensionamento, diagnósticos, opções de neve e clarão, ambiência e mute, incluindo a entrada em área coberta.
+
+Se um slot inválido impedir a inicialização, preserve o arquivo original. Se tiver uma cópia válida, copie-a como `save.json` para outro diretório isolado e abra com `--save-directory` antes de adotar a cópia. O jogo informa o caminho e a causa da rejeição. O slot principal continua único e o jogo não cria backup automático.

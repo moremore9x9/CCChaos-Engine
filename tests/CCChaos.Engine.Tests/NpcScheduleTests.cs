@@ -427,7 +427,7 @@ public sealed class NpcScheduleTests
     /// A geometria de animação é suficiente para os atores sem GraphicsDevice; a textura só é
     /// usada por Draw, que este teste não executa.
     /// </summary>
-    private static PlayerAssets CreateHeadlessPlayerAssets()
+    internal static PlayerAssets CreateHeadlessPlayerAssets()
     {
         string path = Path.Combine(RepositoryRoot(), "src", "CCChaos.Game", "Data", "player-animation.json");
         PlayerAssets.Definition definition;

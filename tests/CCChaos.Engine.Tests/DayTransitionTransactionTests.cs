@@ -1,6 +1,7 @@
 using CCChaos.Engine.Entities;
 using CCChaos.Engine.Persistence;
 using CCChaos.Engine.Simulation;
+using CCChaos.Engine.Scenes;
 using CCChaos.Game;
 using CCChaos.Game.Calendar;
 using CCChaos.Game.Combat;
@@ -224,6 +225,78 @@ public sealed class DayTransitionTransactionTests
         Assert.Equal(1, returned);
         Assert.Equal(1, nights);
         Assert.Equal(1, writes);
+    }
+
+    [Fact]
+    public void FailedActivationAndThrownWriterLeaveTheOldSceneAndSlotOwned()
+    {
+        var world = new DayTransitionTestWorld();
+        string directory = Directory.CreateTempSubdirectory("ccchaos-21-day-").FullName;
+        try
+        {
+            var store = new JsonSaveStore<DemoSaveData>(new TestLocation(directory), "save.json", 1);
+            long ticks = 2 * GameCalendar.DayLengthTicks + 8 * TimeSpan.TicksPerHour;
+            var time = new SimulationClockState(ticks, 0,
+                DemoSaveData.SimulationRateNumerator, DemoSaveData.SimulationRateDenominator);
+            Assert.True(store.Save(world.CaptureBaseline(time)).Succeeded);
+            byte[] previous = File.ReadAllBytes(store.FilePath);
+            using var scenes = new SceneManager();
+            var live = new ActivatedScene(false);
+            scenes.RequestChange(live);
+            scenes.Update(TimeSpan.Zero);
+            int writes = 0;
+            int rejected = 0;
+            ActivatedScene? candidate = null;
+
+            bool Run(bool failActivation, bool throwWrite) => DayTransitionRunner.TryRun(ticks, true,
+                world.Context(time), AuthoredNpcStates,
+                (_, _, _, _) => candidate = new ActivatedScene(failActivation),
+                snapshot =>
+                {
+                    writes++;
+                    if (throwWrite) throw new IOException("gravação interrompida");
+                    return store.Save(snapshot);
+                },
+                _ => scenes.CommitPreparedChange(),
+                scene => { if (!scenes.DiscardPendingChange()) scene.Dispose(); },
+                _ => rejected++, result => throw new InvalidOperationException(result.Error),
+                scenes.PrepareChange);
+
+            Assert.False(Run(failActivation: true, throwWrite: false));
+            Assert.Equal(1, candidate!.Disposals);
+            Assert.Equal(0, writes);
+            Assert.Equal(1, rejected);
+            Assert.Throws<IOException>(() => Run(failActivation: false, throwWrite: true));
+            Assert.Equal(1, candidate!.Disposals);
+            Assert.Equal(1, candidate.Exits);
+            Assert.Equal(previous, File.ReadAllBytes(store.FilePath));
+            Assert.Same(live, scenes.Current);
+            Assert.Equal(2, world.Farming.LastProcessedDay);
+
+            Assert.True(Run(failActivation: false, throwWrite: false));
+            Assert.Same(candidate, scenes.Current);
+            Assert.Equal(1, live.Disposals);
+            Assert.Equal(2, scenes.TransitionCount);
+            Assert.Equal(3, GameCalendar.DayIndex(store.Load().Value!.WorldTime.WorldTicks));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    private sealed class ActivatedScene(bool failActivation) : IScene
+    {
+        public int Exits { get; private set; }
+        public int Disposals { get; private set; }
+        public void Enter()
+        {
+            if (failActivation) throw new InvalidOperationException("ativação interrompida");
+        }
+        public void Update(TimeSpan elapsed) { }
+        public void Draw() { }
+        public void Exit() => Exits++;
+        public void Dispose() => Disposals++;
     }
 
     /// <summary>Roster mínimo válido: cada NPC da área de despertar na posição autoral.</summary>
