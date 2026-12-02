@@ -25,6 +25,7 @@ internal sealed class MapAssets
     public IReadOnlyList<DepthElement> DepthElements => _definition.DepthElements;
     public IReadOnlyDictionary<string, Vector2> Spawns => _definition.Spawns;
     public Vector2? SleepPoint => _definition.SleepPoint;
+    public TrainingDummyPlacement? TrainingDummy => _definition.TrainingDummy;
 
     private MapAssets(Definition definition, TileMap map, TileMapRenderer renderer)
     {
@@ -89,10 +90,11 @@ internal sealed class MapAssets
         /// <summary>Camadas originais com depthMode=feet, cada uma tratada como uma unidade visual.</summary>
         public IReadOnlyList<DepthElement> DepthElements { get; }
         public Vector2? SleepPoint { get; }
+        public TrainingDummyPlacement? TrainingDummy { get; }
 
         private Definition(string id, string sourcePath, TileMap map, Dictionary<string, Vector2> spawns,
             Transition[] transitions, NpcDefinition[] npcs, PropPlacement[] props, DepthElement[] depthElements,
-            Vector2? sleepPoint, int tileSize)
+            Vector2? sleepPoint, TrainingDummyPlacement? trainingDummy, int tileSize)
         {
             Id = id;
             SourcePath = sourcePath;
@@ -104,6 +106,7 @@ internal sealed class MapAssets
             Props = Array.AsReadOnly(props);
             DepthElements = Array.AsReadOnly(depthElements);
             SleepPoint = sleepPoint;
+            TrainingDummy = trainingDummy;
         }
 
         public Vector2 GetSpawn(string name) => _spawns.TryGetValue(name, out Vector2 position) ? position
@@ -142,6 +145,7 @@ internal sealed class MapAssets
             var npcs = new List<NpcDefinition>();
             var props = new List<PropPlacement>();
             Vector2? sleepPoint = null;
+            TrainingDummyPlacement? trainingDummy = null;
             for (int i = 0; i < map.Objects.Count; i++)
             {
                 MapObject item = map.Objects[i];
@@ -212,6 +216,56 @@ internal sealed class MapAssets
                         throw new InvalidDataException("Ponto de sono obstruído ou fora do mapa.");
                     sleepPoint = item.Position;
                 }
+                else if (item.Type == "trainingDummy")
+                {
+                    string id = RequiredText(item.Properties, "entityId");
+                    if (trainingDummy is not null || item.IsPoint
+                        || !IsTileAligned(item.Position.X, expectedTileSize)
+                        || !IsTileAligned(item.Position.Y, expectedTileSize)
+                        || !IsTileAligned(item.Size.X, expectedTileSize)
+                        || !IsTileAligned(item.Size.Y, expectedTileSize))
+                        throw new InvalidDataException(
+                            $"Boneco de treino '{id}' deve ser único, retangular e alinhado à grade.");
+                    if (item.Position.X < 0 || item.Position.Y < 0
+                        || (double)item.Position.X + item.Size.X > map.PixelSize.X
+                        || (double)item.Position.Y + item.Size.Y > map.PixelSize.Y)
+                        throw new InvalidDataException($"Boneco de treino '{id}' está fora do mapa.");
+                    if (TileCollision.IsBlocked(map, item.Position, item.Size))
+                        throw new InvalidDataException(
+                            $"Boneco de treino '{id}' deve ocupar uma área transitável e não pode criar colisão.");
+                    trainingDummy = new TrainingDummyPlacement(id, item.Position, item.Size);
+                }
+            }
+            if (trainingDummy is TrainingDummyPlacement dummy)
+            {
+                foreach ((string name, Vector2 position) in spawns)
+                    if (Overlaps(dummy.Position, dummy.Size, position, playerSize))
+                        throw new InvalidDataException($"Boneco de treino '{dummy.Id}' sobrepõe o spawn '{name}'.");
+                foreach (Transition transition in transitions)
+                    if (transition.Region.Intersects(dummy.Position, dummy.Size))
+                        throw new InvalidDataException(
+                            $"Boneco de treino '{dummy.Id}' sobrepõe o gatilho '{transition.Region.Name}'.");
+                foreach (PropPlacement prop in props)
+                    if (Overlaps(dummy.Position, dummy.Size, prop.Position, prop.Definition.FootprintSize))
+                        throw new InvalidDataException($"Boneco de treino '{dummy.Id}' sobrepõe o prop '{prop.Id}'.");
+                foreach (NpcDefinition npc in npcs)
+                    if (Overlaps(dummy.Position, dummy.Size, npc.Position,
+                            new Vector2(playerSize.X + npc.PatrolDistance, playerSize.Y)))
+                        throw new InvalidDataException($"Boneco de treino '{dummy.Id}' invade a rota do NPC '{npc.Id}'.");
+                if (sleepPoint is Vector2 sleepPosition
+                    && Overlaps(dummy.Position, dummy.Size, sleepPosition, playerSize))
+                    throw new InvalidDataException($"Boneco de treino '{dummy.Id}' sobrepõe o ponto de sono.");
+                Vector2[] approaches =
+                [
+                    dummy.Position + new Vector2(0, -expectedTileSize),
+                    dummy.Position + new Vector2(0, dummy.Size.Y),
+                    dummy.Position + new Vector2(-expectedTileSize, 0),
+                    dummy.Position + new Vector2(dummy.Size.X, 0),
+                ];
+                foreach (Vector2 approach in approaches)
+                    if (TileCollision.IsBlocked(map, approach, playerSize))
+                        throw new InvalidDataException(
+                            $"Boneco de treino '{dummy.Id}' precisa de aproximação livre nas quatro direções.");
             }
             foreach ((string name, Vector2 position) in spawns)
                 foreach (Transition transition in transitions)
@@ -222,7 +276,8 @@ internal sealed class MapAssets
                     if (transition.Region.Intersects(sleep, playerSize))
                         throw new InvalidDataException($"Ponto de sono sobrepõe o gatilho '{transition.Region.Name}'.");
             return new Definition(RequiredText(map.Properties, "mapId"), sourcePath, map, spawns,
-                transitions.ToArray(), npcs.ToArray(), props.ToArray(), depthElements, sleepPoint, expectedTileSize);
+                transitions.ToArray(), npcs.ToArray(), props.ToArray(), depthElements, sleepPoint,
+                trainingDummy, expectedTileSize);
         }
 
         /// <summary>
@@ -319,6 +374,10 @@ internal sealed class MapAssets
                     if (!entityIds.Add(prop.Id))
                         errors.Add(new LinkError(map.SourcePath, "entityId", $"entityId repetido ou reservado: '{prop.Id}'.",
                             "entityId deve ser globalmente único e diferente de 'player'."));
+                if (map.TrainingDummy is TrainingDummyPlacement dummy && !entityIds.Add(dummy.Id))
+                    errors.Add(new LinkError(map.SourcePath, "entityId",
+                        $"entityId repetido ou reservado: '{dummy.Id}'.",
+                        "entityId deve ser globalmente único e diferente de 'player'."));
             }
             if (requireSleepPoint && sleepMap is null)
                 errors.Add(new LinkError(maps.Count > 0 ? maps[0].SourcePath : "Data",
@@ -366,7 +425,12 @@ internal sealed class MapAssets
     private static bool IsTileAligned(float value, int tileSize) =>
         value == MathF.Floor(value / tileSize) * tileSize;
 
+    private static bool Overlaps(Vector2 position, Vector2 size, Vector2 otherPosition, Vector2 otherSize) =>
+        position.X < otherPosition.X + otherSize.X && position.X + size.X > otherPosition.X
+        && position.Y < otherPosition.Y + otherSize.Y && position.Y + size.Y > otherPosition.Y;
+
     internal readonly record struct LinkError(string Path, string? Name, string Message, string Requirement);
+    internal readonly record struct TrainingDummyPlacement(string Id, Vector2 Position, Vector2 Size);
     internal readonly record struct Transition(MapObject Region, string TargetMap, string TargetSpawn);
     internal sealed record NpcDefinition(string Id, Vector2 Position, float PatrolDistance, float PatrolSpeed, string ResponseText, string DialogueId);
     internal sealed record PropPlacement(string Id, Vector2 Position, PropAssets.PropDefinition Definition,

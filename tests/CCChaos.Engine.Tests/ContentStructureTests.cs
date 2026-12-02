@@ -358,8 +358,8 @@ public sealed class ContentStructureTests
         DemoConfiguration configuration = ReadSettings(CurrentSettings());
 
         Assert.Equal(16, configuration.TileSize);
-        Assert.Equal(["Maps/Farm.tmj", "Maps/Courtyard.tmj", "Maps/Room.tmj"], configuration.MapFiles);
-        Assert.Equal(["Fazenda", "Pátio", "Sala de teste"], configuration.Text.SceneNames);
+        Assert.Equal(["Maps/Farm.tmj", "Maps/Courtyard.tmj", "Maps/Room.tmj", "Maps/Arena.tmj"], configuration.MapFiles);
+        Assert.Equal(["Fazenda", "Pátio", "Sala de teste", "Arena de treino"], configuration.Text.SceneNames);
         Assert.True(configuration.DiagnosticsVisible);
         Assert.True(configuration.LogDiagnostics);
     }
@@ -425,11 +425,14 @@ public sealed class ContentStructureTests
         TileMap farmMap = TiledMapReader.Load(Path.Combine(root, "Data", "Maps", "Farm.tmj"));
         TileMap courtyardMap = TiledMapReader.Load(Path.Combine(root, "Data", "Maps", "Courtyard.tmj"));
         TileMap roomMap = TiledMapReader.Load(Path.Combine(root, "Data", "Maps", "Room.tmj"));
+        TileMap arenaMap = TiledMapReader.Load(Path.Combine(root, "Data", "Maps", "Arena.tmj"));
         MapAssets.Definition farm = MapAssets.Definition.Read(farmMap, "Data/Maps/Farm.tmj",
             16, new Vector2(16, 16), id => props[id]);
         MapAssets.Definition courtyard = MapAssets.Definition.Read(courtyardMap, "Data/Maps/Courtyard.tmj",
             16, new Vector2(16, 16), id => props[id]);
         MapAssets.Definition room = MapAssets.Definition.Read(roomMap, "Data/Maps/Room.tmj",
+            16, new Vector2(16, 16), id => props[id]);
+        MapAssets.Definition arena = MapAssets.Definition.Read(arenaMap, "Data/Maps/Arena.tmj",
             16, new Vector2(16, 16), id => props[id]);
 
         Assert.Equal("farm", farm.Id);
@@ -445,7 +448,7 @@ public sealed class ContentStructureTests
         Assert.Equal("courtyard", courtyard.Id);
         Assert.Equal(new Vector2(240, 208), courtyard.GetSpawn("start"));
         Assert.Null(courtyard.SleepPoint);
-        Assert.Equal(2, courtyard.Transitions.Count);
+        Assert.Equal(3, courtyard.Transitions.Count);
         MapAssets.Transition transition = Assert.Single(courtyard.Transitions, item => item.Region.Name == "portal");
         Assert.Equal("room", transition.TargetMap);
         Assert.Equal("start", transition.TargetSpawn);
@@ -453,6 +456,11 @@ public sealed class ContentStructureTests
         Assert.Equal("farm", toFarm.TargetMap);
         Assert.Equal("start", toFarm.TargetSpawn);
         Assert.Equal(new Vector2(48, 208), toFarm.Region.Position);
+        MapAssets.Transition toArena = Assert.Single(courtyard.Transitions, item => item.Region.Name == "toArena");
+        Assert.Equal("arena", toArena.TargetMap);
+        Assert.Equal("start", toArena.TargetSpawn);
+        Assert.Equal(new Vector2(208, 256), toArena.Region.Position);
+        Assert.Equal(new Vector2(208, 224), courtyard.GetSpawn("arenaReturn"));
         MapAssets.NpcDefinition npc = Assert.Single(courtyard.Npcs);
         Assert.Equal("courtyard.greeter", npc.Id);
         Assert.Equal("courtyard.greeting", npc.DialogueId);
@@ -519,7 +527,14 @@ public sealed class ContentStructureTests
         for (int column = 19; column <= 21; column++)
             Assert.True(room.Map.IsSolid(column, 12));
         Assert.False(room.Map.IsSolid(19, 11));
-        Assert.Empty(MapAssets.Definition.FindLinkErrors([farm, courtyard, room], "start",
+        Assert.Equal("arena", arena.Id);
+        Assert.Equal(new Vector2(80, 224), arena.GetSpawn("start"));
+        Assert.Single(arena.Transitions);
+        Assert.Null(arena.SleepPoint);
+        Assert.Empty(arena.Npcs);
+        Assert.Empty(arena.Props);
+        Assert.Null(arena.TrainingDummy);
+        Assert.Empty(MapAssets.Definition.FindLinkErrors([farm, courtyard, room, arena], "start",
             requireSleepPoint: true));
         MapAssets.LinkError missingSleep = Assert.Single(
             MapAssets.Definition.FindLinkErrors([farm, courtyard], "start", requireSleepPoint: true),
@@ -527,7 +542,7 @@ public sealed class ContentStructureTests
         Assert.Contains("ponto de sono", missingSleep.Message, StringComparison.Ordinal);
 
         // Cada link é recíproco e o spawn de chegada nunca cai no portal de retorno.
-        MapAssets.Definition[] maps = [farm, courtyard, room];
+        MapAssets.Definition[] maps = [farm, courtyard, room, arena];
         foreach (MapAssets.Definition source in maps)
             foreach (MapAssets.Transition link in source.Transitions)
             {

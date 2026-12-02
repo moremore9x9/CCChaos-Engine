@@ -17,6 +17,7 @@ internal static class Program
             int? sceneCycles = null;
             int? profileFrames = null;
             string? saveDirectory = null;
+            bool profileArena = false;
             for (int i = 0; i < args.Length; i += 2)
             {
                 if (i + 1 < args.Length && args[i] == "--save-directory" && saveDirectory is null
@@ -25,7 +26,7 @@ internal static class Program
                     saveDirectory = args[i + 1];
                     continue;
                 }
-                if (i + 1 >= args.Length || (args[i] != "--frames" && args[i] != "--scene-cycles" && args[i] != "--profile")
+                if (i + 1 >= args.Length || args[i] is not ("--frames" or "--scene-cycles" or "--profile" or "--profile-arena")
                     || frameLimit.HasValue || sceneCycles.HasValue || profileFrames.HasValue
                     || !int.TryParse(args[i + 1], NumberStyles.None, CultureInfo.InvariantCulture, out int value) || value <= 0)
                 {
@@ -38,7 +39,14 @@ internal static class Program
                 {
                     if (value is < 1800 or > 36000) { Console.Error.WriteLine("profile requer 1800–36000 frames."); return 2; }
                     profileFrames = value;
+                    profileArena = args[i] == "--profile-arena";
                 }
+            }
+
+            if (profileArena && (saveDirectory is null || File.Exists(Path.Combine(saveDirectory, "save.json"))))
+            {
+                Console.Error.WriteLine("--profile-arena exige um diretório absoluto isolado sem save.json em --save-directory.");
+                return 2;
             }
 
             DemoConfiguration configuration;
@@ -56,7 +64,7 @@ internal static class Program
             long draws;
             long updates;
             bool sceneCheckCompleted;
-            DemoPerformanceRun? profile = profileFrames.HasValue ? new DemoPerformanceRun(profileFrames.Value) : null;
+            DemoPerformanceRun? profile = profileFrames.HasValue ? new DemoPerformanceRun(profileFrames.Value, profileArena) : null;
             using (var game = new DemoGame(configuration, frameLimit, sceneCycles, inputSource: profile,
                 storageLocation: new DesktopStorageLocation(saveDirectory), performanceRun: profile))
             {
@@ -103,7 +111,7 @@ internal static class Program
 
     private static void WriteUsage()
     {
-        Console.Error.WriteLine("Uso: CCChaos.Game [--frames N | --scene-cycles N | --profile N] [--save-directory <diretório absoluto>]");
+        Console.Error.WriteLine("Uso: CCChaos.Game [--frames N | --scene-cycles N | --profile N | --profile-arena N] [--save-directory <diretório absoluto>]");
         Console.Error.WriteLine("     CCChaos.Game --validate-content [<diretório de conteúdo>]");
         Console.Error.WriteLine("Perfil: 1800–36000 frames.");
     }

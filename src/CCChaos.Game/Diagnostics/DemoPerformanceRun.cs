@@ -15,6 +15,7 @@ internal sealed class DemoPerformanceRun : IInputSource<DemoAction>
     public const string StartingAreaId = "courtyard";
 
     private readonly Samples[] _samples;
+    private readonly ArenaPerformanceScenario? _arena;
     private long _tick = -1;
     private ulong _held;
     private long _lastDraw;
@@ -25,25 +26,35 @@ internal sealed class DemoPerformanceRun : IInputSource<DemoAction>
 
     public int FrameLimit { get; }
     private int Tick => (int)_tick;
-    private int SampleIndex => Tick switch
+    public bool UsesArena => _arena is not null;
+    public string AreaId => UsesArena ? Combat.ArenaVisit.ArenaAreaId : StartingAreaId;
+    private int SampleIndex => _arena?.SampleIndex ?? (Tick switch
     {
         >= 140 and <= 230 => 0,
         >= 270 and <= 350 or >= 390 and <= 470 => 1,
         >= 560 and <= 600 => 2,
         >= 750 and <= 830 => 3,
         _ => -1,
-    };
+    });
 
-    public DemoPerformanceRun(int frameLimit)
+    public DemoPerformanceRun(int frameLimit, bool arena = false)
     {
         if (frameLimit is < 1800 or > 36000) throw new ArgumentOutOfRangeException(nameof(frameLimit));
         FrameLimit = frameLimit;
-        _samples = [new("dialogue", frameLimit), new("walking", frameLimit), new("collision", frameLimit), new("camera", frameLimit)];
+        if (arena) _arena = new ArenaPerformanceScenario();
+        _samples = arena
+            ? [new("arenaStable", frameLimit), new("arenaCombat", frameLimit), new("arenaLoadAndTransitions", frameLimit)]
+            : [new("dialogue", frameLimit), new("walking", frameLimit), new("collision", frameLimit), new("camera", frameLimit)];
     }
 
     public void Poll()
     {
         _tick++;
+        if (_arena is not null)
+        {
+            _held = _arena.NextActions();
+            return;
+        }
         DemoAction? action = Tick switch
         {
             >= 60 and <= 80 => DemoAction.MoveRight,
@@ -68,15 +79,16 @@ internal sealed class DemoPerformanceRun : IInputSource<DemoAction>
     {
         if (resources.ActiveScenes != 1 || resources.Textures != 1 || resources.Entities != scene.EntityCount)
             throw new InvalidOperationException("Recursos ativos inconsistentes durante o perfil.");
+        _arena?.Observe(scene, _held);
         int index = SampleIndex;
         if (index >= 0)
         {
-            if (index == 0 && !dialogueOpen || index == 3 && !scene.FreeCamera)
+            if (!UsesArena && (index == 0 && !dialogueOpen || index == 3 && !scene.FreeCamera))
                 throw new InvalidOperationException($"O roteiro do perfil não atingiu diálogo/câmera livre (amostra {index}).");
-            if (_hasPreviousPlayer && index == 2 && scene.PlayerPosition != _previousPlayer)
+            if (!UsesArena && _hasPreviousPlayer && index == 2 && scene.PlayerPosition != _previousPlayer)
                 throw new InvalidOperationException($"O roteiro do perfil não manteve contato com a parede (amostra {index}).");
-            if (_hasPreviousPlayer && index == 1 && scene.PlayerPosition == _previousPlayer)
-                throw new InvalidOperationException($"O roteiro do perfil não produziu movimento livre (amostra {index}).");
+            if (!UsesArena && _hasPreviousPlayer && index == 1 && scene.PlayerPosition == _previousPlayer)
+                throw new InvalidOperationException($"O perfil não produziu movimento livre no update {Tick}, área {scene.AreaId}, posição {scene.PlayerPosition}.");
             Samples sample = _samples[index];
             sample.Updates++;
             sample.UpdateTicks += duration.Ticks;
@@ -105,6 +117,7 @@ internal sealed class DemoPerformanceRun : IInputSource<DemoAction>
     // Executado depois de Game.Dispose; ordenar/serializar e coletar memória não contamina as amostras.
     public void Report()
     {
+        _arena?.Report();
         int gen0 = GC.CollectionCount(0) - _initialCollections[0];
         int gen1 = GC.CollectionCount(1) - _initialCollections[1];
         int gen2 = GC.CollectionCount(2) - _initialCollections[2];
@@ -112,23 +125,26 @@ internal sealed class DemoPerformanceRun : IInputSource<DemoAction>
         long workingSetBytes = Environment.WorkingSet;
         foreach (Samples sample in _samples)
         {
-            if (sample.Draws == 0 || sample.Updates == 0) throw new InvalidOperationException("Perfil sem amostras de todos os cenários.");
+            if (sample.Updates == 0 || (sample.Draws == 0 && !UsesArena))
+                throw new InvalidOperationException("Perfil sem amostras de todos os cenários.");
             Array.Sort(sample.FrameMilliseconds, 0, sample.Draws);
             double totalMilliseconds = 0;
             for (int i = 0; i < sample.Draws; i++) totalMilliseconds += sample.FrameMilliseconds[i];
+            double? fps = sample.Draws > 0 ? sample.Draws * 1000 / totalMilliseconds : null;
             Console.WriteLine("PROFILE " + JsonSerializer.Serialize(new
             {
+                area = AreaId,
                 scenario = sample.Name,
                 updates = sample.Updates,
                 draws = sample.Draws,
-                fps = sample.Draws * 1000 / totalMilliseconds,
-                ups = sample.Updates * 1000 / totalMilliseconds,
-                frameMeanMs = totalMilliseconds / sample.Draws,
-                frameP95Ms = sample.FrameMilliseconds[(int)Math.Ceiling(sample.Draws * 0.95) - 1],
-                frameMaxMs = sample.FrameMilliseconds[sample.Draws - 1],
+                fps,
+                ups = totalMilliseconds > 0 ? (double?)(sample.Updates * 1000 / totalMilliseconds) : null,
+                frameMeanMs = sample.Draws > 0 ? (double?)(totalMilliseconds / sample.Draws) : null,
+                frameP95Ms = sample.Draws > 0 ? (double?)sample.FrameMilliseconds[(int)Math.Ceiling(sample.Draws * 0.95) - 1] : null,
+                frameMaxMs = sample.Draws > 0 ? (double?)sample.FrameMilliseconds[sample.Draws - 1] : null,
                 updateMeanMs = TimeSpan.FromTicks(sample.UpdateTicks).TotalMilliseconds / sample.Updates,
                 updateMaxMs = TimeSpan.FromTicks(sample.MaximumUpdateTicks).TotalMilliseconds,
-                drawMeanMs = TimeSpan.FromTicks(sample.DrawTicks).TotalMilliseconds / sample.Draws,
+                drawMeanMs = sample.Draws > 0 ? (double?)(TimeSpan.FromTicks(sample.DrawTicks).TotalMilliseconds / sample.Draws) : null,
                 drawMaxMs = TimeSpan.FromTicks(sample.MaximumDrawTicks).TotalMilliseconds,
                 updateAllocatedBytes = sample.UpdateAllocatedBytes,
                 drawAllocatedBytes = sample.DrawAllocatedBytes,

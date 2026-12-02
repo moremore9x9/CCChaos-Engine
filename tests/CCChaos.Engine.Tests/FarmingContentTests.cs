@@ -100,7 +100,7 @@ public sealed class FarmingContentTests
         ItemCatalog catalog = FarmingTestData.Items();
 
         Assert.Equal("Farming", catalog.TextureAsset);
-        Assert.Equal(10, catalog.Items.Count);
+        Assert.Equal(12, catalog.Items.Count);
         Assert.Same(catalog.Get(FarmingItemIds.Hoe), catalog.Get(FarmingItemIds.Hoe));
         Assert.Equal(ItemCategory.Tool, catalog.Get(FarmingItemIds.Hoe).Category);
         Assert.Equal(1, catalog.Get(FarmingItemIds.Hoe).MaxStack);
@@ -127,6 +127,19 @@ public sealed class FarmingContentTests
         Assert.Equal(ItemCategory.Produce, catalog.Get(FarmingItemIds.Stone).Category);
         Assert.Equal(99, catalog.Get(FarmingItemIds.Stone).MaxStack);
         Assert.Equal(FarmingAtlas.StoneFrame, catalog.Get(FarmingItemIds.Stone).AtlasFrame);
+        var sword = catalog.Get(FarmingItemIds.StarterSword);
+        Assert.Equal(ItemCategory.Weapon, sword.Category);
+        Assert.True(sword.IsWeapon);
+        Assert.False(sword.IsTool);
+        Assert.Equal(1, sword.MaxStack);
+        Assert.Equal(FarmingAtlas.StarterSwordFrame, sword.AtlasFrame);
+        Assert.NotNull(sword.Weapon);
+        Assert.Equal(3, sword.Weapon.Damage);
+        Assert.Equal(24, sword.Weapon.Reach);
+        Assert.Equal(8, sword.Weapon.LateralExtension);
+        Assert.Equal(80, sword.Weapon.PreparationMilliseconds);
+        Assert.Equal(100, sword.Weapon.ActiveMilliseconds);
+        Assert.Equal(220, sword.Weapon.RecoveryMilliseconds);
         Assert.Throws<InvalidDataException>(() => catalog.Get("missing"));
         Assert.False(catalog.TryGet("missing", out _));
     }

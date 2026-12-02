@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.Text.Json;
 using CCChaos.Engine.Maps;
 using CCChaos.Game.Calendar;
+using CCChaos.Game.Combat;
 using CCChaos.Game.Farming;
 using CCChaos.Game.Resources;
 using Microsoft.Xna.Framework;
@@ -35,6 +36,9 @@ internal static class ContentValidator
         ResourceCatalog? resources = ReadJsonFile(report, dataDirectory, "resources.json",
             "os tipos e recursos devem ter IDs estáveis, hits, camada visual e footprint válidos.",
             ResourceCatalog.ReadDocument);
+        EnemyCatalog? enemies = ReadJsonFile(report, dataDirectory, "enemies.json",
+            "as espécies e spawns devem ter IDs estáveis, parâmetros finitos, hurtbox e terreno compatíveis.",
+            EnemyCatalog.ReadDocument);
         NpcScheduleCatalog? schedules = ReadJsonFile(report, dataDirectory, "schedules.json",
             "cada NPC autorado deve ter um default e as partidas devem avançar em blocos de 10 minutos entre 06:00 e 26:00.",
             NpcScheduleCatalog.ReadDocument);
@@ -42,7 +46,7 @@ internal static class ContentValidator
         ValidateAssetReferences(report, root, props, player, maps, farming);
         if (configuration is not null && props is not null && player is not null)
             ValidateMapSemantics(report, maps, configuration, props.Definitions, player.FrameSize, dialogueIds,
-                farming, schedules, resources);
+                farming, schedules, resources, enemies);
         return report;
     }
 
@@ -218,6 +222,8 @@ internal static class ContentValidator
         if (farming is not null)
             references.Add(new AssetReference("Data/items.json", "textureAsset", farming.Items.TextureAsset,
                 AssetUsage.FarmingAtlas, null));
+        references.Add(new AssetReference("Content/Content.mgcb", "combatAtlas", CombatAtlas.TextureAsset,
+            AssetUsage.CombatAtlas, null));
         foreach (MapDocument document in maps)
         {
             for (int index = 0; index < document.Map.TileSets.Count; index++)
@@ -305,7 +311,18 @@ internal static class ContentValidator
             case AssetUsage.FarmingAtlas when farming is not null:
                 ValidateFarmingTexture(report, textureSize);
                 break;
+            case AssetUsage.CombatAtlas:
+                ValidateCombatTexture(report, textureSize);
+                break;
         }
+    }
+
+    private static void ValidateCombatTexture(ContentValidationReport report, Point textureSize)
+    {
+        if (CombatAtlas.FitsTexture(textureSize)) return;
+        report.Error("Content/Content.mgcb", null, "combatAtlas",
+            $"O atlas de combate mede {textureSize.X}x{textureSize.Y}, mas o contrato exige {CombatAtlas.TextureWidth}x{CombatAtlas.TextureHeight}.",
+            "o atlas Textures/Combat.png deve comportar os recortes do boneco de treino e da espada.");
     }
 
     private static void ValidateFarmingTexture(ContentValidationReport report, Point textureSize)
@@ -359,7 +376,7 @@ internal static class ContentValidator
     private static void ValidateMapSemantics(ContentValidationReport report, List<MapDocument> maps,
         DemoConfiguration configuration, Dictionary<string, PropAssets.PropDefinition> props, Point playerSize,
         HashSet<string>? dialogueIds, FarmingReadResult? farming, NpcScheduleCatalog? schedules,
-        ResourceCatalog? resources)
+        ResourceCatalog? resources, EnemyCatalog? enemies)
     {
         var definitions = new List<MapAssets.Definition>(maps.Count);
         var tilesBySource = new Dictionary<string, TileMap>(StringComparer.Ordinal);
@@ -404,12 +421,46 @@ internal static class ContentValidator
         if (farming is not null && complete)
             ValidateFarmland(report, farming.Farmland, definitions, tilesBySource, configuration.TileSize, playerSize);
 
+        if (complete)
+        {
+            int dummyCount = 0;
+            foreach (MapAssets.Definition definition in definitions)
+            {
+                if (definition.TrainingDummy is not MapAssets.TrainingDummyPlacement dummy) continue;
+                dummyCount++;
+                if (farming is null) continue;
+                int left = (int)(dummy.Position.X / configuration.TileSize);
+                int top = (int)(dummy.Position.Y / configuration.TileSize);
+                int right = (int)((dummy.Position.X + dummy.Size.X) / configuration.TileSize);
+                int bottom = (int)((dummy.Position.Y + dummy.Size.Y) / configuration.TileSize);
+                for (int row = top; row < bottom; row++)
+                    for (int column = left; column < right; column++)
+                        if (farming.Farmland.FindRegion(definition.Id, column, row) is not null)
+                            report.Error(definition.SourcePath, null, "trainingDummy",
+                                $"O boneco de treino '{dummy.Id}' sobrepõe uma região de farmland.",
+                                "o alvo de treino deve ficar fora das áreas cultiváveis.");
+            }
+            if (dummyCount != 1)
+                report.Error("Data/Maps", null, "trainingDummy",
+                    $"O conteúdo deve declarar exatamente um boneco de treino; encontrado(s): {dummyCount}.",
+                    "a demonstração 19A usa um único alvo de treino autorado.");
+        }
+
         if (resources is not null && complete)
         {
             foreach (ResourceContentError error in ResourceValidator.Validate(resources, definitions,
                 farming?.Farmland, playerSize.ToVector2(), farming?.Items))
             {
                 report.Error("Data/resources.json", null, error.Name, error.Message, error.Requirement);
+            }
+        }
+
+        if (enemies is not null && complete)
+        {
+            foreach (EnemyContentError error in EnemyValidator.Validate(enemies, definitions,
+                playerSize.ToVector2(), farming?.Items))
+            {
+                report.Error("Data/enemies.json", null, error.Name, error.Message, error.Requirement);
             }
         }
 
@@ -672,6 +723,7 @@ internal static class ContentValidator
         PropTexture,
         MapTileset,
         FarmingAtlas,
+        CombatAtlas,
     }
 
     private sealed record PropReadResult(PropAssets.Definition Definition,

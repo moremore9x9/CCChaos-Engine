@@ -62,11 +62,11 @@ internal sealed class FarmingState
         _tiles = tiles;
     }
 
-    public static FarmingState CreateStarting(ItemCatalog items, long lastProcessedDay = 0)
+    public static FarmingState CreateStarting(ItemCatalog items, long lastProcessedDay = 0, bool includeSword = true)
     {
         ArgumentNullException.ThrowIfNull(items);
         ArgumentOutOfRangeException.ThrowIfNegative(lastProcessedDay);
-        return new FarmingState(Inventory.CreateStarting(items), lastProcessedDay,
+        return new FarmingState(Inventory.CreateStarting(items, includeSword), lastProcessedDay,
             new Dictionary<FarmTileKey, FarmTileState>());
     }
 

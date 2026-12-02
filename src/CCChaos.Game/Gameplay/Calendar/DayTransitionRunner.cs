@@ -2,6 +2,7 @@ using CCChaos.Engine.Entities;
 using CCChaos.Engine.Persistence;
 using CCChaos.Engine.Simulation;
 using CCChaos.Engine.World;
+using CCChaos.Game.Combat;
 using CCChaos.Game.Farming;
 using CCChaos.Game.Resources;
 using Microsoft.Xna.Framework;
@@ -19,7 +20,8 @@ internal sealed record DayTransitionContext(
     IReadOnlyList<MapAssets.Definition> Maps,
     Func<string, PropAssets.PropDefinition> GetProp,
     SimulationClock ValidationClock,
-    FarmlandCatalog Farmland);
+    FarmlandCatalog Farmland,
+    int PlayerHealth = PlayerCombatState.MaximumHealth);
 
 /// <summary>Candidato preparado e já validado; só existe depois que a gravação teve sucesso.</summary>
 internal sealed record DayTransitionPrepared<TScene>(
@@ -67,7 +69,7 @@ internal static class DayTransitionRunner
         int sleepIndex = -1;
         for (int i = 0; i < context.Maps.Count; i++)
         {
-            if (!context.Maps[i].SleepPoint.HasValue) continue;
+            if (!context.Maps[i].SleepPoint.HasValue || context.Maps[i].Id == ArenaVisit.ArenaAreaId) continue;
             sleepIndex = i;
             break;
         }
@@ -83,20 +85,22 @@ internal static class DayTransitionRunner
         FarmingSession candidateFarming;
         try
         {
+            int wakeHealth = PlayerCombatState.GetWakeHealth(context.PlayerHealth, voluntarySleep);
             candidateFarming = plan.PrepareFarming(context.Farming);
             Vector2 wake = wakeMap.GetSpawn(MapAssets.WakeSpawnName);
             DemoNpc.State[] npcs = captureWakeNpcStates(wakeMap, plan.WakeWorldTicks);
             candidate = DemoSaveData.Capture(wakeMap.Id, new EntityState("player", wake.X, wake.Y), npcs,
                 context.Audio, context.WorldState, plan.CreateClockState(context.ClockState),
                 candidateFarming.State.CaptureState(), context.Resources.CaptureState(),
-                DemoSaveData.CurrentCalendarVersion);
+                DemoSaveData.CurrentCalendarVersion) with { Combat = CombatSaveData.Capture(wakeHealth) };
             // A validação usa a sessão de recursos ativa e confere colisão restaurada antes de
             // player, NPCs e objetos persistidos, preservando posições liberadas por recursos.
             candidate.Validate(context.Maps, context.PlayerSize, context.GetProp,
                 context.ValidationClock, context.Farmland, context.Resources.Catalog);
             wakeScene = createWakeScene(plan, sleepIndex, candidate, candidateFarming);
         }
-        catch (Exception exception) when (exception is InvalidDataException or ArgumentException)
+        catch (Exception exception) when (exception is InvalidDataException or ArgumentException
+            or InvalidOperationException)
         {
             if (wakeScene is not null) dispose(wakeScene);
             onInvalid(exception.Message);

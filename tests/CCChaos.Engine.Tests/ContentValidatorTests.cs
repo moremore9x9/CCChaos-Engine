@@ -332,7 +332,7 @@ public sealed class ContentValidatorTests
         try
         {
             JsonNode settings = JsonNode.Parse(ReadFixture(root, "Data/settings.json"))!;
-            settings["mapFiles"] = JsonNode.Parse("[\"../outside.tmj\",\"Maps/Courtyard.tmj\",\"Maps/Room.tmj\"]");
+            settings["mapFiles"] = JsonNode.Parse("[\"../outside.tmj\",\"Maps/Courtyard.tmj\",\"Maps/Room.tmj\",\"Maps/Arena.tmj\"]");
             WriteFixture(root, "Data/settings.json", settings.ToJsonString());
 
             ContentValidationReport report = ContentValidator.Validate(root);
@@ -711,11 +711,12 @@ public sealed class ContentValidatorTests
 
             ContentValidationReport report = ContentValidator.Validate(root);
 
-            Assert.Equal(3, report.ErrorCount);
+            Assert.Equal(4, report.ErrorCount);
             Assert.All(report.Diagnostics, diagnostic => Assert.Equal("initialSpawn", diagnostic.Name));
             Assert.Contains(report.Diagnostics, diagnostic => diagnostic.Path == "Data/Maps/Farm.tmj");
             Assert.Contains(report.Diagnostics, diagnostic => diagnostic.Path == "Data/Maps/Courtyard.tmj");
             Assert.Contains(report.Diagnostics, diagnostic => diagnostic.Path == "Data/Maps/Room.tmj");
+            Assert.Contains(report.Diagnostics, diagnostic => diagnostic.Path == "Data/Maps/Arena.tmj");
         }
         finally
         {
@@ -1068,7 +1069,7 @@ public sealed class ContentValidatorTests
 
             ContentValidationReport report = ContentValidator.Validate(root);
 
-            Assert.Equal(3, report.ErrorCount);
+            Assert.Equal(4, report.ErrorCount);
             Assert.All(report.Diagnostics, diagnostic => Assert.Equal("tileSize", diagnostic.Name));
         }
         finally
@@ -1457,5 +1458,68 @@ public sealed class ContentValidatorTests
         Assert.StartsWith("aviso: Data/a.json", lines[0]);
         Assert.StartsWith("erro: Data/z.json", lines[1]);
         Assert.Equal("Validação de conteúdo: 1 erro, 1 aviso.", lines[2]);
+    }
+
+    [Fact]
+    public void MissingCombatAtlasIsReported()
+    {
+        string root = CreateFixture();
+        try
+        {
+            File.Delete(FixturePath(root, "Content/Textures/Combat.png"));
+            ContentValidationReport report = ContentValidator.Validate(root);
+
+            ContentDiagnostic diagnostic = Assert.Single(report.Diagnostics);
+            Assert.Equal("Content/Content.mgcb", diagnostic.Path);
+            Assert.Equal("combatAtlas", diagnostic.Name);
+            Assert.Contains("não existe", diagnostic.Message, StringComparison.Ordinal);
+        }
+        finally
+        {
+            DeleteFixture(root);
+        }
+    }
+
+    [Fact]
+    public void CombatAtlasDimensionsMustMatchTheContract()
+    {
+        string root = CreateFixture();
+        try
+        {
+            File.Copy(FixturePath(root, "Content/Textures/Terrain.png"),
+                FixturePath(root, "Content/Textures/Combat.png"), overwrite: true);
+            ContentValidationReport report = ContentValidator.Validate(root);
+
+            ContentDiagnostic diagnostic = Assert.Single(report.Diagnostics);
+            Assert.Equal("Content/Content.mgcb", diagnostic.Path);
+            Assert.Equal("combatAtlas", diagnostic.Name);
+            Assert.Contains("160x96", diagnostic.Message, StringComparison.Ordinal);
+        }
+        finally
+        {
+            DeleteFixture(root);
+        }
+    }
+
+    [Fact]
+    public void MissingTrainingDummyIsReported()
+    {
+        string root = CreateFixture();
+        try
+        {
+            JsonObject room = ReadJsonFixture(root, "Data/Maps/Room.tmj");
+            RemoveMapObject(room, "trainingDummy");
+            WriteFixture(root, "Data/Maps/Room.tmj", room.ToJsonString());
+
+            ContentValidationReport report = ContentValidator.Validate(root);
+
+            ContentDiagnostic diagnostic = Assert.Single(report.Diagnostics);
+            Assert.Equal("trainingDummy", diagnostic.Name);
+            Assert.Contains("exatamente um boneco de treino", diagnostic.Message, StringComparison.Ordinal);
+        }
+        finally
+        {
+            DeleteFixture(root);
+        }
     }
 }

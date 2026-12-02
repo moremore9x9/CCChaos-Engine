@@ -4,11 +4,11 @@
 Metadados do Documento:
 - Projeto: CCChaos Engine
 - Finalidade: Guia técnico oficial para desenvolvimento de jogos 2D sobre a CCChaos Engine
-- Última Fase Automatizada: Fidelidade 5.0 — Lote 6C (Fazenda jogável; commit local `8f9b024`)
-- Última Fase Aceita: Fase 17 (tag: phase-17)
-- Revisão Git de Referência: HEAD `8f9b024` (Lotes 6A–6C); tag `Fidelidade` em `51ba7a3`; `phase-17` é a última tag de fase
+- Último lote implementado: Fase 19C (working tree)
+- Última Fase Aceita: Fase 17 (tag: `phase-17`); Fase 18 tagueada com aceite manual pendente
+- Revisão Git de Referência: HEAD `699e36d` (tag `phase-18`); trabalho 19A–19C não commitado
 - Data de Publicação: Novembro de 2026
-- Última Revisão: 22/11/2026
+- Última Revisão: 02/12/2026
 - Escopo: Guia completo para desenvolvedores de jogos (C#, .NET 10, MonoGame 3.8.6 DesktopGL), capítulos 1–20
 - Documento Mestre Normativo: CCChaos Engine Master Development Plan 3.0
 -->
@@ -1967,7 +1967,7 @@ hydrator.Apply(session, area.Id); // reaplica só quando Version/área mudam
 ### 16.7 Inventário, Combate e Crafting
 Padrões que costumam funcionar:
 - **Inventário como dados puros:** `ItemStack { ItemId, Quantity }` e uma lista de slots; valide IDs contra um catálogo carregado no startup. Não guarde `Texture2D` no inventário.
-- **Combate como regra do jogo:** use `Entity` para identidade/posição, `InteractionQuery` para alcance e a animação para telegrafar o ataque. A engine não tem hitbox de ataque, dano, invulnerabilidade ou knockback.
+- **Fundação de combate 19A (`CCChaos.Engine.Combat` + `CCChaos.Game.Combat`):** a Engine fornece `HealthState`/`DamageResult`, `CombatBox`/`CombatGeometry.FrontalBox`, `AttackTimeline` (fases semiabertas movidas pelo `elapsed` do `Update`) e `HitQuery` (deduplicação por ID por golpe). O jogo define `ItemCategory.Weapon`/`WeaponDefinition` (`starterSword` no frame 28 de `Farming.png`), `CombatActionExecutor` (direção travada por ponteiro/facing, linha de visão em `ICollisionSource`, cancelamento em troca de item/`Exit`), `TrainingDummy` transitório e `CombatAtlas` (`Textures/Combat.png`). O 19B acrescentou `ImpactReceiver`/`RecoilMotion` na Engine, o gel `arena.green_gel.01` (24 HP, defesa 1, perseguição/preparação/investida/recuperação), `PlayerCombatState` (100 HP, invulnerabilidade pós-dano, recuo e guarda via `CheckAction`), ataque a múltiplos alvos por ID, a Arena registrada e retorno seguro após derrota. O 19C acrescentou `ArenaVisit`, snapshot de combate no save, resgate com 10 HP e a oferta contextual da espada em saves legados.
 - **Crafting como função pura:** `CanCraft(recipe, inventory)` e `Craft(recipe, inventory)`; mantenha a transação no jogo e valide antes de remover ingredientes.
 - **Relógio e agenda:** se o seu jogo precisa de tempo de simulação, mantenha um `TimeSpan`/contador no host. Não use `DateTime.Now` para lógica de gameplay: quebra determinismo e saves.
 - **Eventos:** não há event bus na engine. Prefira chamadas explícitas e uma ordem de update documentada; se adicionar eventos, eles pertencem ao jogo.
@@ -2324,7 +2324,7 @@ O objetivo é “zero alocações no caminho medido quando nada muda”, não �
 
 ## Capítulo 19: Limitações Atuais e Roadmap de Desenvolvimento
 
-> **Status:** `phase-17` é a última tag aceita. A Fase 17 foi implementada e verificada automaticamente: o Stage 17A concluiu a fundação de farming, o Stage 17B integrou inventário real, ações, renderização e save ao jogo, o Stage 17C fechou persistência, legado, limites e reconciliação de áreas inativas, e o Stage 17D executou a regressão completa, a carga de 24 células e a documentação. Em 17/11/2026, o proprietário aceitou formalmente os controles atuais e o avanço natural de dia como desvio documentado (D066), e a fase foi encerrada com a tag anotada `phase-17` (D067). Os lotes 5A (zoom do mundo) e 5B (oclusão condicional autorada) da Fidelidade 5.0 e as Fases 18A/18B/18C/18D (recursos conversíveis, ferramenta, recompensa, persistência e integração) estão implementados e **não commitados**; consulte o [PROGRESS.md](PROGRESS.md). O 18D consolidou `ResourceActionExecutor` e `DayTransitionRunner`, fechou a transação de sono/colapso e elevou a suíte a 1020 testes, sem drop físico. F5/F9 interativo, a inspeção visual de farming/recursos e as checklists manuais não foram executados pelo agente; o 18D termina aqui e a Fase 19 não foi iniciada.
+> **Status:** `phase-18` (`699e36d`) é a última tag no repositório; as Fases 19A (`Combat Foundation & Directional Sword`), 19B (`Active Enemy Encounter`) e 19C estão implementadas no working tree não commitado. Os aceites manuais das Fases 18, 19A e 19B continuam pendentes. Consulte [PROGRESS.md](PROGRESS.md) e D079–D081 em [DECISIONS.md](DECISIONS.md).
 
 ### 19.1 Matriz de Estado
 | Área | Status | Limite principal |
@@ -2344,7 +2344,7 @@ O objetivo é “zero alocações no caminho medido quando nada muda”, não �
 | Persistência | **Implementado e verificado** | Um slot, síncrona, sem checksum/criptografia ou garantia contra queda de energia |
 | Mundo mutável | **Implementado e verificado automaticamente (18A/18B/18C/18D)** | Objetos de runtime e recursos conversíveis (árvore/pedra) com recompensa no inventário e estágio/HP/colisão persistidos; caminho de produção e transação de sono cobertos; props autorados continuam não removíveis |
 | Relógio de simulação | **Implementado e verificado (13D + lote 2)** | Clock e cursor temporal salvos; scheduler one-shot com descarte de eventos vencidos; calendário de 4×28 dias e sono/colapso game-owned |
-| Gameplay de gênero | **Parcial (farming 17B–17D; agenda de NPCs no lote 4; recursos 18A/18B/18C/18D)** | Farming e inventário de 12 slots existem no jogo, com persistência, legado, processamento noturno e reconciliação; o lote 4 acrescentou agenda simples, roster e travessia de NPCs; o 18B permite derrubar árvores e quebrar pedras, o 18C concede madeira/pedra com recusa atômica por capacidade e persiste o estado, e o 18D consolida a execução e a transação de dia. Mining, combate, crafting e progressão ainda não existem |
+| Gameplay de gênero | **Parcial (farming 17B–17D; agenda de NPCs no lote 4; recursos 18A–18D; combate 19A/19B)** | Farming, inventário de 12 slots, agenda de NPCs, recursos destrutíveis e o combate 19A/19B (`starterSword`, boneco, gel ativo na Arena, HP/guarda/derrota transitória) existem no jogo. O 19C acrescenta persistência de combate, ciclo de visita e Gosma. Mineração, crafting e progressão ficam para trabalho futuro. |
 | Recursos conversíveis | **Implementado e verificado automaticamente (18A/18B/18C/18D)** | 13 árvores e 5 pedras com ferramenta autorada, dano, toco/remoção, recompensa de 12/5/1 itens e colisão/estágio persistidos; execução e transação de dia cobertas; sem drop físico, regeneração ou RNG |
 | Calendário/progressão temporal | **Parcial (lote 2)** | Data/horário, sono, colapso, processamento noturno e migração de save; sem clima, festivais, aniversários ou rotina geral de NPC |
 | Navegação/pathfinding | **Implementado e verificado automaticamente (14E)** | BFS em quatro direções para NPC de 1×1 tile; sem A*, navmesh, custo por terreno, ocupação entre agentes ou pegadas maiores |
@@ -2368,7 +2368,7 @@ O pacote publicado é autocontido em relação ao .NET, mas ainda depende de dri
 - **Sem ECS:** `Entity` é uma identidade com posição/tamanho; comportamento é composição no jogo. Não há sistemas, queries genéricas ou componentes.
 - **Navegação restrita:** a engine oferece BFS determinística e seguimento cardinal para pegada de 1×1 tile em grade; não há A*, navmesh, custo por terreno, ocupação entre agentes, diagonal, suavização ou planejamento para pegadas maiores. `InteractionQuery` continua apenas medindo distância entre AABBs e não calcula rota.
 - **Calendário game-owned, scheduler sem recorrência:** `SimulationClock` e a fila one-shot runtime existem; o Lote 2 adicionou calendário 6h–2h e sono/colapso no Game. Não há recorrência, callbacks persistentes, clima, festivais, calendário genérico na Engine ou avanço de áreas em background.
-- **Sem pipeline genérico de ferramentas/ações:** `TargetResolver` fornece somente targeting espacial; elegibilidade, mutações e regras continuam no jogo. Farming e inventário existem como regras game-owned em `CCChaos.Game.Farming`; não há stamina, cooldowns, mineração, combate ou framework genérico de ferramentas.
+- **Sem pipeline genérico de ferramentas/ações:** `TargetResolver` fornece somente targeting espacial; elegibilidade, mutações e regras continuam no jogo. Farming e inventário existem como regras game-owned em `CCChaos.Game.Farming`; o combate 19A/19B é game-owned sobre primitivas Engine. Não há stamina, mineração, crafting ou framework genérico de ferramentas/combate.
 - **Sem UI framework genérica:** `SpriteRenderer` desenha sprites/retângulos/texto; widgets e layout são do jogo. A Fase 16 adiciona geometria e seleção puras de slots mais views específicas da demo, não um framework de widgets.
 - **UI de apresentação limitada:** hotbar, menu e tooltip usam o inventário real de 12 slots, com seleção por `1`–`0`/numpad, `-`/`+`, roda e clique; não há equipamento, slots de save, confirmação, inventário multi-linha/`Tab` ou arrastar-e-soltar. O perfil de desempenho não abre menu nem tooltip, então não há prova automatizada de alocação para esses caminhos de desenho.
 - **Sem hot reload:** mapas, JSON e conteúdo são carregados no startup; alterações exigem reiniciar (ou implementar recarga no jogo).
@@ -2391,7 +2391,7 @@ Capacidades ainda **planejadas ou não implementadas**:
 5. **Plataformas:** execução Windows verificada e, depois, Android com projeto próprio.
 
 ### 19.5 Estado Documental
-O README e este guia registram as Fases 12 a 17 aceitas, o Ajuste 16.1, os Stages 17A–17D, os lotes da Fidelidade 5.0 e as Fases 18A/18B/18C/18D verificadas automaticamente; `phase-17` é a última tag. O conjunto atual tem **1020 testes** em Debug e Release; o 18A/18B/18C/18D permanecem não commitados e não aceitos. Em 17/11/2026, o proprietário aceitou formalmente o desvio de controles e avanço natural de dia da Fase 17 (D066), e a fase foi encerrada com a tag anotada `phase-17` (D067); o esquema `G`/`H`/`N` é histórico e foi substituído por `UseTool`/`CheckAction` (D068). A confirmação de sono por input físico, F5/F9 interativos, a inspeção visual de farming/placa/recursos e as checklists manuais dos Stages 17B/17C/17D, dos lotes da Fidelidade 5.0 e do 18D não foram executados pelo agente; consulte `docs/PROGRESS.md` para as checklists e os resultados da regressão. `PROGRESS.md`, `ARCHITECTURE.md`, `DECISIONS.md` e o README continuam sendo as fontes autoritativas do estado do projeto.
+O README e este guia registram as Fases 12 a 17 aceitas, o Ajuste 16.1, os Stages 17A–17D, os lotes da Fidelidade 5.0 e as Fases 18A/18B/18C/18D e as Fases 19A–19C verificadas automaticamente; `phase-18` é a última tag. O conjunto atual tem **1076 testes** em Debug e Release. O trabalho 19A–19C permanece no working tree sobre `phase-18` (`699e36d`) com aceite manual pendente. Em 17/11/2026, o proprietário aceitou formalmente o desvio de controles e avanço natural de dia da Fase 17 (D066), e a fase foi encerrada com a tag anotada `phase-17` (D067); o esquema `G`/`H`/`N` é histórico e foi substituído por `UseTool`/`CheckAction` (D068). A confirmação de sono por input físico, F5/F9 interativos, a inspeção visual de farming/placa/recursos/combate e as checklists manuais não foram executados pelo agente; consulte `docs/PROGRESS.md` para as checklists e os resultados da regressão. `PROGRESS.md`, `ARCHITECTURE.md`, `DECISIONS.md` e o README continuam sendo as fontes autoritativas do estado do projeto.
 
 ### 19.6 O Que Não Prometer
 - Não prometa “zero alocações” em qualquer jogo/cenário; a demo comprova o caminho estável dela.
@@ -2521,3 +2521,10 @@ Para um desenvolvedor novo, a sequência mais segura é:
 7. Só então partir para gameplay de gênero — mantendo o estado no host e as regras no jogo.
 
 O guia termina aqui. Para o estado exato do projeto, consulte sempre [PROGRESS.md](PROGRESS.md); para decisões e limites, [ARCHITECTURE.md](ARCHITECTURE.md) e [DECISIONS.md](DECISIONS.md); para comandos e controles, [README.md](../README.md).
+
+### Fluxo de combate e persistência 19C
+
+- Adicione cada instância da Arena por ID estável em `Data/enemies.json`. Valide a posição autorada e a recompensa contra o mapa e o catálogo de itens. O quadro original da Gosma ocupa o frame 29. O gerador `scripts/art/generate_combat_art.py` preserva os frames 0–28 na execução padrão.
+- Use `ArenaVisit` como fonte de HP, posição e pickup dos inimigos da Arena. Construa `GreenGel` com a vida da visita e a grade local reservando os spawns do jogador. O executor informa a derrota no Update. A coleta por proximidade e linha de visão ocorre após simulação estável e após verificar que o update não abriu um modal ou portal.
+- Valide o snapshot de combate junto aos demais dados antes de publicar uma sessão. Ao restaurar, a IA, o recuo e o golpe começam neutros. A entrada na Arena protege o jogador por 500 ms. O save noturno persiste os HP de despertar no mesmo candidato de farming, inventário e calendário.
+- O perfil padrão continua no Pátio. Para medir combate real no loop do MonoGame, execute `./play --release -- --save-directory "$(mktemp -d /tmp/ccchaos-19c-arena.XXXXXX)" --profile-arena 1800`. Os contadores são observados na cena. Use o [roteiro manual](../README.md#verificação-manual-19c) para teclado/mouse físicos e inspeção visual.

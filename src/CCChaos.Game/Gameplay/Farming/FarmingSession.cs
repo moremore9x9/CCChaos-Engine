@@ -54,7 +54,8 @@ internal sealed class FarmingSession
         ArgumentNullException.ThrowIfNull(messages);
         ArgumentOutOfRangeException.ThrowIfNegative(currentDay);
         FarmingSession session = data is null
-            ? CreateStarting(items, crops, farmland, messages, currentDay)
+            ? new FarmingSession(FarmingState.CreateStarting(items, currentDay, includeSword: false),
+                items, crops, farmland, messages)
             : Restore(data, items, crops, farmland, messages);
         if (session.LastProcessedDay > currentDay)
             throw new InvalidDataException(

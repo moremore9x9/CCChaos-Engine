@@ -25,6 +25,22 @@
         "Jardim do pátio. Use a enxada no solo farmável, regue com o regador e plante uma semente da hotbar.",
         "X ou clique direito examina a placa e colhe cultivos maduros; o mesmo terreno autorado também limita onde árvores podem ser colocadas."
       ]
+    },
+    {
+      "id": "courtyard.arenaSign",
+      "speaker": "Placa da arena",
+      "lines": [
+        "Arena de treino ao sul. O gel verde persegue, recua quando ferido e ataca depois de se comprimir.",
+        "A espada causa dano reduzido pela defesa do gel. X ou clique direito ergue a guarda frontal quando nenhuma outra interação consome a ação. A saída fica a oeste do portão.",
+        "Recolha a gosma chegando perto dela. Ao sair da Arena, os materiais no chão ficam para trás e uma nova visita começa com géis novos."
+      ]
+    },
+    {
+      "id": "courtyard.arenaSwordOffer",
+      "speaker": "Placa da arena",
+      "lines": [
+        "Há uma Espada Simples para visitantes sem arma. Confirme com X ou clique direito para recebê-la. Use Esc para cancelar."
+      ]
     }
   ]
 }

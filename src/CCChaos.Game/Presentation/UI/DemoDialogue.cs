@@ -18,6 +18,7 @@ internal sealed class DemoDialogue
     private string _pageLabel = "";
     private Vector2 _pagePosition;
 
+    public string? EntryId => _entry?.Id;
     public bool IsOpen => _session.IsOpen;
     public float TextWidth => _bounds.Width - 16;
     public float TextHeight { get; private set; }

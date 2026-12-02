@@ -1,5 +1,6 @@
 using System.Globalization;
 using CCChaos.Engine.Collision;
+using CCChaos.Engine.Combat;
 using CCChaos.Engine.Entities;
 using CCChaos.Engine.Input;
 using CCChaos.Engine.Maps;
@@ -8,6 +9,7 @@ using CCChaos.Engine.Scenes;
 using CCChaos.Engine.Simulation;
 using CCChaos.Engine.Targeting;
 using CCChaos.Engine.World;
+using CCChaos.Game.Combat;
 using CCChaos.Game.Farming;
 using CCChaos.Game.Resources;
 using Microsoft.Xna.Framework;
@@ -45,7 +47,15 @@ internal sealed class DemoScene : IScene
     private readonly ResourceSession _worldResources;
     private readonly Texture2D _farmingTexture;
     private readonly Texture2D _farmingPlantTexture;
+    private readonly Texture2D _combatTexture;
+    private readonly TrainingDummy? _trainingDummy;
+    private readonly GreenGel[] _enemies;
+    private readonly ArenaEnemyCollision? _enemyCollision;
+    public ArenaVisit? Visit { get; }
+    private readonly PlayerCombatState _playerCombat;
+    private readonly CombatActionExecutor _combat;
     private readonly Func<string?> _getSelectedItemId;
+    private bool _defeatPending;
     private readonly FarmSlot[] _farmSlots;
     private readonly DrawItem[] _farmDrawOrder;
     private DrawItem[] _drawOrder;
@@ -63,7 +73,6 @@ internal sealed class DemoScene : IScene
     private bool _markerInvalid;
     private bool _entered;
     private bool _disposed;
-    private bool _skipRestoredUpdate;
     private bool _nearSleepPoint;
 
     public Camera2D Camera { get; } = new();
@@ -72,6 +81,24 @@ internal sealed class DemoScene : IScene
     public Vector2 PlayerPosition => _player.Entity.Position;
     public int EntityCount => _entities.Count;
     public TileTarget? SelectedTarget => _selectedTarget;
+    public HealthState PlayerHealth => _playerCombat.Health;
+    public bool HasCombatArea => Visit is not null;
+    public Vector2 PlayerCenter => _player.Entity.Position + _player.Entity.Size * 0.5f;
+    public GreenGel? FirstEnemy => _enemies.Length > 0 ? _enemies[0] : null;
+    public bool IsPlayerAttacking => _combat.IsAttacking;
+    public bool IsPlayerRecoiling => _playerCombat.IsRecoiling;
+    public int SlimeCount => _farming.Inventory.Count(FarmingItemIds.Slime);
+    public int EnemyChases { get; private set; }
+    public int EnemyLunges { get; private set; }
+    public int SwordHits { get; private set; }
+    public int GuardBlocks { get; private set; }
+    public int AcceptedContacts { get; private set; }
+    public int EnemyDefeats { get; private set; }
+    public int PickupsCollected { get; private set; }
+
+    public bool ShowPlayerHealth => _playerCombat.ShouldShowHealth(HasCombatArea);
+    public bool IsPlayerGuarding => _playerCombat.IsGuarding;
+    public bool IsPlayerHitFlashing => _playerCombat.IsHitFlashing;
     internal AreaWorldState AreaState => _areaState;
     public string StatusText
     {
@@ -81,6 +108,7 @@ internal sealed class DemoScene : IScene
             if (_selectedTargetStatusText is string selectionText) return selectionText;
 
             if (_respondingNpc is { ResponseVisible: true }) return _respondingNpc.ResponseText;
+            if (_playerCombat.IsGuarding) return "Guarda frontal.";
             if (_interactionTarget is not null) return _configuration.Text.InteractionHint;
             if (_nearSleepPoint) return _configuration.Text.SleepHint;
             if (string.Equals(_areaState.AreaId, DemoTemporalProgression.MarkerAreaId, StringComparison.Ordinal))
@@ -97,8 +125,9 @@ internal sealed class DemoScene : IScene
         SceneResourceCounts resources, PlayerAssets playerAssets, PropAssets propAssets, NpcRoster roster,
         MapAssets area, string spawn, Action<MapAssets.Transition> requestTransition, Func<string, bool> tryOpenDialogue,
         Func<bool> requestSleep, AreaWorldState areaState, Texture2D farmingTexture, Texture2D farmingPlantTexture,
-        FarmingSession farming, ResourceSession worldResources, Func<string?> getSelectedItemId,
-        DemoSaveData? state = null)
+        Texture2D combatTexture, EnemyCatalog enemyCatalog, PlayerCombatState playerCombat,
+        FarmingSession farming, ResourceSession worldResources,
+        Func<string?> getSelectedItemId, DemoSaveData? state = null, ArenaVisit? retainedVisit = null)
     {
         _graphicsDevice = graphicsDevice;
         _renderer = renderer;
@@ -118,6 +147,9 @@ internal sealed class DemoScene : IScene
         _areaState = areaState;
         _farmingTexture = farmingTexture;
         _farmingPlantTexture = farmingPlantTexture;
+        _combatTexture = combatTexture;
+        _playerCombat = playerCombat ?? throw new ArgumentNullException(nameof(playerCombat));
+        ArgumentNullException.ThrowIfNull(enemyCatalog);
         _farming = farming;
         _worldResources = worldResources;
         _getSelectedItemId = getSelectedItemId;
@@ -125,8 +157,11 @@ internal sealed class DemoScene : IScene
         _farmDrawOrder = new DrawItem[Math.Max(1, _farmSlots.Length)];
         _collisionGrid = new DynamicObstacleGrid(_area.Map);
         _resourceCollision = new ResourceCollisionHydrator(_collisionGrid);
+        _trainingDummy = area.TrainingDummy is MapAssets.TrainingDummyPlacement placement
+            ? new TrainingDummy(placement)
+            : null;
         _resourceActions = new ResourceActionExecutor(_worldResources, _farming, _resourceCollision,
-            area.Id, InvalidateNpcNavigation, RebuildStaticDrawItems);
+            area.Id, InvalidateNpcNavigation, OnWorldChanged);
         _targetResolver = new TargetResolver(_collisionGrid, _areaState, _entities.Items,
             _configuration.TileSize, _configuration.InteractionRange);
         Camera.Zoom = _configuration.WorldZoomPercent / 100f;
@@ -143,6 +178,21 @@ internal sealed class DemoScene : IScene
         _resourceCollision.Apply(_worldResources, area.Id);
 
         _player = new DemoCharacter("player", area.GetSpawn(spawn), playerAssets, Color.White);
+        if (area.Id == ArenaVisit.ArenaAreaId)
+        {
+            _enemyCollision = new ArenaEnemyCollision(_collisionGrid, area.Spawns.Values, _player.Entity.Size);
+            Visit = retainedVisit ?? ArenaVisit.Restore(enemyCatalog, state?.Combat?.Arena, _enemyCollision);
+            _enemies = new GreenGel[Visit.Enemies.Count];
+            for (int i = 0; i < _enemies.Length; i++)
+                _enemies[i] = new GreenGel(Visit.Enemies[i], _enemyCollision);
+        }
+        else _enemies = [];
+
+        var combatTargets = new ICombatTarget[(_trainingDummy is null ? 0 : 1) + _enemies.Length];
+        int combatTargetCount = 0;
+        if (_trainingDummy is TrainingDummy trainingDummy) combatTargets[combatTargetCount++] = trainingDummy;
+        for (int i = 0; i < _enemies.Length; i++) combatTargets[combatTargetCount++] = _enemies[i];
+        _combat = new CombatActionExecutor(_collisionGrid, combatTargets, RecordEnemyDefeat);
         _npcs = _roster.Actors.ToArray();
         _npcEntities = new Entity[_npcs.Length];
 
@@ -157,8 +207,8 @@ internal sealed class DemoScene : IScene
         {
             _player.RestoreState(state.Player);
             FollowPlayer();
-            _skipRestoredUpdate = true;
         }
+        RecreateMarkerTexture();
     }
 
     public DemoSaveData CaptureState(DemoAudioSettings audio, WorldState worldState,
@@ -166,14 +216,16 @@ internal sealed class DemoScene : IScene
     {
         return DemoSaveData.Capture(_area.Id, _player.Entity.CaptureState(), npcs, audio, worldState, worldTime,
             _farming.State.CaptureState(), _worldResources.CaptureState(),
-            DemoSaveData.CurrentCalendarVersion);
+            DemoSaveData.CurrentCalendarVersion) with
+        {
+            Combat = CombatSaveData.Capture(_playerCombat.Health.CurrentHealth, Visit),
+        };
     }
 
     public void Enter()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         if (_entered) throw new InvalidOperationException("A cena já está ativa.");
-        RecreateMarkerTexture();
         try
         {
             _entities.Add(_player.Entity);
@@ -188,6 +240,34 @@ internal sealed class DemoScene : IScene
         _resources.EntitiesAdded(_entities.Count);
         _entered = true;
         _resources.SceneEntered();
+        if (HasCombatArea) _playerCombat.ProtectArenaEntry();
+    }
+
+    public void ValidateCombatSnapshot(EnemyCatalog catalog, CombatSaveData snapshot)
+    {
+        snapshot.Validate(AreaId);
+        if (_enemyCollision is not null) _ = ArenaVisit.Restore(catalog, snapshot.Arena, _enemyCollision);
+    }
+
+    public void ValidateRescueSpawn()
+    {
+        Vector2 position = _player.Entity.Position;
+        Vector2 size = _player.Entity.Size;
+        CombatBox footprint = CombatBox.FromPosition(position, size);
+        if (TileCollision.IsBlocked(_collisionGrid, position, size)
+            || _area.Transitions.Any(portal => portal.Region.Intersects(position, size))
+            || _area.Props.Any(prop => footprint.Intersects(
+                CombatBox.FromPosition(prop.Position, prop.Definition.FootprintSize)))
+            || _npcs.Any(npc => npc.CurrentAreaId == AreaId && footprint.Intersects(
+                CombatBox.FromPosition(npc.Character.Entity.Position, npc.Character.Entity.Size))))
+            throw new InvalidDataException("O ponto de resgate no pátio está obstruído.");
+    }
+
+    private void RecordEnemyDefeat(GreenGel enemy)
+    {
+        if (!_entered || _playerCombat.Health.IsDefeated || Visit is null) return;
+        Visit.RecordDefeat(enemy);
+        EnemyDefeats++;
     }
 
     public void Exit()
@@ -204,6 +284,9 @@ internal sealed class DemoScene : IScene
         _respondingNpc = null;
         _selectedTarget = null;
         _selectedTargetStatusText = null;
+        _combat.Cancel();
+        _playerCombat.ClearTransient();
+        _defeatPending = false;
         _entered = false;
         _resources.SceneExited();
     }
@@ -211,11 +294,21 @@ internal sealed class DemoScene : IScene
     public void Update(TimeSpan elapsed)
     {
         if (!_entered) throw new InvalidOperationException("A cena precisa estar ativa para atualizar.");
+        if (elapsed == TimeSpan.Zero || _playerCombat.Health.IsDefeated) return;
         SyncNpcActivation(updateResources: true);
-        // O primeiro update aplica a transição sem alterar o snapshot por teclas que já estavam mantidas.
-        if (_skipRestoredUpdate) { _skipRestoredUpdate = false; return; }
         // Uma alteração de estado de recurso atualiza a colisão antes de mover atores.
         _resourceCollision.Apply(_worldResources, _area.Id);
+        ItemDefinition? selectedItem = null;
+        if (_getSelectedItemId() is string selectedItemId)
+            _farming.Items.TryGet(selectedItemId, out selectedItem);
+        _playerCombat.Update(elapsed);
+        if (selectedItem is not { IsWeapon: true }) _playerCombat.CancelGuard();
+        _combat.CancelIfSelectionChanged(selectedItem);
+        CombatUpdateResult combatUpdate = _combat.Advance(elapsed);
+        SwordHits += combatUpdate.HitCount;
+        if (combatUpdate.Message is string combatMessage) _farmingStatusText = combatMessage;
+        _trainingDummy?.Update(elapsed);
+        _player.OutlineColor = _playerCombat.IsHitFlashing ? new Color(255, 120, 100) : null;
         if (_input.IsPressed(DemoAction.ToggleCamera)) FreeCamera = !FreeCamera;
         Vector2 direction = _input.GetMovement(DemoAction.MoveLeft, DemoAction.MoveRight, DemoAction.MoveUp, DemoAction.MoveDown);
         float moveSpeed = _configuration.PlayerSpeed
@@ -226,7 +319,13 @@ internal sealed class DemoScene : IScene
             Camera.Position += direction * _configuration.CameraSpeed * (float)elapsed.TotalSeconds;
             Camera.ClampToWorld(_area.Map.PixelSize.ToVector2(), internalSize);
         }
-        else
+        else if (_playerCombat.IsRecoiling)
+        {
+            _player.Entity.Position = _playerCombat.AdvanceRecoil(_player.Entity.Position,
+                _player.Entity.Size, _collisionGrid, elapsed);
+            FollowPlayer();
+        }
+        else if (!_combat.IsAttacking && !_playerCombat.IsGuarding)
         {
             _player.Move(_collisionGrid, direction * moveSpeed * (float)elapsed.TotalSeconds);
             FollowPlayer();
@@ -236,12 +335,18 @@ internal sealed class DemoScene : IScene
                 if (transition.Region.Intersects(_player.Entity.Position, _player.Entity.Size))
                 {
                     _requestTransition(transition);
-                    break;
+                    return;
                 }
             }
         }
 
-        _player.UpdateAnimation(FreeCamera ? Vector2.Zero : direction, !FreeCamera && direction != Vector2.Zero, elapsed);
+        UpdateEnemies(elapsed);
+        if (_defeatPending) return;
+
+        _player.UpdateAnimation(
+            FreeCamera || _combat.IsAttacking || _playerCombat.IsGuarding ? Vector2.Zero : direction,
+            !FreeCamera && !_combat.IsAttacking && !_playerCombat.IsGuarding && direction != Vector2.Zero,
+            elapsed);
         _nearSleepPoint = !FreeCamera && IsNearSleepPoint();
         _farmTarget = null;
         Point windowSize = _getWindowSize();
@@ -267,8 +372,28 @@ internal sealed class DemoScene : IScene
             }
 
             bool mouseUse = _mouseInput.WasLeftPressed;
-            if (_input.IsPressed(DemoAction.UseTool) && !(mouseUse && pointerConsumed))
-                ExecuteToolAction(mouseUse ? cursorTarget : directionalTarget);
+            if (!_defeatPending && _input.IsPressed(DemoAction.UseTool) && !(mouseUse && pointerConsumed)
+                && !_playerCombat.IsGuarding)
+            {
+                if (selectedItem is { IsWeapon: true })
+                {
+                    Vector2? pointerWorld = null;
+                    if (mouseUse
+                        && _targetResolver.TryCursorToWorld(_mouseInput.Position, windowSize, Camera,
+                            _renderer.Layout, out Vector2 world))
+                        pointerWorld = world;
+                    if (_combat.TryBegin(selectedItem, _player.Entity.Position, _player.Entity.Size,
+                            _player.FacingDirection, pointerWorld))
+                    {
+                        _player.Face(_combat.Direction);
+                        _farmingStatusText = null;
+                    }
+                }
+                else
+                {
+                    ExecuteToolAction(mouseUse ? cursorTarget : directionalTarget);
+                }
+            }
 
             // O realce segue o cursor quando ele está no mundo; teclado usa o tile à frente.
             TileTarget? farmPreview = pointerConsumed ? directionalTarget : cursorTarget;
@@ -296,11 +421,78 @@ internal sealed class DemoScene : IScene
             if (ReferenceEquals(_npcs[i].Character.Entity, target)) _interactionTarget = _npcs[i];
 
         bool mouseCheck = _mouseInput.WasRightPressed;
-        if (_input.IsPressed(DemoAction.CheckAction) && !(mouseCheck && pointerConsumed))
+        if (!_defeatPending && _input.IsPressed(DemoAction.CheckAction)
+            && !(mouseCheck && pointerConsumed))
             TryCheckAction(mouseCheck ? cursorTarget : directionalTarget, mouseCheck);
 
         for (int i = 0; i < _npcs.Length; i++) _npcs[i].SetTarget(ReferenceEquals(_npcs[i], _interactionTarget));
         RevalidateSelectedTarget();
+    }
+
+    public int CollectArenaPickups()
+    {
+        if (Visit is null || !_entered || FreeCamera || _playerCombat.Health.IsDefeated) return 0;
+        Vector2 center = _player.Entity.Position + _player.Entity.Size * 0.5f;
+        int collected = Visit.Collect(center, _collisionGrid, _farming.Inventory, _farming.Items);
+        PickupsCollected += collected;
+        if (collected > 0) _farmingStatusText = "Gosma coletada.";
+        return collected;
+    }
+
+    /// <summary>Devolve true uma única vez após o jogador chegar a zero de HP nesta cena.</summary>
+    public bool ConsumeDefeat()
+    {
+        if (!_defeatPending) return false;
+        _defeatPending = false;
+        return true;
+    }
+
+    private void UpdateEnemies(TimeSpan elapsed)
+    {
+        Vector2 playerCenter = _player.Entity.Position + _player.Entity.Size * 0.5f;
+        for (int index = 0; index < _enemies.Length; index++)
+        {
+            GreenGel enemy = _enemies[index];
+            if (enemy.IsDefeated) continue;
+            GreenGelState before = enemy.State;
+            enemy.Update(elapsed, playerCenter, HasLineOfSight(enemy.Hurtbox.Center, playerCenter));
+            if (before != enemy.State)
+            {
+                if (enemy.State == GreenGelState.Chase) EnemyChases++;
+                if (enemy.State == GreenGelState.Lunge) EnemyLunges++;
+            }
+            if (!enemy.CanDealContact) continue;
+            if (!enemy.Hurtbox.Intersects(CombatBox.FromPosition(_player.Entity.Position,
+                    _player.Entity.Size))) continue;
+            if (!HasLineOfSight(enemy.Hurtbox.Center, playerCenter)) continue;
+
+            PlayerContactResult contact = _playerCombat.ResolveContact(
+                enemy.Definition.ContactDamage, PlayerCombatState.Defense,
+                enemy.Hurtbox.Center, playerCenter);
+            enemy.ResolveContact();
+            if (contact.Accepted) AcceptedContacts++;
+            if (contact.GuardBlocked) GuardBlocks++;
+            if (contact.Accepted || contact.GuardBlocked) _combat.Cancel();
+            if (!contact.Defeated) continue;
+            _defeatPending = true;
+            _playerCombat.CancelGuard();
+            _combat.Cancel();
+            break;
+        }
+    }
+
+    private bool HasLineOfSight(Vector2 from, Vector2 to) =>
+        CombatActionExecutor.HasLineOfSight(_collisionGrid, from, to);
+
+    private void InvalidateEnemyNavigation()
+    {
+        for (int index = 0; index < _enemies.Length; index++) _enemies[index].InvalidateNavigation();
+    }
+
+    private void OnWorldChanged()
+    {
+        InvalidateEnemyNavigation();
+        RebuildStaticDrawItems();
     }
 
     /// <summary>
@@ -406,6 +598,30 @@ internal sealed class DemoScene : IScene
         {
             _interactionTarget.Interact();
             _respondingNpc = _interactionTarget;
+            return;
+        }
+
+        if (_defeatPending || !HasCombatArea || _combat.IsAttacking || _playerCombat.IsRecoiling
+            || _playerCombat.Health.IsDefeated) return;
+        if (_getSelectedItemId() is not string guardItemId
+            || !_farming.Items.TryGet(guardItemId, out ItemDefinition? guardItem)
+            || guardItem is not { IsWeapon: true }) return;
+
+        Point guardDirection = _player.FacingDirection;
+        if (fromMouse && _targetResolver.TryCursorToWorld(_mouseInput.Position, _getWindowSize(),
+                Camera, _renderer.Layout, out Vector2 pointerWorld))
+        {
+            Vector2 delta = pointerWorld - (_player.Entity.Position + _player.Entity.Size * 0.5f);
+            if (delta.LengthSquared() > 0.0001f)
+                guardDirection = MathF.Abs(delta.X) >= MathF.Abs(delta.Y)
+                    ? new Point(MathF.Sign(delta.X), 0)
+                    : new Point(0, MathF.Sign(delta.Y));
+        }
+
+        if (_playerCombat.TryStartGuard(guardDirection, eligible: true))
+        {
+            _player.Face(guardDirection);
+            _farmingStatusText = null;
         }
     }
 
@@ -442,7 +658,8 @@ internal sealed class DemoScene : IScene
     /// </summary>
     private void RebuildStaticDrawItems()
     {
-        int required = 1 + _area.Props.Count + _areaState.Count + _area.DepthElements.Count;
+        int required = 1 + (_trainingDummy is null ? 0 : 1) + _enemies.Length
+            + _area.Props.Count + _areaState.Count + _area.DepthElements.Count;
         if (required > _staticDrawOrder.Length)
             Array.Resize(ref _staticDrawOrder, Math.Max(_staticDrawOrder.Length * 2, required));
 
@@ -452,6 +669,10 @@ internal sealed class DemoScene : IScene
 
         int staticIndex = 0;
         _staticDrawOrder[staticIndex++] = new DrawItem(_player, null);
+        if (_trainingDummy is TrainingDummy dummy)
+            _staticDrawOrder[staticIndex++] = new DrawItem(dummy);
+        for (int i = 0; i < _enemies.Length; i++)
+            _staticDrawOrder[staticIndex++] = new DrawItem(_enemies[i]);
         for (int i = 0; i < _area.Props.Count; i++)
             _staticDrawOrder[staticIndex++] = new DrawItem(null, _area.Props[i]);
         foreach (PlacedObjectState placed in _areaState.GetAll())
@@ -476,7 +697,7 @@ internal sealed class DemoScene : IScene
         }
         _staticDrawCount = staticIndex;
 
-        int workingCapacity = _staticDrawCount + _npcs.Length;
+        int workingCapacity = _staticDrawCount + _npcs.Length + _enemies.Length;
         if (workingCapacity > _drawOrder.Length)
             Array.Resize(ref _drawOrder, Math.Max(_drawOrder.Length * 2, workingCapacity));
     }
@@ -504,6 +725,14 @@ internal sealed class DemoScene : IScene
             if (!_npcs[i].Character.Entity.IsActive) continue;
             _drawOrder[_drawCount++] = new DrawItem(_npcs[i].Character, null);
         }
+        if (Visit is not null)
+        {
+            for (int i = 0; i < Visit.Enemies.Count; i++)
+            {
+                if (Visit.Enemies[i].Pickup is not ArenaPickup pickup) continue;
+                _drawOrder[_drawCount++] = new DrawItem(pickup, _farming.Items.Get(pickup.ItemId).AtlasFrame);
+            }
+        }
         for (int i = 0; i < _drawCount; i++) _drawOrder[i].RefreshKey(i);
         Array.Sort(_drawOrder, 0, _drawCount);
         Rectangle worldView = Camera.GetVisibleWorldBounds(viewport);
@@ -516,10 +745,14 @@ internal sealed class DemoScene : IScene
                 || (propIndex < _drawCount
                     && _drawOrder[propIndex].CompareTo(_farmDrawOrder[farmIndex]) <= 0);
             if (drawProp) _drawOrder[propIndex++].Draw(_renderer, _propAssets.Texture, _farmingPlantTexture,
-                _area.Renderer, worldView);
+                _combatTexture, _farmingTexture, _area.Renderer, worldView);
             else _farmDrawOrder[farmIndex++].Draw(_renderer, _propAssets.Texture, _farmingPlantTexture,
-                _area.Renderer, worldView);
+                _combatTexture, _farmingTexture, _area.Renderer, worldView);
         }
+        DrawTrainingDummyHealthBar(worldView);
+        DrawEnemyHealthBars(worldView);
+        DrawActiveAttack(worldView);
+        DrawPlayerGuard();
         _renderer.EndPass();
         _renderer.BeginWorld(Camera, RenderLayer.Foreground);
         _area.Renderer.DrawLayer(_renderer, Camera, viewport, RenderLayer.Foreground);
@@ -548,6 +781,90 @@ internal sealed class DemoScene : IScene
             target.TilePosition.Y * _configuration.TileSize);
         _renderer.DrawSprite(_farmingTexture, position, Color.White,
             new Rectangle(cell.X, cell.Y, cell.Width, cell.Height));
+    }
+
+    private void DrawTrainingDummyHealthBar(Rectangle worldView)
+    {
+        if (_trainingDummy is not TrainingDummy dummy) return;
+        int x = (int)MathF.Round(dummy.Position.X, MidpointRounding.AwayFromZero);
+        int y = (int)MathF.Round(dummy.Position.Y + TrainingDummy.VisualOffsetY - 5f, MidpointRounding.AwayFromZero);
+        var frame = new Rectangle(x, y, TrainingDummy.FrameWidth, 3);
+        if (!frame.Intersects(worldView)) return;
+
+        _renderer.DrawRectangle(frame, new Color(16, 16, 20, 230));
+        if (dummy.Health.CurrentHealth <= 0) return;
+
+        int innerWidth = TrainingDummy.FrameWidth - 2;
+        int fillWidth = Math.Max(1,
+            (int)MathF.Round(innerWidth * (dummy.Health.CurrentHealth / (float)dummy.Health.MaximumHealth),
+                MidpointRounding.AwayFromZero));
+        Color fillColor = dummy.Health.CurrentHealth > 6 ? new Color(92, 204, 108)
+            : dummy.Health.CurrentHealth > 3 ? new Color(235, 190, 64)
+            : new Color(224, 82, 74);
+        _renderer.DrawRectangle(new Rectangle(x + 1, y + 1, fillWidth, 1), fillColor);
+    }
+
+    private void DrawEnemyHealthBars(Rectangle worldView)
+    {
+        for (int index = 0; index < _enemies.Length; index++)
+        {
+            GreenGel enemy = _enemies[index];
+            if (enemy.Health.CurrentHealth >= enemy.Health.MaximumHealth) continue;
+            Rectangle visual = enemy.VisualBounds;
+            var frame = new Rectangle(visual.X + (visual.Width - 24) / 2, visual.Y - 5, 24, 3);
+            if (!frame.Intersects(worldView)) continue;
+            _renderer.DrawRectangle(frame, new Color(16, 16, 20, 230));
+            if (enemy.IsDefeated) continue;
+            int innerWidth = 22;
+            int fillWidth = Math.Max(1, (int)MathF.Round(innerWidth
+                * (enemy.Health.CurrentHealth / (float)enemy.Health.MaximumHealth),
+                MidpointRounding.AwayFromZero));
+            Color fill = enemy.Health.CurrentHealth > enemy.Health.MaximumHealth / 2
+                ? new Color(96, 214, 112)
+                : enemy.Health.CurrentHealth > enemy.Health.MaximumHealth / 4
+                    ? new Color(235, 190, 64)
+                    : new Color(224, 82, 74);
+            _renderer.DrawRectangle(new Rectangle(frame.X + 1, frame.Y + 1, fillWidth, 1), fill);
+        }
+    }
+
+    private void DrawPlayerGuard()
+    {
+        if (!_playerCombat.IsGuarding) return;
+        Point direction = _playerCombat.GuardDirection;
+        Vector2 center = _player.Entity.Position + _player.Entity.Size * 0.5f;
+        int x = (int)MathF.Round(center.X + direction.X * 8f);
+        int y = (int)MathF.Round(center.Y + direction.Y * 8f);
+        Rectangle line = direction.X != 0
+            ? new Rectangle(x - 1, y - 6, 2, 12)
+            : new Rectangle(x - 6, y - 1, 12, 2);
+        _renderer.DrawRectangle(line, new Color(235, 245, 255, 210));
+    }
+
+    private void DrawActiveAttack(Rectangle worldView)
+    {
+        if (!_combat.IsAttacking || _combat.Hitbox is not CombatBox hitbox) return;
+        Point direction = _combat.Direction;
+        if (!CombatGeometry.IsCardinal(direction)) return;
+
+        Rectangle source = CombatAtlas.GetSwingRect(direction);
+        AttackPhase phase = _combat.Phase;
+        float pullback = phase == AttackPhase.Preparation ? 4f : 0f;
+        var position = new Vector2(
+            MathF.Round(hitbox.X - direction.X * pullback, MidpointRounding.AwayFromZero),
+            MathF.Round(hitbox.Y - direction.Y * pullback, MidpointRounding.AwayFromZero));
+        var drawBounds = new Rectangle((int)position.X, (int)position.Y, source.Width, source.Height);
+        if (!drawBounds.Intersects(worldView)) return;
+
+        Color tint = phase switch
+        {
+            AttackPhase.Preparation => new Color(220, 230, 255, 150),
+            AttackPhase.Active => Color.White,
+            AttackPhase.Recovery => new Color(200, 215, 230, 110),
+            _ => Color.Transparent,
+        };
+        if (tint.A == 0) return;
+        _renderer.DrawSprite(_combatTexture, position, tint, source);
     }
 
     private void PrepareFarmDrawOrder()
@@ -587,6 +904,20 @@ internal sealed class DemoScene : IScene
         var playerPixelRect = new Rectangle((int)_player.Entity.Position.X, (int)_player.Entity.Position.Y,
             (int)_player.Entity.Size.X, (int)_player.Entity.Size.Y);
         if (targetPixelRect.Intersects(playerPixelRect)) return false;
+
+        // Protege a posição lógica dos géis e das recompensas contra props colocados.
+        CombatBox footprint = CombatBox.FromPosition(new Vector2(targetPixelRect.X, targetPixelRect.Y),
+            new Vector2(targetPixelRect.Width, targetPixelRect.Height));
+        if (Visit is not null)
+        {
+            foreach (ArenaEnemyLife enemy in Visit.Enemies)
+            {
+                var authored = new Vector2(enemy.Spawn.X, enemy.Spawn.Y);
+                if (footprint.Intersects(CombatBox.FromPosition(authored, enemy.Definition.FootprintSize))
+                    || footprint.Intersects(CombatBox.FromPosition(enemy.Position, enemy.Definition.FootprintSize)))
+                    return false;
+            }
+        }
 
         // 3. Validar contra NPCs: o corredor autorado continua protegido mesmo quando o ator
         // está em outra área; atores viajantes protegem também a AABB atual nesta cena.
@@ -629,6 +960,7 @@ internal sealed class DemoScene : IScene
         // 7. Atualizar colisão imediata
         _collisionGrid.AddObstacle(targetTile, footprintTiles);
         InvalidateNpcNavigation();
+        InvalidateEnemyNavigation();
 
         // 8. Atualizar a faixa estática a partir do estado autoritativo
         RebuildStaticDrawItems();
@@ -655,6 +987,7 @@ internal sealed class DemoScene : IScene
 
         _collisionGrid.RemoveObstacle(target.TilePosition, footprintTiles);
         InvalidateNpcNavigation();
+        InvalidateEnemyNavigation();
         RebuildStaticDrawItems();
 
         return true;
@@ -748,6 +1081,9 @@ internal sealed class DemoScene : IScene
     {
         public DepthSortKey Key;
         public readonly DemoCharacter? Character;
+        public readonly TrainingDummy? Dummy;
+        public readonly GreenGel? Enemy;
+        public readonly ArenaPickup? Pickup;
         public readonly MapAssets.PropPlacement? Prop;
         public readonly MapAssets.DepthElement? Depth;
         public readonly FarmSlot Farm;
@@ -759,12 +1095,48 @@ internal sealed class DemoScene : IScene
         {
             Key = default;
             Character = character;
+            Dummy = null;
+            Enemy = null;
             Prop = prop;
             Depth = null;
             Farm = default;
             FarmFrame = -1;
             IsFarm = false;
             MinimumRow = 0;
+        }
+
+        public DrawItem(TrainingDummy dummy)
+        {
+            Key = default;
+            Character = null;
+            Dummy = dummy;
+            Enemy = null;
+            Prop = null;
+            Depth = null;
+            Farm = default;
+            FarmFrame = -1;
+            IsFarm = false;
+            MinimumRow = 0;
+        }
+
+        public DrawItem(GreenGel enemy)
+        {
+            Key = default;
+            Character = null;
+            Dummy = null;
+            Enemy = enemy;
+            Prop = null;
+            Depth = null;
+            Farm = default;
+            FarmFrame = -1;
+            IsFarm = false;
+            MinimumRow = 0;
+        }
+
+        public DrawItem(ArenaPickup pickup, int frame)
+        {
+            Pickup = pickup;
+            FarmFrame = frame;
         }
 
         public DrawItem(MapAssets.DepthElement depth) : this(depth, minimumRow: 0)
@@ -775,6 +1147,8 @@ internal sealed class DemoScene : IScene
         {
             Key = default;
             Character = null;
+            Dummy = null;
+            Enemy = null;
             Prop = null;
             Depth = depth;
             Farm = default;
@@ -787,6 +1161,8 @@ internal sealed class DemoScene : IScene
         {
             Key = default;
             Character = null;
+            Dummy = null;
+            Enemy = null;
             Prop = null;
             Depth = null;
             Farm = farm;
@@ -800,6 +1176,25 @@ internal sealed class DemoScene : IScene
             if (IsFarm)
             {
                 Key = new DepthSortKey(Farm.FeetY, Farm.Id, sequence: sequence);
+                return;
+            }
+
+            if (Dummy is TrainingDummy dummy)
+            {
+                Key = new DepthSortKey(dummy.Position.Y + dummy.Size.Y, dummy.Id, sequence: sequence);
+                return;
+            }
+
+            if (Pickup is ArenaPickup pickup)
+            {
+                Key = new DepthSortKey(pickup.Center.Y + ArenaPickup.Size, pickup.EnemyId, partIndex: 1,
+                    sequence: sequence);
+                return;
+            }
+
+            if (Enemy is GreenGel enemy)
+            {
+                Key = new DepthSortKey(enemy.Position.Y + enemy.FootprintSize.Y, enemy.Id, sequence: sequence);
                 return;
             }
 
@@ -825,13 +1220,55 @@ internal sealed class DemoScene : IScene
         public readonly int CompareTo(DrawItem other) => DepthSort.Compare(Key, other.Key);
 
         public readonly void Draw(SpriteRenderer renderer, Texture2D propTexture, Texture2D farmTexture,
-            TileMapRenderer mapRenderer, Rectangle worldView)
+            Texture2D combatTexture, Texture2D itemTexture, TileMapRenderer mapRenderer, Rectangle worldView)
         {
             if (IsFarm)
             {
                 FarmAtlasCell cell = FarmingAtlas.GetCell(FarmFrame);
                 renderer.DrawSprite(farmTexture, Farm.Position, Color.White,
                     new Rectangle(cell.X, cell.Y, cell.Width, cell.Height));
+                return;
+            }
+
+            if (Dummy is TrainingDummy dummy)
+            {
+                var visualBounds = new Rectangle(
+                    (int)MathF.Floor(dummy.Position.X),
+                    (int)MathF.Floor(dummy.Position.Y + TrainingDummy.VisualOffsetY),
+                    TrainingDummy.FrameWidth,
+                    TrainingDummy.FrameHeight);
+                if (!visualBounds.Intersects(worldView)) return;
+                Rectangle source = dummy.IsDefeated ? CombatAtlas.DummyDefeatedRect : CombatAtlas.DummyIntactRect;
+                Color tint = dummy.IsFlashing ? new Color(255, 140, 120, 255) : Color.White;
+                var drawPosition = new Vector2(
+                    MathF.Round(dummy.Position.X, MidpointRounding.AwayFromZero),
+                    MathF.Round(dummy.Position.Y + TrainingDummy.VisualOffsetY, MidpointRounding.AwayFromZero));
+                renderer.DrawSprite(combatTexture, drawPosition, tint, source);
+                return;
+            }
+
+            if (Pickup is ArenaPickup pickup)
+            {
+                var bounds = new Rectangle((int)MathF.Round(pickup.Position.X),
+                    (int)MathF.Round(pickup.Position.Y), ArenaPickup.Size, ArenaPickup.Size);
+                if (!bounds.Intersects(worldView)) return;
+                FarmAtlasCell cell = FarmingAtlas.GetCell(FarmFrame);
+                Vector2 drawPosition = bounds.Location.ToVector2() - new Vector2((cell.Width - ArenaPickup.Size) / 2);
+                renderer.DrawSprite(itemTexture, drawPosition, Color.White,
+                    new Rectangle(cell.X, cell.Y, cell.Width, cell.Height));
+                return;
+            }
+
+            if (Enemy is GreenGel enemy)
+            {
+                Rectangle visual = enemy.VisualBounds;
+                if (!visual.Intersects(worldView)) return;
+                Rectangle source = CombatAtlas.GetGelRect(enemy.State);
+                Color tint = enemy.IsFlashing ? new Color(255, 150, 135, 255) : Color.White;
+                Vector2 drawPosition = enemy.Position + enemy.VisualOffset;
+                drawPosition = new Vector2(MathF.Round(drawPosition.X, MidpointRounding.AwayFromZero),
+                    MathF.Round(drawPosition.Y, MidpointRounding.AwayFromZero));
+                renderer.DrawSprite(combatTexture, drawPosition, tint, source);
                 return;
             }
 

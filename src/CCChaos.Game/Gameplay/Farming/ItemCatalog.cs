@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using CCChaos.Game.Combat;
 
 namespace CCChaos.Game.Farming;
 
@@ -8,6 +9,7 @@ internal enum ItemCategory
     Tool,
     Seed,
     Produce,
+    Weapon,
 }
 
 /// <summary>Definição imutável de um item autorado; não contém textura nem estado de inventário.</summary>
@@ -17,9 +19,12 @@ internal sealed record ItemDefinition(
     ItemCategory Category,
     int MaxStack,
     int AtlasFrame,
-    string? CropId)
+    string? CropId,
+    WeaponDefinition? Weapon = null)
 {
     public bool IsTool => Category == ItemCategory.Tool;
+    public bool IsWeapon => Category == ItemCategory.Weapon;
+    public bool UsesSingleSlot => IsTool || IsWeapon;
 }
 
 /// <summary>
@@ -87,6 +92,7 @@ internal sealed class ItemCatalog
                 throw new JsonException($"O item '{entry.Id}' referencia um atlasFrame fora de 0..{FarmingAtlas.FrameCount - 1}.");
 
             string? cropId = entry.CropId;
+            WeaponDefinition? weapon = null;
             switch (entry.Category)
             {
                 case ItemCategory.Tool:
@@ -103,12 +109,31 @@ internal sealed class ItemCatalog
                     if (cropId is not null)
                         throw new JsonException($"O produto '{entry.Id}' não pode declarar cropId.");
                     break;
+                case ItemCategory.Weapon:
+                    if (entry.MaxStack != 1)
+                        throw new JsonException($"A arma '{entry.Id}' deve ter maxStack 1.");
+                    if (cropId is not null)
+                        throw new JsonException($"A arma '{entry.Id}' não pode declarar cropId.");
+                    weapon = entry.Weapon
+                        ?? throw new JsonException($"A arma '{entry.Id}' precisa de um bloco weapon.");
+                    try
+                    {
+                        weapon.Validate();
+                    }
+                    catch (InvalidDataException exception)
+                    {
+                        throw new JsonException($"{location}.weapon: {exception.Message}");
+                    }
+                    break;
                 default:
                     throw new JsonException($"Categoria de item inválida em '{entry.Id}'.");
             }
 
+            if (entry.Category != ItemCategory.Weapon && entry.Weapon is not null)
+                throw new JsonException($"O item '{entry.Id}' não pode declarar weapon fora da categoria weapon.");
+
             items[index] = new ItemDefinition(entry.Id!, entry.DisplayName, entry.Category, entry.MaxStack,
-                entry.AtlasFrame, cropId);
+                entry.AtlasFrame, cropId, weapon);
         }
 
         return new ItemCatalog(document.TextureAsset, items);
@@ -128,5 +153,6 @@ internal sealed class ItemCatalog
         public required int MaxStack { get; init; }
         public required int AtlasFrame { get; init; }
         public string? CropId { get; init; }
+        public WeaponDefinition? Weapon { get; init; }
     }
 }

@@ -19,7 +19,7 @@ internal static class DemoTooltipView
     private static readonly Color LabelColor = Color.White;
     private static readonly Color QuantityColor = new(215, 215, 215, 255);
 
-    public static void Draw(SpriteRenderer renderer, SpriteFont font, DemoUiState state)
+    public static void Draw(SpriteRenderer renderer, SpriteFont font, DemoUiState state, Rectangle? reservedBounds = null)
     {
         ArgumentNullException.ThrowIfNull(renderer);
         ArgumentNullException.ThrowIfNull(font);
@@ -43,6 +43,8 @@ internal static class DemoTooltipView
             ? DemoTooltipPlacement.Calculate(anchor, size, state.LogicalBounds, Offset)
             : DemoTooltipPlacement.CalculateAbove(state.HotbarLayout.GetBounds(index), size,
                 state.HotbarBounds, state.LogicalBounds);
+        if (reservedBounds is Rectangle reserved && bounds.Intersects(reserved))
+            bounds.Y = state.IsMenuOpen ? reserved.Bottom + Padding : reserved.Top - bounds.Height - Padding;
         renderer.DrawRectangle(bounds, BackgroundColor);
         DrawBorder(renderer, bounds, BorderColor);
         var labelPosition = new Vector2(bounds.X + Padding, bounds.Y + Padding);

@@ -139,6 +139,14 @@ internal static class FarmingContentValidator
 
     private static void ValidateStartingInventory(ItemCatalog items, List<FarmingContentError> errors)
     {
+        if (items.TryGet(FarmingItemIds.StarterSword, out ItemDefinition? starter)
+            && starter is { IsWeapon: false })
+        {
+            errors.Add(new FarmingContentError(ItemsPath, FarmingItemIds.StarterSword,
+                "O item inicial 'starterSword' deve pertencer à categoria weapon.",
+                "a arma inicial deve ser validada como arma, não como ferramenta agrícola."));
+        }
+
         string[] required =
         [
             FarmingItemIds.Hoe,
@@ -147,6 +155,7 @@ internal static class FarmingContentValidator
             FarmingItemIds.Pickaxe,
             FarmingItemIds.CropASeed,
             FarmingItemIds.CropBSeed,
+            FarmingItemIds.StarterSword,
         ];
         foreach (string id in required)
             if (!items.TryGet(id, out _)) return;

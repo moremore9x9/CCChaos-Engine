@@ -9,7 +9,7 @@
   "tilewidth": 16,
   "tileheight": 16,
   "nextlayerid": 5,
-  "nextobjectid": 8,
+  "nextobjectid": 9,
   "properties": [
     {
       "name": "mapId",
@@ -618,6 +618,23 @@
               "name": "propId",
               "type": "string",
               "value": "bed"
+            }
+          ]
+        },
+        {
+          "id": 8,
+          "name": "trainingDummy",
+          "type": "trainingDummy",
+          "x": 320,
+          "y": 272,
+          "width": 16,
+          "height": 16,
+          "visible": true,
+          "properties": [
+            {
+              "name": "entityId",
+              "type": "string",
+              "value": "training.room"
             }
           ]
         }

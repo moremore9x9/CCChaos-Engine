@@ -70,6 +70,16 @@
 /processorParam:TextureFormat=Color
 /build:Textures/FarmProps.png
 
+#begin Textures/Combat.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Textures/Combat.png
+
 #begin Audio/Music.wav
 /importer:WavImporter
 /processor:SoundEffectProcessor

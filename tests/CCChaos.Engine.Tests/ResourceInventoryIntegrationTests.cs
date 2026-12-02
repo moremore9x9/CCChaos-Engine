@@ -45,7 +45,7 @@ public sealed class ResourceInventoryIntegrationTests
         Assert.Equal(ResourceStage.Stump, tree.Stage);
         Assert.Equal(12, harness.Farming.Inventory.Count(FarmingItemIds.Wood));
 
-        for (int fill = 0; fill < 5; fill++)
+        for (int fill = 0; fill < 4; fill++)
             Assert.Equal(99, harness.Farming.Inventory.Add(FarmingItemIds.Wood, 99,
                 harness.Farming.Items));
         Assert.Equal(87, harness.Farming.Inventory.Add(FarmingItemIds.Wood, 87,

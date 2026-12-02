@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "types": [
+    {
+      "id": "green_gel",
+      "displayName": "Gel verde",
+      "maximumHealth": 24,
+      "contactDamage": 5,
+      "defense": 1,
+      "moveSpeed": 32,
+      "detectionDistance": 64,
+      "lostDistance": 96,
+      "lostDelayMilliseconds": 1000,
+      "lungeRange": 48,
+      "windupMilliseconds": 450,
+      "lungeSpeed": 120,
+      "lungeMilliseconds": 300,
+      "recoveryMilliseconds": 650,
+      "hitReactionMilliseconds": 120,
+      "recoilDistance": 8,
+      "invulnerabilityMilliseconds": 300,
+      "footprintWidth": 16,
+      "footprintHeight": 16,
+      "visualWidth": 24,
+      "visualHeight": 24,
+      "visualOffsetX": -4,
+      "visualOffsetY": -8,
+      "rewardItemId": "slime",
+      "rewardQuantity": 1
+    }
+  ],
+  "spawns": [
+    {
+      "id": "arena.green_gel.01",
+      "areaId": "arena",
+      "typeId": "green_gel",
+      "x": 320,
+      "y": 224
+    }
+  ]
+}

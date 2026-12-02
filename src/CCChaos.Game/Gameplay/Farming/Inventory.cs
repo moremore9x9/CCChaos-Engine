@@ -50,7 +50,7 @@ internal sealed class Inventory
         _slotsView = Array.AsReadOnly(slots);
     }
 
-    public static Inventory CreateStarting(ItemCatalog catalog)
+    public static Inventory CreateStarting(ItemCatalog catalog, bool includeSword = true)
     {
         ArgumentNullException.ThrowIfNull(catalog);
         var slots = new InventorySlot[SlotCount];
@@ -62,6 +62,7 @@ internal sealed class Inventory
         inventory.AddRequired(catalog, FarmingItemIds.Pickaxe, 1);
         inventory.AddRequired(catalog, FarmingItemIds.CropASeed, 6);
         inventory.AddRequired(catalog, FarmingItemIds.CropBSeed, 4);
+        if (includeSword) inventory.AddRequired(catalog, FarmingItemIds.StarterSword, 1);
         return inventory;
     }
 
@@ -80,7 +81,7 @@ internal sealed class Inventory
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(quantity);
         ArgumentNullException.ThrowIfNull(catalog);
         ItemDefinition item = catalog.Get(itemId);
-        if (item.IsTool)
+        if (item.UsesSingleSlot)
         {
             if (quantity != 1 || Count(itemId) > 0) return 0;
             int emptyIndex = Array.FindIndex(_slots, slot => slot.IsEmpty);
@@ -119,7 +120,7 @@ internal sealed class Inventory
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(quantity);
         ArgumentNullException.ThrowIfNull(catalog);
         ItemDefinition item = catalog.Get(itemId);
-        if (item.IsTool)
+        if (item.UsesSingleSlot)
             return Count(itemId) == 0 && quantity == 1
                 && Array.Exists(_slots, slot => slot.IsEmpty);
 
@@ -200,6 +201,7 @@ internal sealed class Inventory
 
         var slots = new InventorySlot[SlotCount];
         var tools = new HashSet<string>(StringComparer.Ordinal);
+        var weapons = new HashSet<string>(StringComparer.Ordinal);
         for (int index = 0; index < data.Slots.Length; index++)
         {
             InventorySlotSaveData slot = data.Slots[index]
@@ -218,6 +220,8 @@ internal sealed class Inventory
                 throw new InvalidDataException($"O slot {index} tem quantidade fora de 1..{item.MaxStack} para '{item.Id}'.");
             if (item.IsTool && !tools.Add(item.Id))
                 throw new InvalidDataException($"A ferramenta '{item.Id}' aparece mais de uma vez no inventário salvo.");
+            if (item.IsWeapon && !weapons.Add(item.Id))
+                throw new InvalidDataException($"A arma '{item.Id}' aparece mais de uma vez no inventário salvo.");
             slots[index] = new InventorySlot(item.Id, slot.Quantity);
         }
         return new Inventory(slots) { ToolReconciliationPending = data.ToolReconciliationPending };

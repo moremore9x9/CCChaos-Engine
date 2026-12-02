@@ -789,3 +789,75 @@ O 18D fecha a Fase 18 sem ampliar o escopo de gameplay. Ele consolida dois seams
 Builds Debug/Release com 0 warnings/erros; **1020 testes** em cada configuração, 0 falhas e 0 skips. `--validate-content` na origem, na saída padrão e na saída Release retornou 0 erros/0 avisos. O smoke de 180 frames iniciou na Fazenda, encerrou com código 0, **318 updates/180 frames**, recursos `0/0/0` e 0 bytes de alocação no draw estável. O perfil Release de 1800 frames iniciou no Pátio, encerrou com código 0, **1845 updates/1800 frames**, `inactiveUpdates=0`, 0 bytes estáveis em draw/update e recursos `0/0/0`; ele não mede a destruição de recursos na Fazenda. Mil ciclos de cena encerraram com código 0, **1000 transições**, cenas/texturas/entidades estáveis em `1/1/2` e recursos finais `0/0/0`; a alocação de update (~4,4 MB por 60 ciclos) vem da reconstrução de cena, não do draw.
 
 Os testes não instanciam `DemoScene`/`DemoGame` porque exigem `GraphicsDevice`; eles exercitam as mesmas classes `ResourceActionExecutor` e `DayTransitionRunner` chamadas por esses tipos. A inspeção manual de golpes, toco/remoção, ícones/tooltips, inventário cheio, F5/F9, sono, troca de área e reinício continua pendente, assim como aparência, input físico, áudio, Windows e Android. O 18D termina aqui; a Fase 19 não foi iniciada.
+
+## Fase 19A — Fundação de Combate e Espada Direcional
+
+O 19A inicia a Fase 19 com primitivas reutilizáveis de combate 2D em `CCChaos.Engine.Combat` e uma fatia jogável na demo (`CCChaos.Game.Combat`), mantendo inimigos ativos para o 19B e compatibilidade/integração definitiva para o 19C. A decisão está em D079.
+
+### Contratos genéricos na Engine (`CCChaos.Engine.Combat`)
+
+- **`HealthState` e `DamageResult`:** vida com máximo positivo, HP no intervalo `[0, MaximumHealth]`, estado derivado `IsAlive`/`IsDefeated`, dano positivo saturado sem underflow/overflow, sinalização única de `DefeatedNow` e `Restore` validado. Recursos e `EntityState` não foram acoplados a este tipo.
+- **`CombatBox` e `CombatGeometry`:** AABB em coordenadas de mundo com preservação de precisão `float` e interseção estrita (`Intersects`: tangência não acerta). `FrontalBox` gera a hitbox cardinal à frente do footprint com `reach` e `lateralExtension`.
+- **`AttackTimeline` e `HitQuery`:** linha de tempo `Idle → Preparation → Active → Recovery → Idle` em janelas semiabertas movida somente pelo `elapsed` do `Update` de gameplay, à prova de catch-up e sem fila automática; `HitQuery` deduplica alvos por ID dentro de cada golpe.
+
+### Integração jogável no Game (`CCChaos.Game.Combat`)
+
+- `ItemCatalog` aceita `ItemCategory.Weapon` com `WeaponDefinition` (`starterSword`: dano 3, alcance 24 px, extensão lateral 8 px, 80/100/220 ms) no frame 28 de `Farming.png` (frames 0–27 intactos) e no slot 6 do kit inicial. `ResourceValidator` e `FarmingSession` continuam rejeitando armas como ferramentas agrícolas/de recursos.
+- `CombatActionExecutor` despacha a arma em `UseTool` (LMB/`C`) antes do caminho agrícola, trava a direção no início (ponteiro em mundo com desempate determinístico ou `facing`), imobiliza o movimento do jogador durante o golpe, consulta `ICollisionSource` contra paredes sólidas e cancela em troca de item ou `Exit()`. Pausa modal congela o `Update` da cena; foco perdido bloqueia novas entradas até soltura.
+- `TrainingDummy` (`training.room` em `Room.tmj` `(320, 272)`, 12 HP) é transitório (sem estado de combate no save v1) e renderizado via `Textures/Combat.png` (`CombatAtlas`, 128×64) com flash de impacto, barra compacta de HP em mundo e sprite derrotado distinto.
+
+### Ownership
+
+| Responsabilidade | Dono | Classificação | Justificativa |
+|---|---|---|---|
+| Vida, dano, geometria frontal, timeline e deduplicação | Engine (`CCChaos.Engine.Combat`) | NEW | Mecanismos genéricos 2D reutilizáveis por armas e futuros monstros (19B) |
+| Catálogo/validação de arma, executor, alvo, atlas e HUD de treino | Game (`CCChaos.Game.Combat`, `Farming`, `ContentValidation`) | NEW/EXTEND | Regras concretas da espada, entrada `UseTool`, mapa `Room.tmj` e feedback visual |
+| Colisão, targeting, renderização, depth sort e save v1 | Engine / Game existentes | KEEP | `DynamicObstacleGrid`, `TargetResolver`, `SpriteRenderer`, `DepthSort` e `JsonSaveStore` já atendiam |
+
+### Verificação e limites
+
+Builds Debug/Release com 0 warnings/erros; **1040/1040 testes** em Debug e Release; `--validate-content` nas três formas com 0 erros/0 avisos; smoke 180 frames na Fazenda (`241 updates/180 frames`, `0/0/0`, 0 bytes no draw estável); perfil Release 1800 frames no Pátio (`1817 updates/1800 frames`, 0 bytes estáveis em update/draw nos 4 cenários, pico isolado `frameMaxMs=67,71` em `walking`); 1000 ciclos (`1088 updates/383 frames`, `1/1/2`, `0/0/0`). Inspeção manual da Sala/combate e aceites das Fases 18/19A continuam pendentes; não há inimigos ativos, dano ao jogador, RNG, energia, knockback ou defesa RMB/`X` neste lote.
+
+## Fase 19B — Encontro Ativo, Impacto e Guarda
+
+O 19B reutiliza os contratos 19A e acrescenta duas capacidades genéricas na Engine, além da integração concreta no Game. A decisão está em D080. Não há ECS, behavior tree, física concorrente, segundo relógio, RNG ou schema novo de save.
+
+### Engine (`CCChaos.Engine.Combat`)
+
+- **`ImpactReceiver`:** recebe dano em um `HealthState` e mantém uma janela temporária de invulnerabilidade por alvo. A janela só começa depois de um dano aceito; tentativas durante a janela ou contra alvo já derrotado retornam estado explícito e não reiniciam o tempo. `Advance` consome apenas tempo de simulação e satura em zero; `Reset`/`Cancel` são explícitos. Defesa, direção de bloqueio e valores continuam no Game. A semântica é de invulnerabilidade pós-acerto, não de imunidade a debuff.
+- **`RecoilMotion`:** impulso físico curto com distância e duração limitadas, substituído em caso de novo impulso (sem acúmulo de velocidade). A distância é subdividida em passos de no máximo metade do tile e cada passo chama `TileCollision.Move`, mantendo a varredura e a colisão existentes. Um passo bloqueado é revertido por inteiro e encerra o impulso com `Blocked=true`; vetor zero usa fallback determinístico. Um passo grande não atravessa parede nem teleporta.
+- **KEEP:** `CombatBox`, `CombatGeometry`, `AttackTimeline` e `HitQuery` foram reutilizados sem alteração de contrato. A deduplicação por ID continua sendo a fonte única de “um dano por alvo por golpe”.
+
+### Game (`CCChaos.Game.Combat` e dados)
+
+- **Catálogo:** `Data/enemies.json` v1 contém a espécie original `green_gel` e o spawn `arena.green_gel.01`. `EnemyCatalog` lê JSON estrito (camelCase, sem membros desconhecidos), valida IDs, faixas finitas, referências de tipo/área e parâmetros; `EnemyValidator` valida contra os mapas reais: limites, terreno transitável, props, transições, NPCs, boneco, sono, sobreposição de spawns e entrada do jogador fora da detecção inicial.
+- **`GreenGel`:** estados explícitos `Idle/Chase/Windup/Lunge/Recovery/HitReaction/Defeated`; detecção Chebyshev, perseguição lenta com colisão, BFS sob bloqueio com repath limitado e invalidação por obstáculo, preparação com direção travada, sprite comprimido, investida com colisão e recuperação após parede/término. Dano de contato só em Chase/Lunge, com interseção real e LOS, no máximo um contato por lunge; acerto cancela ação, inicia reação/recuo e concede invulnerabilidade curta. Morto não anda, não ataca, não recebe dano e não gera contato.
+- **Jogador:** `PlayerCombatState` é da sessão lógica (`DemoGame`), não da cena; `HealthState(100)` é a única vida. Oferece defesa 0, invulnerabilidade pós-dano de 900 ms, recuo de 12 px/150 ms, guarda frontal de 250 ms com cooldown de 1,5 s a partir do início e proteção de 250 ms após bloqueio. A guarda reutiliza `CheckAction`; a prioridade é sempre a resolução contextual existente. Troca de item/saída/modal/foco/UI cancelam ou impedem a guarda. HP e transientes são separados: HP atravessa cenas, timers/recuo/guarda são limpos no `Exit`.
+- **Execução do golpe:** `CombatActionExecutor` recebe alvos com ID estável, hurtbox atual, defesa e HP; itera em ordem determinística, testa hitbox/LOS e deduplica por ID. Aplica `max(1, dano - defesa)`; soma apenas alvos distintos; ignora mortos/atrás/fora de alcance/interceptados. O boneco e os recursos mantêm seus caminhos.
+- **Arena e fluxo de derrota:** `Arena.tmj` é registrada em `settings.json` e no validador de conteúdo; Pátio possui portal sul e spawn `arenaReturn`. O encontro é transitório por ativação de cena. Zero HP publica um pedido de retorno seguro via `SceneManager`/release barrier; a vida só volta a 100 depois da ativação válida do Pátio. Falha mantém estado bloqueado e tentativa controlada; não avança relógio/dia, não salva e não processa noite. O colapso de 26:00 tem prioridade. HP/derrota não entram no save v1.
+- **Apresentação:** `Combat.png` 160×96 preserva os recortes 19A e adiciona seis quadros 24×24 do gel; o script de arte é determinístico. HP do jogador é desenhado no passe de UI com geometria compartilhada e não depende de diagnósticos/dicas; hotbar/menu/tooltip/diálogo não são sobrepostos. O gel usa quadros distintos por estado, flash de impacto, barra compacta e culling existente.
+
+### Ownership
+
+| Responsabilidade | Dono | Classificação | Justificativa |
+|---|---|---|---|
+| Invulnerabilidade pós-impacto e recuo varrido | Engine (`CCChaos.Engine.Combat`) | NEW | Mecanismos reutilizáveis por jogador, inimigos e futuros atores; compostos sobre `TileCollision` |
+| Catálogo/validação de espécie, IA concreta, arena, guarda, HP de sessão e retorno | Game | NEW | Política e conteúdo específicos do CCChaos |
+| Múltiplos alvos e defesa | Game executor sobre `HitQuery`/`HealthState` | EXTEND | Mantém a API genérica e aplica defesa/valores do Game |
+| Colisão, depth sort, save v1 e HUD base | Engine/Game existentes | KEEP | Nenhuma duplicação de infraestrutura; nenhum campo novo de save |
+
+### Verificação e limites
+
+Builds Debug/Release com 0 warnings/erros; **1057/1057 testes** em Debug e Release; `--validate-content` nas três formas com 0 erros/0 avisos; smoke 180 frames na Fazenda Debug/Release; perfil Release 1800 no Pátio (`1824 updates/1800 frames`, 0 bytes estáveis, `frameMaxMs=32,2499` em `camera`); 1000 ciclos de cena incluindo a Arena (`1065 updates/1041 frames`, recursos finais `0/0/0`, heap `4.239.784`–`8.433.040` bytes). A interação física do gel não foi exercitada por input real; os fluxos foram provados por testes headless com executores de produção. Inspeção manual, áudio, F5/F9 interativo, Windows e Android permanecem não verificados; 19C (persistência de combate/respawn/migração da espada) não foi iniciado.
+
+## Fase 19C — Ciclo de combate e save
+
+`DemoGame` detém `PlayerCombatState` e a visita ativa `ArenaVisit`. Cada `ArenaEnemyLife` guarda HP via `HealthState`, posição de mundo e a recompensa vinculada à identidade autorada. `DemoScene` cria as projeções do gel com colisão, navegação, timers e animação próprios. Uma reconstrução na mesma área pode reaproveitar a visita. Portais e F3 para outra área trocam a visita no momento da publicação. O boneco da Sala usa o executor de espada e continua fora da visita.
+
+`CombatSaveData` v1 é opcional no envelope v1 com CalendarVersion 1 e 1 MiB. O snapshot estável leva HP entre 1 e 100, e a Arena ativa inclui uma lista completa de IDs autorados com posição, HP e derrota mais a lista de recompensas pendentes. A ausência de recompensa para um morto indica que ela já foi coletada. A ausência de `Combat` restaura HP 100 e estado inicial da Arena. Um bloco presente e nulo, HP zero ou fora da faixa e uma visita incoerente são rejeitados. A validação de posição usa o footprint na grade reidratada com objetos e recursos, mantendo os spawns seguros reservados aos jogadores. A sobreposição temporária com jogador é permitida. A Arena aplica proteção de entrada ou load de 500 ms e reidrata a IA e os golpes em estado neutro.
+
+O golpe fatal de `CombatActionExecutor` registra uma recompensa por identidade/visita. A coleta em até 12 px usa a mesma consulta de linha de visão por grade, valida capacidade e consome o pickup junto à inserção. O Draw usa o frame 29 de `Farming.png`, culling, ordenação por profundidade e buffers das cenas. O estado de sessão permanece independente do atlas.
+
+`DayTransitionRunner` prepara HP, relógio, NPCs, farming, inventário, recursos e cena candidata, grava e publica conforme D078. A derrota usa preparação e ativação no `SceneManager` antes de restaurar 10 HP. Após uma falha há uma mensagem de resgate e um novo pedido por `CheckAction`. O update de resgate, um pedido de F9, uma transição de dia e uma mudança de área são caminhos exclusivos de publicação. O gameplay verifica o horário antes dos contatos da cena.
+
+**Engine KEEP** para `HealthState`, `AttackTimeline`, `HitQuery`, `RecoilMotion`, colisão, navegação, cenas, renderer e store. **Engine EXTEND** para proteção explícita limitada em `ImpactReceiver`. **Game NEW** para visita lógica e DTOs. **Game EXTEND** para execução de combate, coleta, autoria, inventário, save, transições e perfil da Arena. Consulte [D081](DECISIONS.md#d081--visita-à-arena-e-snapshot-de-combate).

@@ -72,6 +72,28 @@
       "category": "produce",
       "maxStack": 99,
       "atlasFrame": 27
+    },
+    {
+      "id": "starterSword",
+      "displayName": "Espada Simples",
+      "category": "weapon",
+      "maxStack": 1,
+      "atlasFrame": 28,
+      "weapon": {
+        "damage": 3,
+        "reach": 24,
+        "lateralExtension": 8,
+        "preparationMilliseconds": 80,
+        "activeMilliseconds": 100,
+        "recoveryMilliseconds": 220
+      }
+    },
+    {
+      "id": "slime",
+      "displayName": "Gosma",
+      "category": "produce",
+      "maxStack": 99,
+      "atlasFrame": 29
     }
   ]
 }

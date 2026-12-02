@@ -26,7 +26,8 @@ public sealed class DemoUiStateTests
         Assert.Equal(FarmingItemIds.Pickaxe, state.HotbarEntries[3].ItemId);
         Assert.Equal(FarmingItemIds.CropASeed, state.HotbarEntries[4].ItemId);
         Assert.Equal(FarmingItemIds.CropBSeed, state.HotbarEntries[5].ItemId);
-        Assert.All(state.HotbarEntries.Skip(6), entry => Assert.True(entry.IsEmpty));
+        Assert.Equal(FarmingItemIds.StarterSword, state.HotbarEntries[6].ItemId);
+        Assert.All(state.HotbarEntries.Skip(7), entry => Assert.True(entry.IsEmpty));
 
         foreach (DemoHotbarEntry entry in state.HotbarEntries.Where(entry => !entry.IsEmpty))
         {

@@ -32,6 +32,7 @@ internal sealed class DemoHudLayout
     public Rectangle HintStripBounds { get; }
     public SlotGridLayout HotbarLayout { get; }
     public Rectangle HotbarBounds { get; }
+    public Rectangle PlayerHealthBounds { get; }
     public IReadOnlyList<string> InstructionLines { get; }
     public int LineSpacing { get; }
 
@@ -64,6 +65,10 @@ internal sealed class DemoHudLayout
         HintStripBounds = hintStripBounds;
         HotbarLayout = hotbarLayout;
         HotbarBounds = hotbarBounds;
+        const int healthHeight = 14;
+        int healthWidth = Math.Min(96, logicalSize.X / 3);
+        PlayerHealthBounds = new Rectangle(logicalSize.X - EdgeMargin - healthWidth,
+            hotbarBounds.Top - EdgeMargin - healthHeight, healthWidth, healthHeight);
         InstructionLines = instructionLines;
         LineSpacing = lineSpacing;
         HeaderAudioOffsetY = audioOffset;
@@ -189,6 +194,10 @@ internal sealed class DemoHudLayout
         diagnosticsVisible ? HeaderDiagnosticsHeight : HeaderCompactHeight);
 
     /// <summary>Posição do texto da barra de dicas.</summary>
+    public Rectangle GetPlayerHealthBounds(bool modalOpen) =>
+        modalOpen ? new Rectangle(PlayerHealthBounds.X, HintStripBounds.Y,
+            PlayerHealthBounds.Width, PlayerHealthBounds.Height) : PlayerHealthBounds;
+
     public Point GetHintStripTextPosition() => new(
         HintStripBounds.X + HintStripTextInsetX, HintStripBounds.Y + HintStripTextInsetY);
 

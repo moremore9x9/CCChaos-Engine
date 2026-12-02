@@ -31,6 +31,10 @@ internal static class FarmingAtlas
     public const int WoodFrame = 26;
     public const int StoneFrame = 27;
 
+    // Ícone da arma inicial; usa a primeira célula reservada depois dos materiais.
+    public const int StarterSwordFrame = 28;
+    public const int SlimeFrame = 29;
+
     // Fases visuais dos cultivos.
     public const int CropASeedlingFrame = 2;
     public const int CropAMatureFrame = 4;

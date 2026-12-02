@@ -13,4 +13,6 @@ internal static class FarmingItemIds
     public const string CropBProduce = "cropBProduce";
     public const string Wood = "wood";
     public const string Stone = "stone";
+    public const string Slime = "slime";
+    public const string StarterSword = "starterSword";
 }

@@ -3,6 +3,9 @@ using CCChaos.Engine.Entities;
 using CCChaos.Engine.Simulation;
 using CCChaos.Engine.World;
 using CCChaos.Game.Calendar;
+using CCChaos.Game.Combat;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using CCChaos.Game.Farming;
 using CCChaos.Game.Resources;
 using Microsoft.Xna.Framework;
@@ -37,6 +40,18 @@ internal sealed record DemoSaveData
     /// restauram todas as instâncias no estado autoral intacto.
     /// </summary>
     public ResourceSaveData? Resources { get; init; }
+
+    private readonly CombatSaveData? _combat;
+
+    /// <summary>A ausência é legado. Um campo explicitamente nulo é um save inválido.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public CombatSaveData? Combat
+    {
+        get => _combat;
+        init => _combat = value ?? throw new JsonException("O estado de combate presente não pode ser nulo.");
+    }
+
+    internal int SavedPlayerHealth => Combat?.PlayerHealth ?? PlayerCombatState.MaximumHealth;
 
     /// <summary>
     /// Migra uma única vez o horário contínuo legado para a janela jogável, preservando o dia e o
@@ -109,6 +124,7 @@ internal sealed record DemoSaveData
         FarmlandCatalog? farmland, ResourceCatalog? resources, out ResourceSession? restoredResources)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(AreaId);
+        Combat?.Validate(AreaId);
         ArgumentNullException.ThrowIfNull(maps);
         ArgumentNullException.ThrowIfNull(Player);
         ArgumentNullException.ThrowIfNull(Npcs);

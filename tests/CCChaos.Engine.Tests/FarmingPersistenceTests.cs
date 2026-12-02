@@ -62,7 +62,8 @@ public sealed class FarmingPersistenceTests : IDisposable
         AssertSlot(session.Inventory, 3, FarmingItemIds.Pickaxe, 1);
         AssertSlot(session.Inventory, 4, FarmingItemIds.CropASeed, 6);
         AssertSlot(session.Inventory, 5, FarmingItemIds.CropBSeed, 4);
-        for (int index = 6; index < Inventory.SlotCount; index++)
+        AssertSlot(session.Inventory, 6, FarmingItemIds.StarterSword, 1);
+        for (int index = 7; index < Inventory.SlotCount; index++)
             Assert.True(session.Inventory.Slots[index].IsEmpty);
     }
 

@@ -3,6 +3,7 @@ using CCChaos.Engine.Persistence;
 using CCChaos.Engine.Simulation;
 using CCChaos.Game;
 using CCChaos.Game.Calendar;
+using CCChaos.Game.Combat;
 using CCChaos.Game.Farming;
 using CCChaos.Game.Resources;
 using Xunit;
@@ -43,7 +44,7 @@ public sealed class DayTransitionTransactionTests
             string? invalid = null;
             SaveWriteResult? writeFailure = null;
 
-            bool first = DayTransitionRunner.TryRun(ticks, voluntarySleep, world.Context(time),
+            bool first = DayTransitionRunner.TryRun(ticks, voluntarySleep, world.Context(time) with { PlayerHealth = 17 },
                 AuthoredNpcStates, (_, _, _, _) => new WakeScene(),
                 _ => new SaveWriteResult(false, "falha simulada"),
                 value => { published++; prepared = value; },
@@ -64,7 +65,7 @@ public sealed class DayTransitionTransactionTests
             Assert.Equal(stone, world.Farming.Inventory.Count(FarmingItemIds.Stone));
 
             writeFailure = null;
-            bool retry = DayTransitionRunner.TryRun(ticks, voluntarySleep, world.Context(time),
+            bool retry = DayTransitionRunner.TryRun(ticks, voluntarySleep, world.Context(time) with { PlayerHealth = 17 },
                 AuthoredNpcStates, (_, _, _, _) => new WakeScene(), store.Save,
                 value => { published++; prepared = value; },
                 _ => disposed++, message => invalid = message, result => writeFailure = result);
@@ -75,6 +76,8 @@ public sealed class DayTransitionTransactionTests
             Assert.Null(invalid);
             Assert.Null(writeFailure);
             DayTransitionPrepared<WakeScene> result = prepared!;
+            Assert.Equal(voluntarySleep ? 100 : 50, result.Candidate.SavedPlayerHealth);
+            Assert.Null(result.Candidate.Combat!.Arena);
             Assert.Equal(3, result.Plan.FarmingDay);
             Assert.Equal(3, result.Farming.LastProcessedDay);
             Assert.Equal(3, result.Candidate.WorldTime.WorldTicks / GameCalendar.DayLengthTicks);
@@ -96,6 +99,7 @@ public sealed class DayTransitionTransactionTests
             SaveLoadResult<DemoSaveData> loaded = store.Load();
             Assert.Equal(SaveLoadStatus.Loaded, loaded.Status);
             Assert.Equal(3, loaded.Value!.WorldTime.WorldTicks / GameCalendar.DayLengthTicks);
+            Assert.Equal(voluntarySleep ? 100 : 50, loaded.Value.SavedPlayerHealth);
         }
         finally
         {
@@ -152,6 +156,74 @@ public sealed class DayTransitionTransactionTests
         {
             Directory.Delete(directory, recursive: true);
         }
+    }
+
+    [Fact]
+    public void CreationFailurePreservesCropsAndRetryPublishesOnlyOnce()
+    {
+        var world = new DayTransitionTestWorld();
+        world.PrepareDirtyLiveState();
+        long ticks = 2 * GameCalendar.DayLengthTicks + 8 * TimeSpan.TicksPerHour;
+        var time = new SimulationClockState(ticks, 0,
+            DemoSaveData.SimulationRateNumerator, DemoSaveData.SimulationRateDenominator);
+        DayTransitionContext context = world.Context(time) with { PlayerHealth = 39 };
+        var writes = new List<DemoSaveData>();
+        var publications = new List<DemoSaveData>();
+        var errors = new List<string>();
+
+        bool Attempt(bool fail) => DayTransitionRunner.TryRun(ticks, true, context, AuthoredNpcStates,
+            (_, _, _, _) => fail ? throw new InvalidOperationException("cena indisponível") : new WakeScene(),
+            candidate => { writes.Add(candidate); return new SaveWriteResult(true); },
+            prepared => publications.Add(prepared.Candidate),
+            _ => throw new InvalidOperationException(), errors.Add, _ => throw new InvalidOperationException());
+
+        Assert.False(Attempt(true));
+        Assert.Empty(writes);
+        Assert.Empty(publications);
+        Assert.Equal("cena indisponível", Assert.Single(errors));
+        Assert.Equal(2, world.Farming.LastProcessedDay);
+        Assert.Equal(39, context.PlayerHealth);
+
+        Assert.True(Attempt(false));
+        Assert.Same(Assert.Single(writes), Assert.Single(publications));
+        Assert.Equal(100, publications[0].SavedPlayerHealth);
+        Assert.Equal(3, publications[0].WorldTime.WorldTicks / GameCalendar.DayLengthTicks);
+        Assert.Equal(2, world.Farming.LastProcessedDay);
+    }
+
+    [Fact]
+    public void CombatRecoveryPrecedesACollapseDueAtTheSameBoundary()
+    {
+        var world = new DayTransitionTestWorld();
+        long ticks = 2 * GameCalendar.DayLengthTicks + 20 * TimeSpan.TicksPerHour;
+        var time = new SimulationClockState(ticks, 0,
+            DemoSaveData.SimulationRateNumerator, DemoSaveData.SimulationRateDenominator);
+        var player = new PlayerCombatState();
+        Assert.True(player.ResolveContact(100, 0, new(10, 0), new(0, 0)).Defeated);
+        int returned = 0;
+        int nights = 0;
+        int writes = 0;
+        int errors = 0;
+
+        bool Collapse() => DayTransitionRunner.TryRun(ticks, false,
+            world.Context(time) with { PlayerHealth = player.Health.CurrentHealth }, AuthoredNpcStates,
+            (_, _, _, _) => new WakeScene(), _ => { writes++; return new SaveWriteResult(true); },
+            prepared => { player.Restore(prepared.Candidate.SavedPlayerHealth); nights++; },
+            _ => throw new InvalidOperationException(), _ => errors++, _ => throw new InvalidOperationException());
+
+        Assert.False(Collapse());
+        Assert.Equal(1, errors);
+        Assert.Equal(0, writes);
+        Assert.True(player.TryRescue(false, () => new WakeScene(), _ => { },
+            _ => returned++, _ => throw new InvalidOperationException(), _ => throw new InvalidOperationException()));
+        Assert.Equal(10, player.Health.CurrentHealth);
+        Assert.Equal(2, world.Farming.LastProcessedDay);
+        Assert.Equal(0, nights);
+        Assert.True(Collapse());
+        Assert.Equal(50, player.Health.CurrentHealth);
+        Assert.Equal(1, returned);
+        Assert.Equal(1, nights);
+        Assert.Equal(1, writes);
     }
 
     /// <summary>Roster mínimo válido: cada NPC da área de despertar na posição autoral.</summary>

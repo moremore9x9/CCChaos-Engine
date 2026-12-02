@@ -178,7 +178,9 @@ public sealed class FarmingIntegrationTests : IDisposable
         FarmingSession legacy = FarmingSession.RestoreForWorldDay(null, Items(), Crops(), Farmland(),
             Messages(), currentDay: 3);
         Assert.Equal(3, legacy.LastProcessedDay);
-        Assert.Equal(Inventory.CreateStarting(Items()).Slots, legacy.Inventory.Slots);
+        InventorySlot[] expected = Inventory.CreateStarting(Items()).Slots.ToArray();
+        expected[6] = InventorySlot.Empty;
+        Assert.Equal(expected, legacy.Inventory.Slots);
 
         FarmingSession source = NewSession();
         source.UseTool(AreaId, TileX, TileY, FarmingItemIds.Hoe);
