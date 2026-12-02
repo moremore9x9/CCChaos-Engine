@@ -44,6 +44,8 @@ internal static class ContentValidator
             NpcScheduleCatalog.ReadDocument);
         List<MapDocument> maps = configuration is null ? [] : ValidateMaps(report, dataDirectory, configuration);
         ValidateAssetReferences(report, root, props, player, maps, farming);
+        if (Directory.Exists(Path.Combine(root, "Content"))) ValidateWeatherAudio(report, root);
+
         if (configuration is not null && props is not null && player is not null)
             ValidateMapSemantics(report, maps, configuration, props.Definitions, player.FrameSize, dialogueIds,
                 farming, schedules, resources, enemies);
@@ -209,6 +211,17 @@ internal static class ContentValidator
         return maps;
     }
 
+    private static void ValidateWeatherAudio(ContentValidationReport report, string root)
+    {
+        foreach (string name in new[] { "Rain", "Wind" })
+        {
+            string relative = Path.Combine("Content", "Audio", name);
+            if (!File.Exists(Path.Combine(root, relative + ".wav")) && !File.Exists(Path.Combine(root, relative + ".xnb")))
+                report.Error("Content/Content.mgcb", null, name, $"O áudio '{name}' está ausente.",
+                    "gere a ambiência original e compile com MGCB.");
+        }
+    }
+
     private static void ValidateAssetReferences(ContentValidationReport report, string contentRoot,
         PropReadResult? props, PlayerReadResult? player, List<MapDocument> maps, FarmingReadResult? farming)
     {
@@ -224,8 +237,12 @@ internal static class ContentValidator
                 AssetUsage.FarmingAtlas, null));
         references.Add(new AssetReference("Content/Content.mgcb", "combatAtlas", CombatAtlas.TextureAsset,
             AssetUsage.CombatAtlas, null));
+        references.Add(new AssetReference("Content/Content.mgcb", "particles", EffectArt.ParticleAsset, AssetUsage.Particles, null));
+        references.Add(new AssetReference("Content/Content.mgcb", "toolPoses", EffectArt.PoseAsset, AssetUsage.ToolPoses, null));
         foreach (MapDocument document in maps)
         {
+            bool outdoor = document.Map.Properties.TryGetValue("climate", out JsonElement climate)
+                && climate.ValueKind == JsonValueKind.String && climate.GetString() == "outdoor";
             for (int index = 0; index < document.Map.TileSets.Count; index++)
             {
                 TileSet set = document.Map.TileSets[index];
@@ -234,6 +251,11 @@ internal static class ContentValidator
                 {
                     string asset = MapAssets.RequiredText(set.Properties, "contentAsset");
                     references.Add(new AssetReference(document.DisplayPath, name, asset, AssetUsage.MapTileset, set));
+                    if (outdoor)
+                        for (int season = 1; season < 4; season++)
+                            if (MapAssets.SeasonalAsset(asset, season) is string variant)
+                                references.Add(new AssetReference(document.DisplayPath, $"tilesets[{index}].seasonalAsset[{season}]",
+                                    variant, AssetUsage.MapTileset, set));
                 }
                 catch (InvalidDataException exception)
                 {
@@ -314,6 +336,11 @@ internal static class ContentValidator
             case AssetUsage.CombatAtlas:
                 ValidateCombatTexture(report, textureSize);
                 break;
+            case AssetUsage.Particles when textureSize != new Point(144, 16):
+            case AssetUsage.ToolPoses when textureSize != new Point(128, 480):
+                report.Error(reference.Path, null, reference.Name, $"Atlas atmosférico com dimensões inválidas: {textureSize}.",
+                    "Partículas usam 144×16 e poses usam 128×480.");
+                break;
         }
     }
 
@@ -391,7 +418,7 @@ internal static class ContentValidator
             try
             {
                 MapAssets.Definition definition = MapAssets.Definition.Read(document.Map, document.DisplayPath,
-                    configuration.TileSize, playerSize.ToVector2(), propId => GetProp(props, propId));
+                    configuration.TileSize, playerSize.ToVector2(), propId => GetProp(props, propId), requireClimate: true);
                 definitions.Add(definition);
                 tilesBySource[definition.SourcePath] = document.Map;
             }
@@ -724,6 +751,8 @@ internal static class ContentValidator
         MapTileset,
         FarmingAtlas,
         CombatAtlas,
+        Particles,
+        ToolPoses,
     }
 
     private sealed record PropReadResult(PropAssets.Definition Definition,

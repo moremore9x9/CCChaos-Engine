@@ -24,6 +24,7 @@ internal sealed class ArenaPerformanceScenario
     private int _contacts;
     private int _defeats;
     private int _pickups;
+    private int _visualEvents;
     private bool _attackHeld;
     private bool _selectedSword;
 
@@ -181,6 +182,7 @@ internal sealed class ArenaPerformanceScenario
         _contacts += scene.AcceptedContacts;
         _defeats += scene.EnemyDefeats;
         _pickups += scene.PickupsCollected;
+        _visualEvents += scene.VisualEvents;
     }
 
     public void Report()
@@ -190,12 +192,13 @@ internal sealed class ArenaPerformanceScenario
         {
             scenario = "arenaLifecycle", step = _step.ToString(), chases = _chases, lunges = _lunges,
             swordHits = _hits, guardBlocks = _guards, acceptedContacts = _contacts,
-            defeats = _defeats, pickups = _pickups, saveRequests = _captures, loads = _loads,
+            defeats = _defeats, pickups = _pickups, visualEvents = _visualEvents, saveRequests = _captures, loads = _loads,
             transitions = _transitions, savedHealth = _savedHealth, finalSlimeCount = _scene?.SlimeCount,
             player = _scene?.PlayerPosition.ToString(), enemy = _scene?.FirstEnemy?.Position.ToString(),
         }));
         if (_step != Step.Done || _chases == 0 || _lunges == 0 || _guards == 0 || _contacts == 0
-            || _hits != 12 || _defeats != 1 || _pickups != 2 || _loads != 2)
+            || _hits != 12 || _defeats != 1 || _pickups != 2 || _loads != 2
+            || _visualEvents != _hits + _contacts + _guards + _pickups)
             throw new InvalidOperationException("O roteiro não completou combate, ida e volta e dois snapshots na Arena.");
     }
 

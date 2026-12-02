@@ -83,6 +83,20 @@ public sealed class TileMapRenderer
         return true;
     }
 
+    /// <summary>Desenha uma célula autorada girada ao redor de um pivô de mundo.</summary>
+    public void DrawRotatedCell(SpriteRenderer renderer, TileLayer layer, int column, int row,
+        Vector2 pivot, Vector2 offset, float angle, Color color)
+    {
+        uint gid = layer.GetTile(column, row);
+        int setIndex = _map.GetTileSetIndex(gid);
+        if (setIndex < 0) return;
+        TileSet set = _map.TileSets[setIndex];
+        Vector2 topLeft = new(column * _map.TileSize.X, row * _map.TileSize.Y);
+        renderer.DrawTransformedSprite(_textures[setIndex], pivot + offset,
+            set.Sheet.GetFrameRectangle((int)(gid - set.FirstGlobalId)), color * layer.Opacity,
+            angle, pivot - topLeft, Vector2.One);
+    }
+
     private bool Owns(TileLayer layer)
     {
         for (int i = 0; i < _map.Layers.Count; i++)

@@ -7,6 +7,7 @@ using CCChaos.Engine.Persistence;
 using CCChaos.Engine.Simulation;
 using CCChaos.Game;
 using CCChaos.Game.Combat;
+using CCChaos.Game.Calendar;
 using CCChaos.Game.Farming;
 using CCChaos.Game.Resources;
 using Microsoft.Xna.Framework;
@@ -212,6 +213,8 @@ public sealed class CombatLifecycleTests
         var arena = new ArenaTestWorld(twoGels: true);
         var world = new DayTransitionTestWorld();
         world.PrepareDirtyLiveState();
+        ValleyWeather rainyDay = ValleyWeather.Create(0xDEBAC123, 2);
+        world.Farming.State.WaterOutdoorSoil(world.Maps);
         ArenaVisit visit = ArenaVisit.Restore(arena.Catalog, null, arena.EnemyCollision);
         GreenGel gel = Defeat(arena, visit);
         GreenGel wounded = new(visit.Enemies[1], arena.EnemyCollision);
@@ -227,11 +230,12 @@ public sealed class CombatLifecycleTests
                 world.Audio, world.World, new SimulationClockState(2 * TimeSpan.TicksPerDay, 0,
                     DemoSaveData.SimulationRateNumerator, DemoSaveData.SimulationRateDenominator),
                 world.Farming.State.CaptureState(), world.Resources.CaptureState(), 1)
-                with { Combat = CombatSaveData.Capture(67, visit) };
+                with { Combat = CombatSaveData.Capture(67, visit), Weather = rainyDay };
 
             Assert.True(store.Save(Snapshot()).Succeeded);
             DemoSaveData pending = store.Load().Value!;
             Assert.Equal(67, pending.SavedPlayerHealth);
+            Assert.Equal(rainyDay, pending.Weather);
             Assert.Equal(3, pending.Validate([.. world.Maps, arena.Map], Footprint,
                 world.GetProp, world.Clock, world.Farmland, world.Catalog));
             Assert.Equal(ResourceStage.Removed, ResourceSession.Restore(world.Catalog, pending.Resources)
@@ -265,6 +269,7 @@ public sealed class CombatLifecycleTests
 
             JsonNode json = JsonNode.Parse(File.ReadAllText(store.FilePath))!;
             json["data"]!.AsObject().Remove("combat");
+            json["data"]!.AsObject().Remove("weather");
             File.WriteAllText(store.FilePath, json.ToJsonString());
             DemoSaveData legacy = store.Load().Value!;
             Assert.Null(legacy.Combat);

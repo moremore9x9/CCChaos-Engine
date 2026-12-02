@@ -891,3 +891,13 @@ A documentação final registra a navegação como implementada e verificada aut
 - O Game mantém a política de expedição e inventário. A Engine amplia `ImpactReceiver` para proteção de entrada com duração explícita e reaproveita as APIs existentes para cenas, renderização e persistência.
 
 A recuperação, o indicador contextual e a expedição renovada seguem a referência funcional. A política local usa uma arena fixa, recompensa determinística e resgate sem custo econômico. [Health](https://stardewvalleywiki.com/Health) · [The Mines](https://stardewvalleywiki.com/The_Mines)
+
+## D082 — Clima diário transacional e luz multiplicativa
+
+**Decisão.** O Game possui o clima global e suas regras agrícolas. O campo opcional `Weather` v1 registra seed, dia, hoje, amanhã e a exceção legada. Clima é derivado por mistura inteira estável, com domínio próprio e datas forçadas antes dos pesos. O sorteio não depende da apresentação. Saves legados ficam ensolarados no dia de entrada e usam a seed fixa `0x556AEDC1` para determinar a previsão. A exceção expira no próximo dia. O Game rejeita snapshots chuvosos com solos externos arados secos.
+
+O amanhecer consome a umidade do dia anterior antes de promover a previsão. Chuva e tempestade molham o solo arado externo no candidato de despertar e em uma aração aceita. Neve, vento e áreas cobertas seguem o ciclo seco. O avanço de clima está na transação de D078. Derrota e portais preservam a data e o clima.
+
+Iluminação é uma máscara multiplicativa por frame, preparada em outro alvo na resolução interna. Fontes aditivas na máscara usam textura radial original, com propriedade e descarte no renderer. O relógio atual interpola as cores sem modular o horário às 24h. Sala e Arena adotam perfis estáveis. Os efeitos transitórios usam buffers limitados e recebem resultados confirmados. As poses cosméticas das ferramentas não alteram a janela dos executores. Opções de neve e clarão pertencem à sessão.
+
+**Fidelidade.** A janela de escuridão varia por estação. A chuva rega lavouras externas, e clima e previsão usam o calendário sazonal. Os pesos, paletas, áreas cobertas e limites são escolhas da CCChaos. Tempestade é atmosférica e o clarão opcional é fraco. [Day Cycle](https://stardewvalleywiki.com/Day_Cycle) · [Weather](https://stardewvalleywiki.com/Weather) · [Watering Cans](https://stardewvalleywiki.com/Watering_Cans)

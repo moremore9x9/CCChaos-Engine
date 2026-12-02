@@ -105,7 +105,7 @@ internal sealed class FarmingSession
     }
 
     /// <summary>Usa a ferramenta selecionada; a enxada prepara e o regador rega.</summary>
-    public FarmingActionResult UseTool(string areaId, int tileX, int tileY, string? selectedItemId)
+    public FarmingActionResult UseTool(string areaId, int tileX, int tileY, string? selectedItemId, bool rainWater = false)
     {
         if (!TryGetFarmTile(areaId, tileX, tileY, out FarmTileState tile))
             return Failure(FarmingActionStatus.NotFarmland, FarmTileState.Untilled, Messages.NotFarmland);
@@ -122,6 +122,8 @@ internal sealed class FarmingSession
             FarmingItemIds.WateringCan => FarmingActions.Water(tile, Messages),
             _ => Failure(FarmingActionStatus.SelectTool, tile, Messages.SelectTool),
         };
+        if (result.Succeeded && rainWater && selectedItemId == FarmingItemIds.Hoe)
+            result = result with { Tile = result.Tile.Water() };
         return Commit(areaId, tileX, tileY, result);
     }
 

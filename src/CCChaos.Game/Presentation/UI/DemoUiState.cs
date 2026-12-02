@@ -49,6 +49,22 @@ internal sealed class DemoUiState
     public Rectangle MenuScaleMinusBounds { get; private set; }
     public Rectangle MenuScalePlusBounds { get; private set; }
     public Rectangle MenuScaleValueBounds { get; private set; }
+    public Rectangle FlashOptionBounds { get; private set; }
+    public Rectangle SnowOptionBounds { get; private set; }
+    public bool LightFlashes { get; private set; }
+    public int SnowOpacity { get; private set; } = 65;
+    public string SnowOpacityLabel { get; private set; } = "Neve: 65%";
+
+    public bool TryAdjustAtmosphere(Point cursor)
+    {
+        if (!IsMenuOpen) return false;
+        if (FlashOptionBounds.Contains(cursor)) { LightFlashes = !LightFlashes; return true; }
+        if (!SnowOptionBounds.Contains(cursor)) return false;
+        SnowOpacity = SnowOpacity >= 100 ? 0 : Math.Min(100, SnowOpacity + 10);
+        SnowOpacityLabel = $"Neve: {SnowOpacity}%";
+        return true;
+    }
+
     public Rectangle MenuToggleBounds { get; private set; }
     public SlotSelection MenuSelection { get; }
     public int HoveredMenuIndex { get; private set; } = -1;
@@ -445,6 +461,10 @@ internal sealed class DemoUiState
             MenuScaleButtonSize, MenuScaleButtonSize);
         int toggleY = controlsY + MenuScaleButtonSize + MenuToggleGap;
         MenuToggleBounds = new Rectangle(panelX + padding, toggleY, contentWidth, HudLayout.LineSpacing);
+
+        int optionWidth = Math.Min(126, size.X - MenuBounds.Right - 10);
+        FlashOptionBounds = new Rectangle(MenuBounds.Right + 4, MenuBounds.Top, optionWidth, 32);
+        SnowOptionBounds = new Rectangle(FlashOptionBounds.X, FlashOptionBounds.Bottom + 4, optionWidth, 18);
 
         int sleepWidth = Math.Min(SleepPromptWidth, size.X - 16);
         SleepPromptBounds = new Rectangle((size.X - sleepWidth) / 2,

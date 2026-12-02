@@ -24,6 +24,7 @@ internal sealed class CombatActionExecutor
     private readonly IReadOnlyList<ICombatTarget> _targets;
     private readonly ICollisionSource _collision;
     private readonly Action<GreenGel>? _onEnemyDefeated;
+    private readonly Action<Vector2, CombatHitResult>? _onHit;
     private readonly HitQuery _hits = new();
     private AttackTimeline? _timeline;
     private WeaponDefinition? _weapon;
@@ -46,11 +47,12 @@ internal sealed class CombatActionExecutor
     }
 
     public CombatActionExecutor(ICollisionSource collision, IReadOnlyList<ICombatTarget> targets,
-        Action<GreenGel>? onEnemyDefeated = null)
+        Action<GreenGel>? onEnemyDefeated = null, Action<Vector2, CombatHitResult>? onHit = null)
     {
         _collision = collision ?? throw new ArgumentNullException(nameof(collision));
         _targets = targets ?? throw new ArgumentNullException(nameof(targets));
         _onEnemyDefeated = onEnemyDefeated;
+        _onHit = onHit;
     }
 
     /// <summary>
@@ -103,6 +105,7 @@ internal sealed class CombatActionExecutor
                 CombatHitResult result = target.ApplyAttack(weapon.Damage, attackerCenter);
                 if (!result.Accepted) continue;
                 hitCount++;
+                _onHit?.Invoke(hurtbox.Center, result);
                 appliedDamage = checked(appliedDamage + result.AppliedDamage);
                 defeated |= result.DefeatedNow;
                 if (result.DefeatedNow && target is GreenGel enemy) _onEnemyDefeated?.Invoke(enemy);

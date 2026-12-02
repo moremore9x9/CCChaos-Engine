@@ -23,6 +23,7 @@ public sealed class ContentValidatorTests
         string root = Path.Combine(Path.GetTempPath(), "ccchaos-content-validation-" + Guid.NewGuid().ToString("N"));
         CopyDirectory(Path.Combine(CurrentContentRoot(), "Data"), Path.Combine(root, "Data"));
         CopyDirectory(Path.Combine(CurrentContentRoot(), "Content", "Textures"), Path.Combine(root, "Content", "Textures"));
+        CopyDirectory(Path.Combine(CurrentContentRoot(), "Content", "Audio"), Path.Combine(root, "Content", "Audio"));
         File.Copy(Path.Combine(CurrentContentRoot(), "Content", "Farming.png"),
             Path.Combine(root, "Content", "Farming.png"));
         return root;
@@ -119,6 +120,29 @@ public sealed class ContentValidatorTests
         for (int index = properties.Count - 1; index >= 0; index--)
             if (properties[index]?["name"]?.GetValue<string>() == name)
                 properties.RemoveAt(index);
+    }
+
+    [Fact]
+    public void AtmosphericMapObjectRejectsAnUnusableLight()
+    {
+        string root = CreateFixture();
+        try
+        {
+            JsonObject map = ReadJsonFixture(root, "Data/Maps/Farm.tmj");
+            JsonNode lamp = map["layers"]!.AsArray().Where(layer => layer?["objects"] is JsonArray)
+                .SelectMany(layer => layer!["objects"]!.AsArray())
+                .First(obj => (string?)obj?["type"] == "light")!;
+            JsonNode radius = lamp["properties"]!.AsArray().Single(prop => (string?)prop?["name"] == "radius")!;
+            radius["value"] = -1;
+            WriteFixture(root, "Data/Maps/Farm.tmj", map.ToJsonString());
+            ContentValidationReport report = ContentValidator.Validate(root);
+            Assert.Contains(report.Diagnostics, item => item.Path == "Data/Maps/Farm.tmj"
+                && item.Message.Contains("parâmetros de luz inválidos", StringComparison.Ordinal));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
     }
 
     [Fact]
@@ -579,7 +603,14 @@ public sealed class ContentValidatorTests
 
             ContentValidationReport report = ContentValidator.Validate(root);
 
-            ContentDiagnostic diagnostic = Assert.Single(report.Diagnostics);
+            Assert.Equal(4, report.Diagnostics.Count);
+            ContentDiagnostic diagnostic = Assert.Single(report.Diagnostics, d => d.Name == "tilesets[0].contentAsset");
+            for (int season = 1; season < 4; season++)
+            {
+                ContentDiagnostic variant = Assert.Single(report.Diagnostics, d => d.Name == $"tilesets[0].seasonalAsset[{season}]");
+                Assert.Contains($"TerrainSeason{season}", variant.Message, StringComparison.Ordinal);
+                Assert.Contains("90x36", variant.Message, StringComparison.Ordinal);
+            }
             Assert.Equal("Data/Maps/Courtyard.tmj", diagnostic.Path);
             Assert.Equal("tilesets[0].contentAsset", diagnostic.Name);
             Assert.Contains("mede 72x36", diagnostic.Message, StringComparison.Ordinal);

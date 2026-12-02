@@ -9,12 +9,17 @@
   "tilewidth": 16,
   "tileheight": 16,
   "nextlayerid": 5,
-  "nextobjectid": 9,
+  "nextobjectid": 11,
   "properties": [
     {
       "name": "mapId",
       "type": "string",
       "value": "room"
+    },
+    {
+      "name": "climate",
+      "type": "string",
+      "value": "indoor"
     }
   ],
   "tilesets": [
@@ -637,6 +642,41 @@
               "value": "training.room"
             }
           ]
+        },
+        {
+          "id": 9,
+          "name": "roomLamp",
+          "type": "light",
+          "x": 175,
+          "y": 130,
+          "point": true,
+          "visible": true,
+          "properties": [
+            {
+              "name": "radius",
+              "type": "float",
+              "value": 100
+            },
+            {
+              "name": "rgb",
+              "type": "string",
+              "value": "ffcc95"
+            },
+            {
+              "name": "intensity",
+              "type": "float",
+              "value": 0.76
+            }
+          ]
+        },
+        {
+          "id": 10,
+          "name": "forecast",
+          "type": "weatherForecast",
+          "x": 154,
+          "y": 170,
+          "point": true,
+          "visible": true
         }
       ]
     }

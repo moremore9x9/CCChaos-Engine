@@ -1,4 +1,5 @@
 using CCChaos.Engine.Audio;
+using CCChaos.Game.Calendar;
 using Microsoft.Xna.Framework.Audio;
 using Microsoft.Xna.Framework.Content;
 
@@ -23,16 +24,22 @@ internal sealed class DemoAudio : IDisposable
 {
     private readonly AudioChannel? _music;
     private readonly AudioChannel? _interaction;
+    private readonly AudioChannel? _rain;
+    private readonly AudioChannel? _wind;
+    private AudioChannel? _weatherChannel;
     private bool _active;
     private bool _disposed;
     public bool IsAvailable => _music is not null;
     public DemoAudioSettings Settings { get; private set; }
 
-    private DemoAudio(DemoAudioSettings settings, AudioChannel? music, AudioChannel? interaction)
+    private DemoAudio(DemoAudioSettings settings, AudioChannel? music, AudioChannel? interaction,
+        AudioChannel? rain = null, AudioChannel? wind = null)
     {
         Settings = settings;
         _music = music;
         _interaction = interaction;
+        _rain = rain;
+        _wind = wind;
     }
 
     public static DemoAudio Load(ContentManager content, DemoAudioSettings settings)
@@ -40,14 +47,22 @@ internal sealed class DemoAudio : IDisposable
         settings.Validate();
         AudioChannel? music = null;
         AudioChannel? interaction = null;
+        AudioChannel? rain = null;
+        AudioChannel? wind = null;
         try
         {
             music = new AudioChannel(content.Load<SoundEffect>("Audio/Music"), true, settings.Muted ? 0 : settings.MusicVolume);
             interaction = new AudioChannel(content.Load<SoundEffect>("Audio/Interact"), false, settings.Muted ? 0 : settings.EffectsVolume);
-            return new DemoAudio(settings, music, interaction);
+            rain = new AudioChannel(content.Load<SoundEffect>("Audio/Rain"), true,
+                settings.Muted ? 0 : settings.EffectsVolume * .25f);
+            wind = new AudioChannel(content.Load<SoundEffect>("Audio/Wind"), true,
+                settings.Muted ? 0 : settings.EffectsVolume * .25f);
+            return new DemoAudio(settings, music, interaction, rain, wind);
         }
         catch (Exception exception) when (IsMissingHardware(exception))
         {
+            wind?.Dispose();
+            rain?.Dispose();
             interaction?.Dispose();
             music?.Dispose();
             Console.Error.WriteLine($"Áudio indisponível; execução silenciosa: {exception.Message}");
@@ -55,6 +70,8 @@ internal sealed class DemoAudio : IDisposable
         }
         catch
         {
+            wind?.Dispose();
+            rain?.Dispose();
             interaction?.Dispose();
             music?.Dispose();
             throw;
@@ -71,8 +88,20 @@ internal sealed class DemoAudio : IDisposable
         {
             if (_music?.State == SoundState.Stopped) _music.Play();
             else _music?.Resume();
+            if (_weatherChannel?.State == SoundState.Stopped) _weatherChannel.Play();
+            else _weatherChannel?.Resume();
         }
-        else { _music?.Pause(); _interaction?.Stop(); }
+        else { _music?.Pause(); _interaction?.Stop(); _weatherChannel?.Pause(); }
+    }
+
+    public void SetWeather(WeatherKind weather)
+    {
+        AudioChannel? channel = weather is WeatherKind.Rain or WeatherKind.Storm ? _rain
+            : weather == WeatherKind.Wind ? _wind : null;
+        if (ReferenceEquals(channel, _weatherChannel)) return;
+        _weatherChannel?.Stop();
+        _weatherChannel = channel;
+        if (_active) channel?.Play();
     }
 
     public void PlayInteraction()
@@ -88,6 +117,8 @@ internal sealed class DemoAudio : IDisposable
         settings.Validate();
         if (_music is not null) _music.Volume = settings.Muted ? 0 : settings.MusicVolume;
         if (_interaction is not null) _interaction.Volume = settings.Muted ? 0 : settings.EffectsVolume;
+        if (_rain is not null) _rain.Volume = settings.Muted ? 0 : settings.EffectsVolume * .25f;
+        if (_wind is not null) _wind.Volume = settings.Muted ? 0 : settings.EffectsVolume * .25f;
         Settings = settings;
     }
 
@@ -98,8 +129,16 @@ internal sealed class DemoAudio : IDisposable
     public void Dispose()
     {
         if (_disposed) return;
-        try { _interaction?.Dispose(); }
-        finally { _music?.Dispose(); _disposed = true; }
+        try { _wind?.Dispose(); }
+        finally
+        {
+            try { _rain?.Dispose(); }
+            finally
+            {
+                try { _interaction?.Dispose(); }
+                finally { _music?.Dispose(); _disposed = true; }
+            }
+        }
     }
 
     private static float NextVolume(float volume) => volume >= 1 ? 0 : MathF.Min(1, volume + 0.1f);

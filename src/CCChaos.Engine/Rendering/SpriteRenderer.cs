@@ -16,6 +16,15 @@ public sealed class SpriteRenderer : IDisposable
     private SpriteBatch _spriteBatch = null!;
     private RenderTarget2D _renderTarget = null!;
     private Texture2D _whitePixel = null!;
+    private RenderTarget2D? _lightMask;
+    private Texture2D? _radial;
+    private readonly bool _lightingEnabled;
+    private bool _maskReady;
+    private readonly BlendState? _accumulateLight;
+    private readonly BlendState? _multiplyLight;
+
+    public int VisibleLights { get; private set; }
+    public int OwnedLightingResources => _lightMask is null ? 0 : 4;
     private ScalingMode _scalingMode;
     private Color _letterboxColor;
     private int _lastLayer;
@@ -57,7 +66,7 @@ public sealed class SpriteRenderer : IDisposable
         }
     }
 
-    public SpriteRenderer(GraphicsDevice graphicsDevice, RenderingSettings settings)
+    public SpriteRenderer(GraphicsDevice graphicsDevice, RenderingSettings settings, bool enableLighting = false)
     {
         ArgumentNullException.ThrowIfNull(graphicsDevice);
         ArgumentNullException.ThrowIfNull(settings);
@@ -65,7 +74,27 @@ public sealed class SpriteRenderer : IDisposable
         _graphicsDevice = graphicsDevice;
         _internalSize = new Point(settings.InternalWidth, settings.InternalHeight);
         _scalingMode = settings.ScalingMode;
-        RecreateResources();
+        _lightingEnabled = enableLighting;
+        if (enableLighting)
+        {
+            _accumulateLight = new BlendState
+            {
+                ColorSourceBlend = Blend.One, ColorDestinationBlend = Blend.One,
+                ColorWriteChannels = ColorWriteChannels.Red | ColorWriteChannels.Green | ColorWriteChannels.Blue,
+            };
+            _multiplyLight = new BlendState
+            {
+                ColorSourceBlend = Blend.DestinationColor, ColorDestinationBlend = Blend.Zero,
+                ColorWriteChannels = ColorWriteChannels.Red | ColorWriteChannels.Green | ColorWriteChannels.Blue,
+            };
+        }
+        try { RecreateResources(); }
+        catch
+        {
+            _accumulateLight?.Dispose();
+            _multiplyLight?.Dispose();
+            throw;
+        }
         _graphicsDevice.DeviceReset += OnDeviceReset;
     }
 
@@ -74,6 +103,10 @@ public sealed class SpriteRenderer : IDisposable
     /// Redimensionar o backbuffer não altera a resolução interna.
     /// </summary>
     public bool BeginFrame(DisplayMetrics display, Color clearColor, Color letterboxColor)
+        => BeginFrame(display, clearColor, letterboxColor, null, Color.White, [], 0);
+
+    public bool BeginFrame(DisplayMetrics display, Color clearColor, Color letterboxColor,
+        Camera2D? camera, Color ambient, ReadOnlySpan<Light2D> lights, float lightStrength)
     {
         RequireState(PassState.Idle);
         Layout = PresentationLayout.Calculate(_internalSize, display, _scalingMode);
@@ -91,10 +124,59 @@ public sealed class SpriteRenderer : IDisposable
         _lastLayer = -1;
         _uiStarted = false;
         _uiScale = 1f;
+        VisibleLights = 0;
+        _maskReady = camera is not null && _lightMask is not null && (ambient != Color.White || lightStrength > 0);
+        if (_maskReady)
+        {
+            _graphicsDevice.SetRenderTarget(_lightMask);
+            _graphicsDevice.Clear(ambient);
+            if (lightStrength > 0)
+            {
+                _spriteBatch.Begin(blendState: _accumulateLight, samplerState: SamplerState.LinearClamp);
+                int count = Math.Min(lights.Length, Light2D.MaximumPerFrame);
+                for (int i = 0; i < count; i++)
+                {
+                    Light2D light = lights[i];
+                    if (light.IsValid && light.TryProject(camera!, _internalSize, out Rectangle bounds))
+                    {
+                        _spriteBatch.Draw(_radial!, bounds, light.Color * (light.Intensity * lightStrength));
+                        VisibleLights++;
+                    }
+                }
+                _spriteBatch.End();
+            }
+        }
         _graphicsDevice.SetRenderTarget(_renderTarget);
         _graphicsDevice.Clear(clearColor);
         _state = PassState.Frame;
         return true;
+    }
+
+    /// <summary>Multiplica o mundo já desenhado, mantendo o alvo interno ativo para UI.</summary>
+    public void ComposeLighting()
+    {
+        RequireState(PassState.Frame);
+        if (_uiStarted) throw new InvalidOperationException("Componha a luz antes da interface.");
+        if (!_maskReady) return;
+        _spriteBatch.Begin(blendState: _multiplyLight, samplerState: SamplerState.PointClamp);
+        _spriteBatch.Draw(_lightMask!, Vector2.Zero, Color.White);
+        _spriteBatch.End();
+        _maskReady = false;
+    }
+
+    public void BeginOverlay(Camera2D? camera = null)
+    {
+        RequireState(PassState.Frame);
+        if (_uiStarted) throw new InvalidOperationException("Desenhe efeitos antes da interface.");
+        _spriteBatch.Begin(samplerState: SamplerState.PointClamp, transformMatrix: camera?.GetViewMatrix());
+        _state = PassState.World;
+    }
+
+    public void DrawTransformedSprite(Texture2D texture, Vector2 position, Rectangle source, Color color,
+        float rotation, Vector2 origin, Vector2 scale)
+    {
+        RequireState(PassState.World);
+        _spriteBatch.Draw(texture, position, source, color, rotation, origin, scale, SpriteEffects.None, 0);
     }
 
     public void BeginWorld(Camera2D camera, RenderLayer layer)
@@ -221,6 +303,8 @@ public sealed class SpriteRenderer : IDisposable
         RenderTarget2D? target = null;
         Texture2D? pixel = null;
         SpriteBatch? batch = null;
+        RenderTarget2D? mask = null;
+        Texture2D? radial = null;
         try
         {
             target = new RenderTarget2D(_graphicsDevice, _internalSize.X, _internalSize.Y,
@@ -228,9 +312,26 @@ public sealed class SpriteRenderer : IDisposable
             pixel = new Texture2D(_graphicsDevice, 1, 1);
             pixel.SetData(new[] { Color.White });
             batch = new SpriteBatch(_graphicsDevice);
+            if (_lightingEnabled)
+            {
+                mask = new RenderTarget2D(_graphicsDevice, _internalSize.X, _internalSize.Y,
+                    false, SurfaceFormat.Color, DepthFormat.None);
+                const int size = 64;
+                radial = new Texture2D(_graphicsDevice, size, size);
+                var pixels = new Color[size * size];
+                for (int y = 0; y < size; y++)
+                    for (int x = 0; x < size; x++)
+                    {
+                        Vector2 offset = new((x + 0.5f) * 2 / size - 1, (y + 0.5f) * 2 / size - 1);
+                        pixels[y * size + x] = Color.White * Light2D.RadialFalloff(offset.LengthSquared());
+                    }
+                radial.SetData(pixels);
+            }
         }
         catch
         {
+            radial?.Dispose();
+            mask?.Dispose();
             batch?.Dispose();
             pixel?.Dispose();
             target?.Dispose();
@@ -240,6 +341,10 @@ public sealed class SpriteRenderer : IDisposable
         _spriteBatch?.Dispose();
         _whitePixel?.Dispose();
         _renderTarget?.Dispose();
+        _lightMask?.Dispose();
+        _radial?.Dispose();
+        _lightMask = mask;
+        _radial = radial;
         _spriteBatch = batch;
         _whitePixel = pixel;
         _renderTarget = target;
@@ -280,6 +385,11 @@ public sealed class SpriteRenderer : IDisposable
         _spriteBatch.Dispose();
         _whitePixel.Dispose();
         _renderTarget.Dispose();
+        _lightMask?.Dispose();
+        _radial?.Dispose();
+        _accumulateLight?.Dispose();
+        _multiplyLight?.Dispose();
+        _lightMask = null;
         _disposed = true;
     }
 

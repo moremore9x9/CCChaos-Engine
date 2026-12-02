@@ -126,6 +126,18 @@ internal sealed class FarmingState
         return changes.Count;
     }
 
+    public void WaterOutdoorSoil(IReadOnlyList<MapAssets.Definition> maps)
+    {
+        var outdoor = new HashSet<string>(StringComparer.Ordinal);
+        foreach (MapAssets.Definition map in maps)
+            if (map.Climate == Calendar.AreaClimate.Outdoor) outdoor.Add(map.Id);
+        var dry = new List<FarmTileKey>();
+        foreach (var pair in _tiles)
+            if (pair.Value.IsTilled && !pair.Value.IsWatered && outdoor.Contains(pair.Key.AreaId))
+                dry.Add(pair.Key);
+        foreach (FarmTileKey key in dry) _tiles[key] = _tiles[key].Water();
+    }
+
     public FarmingStateSaveData CaptureState()
     {
         List<FarmAreaSaveData> areas = _tiles

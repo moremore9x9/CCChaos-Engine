@@ -18,6 +18,8 @@ internal static class Program
             int? profileFrames = null;
             string? saveDirectory = null;
             bool profileArena = false;
+            bool profileAtmosphere = false;
+            int? seasonPreview = null;
             for (int i = 0; i < args.Length; i += 2)
             {
                 if (i + 1 < args.Length && args[i] == "--save-directory" && saveDirectory is null
@@ -26,7 +28,14 @@ internal static class Program
                     saveDirectory = args[i + 1];
                     continue;
                 }
-                if (i + 1 >= args.Length || args[i] is not ("--frames" or "--scene-cycles" or "--profile" or "--profile-arena")
+                if (i + 1 < args.Length && args[i] == "--preview-season" && seasonPreview is null
+                    && int.TryParse(args[i + 1], NumberStyles.None, CultureInfo.InvariantCulture, out int season)
+                    && season is >= 0 and <= 3)
+                {
+                    seasonPreview = season;
+                    continue;
+                }
+                if (i + 1 >= args.Length || args[i] is not ("--frames" or "--scene-cycles" or "--profile" or "--profile-arena" or "--profile-atmosphere")
                     || frameLimit.HasValue || sceneCycles.HasValue || profileFrames.HasValue
                     || !int.TryParse(args[i + 1], NumberStyles.None, CultureInfo.InvariantCulture, out int value) || value <= 0)
                 {
@@ -40,12 +49,18 @@ internal static class Program
                     if (value is < 1800 or > 36000) { Console.Error.WriteLine("profile requer 1800–36000 frames."); return 2; }
                     profileFrames = value;
                     profileArena = args[i] == "--profile-arena";
+                    profileAtmosphere = args[i] == "--profile-atmosphere";
                 }
             }
 
-            if (profileArena && (saveDirectory is null || File.Exists(Path.Combine(saveDirectory, "save.json"))))
+            if (seasonPreview.HasValue && !profileAtmosphere)
             {
-                Console.Error.WriteLine("--profile-arena exige um diretório absoluto isolado sem save.json em --save-directory.");
+                WriteUsage();
+                return 2;
+            }
+            if ((profileArena || profileAtmosphere) && (saveDirectory is null || File.Exists(Path.Combine(saveDirectory, "save.json"))))
+            {
+                Console.Error.WriteLine("O perfil que grava save exige um diretório absoluto isolado sem save.json em --save-directory.");
                 return 2;
             }
 
@@ -64,7 +79,7 @@ internal static class Program
             long draws;
             long updates;
             bool sceneCheckCompleted;
-            DemoPerformanceRun? profile = profileFrames.HasValue ? new DemoPerformanceRun(profileFrames.Value, profileArena) : null;
+            DemoPerformanceRun? profile = profileFrames.HasValue ? new DemoPerformanceRun(profileFrames.Value, profileArena, profileAtmosphere ? seasonPreview ?? 0 : null) : null;
             using (var game = new DemoGame(configuration, frameLimit, sceneCycles, inputSource: profile,
                 storageLocation: new DesktopStorageLocation(saveDirectory), performanceRun: profile))
             {
@@ -111,7 +126,7 @@ internal static class Program
 
     private static void WriteUsage()
     {
-        Console.Error.WriteLine("Uso: CCChaos.Game [--frames N | --scene-cycles N | --profile N | --profile-arena N] [--save-directory <diretório absoluto>]");
+        Console.Error.WriteLine("Uso: CCChaos.Game [--frames N | --scene-cycles N | --profile N | --profile-arena N | --profile-atmosphere N] [--preview-season 0–3] [--save-directory <diretório absoluto>]");
         Console.Error.WriteLine("     CCChaos.Game --validate-content [<diretório de conteúdo>]");
         Console.Error.WriteLine("Perfil: 1800–36000 frames.");
     }

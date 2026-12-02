@@ -4,9 +4,9 @@
 Metadados do Documento:
 - Projeto: CCChaos Engine
 - Finalidade: Guia técnico oficial para desenvolvimento de jogos 2D sobre a CCChaos Engine
-- Último lote implementado: Fase 19C (working tree)
+- Último lote implementado: Fase 20 (working tree)
 - Última Fase Aceita: Fase 17 (tag: `phase-17`); Fase 18 tagueada com aceite manual pendente
-- Revisão Git de Referência: HEAD `699e36d` (tag `phase-18`); trabalho 19A–19C não commitado
+- Revisão Git de Referência: HEAD `699e36d` (tag `phase-18`); trabalho 19A–20 não commitado
 - Data de Publicação: Novembro de 2026
 - Última Revisão: 02/12/2026
 - Escopo: Guia completo para desenvolvedores de jogos (C#, .NET 10, MonoGame 3.8.6 DesktopGL), capítulos 1–20
@@ -2391,7 +2391,7 @@ Capacidades ainda **planejadas ou não implementadas**:
 5. **Plataformas:** execução Windows verificada e, depois, Android com projeto próprio.
 
 ### 19.5 Estado Documental
-O README e este guia registram as Fases 12 a 17 aceitas, o Ajuste 16.1, os Stages 17A–17D, os lotes da Fidelidade 5.0 e as Fases 18A/18B/18C/18D e as Fases 19A–19C verificadas automaticamente; `phase-18` é a última tag. O conjunto atual tem **1076 testes** em Debug e Release. O trabalho 19A–19C permanece no working tree sobre `phase-18` (`699e36d`) com aceite manual pendente. Em 17/11/2026, o proprietário aceitou formalmente o desvio de controles e avanço natural de dia da Fase 17 (D066), e a fase foi encerrada com a tag anotada `phase-17` (D067); o esquema `G`/`H`/`N` é histórico e foi substituído por `UseTool`/`CheckAction` (D068). A confirmação de sono por input físico, F5/F9 interativos, a inspeção visual de farming/placa/recursos/combate e as checklists manuais não foram executados pelo agente; consulte `docs/PROGRESS.md` para as checklists e os resultados da regressão. `PROGRESS.md`, `ARCHITECTURE.md`, `DECISIONS.md` e o README continuam sendo as fontes autoritativas do estado do projeto.
+O README e este guia registram as Fases 12 a 17 aceitas, o Ajuste 16.1, os Stages 17A–17D, os lotes da Fidelidade 5.0 e as Fases 18A/18B/18C/18D e as Fases 19A–19C verificadas automaticamente; `phase-18` é a última tag. O conjunto atual tem **1108 testes** em Debug e Release. O trabalho 19A–20 permanece no working tree sobre `phase-18` (`699e36d`) com aceite manual pendente. Em 17/11/2026, o proprietário aceitou formalmente o desvio de controles e avanço natural de dia da Fase 17 (D066), e a fase foi encerrada com a tag anotada `phase-17` (D067); o esquema `G`/`H`/`N` é histórico e foi substituído por `UseTool`/`CheckAction` (D068). A confirmação de sono por input físico, F5/F9 interativos, a inspeção visual de farming/placa/recursos/combate e as checklists manuais não foram executados pelo agente; consulte `docs/PROGRESS.md` para as checklists e os resultados da regressão. `PROGRESS.md`, `ARCHITECTURE.md`, `DECISIONS.md` e o README continuam sendo as fontes autoritativas do estado do projeto.
 
 ### 19.6 O Que Não Prometer
 - Não prometa “zero alocações” em qualquer jogo/cenário; a demo comprova o caminho estável dela.
@@ -2528,3 +2528,11 @@ O guia termina aqui. Para o estado exato do projeto, consulte sempre [PROGRESS.m
 - Use `ArenaVisit` como fonte de HP, posição e pickup dos inimigos da Arena. Construa `GreenGel` com a vida da visita e a grade local reservando os spawns do jogador. O executor informa a derrota no Update. A coleta por proximidade e linha de visão ocorre após simulação estável e após verificar que o update não abriu um modal ou portal.
 - Valide o snapshot de combate junto aos demais dados antes de publicar uma sessão. Ao restaurar, a IA, o recuo e o golpe começam neutros. A entrada na Arena protege o jogador por 500 ms. O save noturno persiste os HP de despertar no mesmo candidato de farming, inventário e calendário.
 - O perfil padrão continua no Pátio. Para medir combate real no loop do MonoGame, execute `./play --release -- --save-directory "$(mktemp -d /tmp/ccchaos-19c-arena.XXXXXX)" --profile-arena 1800`. Os contadores são observados na cena. Use o [roteiro manual](../README.md#verificação-manual-19c) para teclado/mouse físicos e inspeção visual.
+
+### Autoria de atmosfera
+
+Em Tiled, declare `climate` como texto no mapa com um dos valores `outdoor`, `indoor` ou `protected`. Um objeto pontual visível do tipo `light` precisa de nome único na área e das propriedades `radius` (px de mundo, positivo, até 2048), `rgb` (seis dígitos hexadecimais) e `intensity` (0–1). O renderer considera até 32 luzes por área. A Sala também usa um ponto `weatherForecast`, interagível pelos controles contextuais existentes.
+
+Por exemplo, o Pátio declara a luz `courtyardLamp` em (243, 214), raio 106, `ffd39a` e intensidade 0,90. Os atlas `TerrainSeason1–3`, `FarmTerrainSeason1–3` e `FarmPropsSeason1–3` mantêm as dimensões dos originais. Primavera usa o original. O atlas legado `Props.png` permanece compartilhado e mantém seus recortes e cores. O gerador `scripts/art/generate_atmosphere_art.py` produz variantes regionais, efeitos, poses e dois WAVs determinísticos. A matriz de poses tem quatro direções nas colunas, três fases por ferramenta e pivô dos pés comum.
+
+`worldParticleCapacity` e `atmosphereParticleCapacity` em `settings.json` têm defaults 512 e 256, com faixa 1–4096. Ao adicionar efeitos, use o resultado do executor e emita somente após a mutação aceita. Chamar `Draw`, reidratar/clonar sessão ou recriar a cena não produz eventos anteriores. Use `BeginOverlay` após o passe de luz para indicadores que devam ficar legíveis sob a noite. Consulte o [roteiro e o perfil da Fase 20](../README.md#fase-20-atmosfera-e-efeitos).

@@ -41,6 +41,15 @@ internal sealed record DemoSaveData
     /// </summary>
     public ResourceSaveData? Resources { get; init; }
 
+    private readonly ValleyWeather? _weather;
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ValleyWeather? Weather
+    {
+        get => _weather;
+        init => _weather = value ?? throw new JsonException("O clima presente não pode ser nulo.");
+    }
+
     private readonly CombatSaveData? _combat;
 
     /// <summary>A ausência é legado. Um campo explicitamente nulo é um save inválido.</summary>
@@ -144,6 +153,7 @@ internal sealed record DemoSaveData
                 "O save contém estado de recursos, mas nenhum catálogo foi fornecido para validá-lo.");
         }
         ValidateCalendarState();
+        Weather?.Validate(GameCalendar.DayIndex(WorldTime.WorldTicks));
         ValidateTemporalState(clock);
         Audio.Validate();
         int index = -1;
@@ -298,6 +308,7 @@ internal sealed record DemoSaveData
             }
         }
 
+        Weather?.ValidateSoil(Farming, maps);
         return index;
     }
 

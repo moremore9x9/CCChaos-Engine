@@ -861,3 +861,17 @@ O golpe fatal de `CombatActionExecutor` registra uma recompensa por identidade/v
 `DayTransitionRunner` prepara HP, relógio, NPCs, farming, inventário, recursos e cena candidata, grava e publica conforme D078. A derrota usa preparação e ativação no `SceneManager` antes de restaurar 10 HP. Após uma falha há uma mensagem de resgate e um novo pedido por `CheckAction`. O update de resgate, um pedido de F9, uma transição de dia e uma mudança de área são caminhos exclusivos de publicação. O gameplay verifica o horário antes dos contatos da cena.
 
 **Engine KEEP** para `HealthState`, `AttackTimeline`, `HitQuery`, `RecoilMotion`, colisão, navegação, cenas, renderer e store. **Engine EXTEND** para proteção explícita limitada em `ImpactReceiver`. **Game NEW** para visita lógica e DTOs. **Game EXTEND** para execução de combate, coleta, autoria, inventário, save, transições e perfil da Arena. Consulte [D081](DECISIONS.md#d081--visita-à-arena-e-snapshot-de-combate).
+
+## Fase 20 — Atmosfera e apresentação
+
+| Dono | Operação | Contrato |
+|---|---|---|
+| Engine | KEEP | `AnimationPlayer` reproduz clips não cíclicos e informa conclusão. `AttackTimeline`, câmera, `DepthSort`, cenas, grid, áudio e store continuam sendo os mecanismos de produção. |
+| Engine | NEW | `ParticlePool` guarda estado compacto em array fixo. A integração usa elapsed, emissão contínua tem um teto por update e saturação descarta novos efeitos. `Light2D` define posição, projeção, raio, intensidade e cor sem dados do vale. |
+| Engine | EXTEND | `SpriteRenderer` prepara uma máscara RGB interna antes de vincular o alvo principal. Soma fontes radiais com blend One/One e multiplica o mundo preservando alpha. `TileMapRenderer.DrawRotatedCell` reutiliza os recortes autorados para compor uma árvore temporária. |
+| Game | NEW | `ValleyWeather` define clima diário e paleta de luminosidade. `SceneEffects` recebe eventos confirmados, contém o RNG visual, as poses e os textos de impacto. |
+| Game | EXTEND | `DayTransitionRunner`, `FarmingSession`, `DemoSaveData`, `MapAssets`, `DemoScene`, menu, áudio e o perfil integram essas políticas ao jogo. O inventário, as recompensas, o combate e a colisão mantêm as respectivas autoridades. |
+
+A cena desenha terreno, atores e copa em queda antes do foreground. O passe multiplicativo ocorre sobre o alvo que já contém o mundo. O jogo desenha precipitação interna, indicadores de combate e UI nessa ordem. A máscara, o gradiente radial e dois estados de blend pertencem ao renderer, com quatro recursos adicionais por dispositivo ativo. O ContentManager mantém os atlas e clipes de áudio. A precipitação ocupa o espaço interno. Respingos e partículas de ação usam coordenadas do mapa. Uma cena nova começa sem poses, partículas, queda ou textos anteriores.
+
+A posse do clima muda junto à sessão candidata. O sono copia farming, consome a umidade de hoje no crescimento, promove a previsão e só então molha os tiles externos no novo dia. A gravação bem-sucedida antecede a publicação. Um save com clima v1 precisa ter dia e previsão coerentes e, em dia chuvoso, todos os solos arados externos úmidos. A migração sem campo preserva o farming e fixa sol no dia carregado. Envelope v1, calendário v1 e limite de 1 MiB.

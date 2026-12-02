@@ -1,3 +1,41 @@
+## Fase 20 — Partículas, luz, clima e apresentação
+
+A Fase 20 está integrada ao `./play` sobre o working tree de 19A–C em `699e36d` (`phase-18`). A Engine mantém animação, câmera, colisão, sprites, cenas e store. O lote introduz `ParticlePool` e `Light2D`, estende o renderer com passes multiplicativos e reutiliza os recortes Tiled para a queda lateral. O Game mantém a política sazonal e a emissão por resultados confirmados. Farming, inventário, recursos, HP e visita da Arena continuam com as autoridades anteriores.
+
+- O clima v1 tem hoje e amanhã persistidos e uma exceção de sol para saves legados. Fazenda e Pátio são externos, Sala é interna e Arena é protegida. A previsão é lida em um quadro na Sala. O crescimento usa a rega de ontem. No despertar, a precipitação molha solos externos existentes, inclusive inativos e vazios. A aração durante chuva molha o tile no mesmo golpe. Snapshots chuvosos incoerentes são rejeitados antes de publicar o candidato.
+- Os efeitos da cena usam duas capacidades configuráveis, 512/256 por padrão. As partículas do tempo usam o espaço interno. Respingos, queda e impactos usam o mundo. As ferramentas continuam instantâneas para gameplay e recebem poses cosméticas cardinais. Espada lê as fases da timeline existente. Partículas, poses, clarões e textos são transitórios.
+- Paletas sazonais preservam GIDs e regiões. A luz é contínua, multiplicativa e anterior à interface. A neve e o clarão seguem opções da sessão. Chuva e vento usam loops originais no canal de efeitos do jogo. O gerador produziu 13 assets com hashes idênticos em duas execuções. Seis texturas históricas, inclusive Farming, Combat e Player, permaneceram byte a byte iguais.
+
+### Evidência
+
+- SDK **10.0.403**, baseline Debug confirmada com **1076/1076**. Após a alteração, **111/111** provas focais, **1108/1108** testes Debug e Release, sem falhas ou skips. Builds limpos. Conteúdo na origem e nos outputs Debug e Release com **0 erros e 0 avisos**. `git diff --check` passou.
+- A primeira regressão apontou um teste histórico da Fazenda que contava todos os objetos, inclusive as duas luzes novas. A expectativa agora confere quatro objetos, identifica os dois tipos de gameplay históricos e valida as duas luzes pontuais. Um teste de textura passou a conferir separadamente o original e as três referências sazonais. O validador evita repetir erros de áudio quando a pasta inteira de conteúdo está ausente.
+- Smoke Debug na Fazenda: **204 updates / 180 frames**. Ciclos em Release: **1.000 transições medidas após 64 de aquecimento**, **1.064 updates / 705 frames** e heap de **8.431.192–8.632.536 bytes**. As quatro áreas exercitaram luz e recursos e terminaram com contadores de cena **0/0/0** e iluminação **0**.
+- Perfil final Release da Fazenda na chuva às 22h: **1.829 updates / 1.800 frames**, **0 inativos**, duas luzes visíveis, pico de **271 partículas**, zero descartadas, uma queda lateral, uma aração com solo úmido e duas trocas com F9 restaurando ambos. Antes da repetição, a execução completou as mesmas ações com **335 updates inativos** e serviu apenas para prova funcional. As métricas finais estão na tabela abaixo.
+- Perfil final Release da Arena: **2.209 updates / 1.800 frames**, **0 inativos**, 12 acertos, 1 guarda, 1 contato com dano, 1 derrota, 2 coletas através de snapshots, 5 transições e **16 eventos visuais confirmados**. O mesmo roteiro terminou com **95 HP e 1 Gosma**. Pico de 18 partículas e nenhuma descartada. A janela de combate mantém os 2.608 bytes de Update observados na 19C e zero no Draw.
+- Os perfis sazonais registraram chuva, tempestade, vento e neve, cada um com queda, aração, troca e F9. Os maiores picos combinados de partículas foram 271, 323, 198 e 224, respectivamente. O inverno e o verão completaram 1.839 e 1.830 updates para 1.800 frames com zero inativos. Todos os saves de perfil usaram diretórios isolados. A música e a ambiência foram carregadas pelo pipeline. A qualidade sonora não foi inspecionada.
+
+| Janela Release | Updates / draws | Alocação Update / Draw | Intervalo entre draws, mediana / P95 / máximo |
+|---|---:|---:|---:|
+| Fazenda estável | 1.446 / 1.445 | 1.376 B / 0 B | 16,68 / 18,55 / 21,59 ms |
+| Fazenda ações | 259 / 258 | 27.856 B / 0 B | 16,57 / 18,39 / 48,64 ms |
+| Fazenda escrita, F3 e F9 | 3 / 2 | 1.271.096 B / 0 B | 48,61 / 98,89 / 98,89 ms |
+| Arena estável | 289 / 285 | 0 B / 0 B | 16,69 / 18,20 / 19,57 ms |
+| Arena combate | 459 / 458 | 2.608 B / 0 B | 16,66 / 18,47 / 44,72 ms |
+| Arena escrita, leituras e trocas | 7 / 7 | 1.218.424 B / 32 B | 20,17 / 89,29 / 89,29 ms |
+
+A mediana é o percentil nearest-rank. Os quatro intervalos estáveis da Fazenda que alocaram em Update registraram 344 bytes cada. A medição periódica do calendário formata textos, e os demais intervalos estáveis reportaram 0 bytes. As execuções gráficas no Linux emitiram avisos Mesa de DRI3/crocus. Tempos reais incluem o desktop e a apresentação. A instrumentação do jogo mede CPU e alocação gerenciada por thread.
+
+- Perfil final Release do Pátio: **1.824 updates / 1.800 frames**, **0 inativos** e **0/0 bytes** nas quatro janelas. Na primeira tentativa houve 102 updates inativos. A mediana final variou de 16,59 a 16,75 ms e o P95 de 18,31 a 18,38 ms.
+- A repetição do outono completou **2.198 updates / 1.800 frames**, com os eventos esperados e Draw **0 B** nas janelas estável e de ação. A janela ficou inativa em **749 updates** (821 na primeira execução), por isso os tempos do outono ficam **PARTIAL** para comparação de desempenho.
+- Um novo processo abriu o save final da Fazenda com chuva, terra arada úmida em (9, 24) e previsão persistida. Concluiu **202 updates / 180 frames**, com descarte **0/0/0** e iluminação **0**.
+
+**Gates.** A **PASS automatizado** para partículas, emissões aceitas, poses e pausa. B **PASS automatizado** para calendário, chuva, rollback noturno, F5/F9 e reinício. C **PASS automatizado** para geometria, composição de referência, mapas, conteúdo e renderização gráfica. D **PASS funcional automatizado**, com **PARTIAL** no benchmark do outono por inatividade do desktop. Input físico, leitura visual em todas as escalas e audição seguem **NOT VERIFIED**.
+
+### Revisão do proprietário
+
+Use o [checklist e os comandos no README](../README.md#fase-20-atmosfera-e-efeitos). Input físico, decisão estética, inspeção de áudio, Windows e Android dependem de verificação separada. D082 descreve o contrato para etapas futuras. A Fase 21 depende de nova autorização.
+
 ## Fase 19C — Ciclo de combate, persistência e integração — 02/12/2026
 
 O 19C integra a visita à Arena, a saúde da sessão, a recompensa de combate, a espada legada e o save. O trabalho 19A–19C permanece no working tree sobre `699e36d` (`phase-18`). O aceite manual do proprietário continua pendente.

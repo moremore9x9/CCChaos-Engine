@@ -8,7 +8,11 @@ namespace CCChaos.Game.Resources;
 /// muta a sessão, concede os itens e reidrata a colisão somente quando o estado mudou.
 /// A cena permanece responsável por resolver o alvo e reconstruir a faixa de desenho.
 /// </summary>
-internal readonly record struct ResourceActionResult(bool StateChanged, string Message);
+internal readonly record struct ResourceActionResult(bool StateChanged, string Message,
+    ResourceHitResult Outcome = ResourceHitResult.Unchanged)
+{
+    public bool Accepted => Outcome is ResourceHitResult.Damaged or ResourceHitResult.BecameStump or ResourceHitResult.Removed;
+}
 
 internal sealed class ResourceActionExecutor
 {
@@ -49,7 +53,7 @@ internal sealed class ResourceActionExecutor
                 return new ResourceActionResult(false, _farming.Messages.Blocked);
             case ResourceHitResult.Damaged:
                 return new ResourceActionResult(false, string.Format(CultureInfo.InvariantCulture,
-                    _farming.Messages.ResourceDamaged, resource.Type.DisplayName, resource.RemainingHits));
+                    _farming.Messages.ResourceDamaged, resource.Type.DisplayName, resource.RemainingHits), outcome.Result);
             case ResourceHitResult.BecameStump:
                 message = string.Format(CultureInfo.InvariantCulture,
                     _farming.Messages.ResourceStump, resource.Type.DisplayName, resource.RemainingHits);
@@ -74,6 +78,6 @@ internal sealed class ResourceActionExecutor
         _collision.Apply(_resources, _areaId);
         _invalidateNavigation();
         _rebuildDrawState();
-        return new ResourceActionResult(true, message);
+        return new ResourceActionResult(true, message, outcome.Result);
     }
 }

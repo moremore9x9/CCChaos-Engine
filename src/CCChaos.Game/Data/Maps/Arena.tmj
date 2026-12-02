@@ -2487,7 +2487,59 @@
        "value": "arenaReturn"
       }
      ]
-    }
+    },
+     {
+       "id": 3,
+       "name": "arenaLamp",
+       "type": "light",
+       "x": 117,
+       "y": 232,
+       "point": true,
+       "visible": true,
+       "properties": [
+         {
+           "name": "radius",
+           "type": "float",
+           "value": 124
+         },
+         {
+           "name": "rgb",
+           "type": "string",
+           "value": "98c9ff"
+         },
+         {
+           "name": "intensity",
+           "type": "float",
+           "value": 0.65
+         }
+       ]
+     },
+     {
+       "id": 4,
+       "name": "arenaLampEast",
+       "type": "light",
+       "x": 325,
+       "y": 232,
+       "point": true,
+       "visible": true,
+       "properties": [
+         {
+           "name": "radius",
+           "type": "float",
+           "value": 110
+         },
+         {
+           "name": "rgb",
+           "type": "string",
+           "value": "a8c8ff"
+         },
+         {
+           "name": "intensity",
+           "type": "float",
+           "value": 0.65
+         }
+       ]
+     }
    ],
    "opacity": 1,
    "type": "objectgroup",
@@ -2497,7 +2549,7 @@
   }
  ],
  "nextlayerid": 4,
- "nextobjectid": 3,
+ "nextobjectid": 5,
  "orientation": "orthogonal",
  "renderorder": "right-down",
  "tiledversion": "1.11.2",
@@ -2705,6 +2757,11 @@
    "name": "mapId",
    "type": "string",
    "value": "arena"
-  }
+  },
+   {
+     "name": "climate",
+     "type": "string",
+     "value": "protected"
+   }
  ]
 }

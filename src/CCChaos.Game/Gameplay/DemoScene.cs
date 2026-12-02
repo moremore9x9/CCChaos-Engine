@@ -10,6 +10,7 @@ using CCChaos.Engine.Simulation;
 using CCChaos.Engine.Targeting;
 using CCChaos.Engine.World;
 using CCChaos.Game.Combat;
+using CCChaos.Game.Calendar;
 using CCChaos.Game.Farming;
 using CCChaos.Game.Resources;
 using Microsoft.Xna.Framework;
@@ -50,6 +51,33 @@ internal sealed class DemoScene : IScene
     private readonly Texture2D _combatTexture;
     private readonly TrainingDummy? _trainingDummy;
     private readonly GreenGel[] _enemies;
+    private readonly ValleyWeather _weather;
+    private readonly int _season;
+    private readonly TileMapRenderer _mapRenderer;
+    private readonly Texture2D _effectsAtlas;
+    private readonly Texture2D _posesAtlas;
+    private readonly SceneEffects _effects;
+    private readonly FallingTree[] _falling = new FallingTree[4];
+    private int _fallingCount;
+    private MapAssets.DepthElement? _shakingTree;
+    private float _shakeRemaining;
+    private readonly Point _viewSize;
+    private readonly Func<Vector2, bool> _supportsFootstep;
+    private Rectangle? _playerPose;
+
+    public AreaClimate Climate => _area.Climate;
+    public Light2D[] Lights => _area.Lights;
+    public int ActiveParticles => _effects.Count;
+    public int PeakParticles => _effects.Peak;
+    public long DroppedParticles => _effects.Dropped;
+    public int VisualEvents => _effects.Events;
+    public int TreeFalls { get; private set; }
+    public ResourceStage ResourceStageOf(string id) => _worldResources.Get(id).Stage;
+    public bool IsSoilTilled(int x, int y) => _farming.State.GetTile(AreaId, x, y).IsTilled;
+    public bool IsSoilWet(int x, int y) => _farming.State.GetTile(AreaId, x, y).IsWatered;
+    public int FarmingEffects { get; private set; }
+    public int Season => _season;
+    public WeatherKind OutdoorWeather => Climate == AreaClimate.Outdoor ? _weather.Today : WeatherKind.Sunny;
     private readonly ArenaEnemyCollision? _enemyCollision;
     public ArenaVisit? Visit { get; }
     private readonly PlayerCombatState _playerCombat;
@@ -69,6 +97,17 @@ internal sealed class DemoScene : IScene
     private TileTarget? _farmTarget;
     private string? _selectedTargetStatusText;
     private string? _farmingStatusText;
+    private TimeSpan _feedbackRemaining;
+    public string? EssentialFeedback => _feedbackRemaining > TimeSpan.Zero ? _farmingStatusText : null;
+
+    private string? ActionFeedback
+    {
+        set
+        {
+            _farmingStatusText = value;
+            _feedbackRemaining = value is null ? TimeSpan.Zero : TimeSpan.FromSeconds(2);
+        }
+    }
     private Texture2D? _markerTexture;
     private bool _markerInvalid;
     private bool _entered;
@@ -127,7 +166,9 @@ internal sealed class DemoScene : IScene
         Func<bool> requestSleep, AreaWorldState areaState, Texture2D farmingTexture, Texture2D farmingPlantTexture,
         Texture2D combatTexture, EnemyCatalog enemyCatalog, PlayerCombatState playerCombat,
         FarmingSession farming, ResourceSession worldResources,
-        Func<string?> getSelectedItemId, DemoSaveData? state = null, ArenaVisit? retainedVisit = null)
+        Func<string?> getSelectedItemId, ValleyWeather weather, Texture2D effectsAtlas, Texture2D posesAtlas,
+        string[] damageText, string[] pickupText, DemoSaveData? state = null, ArenaVisit? retainedVisit = null,
+        Vector2? initialPosition = null)
     {
         _graphicsDevice = graphicsDevice;
         _renderer = renderer;
@@ -139,6 +180,15 @@ internal sealed class DemoScene : IScene
         _isPointerInputCurrent = isPointerInputCurrent;
         _resources = resources;
         _area = area;
+        _weather = weather;
+        _season = GameDate.FromDayIndex(weather.Day).SeasonIndex;
+        _mapRenderer = area.RendererForSeason(_season);
+        _effectsAtlas = effectsAtlas;
+        _posesAtlas = posesAtlas;
+        _supportsFootstep = area.SupportsFootstep;
+        _viewSize = new Point(configuration.Rendering.InternalWidth, configuration.Rendering.InternalHeight);
+        _effects = new SceneEffects(configuration.WorldParticleCapacity, configuration.AtmosphereParticleCapacity,
+            damageText, pickupText);
         _roster = roster;
         _propAssets = propAssets;
         _requestTransition = requestTransition;
@@ -177,7 +227,10 @@ internal sealed class DemoScene : IScene
         // inicial a partir do estado da sessão, que sobrevive às transições de área.
         _resourceCollision.Apply(_worldResources, area.Id);
 
-        _player = new DemoCharacter("player", area.GetSpawn(spawn), playerAssets, Color.White);
+        Vector2 spawnPosition = initialPosition ?? area.GetSpawn(spawn);
+        if (initialPosition.HasValue && TileCollision.IsBlocked(_collisionGrid, spawnPosition, playerAssets.Sheet.FrameSize.ToVector2()))
+            throw new InvalidDataException("A posição inicial do perfil está obstruída.");
+        _player = new DemoCharacter("player", spawnPosition, playerAssets, Color.White);
         if (area.Id == ArenaVisit.ArenaAreaId)
         {
             _enemyCollision = new ArenaEnemyCollision(_collisionGrid, area.Spawns.Values, _player.Entity.Size);
@@ -192,7 +245,7 @@ internal sealed class DemoScene : IScene
         int combatTargetCount = 0;
         if (_trainingDummy is TrainingDummy trainingDummy) combatTargets[combatTargetCount++] = trainingDummy;
         for (int i = 0; i < _enemies.Length; i++) combatTargets[combatTargetCount++] = _enemies[i];
-        _combat = new CombatActionExecutor(_collisionGrid, combatTargets, RecordEnemyDefeat);
+        _combat = new CombatActionExecutor(_collisionGrid, combatTargets, RecordEnemyDefeat, OnSwordHit);
         _npcs = _roster.Actors.ToArray();
         _npcEntities = new Entity[_npcs.Length];
 
@@ -203,11 +256,8 @@ internal sealed class DemoScene : IScene
         // somente atores ativos. A ordenação in-place nunca corrompe o conjunto estático.
         RebuildStaticDrawItems();
 
-        if (state is not null)
-        {
-            _player.RestoreState(state.Player);
-            FollowPlayer();
-        }
+        if (state is not null) _player.RestoreState(state.Player);
+        FollowPlayer();
         RecreateMarkerTexture();
     }
 
@@ -285,6 +335,9 @@ internal sealed class DemoScene : IScene
         _selectedTarget = null;
         _selectedTargetStatusText = null;
         _combat.Cancel();
+        _effects.Clear();
+        _fallingCount = 0;
+        _shakingTree = null;
         _playerCombat.ClearTransient();
         _defeatPending = false;
         _entered = false;
@@ -295,6 +348,9 @@ internal sealed class DemoScene : IScene
     {
         if (!_entered) throw new InvalidOperationException("A cena precisa estar ativa para atualizar.");
         if (elapsed == TimeSpan.Zero || _playerCombat.Health.IsDefeated) return;
+        _feedbackRemaining = elapsed >= _feedbackRemaining ? TimeSpan.Zero : _feedbackRemaining - elapsed;
+        _effects.Update(elapsed, OutdoorWeather, _season, _viewSize, Camera.GetVisibleWorldBounds(_viewSize), _supportsFootstep);
+        UpdateTrees((float)elapsed.TotalSeconds);
         SyncNpcActivation(updateResources: true);
         // Uma alteração de estado de recurso atualiza a colisão antes de mover atores.
         _resourceCollision.Apply(_worldResources, _area.Id);
@@ -306,7 +362,7 @@ internal sealed class DemoScene : IScene
         _combat.CancelIfSelectionChanged(selectedItem);
         CombatUpdateResult combatUpdate = _combat.Advance(elapsed);
         SwordHits += combatUpdate.HitCount;
-        if (combatUpdate.Message is string combatMessage) _farmingStatusText = combatMessage;
+        if (combatUpdate.Message is string combatMessage) ActionFeedback = combatMessage;
         _trainingDummy?.Update(elapsed);
         _player.OutlineColor = _playerCombat.IsHitFlashing ? new Color(255, 120, 100) : null;
         if (_input.IsPressed(DemoAction.ToggleCamera)) FreeCamera = !FreeCamera;
@@ -327,7 +383,14 @@ internal sealed class DemoScene : IScene
         }
         else if (!_combat.IsAttacking && !_playerCombat.IsGuarding)
         {
+            Vector2 previous = _player.Entity.Position;
             _player.Move(_collisionGrid, direction * moveSpeed * (float)elapsed.TotalSeconds);
+            if (Climate == AreaClimate.Outdoor && previous != _player.Entity.Position)
+            {
+                Vector2 feet = PlayerCenter + new Vector2(0, _player.Entity.Size.Y / 2 - 1);
+                if (_area.SupportsFootstep(feet))
+                    _effects.Walk(feet - (_player.Entity.Position - previous), feet, _weather.IsRainy);
+            }
             FollowPlayer();
             for (int i = 0; i < _area.Transitions.Count; i++)
             {
@@ -386,7 +449,7 @@ internal sealed class DemoScene : IScene
                             _player.FacingDirection, pointerWorld))
                     {
                         _player.Face(_combat.Direction);
-                        _farmingStatusText = null;
+                        ActionFeedback = null;
                     }
                 }
                 else
@@ -427,6 +490,7 @@ internal sealed class DemoScene : IScene
 
         for (int i = 0; i < _npcs.Length; i++) _npcs[i].SetTarget(ReferenceEquals(_npcs[i], _interactionTarget));
         RevalidateSelectedTarget();
+        UpdatePose(selectedItem?.Id);
     }
 
     public int CollectArenaPickups()
@@ -435,7 +499,8 @@ internal sealed class DemoScene : IScene
         Vector2 center = _player.Entity.Position + _player.Entity.Size * 0.5f;
         int collected = Visit.Collect(center, _collisionGrid, _farming.Inventory, _farming.Items);
         PickupsCollected += collected;
-        if (collected > 0) _farmingStatusText = "Gosma coletada.";
+        _effects.Pickup(center, collected);
+        if (collected > 0) ActionFeedback = "Gosma coletada.";
         return collected;
     }
 
@@ -470,11 +535,21 @@ internal sealed class DemoScene : IScene
                 enemy.Definition.ContactDamage, PlayerCombatState.Defense,
                 enemy.Hurtbox.Center, playerCenter);
             enemy.ResolveContact();
-            if (contact.Accepted) AcceptedContacts++;
-            if (contact.GuardBlocked) GuardBlocks++;
+            if (contact.Accepted)
+            {
+                AcceptedContacts++;
+                _effects.CancelPose();
+                _effects.Damage(playerCenter, contact.AppliedDamage, player: true, contact.Defeated);
+            }
+            if (contact.GuardBlocked)
+            {
+                GuardBlocks++;
+                _effects.Guard(playerCenter);
+            }
             if (contact.Accepted || contact.GuardBlocked) _combat.Cancel();
             if (!contact.Defeated) continue;
             _defeatPending = true;
+            _playerPose = null;
             _playerCombat.CancelGuard();
             _combat.Cancel();
             break;
@@ -504,7 +579,7 @@ internal sealed class DemoScene : IScene
     {
         if (actionTarget is not TileTarget target)
         {
-            _farmingStatusText = _farming.Messages.NotFarmland;
+            ActionFeedback = _farming.Messages.NotFarmland;
             return;
         }
 
@@ -518,13 +593,13 @@ internal sealed class DemoScene : IScene
 
         if (!IsFarmingTarget(tile))
         {
-            _farmingStatusText = _farming.Messages.NotFarmland;
+            ActionFeedback = _farming.Messages.NotFarmland;
             return;
         }
 
         if (target.Entity is not null || target.PlacedObject is not null)
         {
-            _farmingStatusText = _farming.Messages.Blocked;
+            ActionFeedback = _farming.Messages.Blocked;
             return;
         }
 
@@ -533,8 +608,10 @@ internal sealed class DemoScene : IScene
         if (selectedItemId is not null) _farming.Items.TryGet(selectedItemId, out item);
         FarmingActionResult result = item?.Category == ItemCategory.Seed
             ? _farming.Plant(_area.Id, tile.X, tile.Y, selectedItemId)
-            : _farming.UseTool(_area.Id, tile.X, tile.Y, selectedItemId);
-        _farmingStatusText = result.SecondaryMessage is null
+            : _farming.UseTool(_area.Id, tile.X, tile.Y, selectedItemId, OutdoorWeather is WeatherKind.Rain or WeatherKind.Storm);
+        _effects.Farming(result, selectedItemId, target.WorldCenter, FacingTarget(target.WorldCenter));
+        if (result.Succeeded) FarmingEffects++;
+        ActionFeedback = result.SecondaryMessage is null
             ? result.Message
             : $"{result.Message} {result.SecondaryMessage}";
     }
@@ -545,8 +622,33 @@ internal sealed class DemoScene : IScene
     /// </summary>
     private void ExecuteResourceHit(ResourceState resource)
     {
-        ResourceActionResult result = _resourceActions.Execute(resource, _getSelectedItemId());
-        _farmingStatusText = result.Message;
+        string? item = _getSelectedItemId();
+        ResourceActionResult result = _resourceActions.Execute(resource, item);
+        ActionFeedback = result.Message;
+        Rectangle footprint = resource.Instance.Visual.ToPixelBounds(_configuration.TileSize);
+        Vector2 pivot = new(footprint.Center.X, footprint.Bottom - resource.Instance.Visual.StumpRows * _configuration.TileSize);
+        Point facing = FacingTarget(pivot);
+        bool tree = resource.Type.HasStump;
+        bool falls = _effects.Resource(result, tree, item, pivot, facing);
+        if (!tree || !result.Accepted) return;
+        foreach (MapAssets.DepthElement depth in _area.DepthElements)
+        {
+            if (depth.Layer.Name != resource.Instance.Visual.LayerId) continue;
+            if (falls && _fallingCount < _falling.Length)
+            {
+                int direction = Math.Sign(pivot.X - PlayerCenter.X);
+                if (direction == 0) direction = facing.X < 0 ? -1 : 1;
+                _falling[_fallingCount++] = new FallingTree(depth, pivot, direction,
+                    resource.Instance.Visual.TileY + resource.Instance.Visual.StumpMinimumRow, 0);
+                TreeFalls++;
+            }
+            else if (resource.Stage == ResourceStage.Intact)
+            {
+                _shakingTree = depth;
+                _shakeRemaining = .17f;
+            }
+            break;
+        }
     }
 
     /// <summary>
@@ -575,7 +677,9 @@ internal sealed class DemoScene : IScene
                 if (tile.IsMature(_farming.Crops))
                 {
                     FarmingActionResult result = _farming.Harvest(_area.Id, target.TilePosition.X, target.TilePosition.Y);
-                    _farmingStatusText = result.SecondaryMessage is null
+                    _effects.Farming(result, null, target.WorldCenter, _player.FacingDirection, harvest: true);
+                    if (result.Succeeded) FarmingEffects++;
+                    ActionFeedback = result.SecondaryMessage is null
                         ? result.Message
                         : $"{result.Message} {result.SecondaryMessage}";
                 }
@@ -589,6 +693,12 @@ internal sealed class DemoScene : IScene
                 return;
             }
         }
+
+        if (!FreeCamera && _area.Data.ForecastPoint is Vector2 forecast
+            && Vector2.DistanceSquared(PlayerCenter, forecast) <= 28 * 28
+            && HasLineOfSight(PlayerCenter, forecast)
+            && (!fromMouse || actionTarget is TileTarget at && Vector2.DistanceSquared(at.WorldCenter, forecast) <= 16 * 16)
+            && _tryOpenDialogue("weather.forecast")) return;
 
         // A proximidade da cama usa o mesmo CheckAction contextual, sem criar uma tecla de dormir.
         if (_nearSleepPoint && _requestSleep()) return;
@@ -621,7 +731,7 @@ internal sealed class DemoScene : IScene
         if (_playerCombat.TryStartGuard(guardDirection, eligible: true))
         {
             _player.Face(guardDirection);
-            _farmingStatusText = null;
+            ActionFeedback = null;
         }
     }
 
@@ -697,7 +807,7 @@ internal sealed class DemoScene : IScene
         }
         _staticDrawCount = staticIndex;
 
-        int workingCapacity = _staticDrawCount + _npcs.Length + _enemies.Length;
+        int workingCapacity = _staticDrawCount + _npcs.Length + _enemies.Length + _falling.Length;
         if (workingCapacity > _drawOrder.Length)
             Array.Resize(ref _drawOrder, Math.Max(_drawOrder.Length * 2, workingCapacity));
     }
@@ -709,10 +819,10 @@ internal sealed class DemoScene : IScene
         int tileSize = _configuration.TileSize;
         var viewport = new Point(_configuration.Rendering.InternalWidth, _configuration.Rendering.InternalHeight);
         _renderer.BeginWorld(Camera, RenderLayer.Background);
-        _area.Renderer.DrawLayer(_renderer, Camera, viewport, RenderLayer.Background);
+        _mapRenderer.DrawLayer(_renderer, Camera, viewport, RenderLayer.Background);
         _renderer.EndPass();
         _renderer.BeginWorld(Camera, RenderLayer.World);
-        _area.Renderer.DrawLayer(_renderer, Camera, viewport, RenderLayer.World);
+        _mapRenderer.DrawLayer(_renderer, Camera, viewport, RenderLayer.World);
         DrawFarmSoil();
         DrawFarmSelection();
         _renderer.DrawSprite(_markerTexture!, new Vector2(tileSize * 5 + 4, tileSize * 12 + 4), Color.White);
@@ -733,6 +843,7 @@ internal sealed class DemoScene : IScene
                 _drawOrder[_drawCount++] = new DrawItem(pickup, _farming.Items.Get(pickup.ItemId).AtlasFrame);
             }
         }
+        for (int i = 0; i < _fallingCount; i++) _drawOrder[_drawCount++] = new DrawItem(_falling[i]);
         for (int i = 0; i < _drawCount; i++) _drawOrder[i].RefreshKey(i);
         Array.Sort(_drawOrder, 0, _drawCount);
         Rectangle worldView = Camera.GetVisibleWorldBounds(viewport);
@@ -745,20 +856,79 @@ internal sealed class DemoScene : IScene
                 || (propIndex < _drawCount
                     && _drawOrder[propIndex].CompareTo(_farmDrawOrder[farmIndex]) <= 0);
             if (drawProp) _drawOrder[propIndex++].Draw(_renderer, _propAssets.Texture, _farmingPlantTexture,
-                _combatTexture, _farmingTexture, _area.Renderer, worldView);
+                _combatTexture, _farmingTexture, _mapRenderer, worldView, _player, _posesAtlas, _playerPose,
+                _shakingTree, _shakeRemaining);
             else _farmDrawOrder[farmIndex++].Draw(_renderer, _propAssets.Texture, _farmingPlantTexture,
-                _combatTexture, _farmingTexture, _area.Renderer, worldView);
+                _combatTexture, _farmingTexture, _mapRenderer, worldView, _player, _posesAtlas, _playerPose,
+                _shakingTree, _shakeRemaining);
         }
-        DrawTrainingDummyHealthBar(worldView);
-        DrawEnemyHealthBars(worldView);
-        DrawActiveAttack(worldView);
-        DrawPlayerGuard();
+        _effects.DrawWorld(_renderer, _effectsAtlas, worldView);
+        if (_area.Data.ForecastPoint is Vector2 forecast)
+            _renderer.DrawSprite(_effectsAtlas, forecast - new Vector2(8), Color.White,
+                EffectArt.ParticleFrame(EffectFrame.ForecastBoard));
         _renderer.EndPass();
         _renderer.BeginWorld(Camera, RenderLayer.Foreground);
-        _area.Renderer.DrawLayer(_renderer, Camera, viewport, RenderLayer.Foreground);
+        _mapRenderer.DrawLayer(_renderer, Camera, viewport, RenderLayer.Foreground);
         _renderer.DrawRectangle(new Rectangle(tileSize * 5 + 8, tileSize * 11, 1, tileSize * 3), Color.Yellow);
         _renderer.EndPass();
     }
+
+    public void DrawAfterLighting(SpriteFont font, float snowOpacity, Color ambient)
+    {
+        Rectangle view = Camera.GetVisibleWorldBounds(_viewSize);
+        _renderer.BeginOverlay();
+        _effects.DrawAir(_renderer, _effectsAtlas, _viewSize, snowOpacity, Color.Lerp(ambient, Color.White, .54f));
+        _renderer.EndPass();
+        _renderer.BeginOverlay(Camera);
+        DrawTrainingDummyHealthBar(view);
+        DrawEnemyHealthBars(view);
+        DrawActiveAttack(view);
+        DrawPlayerGuard();
+        _effects.DrawLabels(_renderer, font, view);
+        _renderer.EndPass();
+    }
+
+    private void UpdatePose(string? selection)
+    {
+        if (_playerCombat.IsGuarding || _playerCombat.IsRecoiling || FreeCamera)
+        {
+            _effects.CancelPose();
+            _playerPose = null;
+        }
+        else if (_combat.IsAttacking)
+        {
+            _effects.CancelPose();
+            int phase = _combat.Phase switch { AttackPhase.Active => 1, AttackPhase.Recovery => 2, _ => 0 };
+            _playerPose = EffectArt.PoseFrame(ToolPose.Sword, phase, _combat.Direction);
+        }
+        else _playerPose = _effects.Pose(selection);
+    }
+
+    private Point FacingTarget(Vector2 target)
+    {
+        Vector2 direction = target - PlayerCenter;
+        if (direction.LengthSquared() < 1) return _player.FacingDirection;
+        return Math.Abs(direction.X) > Math.Abs(direction.Y)
+            ? new Point(Math.Sign(direction.X), 0) : new Point(0, Math.Sign(direction.Y));
+    }
+
+    private void OnSwordHit(Vector2 position, CombatHitResult hit) =>
+        _effects.Damage(position, hit.AppliedDamage, player: false, hit.DefeatedNow);
+
+    private void UpdateTrees(float dt)
+    {
+        _shakeRemaining = Math.Max(0, _shakeRemaining - dt);
+        if (_shakeRemaining == 0) _shakingTree = null;
+        int alive = 0;
+        for (int i = 0; i < _fallingCount; i++)
+        {
+            FallingTree tree = _falling[i] with { Age = _falling[i].Age + dt };
+            if (tree.Age < .54f) _falling[alive++] = tree;
+        }
+        _fallingCount = alive;
+    }
+
+    private readonly record struct FallingTree(MapAssets.DepthElement Depth, Vector2 Pivot, int Direction, int FirstStumpRow, float Age);
 
     private void DrawFarmSoil()
     {
@@ -1084,6 +1254,7 @@ internal sealed class DemoScene : IScene
         public readonly TrainingDummy? Dummy;
         public readonly GreenGel? Enemy;
         public readonly ArenaPickup? Pickup;
+        public readonly FallingTree? Fall;
         public readonly MapAssets.PropPlacement? Prop;
         public readonly MapAssets.DepthElement? Depth;
         public readonly FarmSlot Farm;
@@ -1133,6 +1304,11 @@ internal sealed class DemoScene : IScene
             MinimumRow = 0;
         }
 
+        public DrawItem(FallingTree fall)
+        {
+            Fall = fall;
+        }
+
         public DrawItem(ArenaPickup pickup, int frame)
         {
             Pickup = pickup;
@@ -1173,6 +1349,11 @@ internal sealed class DemoScene : IScene
 
         public void RefreshKey(int sequence)
         {
+            if (Fall is FallingTree fall)
+            {
+                Key = new DepthSortKey(fall.Pivot.Y, fall.Depth.Id, partIndex: 1, sequence: sequence);
+                return;
+            }
             if (IsFarm)
             {
                 Key = new DepthSortKey(Farm.FeetY, Farm.Id, sequence: sequence);
@@ -1220,8 +1401,26 @@ internal sealed class DemoScene : IScene
         public readonly int CompareTo(DrawItem other) => DepthSort.Compare(Key, other.Key);
 
         public readonly void Draw(SpriteRenderer renderer, Texture2D propTexture, Texture2D farmTexture,
-            Texture2D combatTexture, Texture2D itemTexture, TileMapRenderer mapRenderer, Rectangle worldView)
+            Texture2D combatTexture, Texture2D itemTexture, TileMapRenderer mapRenderer, Rectangle worldView,
+            DemoCharacter player, Texture2D poses, Rectangle? pose, MapAssets.DepthElement? shaking, float shakeRemaining)
         {
+            if (Fall is FallingTree fall)
+            {
+                float progress = fall.Age / .54f;
+                float angle = fall.Direction * MathHelper.PiOver2 * progress * progress;
+                float opacity = Math.Min(1, (1 - progress) * 5);
+                Rectangle cull = worldView;
+                cull.Inflate(80, 80);
+                if (!cull.Contains(fall.Pivot)) return;
+                for (int i = 0; i < fall.Depth.Cells.Count; i++)
+                {
+                    MapAssets.DepthCell cell = fall.Depth.Cells[i];
+                    if (cell.Row < fall.FirstStumpRow)
+                        mapRenderer.DrawRotatedCell(renderer, fall.Depth.Layer, cell.Column, cell.Row,
+                            fall.Pivot, Vector2.Zero, angle, Color.White * opacity);
+                }
+                return;
+            }
             if (IsFarm)
             {
                 FarmAtlasCell cell = FarmingAtlas.GetCell(FarmFrame);
@@ -1282,14 +1481,21 @@ internal sealed class DemoScene : IScene
                     MapAssets.DepthCell cell = depth.Cells[i];
                     if (cell.Row < MinimumRow) continue;
                     if (cell.Bounds.Intersects(worldView))
-                        mapRenderer.DrawTileCell(renderer, depth.Layer, cell.Column, cell.Row);
+                    {
+                        if (ReferenceEquals(depth, shaking) && i < depth.Cells.Count * 3 / 4)
+                            mapRenderer.DrawRotatedCell(renderer, depth.Layer, cell.Column, cell.Row,
+                                cell.Bounds.Location.ToVector2(), new Vector2(MathF.Sin(shakeRemaining * 48) * 2f, 0), 0, Color.White);
+                        else mapRenderer.DrawTileCell(renderer, depth.Layer, cell.Column, cell.Row);
+                    }
                 }
                 return;
             }
 
             if (Character is not null)
             {
-                Character.Draw(renderer);
+                if (ReferenceEquals(Character, player) && pose is Rectangle action)
+                    Character.Draw(renderer, poses, action);
+                else Character.Draw(renderer);
                 return;
             }
 

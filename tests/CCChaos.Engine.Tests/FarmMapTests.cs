@@ -53,7 +53,10 @@ public sealed class FarmMapTests
 
         // O validador compartilhado percorre todas as 5.120 células de terreno.
         TerrainSemantics.Validate(map, "Data/Maps/Farm.tmj");
-        Assert.Equal(2, map.Objects.Count);
+        Assert.Equal(4, map.Objects.Count);
+        Assert.Single(map.Objects, obj => obj.Type == "spawn");
+        Assert.Single(map.Objects, obj => obj.Type == "transition");
+        Assert.Equal(2, map.Objects.Count(obj => obj.Type == "light" && obj.IsPoint));
 
         TileLayer details = Assert.Single(map.Layers, layer => layer.Name == "Details");
         Assert.Equal(RenderLayer.World, details.RenderLayer);

@@ -16,6 +16,7 @@ internal sealed class DemoPerformanceRun : IInputSource<DemoAction>
 
     private readonly Samples[] _samples;
     private readonly ArenaPerformanceScenario? _arena;
+    public AtmospherePerformanceScenario? Atmosphere { get; }
     private long _tick = -1;
     private ulong _held;
     private long _lastDraw;
@@ -27,8 +28,8 @@ internal sealed class DemoPerformanceRun : IInputSource<DemoAction>
     public int FrameLimit { get; }
     private int Tick => (int)_tick;
     public bool UsesArena => _arena is not null;
-    public string AreaId => UsesArena ? Combat.ArenaVisit.ArenaAreaId : StartingAreaId;
-    private int SampleIndex => _arena?.SampleIndex ?? (Tick switch
+    public string AreaId => UsesArena ? Combat.ArenaVisit.ArenaAreaId : Atmosphere is not null ? "farm" : StartingAreaId;
+    private int SampleIndex => _arena?.SampleIndex ?? Atmosphere?.SampleIndex ?? (Tick switch
     {
         >= 140 and <= 230 => 0,
         >= 270 and <= 350 or >= 390 and <= 470 => 1,
@@ -37,13 +38,16 @@ internal sealed class DemoPerformanceRun : IInputSource<DemoAction>
         _ => -1,
     });
 
-    public DemoPerformanceRun(int frameLimit, bool arena = false)
+    public DemoPerformanceRun(int frameLimit, bool arena = false, int? atmosphereSeason = null)
     {
         if (frameLimit is < 1800 or > 36000) throw new ArgumentOutOfRangeException(nameof(frameLimit));
         FrameLimit = frameLimit;
         if (arena) _arena = new ArenaPerformanceScenario();
+        if (atmosphereSeason is int season) Atmosphere = new AtmospherePerformanceScenario(season);
         _samples = arena
             ? [new("arenaStable", frameLimit), new("arenaCombat", frameLimit), new("arenaLoadAndTransitions", frameLimit)]
+            : Atmosphere is not null
+            ? [new("farmStable", frameLimit), new("farmActions", frameLimit), new("farmLoadAndTransitions", frameLimit)]
             : [new("dialogue", frameLimit), new("walking", frameLimit), new("collision", frameLimit), new("camera", frameLimit)];
     }
 
@@ -53,6 +57,11 @@ internal sealed class DemoPerformanceRun : IInputSource<DemoAction>
         if (_arena is not null)
         {
             _held = _arena.NextActions();
+            return;
+        }
+        if (Atmosphere is not null)
+        {
+            _held = Atmosphere.NextActions();
             return;
         }
         DemoAction? action = Tick switch
@@ -80,17 +89,21 @@ internal sealed class DemoPerformanceRun : IInputSource<DemoAction>
         if (resources.ActiveScenes != 1 || resources.Textures != 1 || resources.Entities != scene.EntityCount)
             throw new InvalidOperationException("Recursos ativos inconsistentes durante o perfil.");
         _arena?.Observe(scene, _held);
+        Atmosphere?.Observe(scene, _held);
         int index = SampleIndex;
         if (index >= 0)
         {
-            if (!UsesArena && (index == 0 && !dialogueOpen || index == 3 && !scene.FreeCamera))
+            if (!UsesArena && Atmosphere is null && (index == 0 && !dialogueOpen || index == 3 && !scene.FreeCamera))
                 throw new InvalidOperationException($"O roteiro do perfil não atingiu diálogo/câmera livre (amostra {index}).");
-            if (!UsesArena && _hasPreviousPlayer && index == 2 && scene.PlayerPosition != _previousPlayer)
+            if (!UsesArena && Atmosphere is null && _hasPreviousPlayer && index == 2 && scene.PlayerPosition != _previousPlayer)
                 throw new InvalidOperationException($"O roteiro do perfil não manteve contato com a parede (amostra {index}).");
-            if (!UsesArena && _hasPreviousPlayer && index == 1 && scene.PlayerPosition == _previousPlayer)
+            if (!UsesArena && Atmosphere is null && _hasPreviousPlayer && index == 1 && scene.PlayerPosition == _previousPlayer)
                 throw new InvalidOperationException($"O perfil não produziu movimento livre no update {Tick}, área {scene.AreaId}, posição {scene.PlayerPosition}.");
             Samples sample = _samples[index];
             sample.Updates++;
+            sample.ParticlePeak = Math.Max(sample.ParticlePeak, scene.ActiveParticles);
+            sample.Particles = scene.ActiveParticles;
+            sample.DroppedParticles = Math.Max(sample.DroppedParticles, scene.DroppedParticles);
             sample.UpdateTicks += duration.Ticks;
             sample.MaximumUpdateTicks = Math.Max(sample.MaximumUpdateTicks, duration.Ticks);
             sample.UpdateAllocatedBytes += allocatedBytes;
@@ -100,12 +113,13 @@ internal sealed class DemoPerformanceRun : IInputSource<DemoAction>
         _hasPreviousPlayer = true;
     }
 
-    public void RecordDraw(TimeSpan duration, long allocatedBytes, long timestamp)
+    public void RecordDraw(TimeSpan duration, long allocatedBytes, long timestamp, int visibleLights = 0)
     {
         int index = SampleIndex;
         if (index >= 0 && _lastDraw != 0)
         {
             Samples sample = _samples[index];
+            sample.PeakVisibleLights = Math.Max(sample.PeakVisibleLights, visibleLights);
             sample.FrameMilliseconds[sample.Draws++] = Stopwatch.GetElapsedTime(_lastDraw, timestamp).TotalMilliseconds;
             sample.DrawTicks += duration.Ticks;
             sample.MaximumDrawTicks = Math.Max(sample.MaximumDrawTicks, duration.Ticks);
@@ -118,6 +132,9 @@ internal sealed class DemoPerformanceRun : IInputSource<DemoAction>
     public void Report()
     {
         _arena?.Report();
+        Atmosphere?.Report();
+        if (Atmosphere is not null && _samples[0].PeakVisibleLights == 0)
+            throw new InvalidOperationException("O perfil da Fazenda não desenhou luz local na janela estável.");
         int gen0 = GC.CollectionCount(0) - _initialCollections[0];
         int gen1 = GC.CollectionCount(1) - _initialCollections[1];
         int gen2 = GC.CollectionCount(2) - _initialCollections[2];
@@ -125,7 +142,7 @@ internal sealed class DemoPerformanceRun : IInputSource<DemoAction>
         long workingSetBytes = Environment.WorkingSet;
         foreach (Samples sample in _samples)
         {
-            if (sample.Updates == 0 || (sample.Draws == 0 && !UsesArena))
+            if (sample.Updates == 0 || (sample.Draws == 0 && !UsesArena && Atmosphere is null))
                 throw new InvalidOperationException("Perfil sem amostras de todos os cenários.");
             Array.Sort(sample.FrameMilliseconds, 0, sample.Draws);
             double totalMilliseconds = 0;
@@ -140,12 +157,17 @@ internal sealed class DemoPerformanceRun : IInputSource<DemoAction>
                 fps,
                 ups = totalMilliseconds > 0 ? (double?)(sample.Updates * 1000 / totalMilliseconds) : null,
                 frameMeanMs = sample.Draws > 0 ? (double?)(totalMilliseconds / sample.Draws) : null,
+                frameMedianMs = sample.Draws > 0 ? (double?)sample.FrameMilliseconds[(sample.Draws - 1) / 2] : null,
                 frameP95Ms = sample.Draws > 0 ? (double?)sample.FrameMilliseconds[(int)Math.Ceiling(sample.Draws * 0.95) - 1] : null,
                 frameMaxMs = sample.Draws > 0 ? (double?)sample.FrameMilliseconds[sample.Draws - 1] : null,
                 updateMeanMs = TimeSpan.FromTicks(sample.UpdateTicks).TotalMilliseconds / sample.Updates,
                 updateMaxMs = TimeSpan.FromTicks(sample.MaximumUpdateTicks).TotalMilliseconds,
                 drawMeanMs = sample.Draws > 0 ? (double?)(TimeSpan.FromTicks(sample.DrawTicks).TotalMilliseconds / sample.Draws) : null,
                 drawMaxMs = TimeSpan.FromTicks(sample.MaximumDrawTicks).TotalMilliseconds,
+                visibleLightsPeak = sample.PeakVisibleLights,
+                particles = sample.Particles,
+                particlePeak = sample.ParticlePeak,
+                droppedParticles = sample.DroppedParticles,
                 updateAllocatedBytes = sample.UpdateAllocatedBytes,
                 drawAllocatedBytes = sample.DrawAllocatedBytes,
             }));
@@ -167,6 +189,10 @@ internal sealed class DemoPerformanceRun : IInputSource<DemoAction>
         public double[] FrameMilliseconds { get; } = new double[capacity];
         public int Updates;
         public int Draws;
+        public int ParticlePeak;
+        public int PeakVisibleLights;
+        public int Particles;
+        public long DroppedParticles;
         public long UpdateTicks;
         public long DrawTicks;
         public long MaximumUpdateTicks;

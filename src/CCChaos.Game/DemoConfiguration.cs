@@ -26,6 +26,8 @@ internal sealed class DemoConfiguration
     public required DemoAudioSettings Audio { get; init; }
     public int WorldZoomPercent { get; init; } = 100;
     public int UiScalePercent { get; init; } = 100;
+    public int WorldParticleCapacity { get; init; } = 512;
+    public int AtmosphereParticleCapacity { get; init; } = 256;
     public bool DiagnosticsVisible { get; init; } = true;
     public bool LogDiagnostics { get; init; } = true;
 
@@ -67,6 +69,10 @@ internal sealed class DemoConfiguration
         {
             throw new JsonException("O tamanho de tile deve ser positivo e caber na resolução interna.");
         }
+
+        if (configuration.WorldParticleCapacity is < 1 or > 4096
+            || configuration.AtmosphereParticleCapacity is < 1 or > 4096)
+            throw new JsonException("As capacidades de partículas devem estar entre 1 e 4096.");
 
         if (configuration.WorldZoomPercent is < 75 or > 200 || configuration.WorldZoomPercent % 5 != 0)
         {

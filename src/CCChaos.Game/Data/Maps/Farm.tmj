@@ -9,12 +9,17 @@
   "tilewidth": 16,
   "tileheight": 16,
   "nextlayerid": 23,
-  "nextobjectid": 3,
+  "nextobjectid": 5,
   "properties": [
     {
       "name": "mapId",
       "type": "string",
       "value": "farm"
+    },
+    {
+      "name": "climate",
+      "type": "string",
+      "value": "outdoor"
     }
   ],
   "tilesets": [
@@ -5172,6 +5177,58 @@
               "name": "targetSpawn",
               "type": "string",
               "value": "start"
+            }
+          ]
+        },
+        {
+          "id": 3,
+          "name": "farmGateLight",
+          "type": "light",
+          "x": 208,
+          "y": 288,
+          "point": true,
+          "visible": true,
+          "properties": [
+            {
+              "name": "radius",
+              "type": "float",
+              "value": 105
+            },
+            {
+              "name": "rgb",
+              "type": "string",
+              "value": "ffd6a2"
+            },
+            {
+              "name": "intensity",
+              "type": "float",
+              "value": 0.83
+            }
+          ]
+        },
+        {
+          "id": 4,
+          "name": "farmPortalLamp",
+          "type": "light",
+          "x": 67,
+          "y": 150,
+          "point": true,
+          "visible": true,
+          "properties": [
+            {
+              "name": "radius",
+              "type": "float",
+              "value": 78
+            },
+            {
+              "name": "rgb",
+              "type": "string",
+              "value": "ffd9a4"
+            },
+            {
+              "name": "intensity",
+              "type": "float",
+              "value": 0.88
             }
           ]
         }

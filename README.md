@@ -2,7 +2,7 @@
 
 Engine de jogos 2D customizada desenvolvida sobre MonoGame, inspirada pelos requisitos técnicos de mundos com sistemas interconectados como Stardew Valley. Fornece infraestrutura técnica modular, especializada e performática (ciclo de vida de cenas, renderização 2D ordenada, mapas baseados em tiles, colisão, entidades, navegação em grade, diálogo e persistência), mantendo separação estrita em relação às mecânicas de gameplay do jogo consumidor (`CCChaos.Game`).
 
-**Estado:** Fases 0–18 registradas no repositório (`phase-0` a `phase-18`, `HEAD` `699e36d`; aceite manual da Fase 18 ainda pendente) e **Fase 19A (Combat Foundation & Directional Sword)**, **19B (Active Enemy Encounter)** e **19C (Combat Lifecycle, Persistence & Final Integration)** implementadas no working tree sobre `phase-18`. O aceite manual permanece pendente. Os **lotes 1–4 e as etapas 5A–5C do Programa de Fidelidade 5.0** estão aplicados no código: controles contextuais de PC (`UseTool`/`CheckAction`) e organização do Game; calendário 6h–2h, sono/colapso e processamento noturno; semântica de terreno autorado, placa contextual e leitura compartilhada de metadados Tiled entre runtime e validação; agenda de NPCs com presença lógica entre áreas, travessia por portais existentes e compatibilidade de save; zoom independente do mundo; oclusão condicional por camada autorada; e escala independente da interface (75–150%) com controle no menu. O Lote 6A aplicou o kit visual de fazenda ao Pátio, o 6B preparou o mapa `Farm.tmj` e o lançador `./play`, e o 6C registrou a fazenda como **área inicial jogável**, com portais recíprocos para Pátio/Sala, regiões de farming, colisão de troncos, visita do NPC existente e persistência. O 18A–18D entregou recursos destrutíveis (13 árvores e 5 pedras), recompensa atômica de madeira/pedra e transação de sono/colapso (`phase-18`). O **19A** acrescentou primitivas de combate em `CCChaos.Engine.Combat` (`HealthState`, `DamageResult`, `CombatBox`, `CombatGeometry`, `AttackTimeline`, `HitQuery`), a espada inicial `starterSword` no slot 6 do kit inicial (frame 28 de `Farming.png`, mantendo 0–27 intactos) e o boneco de treino inerte `training.room` na Sala de teste via `Textures/Combat.png`. O **19B** acrescentou recepção genérica de impacto com invulnerabilidade pós-acerto e recuo físico varrido na Engine, o gel verde `arena.green_gel.01` com perseguição/preparação/investida/recuperação em `Arena.tmj`, vida de 100 do jogador, defesa, guarda frontal com `X`/clique direito, dano bidirecional, retorno seguro ao Pátio após derrota e HUD compacto de HP. A arte continua **provisória** e sem aceite estético. A execução Windows da Fase 9 permanece como limitação documentada. Consulte [o progresso](docs/PROGRESS.md), [a arquitetura](docs/ARCHITECTURE.md) e [as decisões](docs/DECISIONS.md).
+**Estado:** Fases 0–18 registradas no repositório (`phase-0` a `phase-18`, `HEAD` `699e36d`; aceite manual da Fase 18 ainda pendente) e **Fase 19A (Combat Foundation & Directional Sword)**, **19B (Active Enemy Encounter)** e **19C (Combat Lifecycle, Persistence & Final Integration)** implementadas no working tree sobre `phase-18`. A Fase 20 acrescenta clima, iluminação e apresentação ao mesmo working tree. O aceite manual permanece pendente. Os **lotes 1–4 e as etapas 5A–5C do Programa de Fidelidade 5.0** estão aplicados no código: controles contextuais de PC (`UseTool`/`CheckAction`) e organização do Game; calendário 6h–2h, sono/colapso e processamento noturno; semântica de terreno autorado, placa contextual e leitura compartilhada de metadados Tiled entre runtime e validação; agenda de NPCs com presença lógica entre áreas, travessia por portais existentes e compatibilidade de save; zoom independente do mundo; oclusão condicional por camada autorada; e escala independente da interface (75–150%) com controle no menu. O Lote 6A aplicou o kit visual de fazenda ao Pátio, o 6B preparou o mapa `Farm.tmj` e o lançador `./play`, e o 6C registrou a fazenda como **área inicial jogável**, com portais recíprocos para Pátio/Sala, regiões de farming, colisão de troncos, visita do NPC existente e persistência. O 18A–18D entregou recursos destrutíveis (13 árvores e 5 pedras), recompensa atômica de madeira/pedra e transação de sono/colapso (`phase-18`). O **19A** acrescentou primitivas de combate em `CCChaos.Engine.Combat` (`HealthState`, `DamageResult`, `CombatBox`, `CombatGeometry`, `AttackTimeline`, `HitQuery`), a espada inicial `starterSword` no slot 6 do kit inicial (frame 28 de `Farming.png`, mantendo 0–27 intactos) e o boneco de treino inerte `training.room` na Sala de teste via `Textures/Combat.png`. O **19B** acrescentou recepção genérica de impacto com invulnerabilidade pós-acerto e recuo físico varrido na Engine, o gel verde `arena.green_gel.01` com perseguição/preparação/investida/recuperação em `Arena.tmj`, vida de 100 do jogador, defesa, guarda frontal com `X`/clique direito, dano bidirecional, retorno seguro ao Pátio após derrota e HUD compacto de HP. A arte continua **provisória** e sem aceite estético. A execução Windows da Fase 9 permanece como limitação documentada. Consulte [o progresso](docs/PROGRESS.md), [a arquitetura](docs/ARCHITECTURE.md) e [as decisões](docs/DECISIONS.md).
 
 ## SDK e editor nesta máquina
 
@@ -507,3 +507,35 @@ SAVE_DIR="$(mktemp -d /tmp/ccchaos-19c-manual.XXXXXX)"
 ```
 
 O relatório `PROFILE` informa perseguições, investidas, acertos, bloqueios, contatos, coletas, loads e transições observados. O roteiro restaura intencionalmente o snapshot anterior à coleta e confirma uma unidade no inventário final. Consulte os resultados no [progresso da 19C](docs/PROGRESS.md).
+
+## Fase 20: atmosfera e efeitos
+
+A regressão automatizada no Linux passou com **1.108 testes** em Debug e Release. O andamento das provas de execução está no [relatório da fase](docs/PROGRESS.md).
+
+A Fazenda e o Pátio compartilham clima diário e previsão. Chuva e tempestade molham os solos arados externos. A Sala tem um quadro com a previsão, acessado por `X` ou clique direito. A Arena é protegida e tem iluminação própria. O menu permite alternar **Efeitos de clarão**, desligados inicialmente, e ajustar a opacidade da neve, inicialmente 65%. As duas preferências duram a sessão.
+
+A noite segue o horário de cada estação, com luzes locais e UI independente. Ferramentas e espada têm poses cardinais originais. As ações confirmadas geram partículas. A árvore em queda é temporária e o toco já responde pela colisão e pela recompensa normal.
+
+### Provas no Linux
+
+```bash
+./play --release -- --save-directory "$(mktemp -d /tmp/ccchaos-20-weather.XXXXXX)" --profile-atmosphere 1800
+./play --release -- --save-directory "$(mktemp -d /tmp/ccchaos-20-arena.XXXXXX)" --profile-arena 1800
+```
+
+Para o perfil atmosférico, `--preview-season 0–3` seleciona uma fixture de primavera chuvosa, verão com tempestade, outono com vento ou inverno com neve. Use um diretório vazio por execução. A fixture começa às 22h e o roteiro derruba uma árvore, ara solo, salva, troca de cena e restaura. Reabrir a fixture no `./play` comum permite inspeção física da estação e do clima selecionados. O perfil padrão `--profile 1800` continua no Pátio.
+
+### Checklist do proprietário
+
+```bash
+SAVE_DIR="$(mktemp -d /tmp/ccchaos-20-manual.XXXXXX)"
+./play --build -- --save-directory "$SAVE_DIR"
+# Feche e reabra com o mesmo diretório.
+./play -- --save-directory "$SAVE_DIR"
+```
+
+1. Caminhe e corra em terra e contra uma parede. Use os quatro lados das ferramentas, confira o pivô dos pés, derrube árvore e pedra e confira loot, toco e colisão.
+2. Vá à Arena e confira espada, guarda, número de dano aceito, morte, Gosma e HUD com diagnósticos desligados.
+3. Confira a previsão na Sala, durma até primavera 3 e compare a terra seca do dia anterior com a umidade ao amanhecer. Are solo externo na chuva, plante e confira a umidade após F5/F9 e reinício.
+4. Confira luzes, portais, interface 75–150%, zoom 75–200%, resize, F2 e opções de neve/clarão. Use as fixtures de estação em diretórios isolados para testar vento, neve e tempestade.
+5. Confira o volume e o mute da ambiência e atravesse para uma área coberta. Consulte [as evidências automatizadas](docs/PROGRESS.md).

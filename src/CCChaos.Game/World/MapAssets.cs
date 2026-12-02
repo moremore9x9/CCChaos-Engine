@@ -2,6 +2,7 @@ using System.Text.Json;
 using CCChaos.Engine.Collision;
 using CCChaos.Engine.Maps;
 using CCChaos.Engine.Rendering;
+using CCChaos.Game.Calendar;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Content;
 using Microsoft.Xna.Framework.Graphics;
@@ -15,23 +16,49 @@ internal sealed class MapAssets
     internal const string WakeSpawnName = "wake";
 
     private readonly Definition _definition;
+    private readonly TileLayer _terrain;
+    private readonly HashSet<uint> _dustTerrain = [];
+
+    public bool SupportsFootstep(Vector2 position)
+    {
+        int x = (int)position.X / Map.TileSize.X;
+        int y = (int)position.Y / Map.TileSize.Y;
+        return (uint)x < (uint)Map.Width && (uint)y < (uint)Map.Height && _dustTerrain.Contains(_terrain.GetTile(x, y));
+    }
     public string Id => _definition.Id;
     public string SourcePath => _definition.SourcePath;
     public TileMap Map { get; }
-    public TileMapRenderer Renderer { get; }
+    private readonly TileMapRenderer[] _renderers;
+    public TileMapRenderer Renderer => _renderers[0];
+    public TileMapRenderer RendererForSeason(int season) => _renderers.Length == 1 ? Renderer : _renderers[season];
+
+    internal static string? SeasonalAsset(string baseAsset, int season) => season > 0 && baseAsset is
+        "Textures/Terrain" or "Textures/FarmTerrain" or "Textures/FarmProps" ? baseAsset + "Season" + season : null;
     public IReadOnlyList<Transition> Transitions => _definition.Transitions;
     public IReadOnlyList<NpcDefinition> Npcs => _definition.Npcs;
     public IReadOnlyList<PropPlacement> Props => _definition.Props;
     public IReadOnlyList<DepthElement> DepthElements => _definition.DepthElements;
     public IReadOnlyDictionary<string, Vector2> Spawns => _definition.Spawns;
+    public AreaClimate Climate => _definition.Climate;
+    public Light2D[] Lights => _definition.Lights;
     public Vector2? SleepPoint => _definition.SleepPoint;
     public TrainingDummyPlacement? TrainingDummy => _definition.TrainingDummy;
 
-    private MapAssets(Definition definition, TileMap map, TileMapRenderer renderer)
+    private MapAssets(Definition definition, TileMap map, TileMapRenderer[] renderers)
     {
         _definition = definition;
         Map = map;
-        Renderer = renderer;
+        _renderers = renderers;
+        _terrain = TerrainSemantics.RequireTerrainLayer(map);
+        if (definition.Climate == AreaClimate.Outdoor)
+        {
+            var seen = new HashSet<uint>();
+            for (int y = 0; y < map.Height; y++)
+                for (int x = 0; x < map.Width; x++)
+                    if (seen.Add(_terrain.GetTile(x, y))
+                        && TerrainSemantics.GetCell(map, x, y).Id is "grass" or "dirt" or "dirtPath")
+                        _dustTerrain.Add(_terrain.GetTile(x, y));
+        }
     }
 
     public Vector2 GetSpawn(string name) => _definition.GetSpawn(name);
@@ -54,8 +81,18 @@ internal sealed class MapAssets
             var textures = new Texture2D[map.TileSets.Count];
             for (int i = 0; i < textures.Length; i++)
                 textures[i] = content.Load<Texture2D>(RequiredText(map.TileSets[i].Properties, "contentAsset"));
-            Definition definition = Definition.Read(map, path, expectedTileSize, playerSize, propAssets.Get);
-            return new MapAssets(definition, map, new TileMapRenderer(map, textures));
+            Definition definition = Definition.Read(map, path, expectedTileSize, playerSize, propAssets.Get, requireClimate: true);
+            var renderers = new TileMapRenderer[definition.Climate == AreaClimate.Outdoor ? 4 : 1];
+            renderers[0] = new TileMapRenderer(map, textures);
+            for (int season = 1; season < renderers.Length; season++)
+            {
+                var variants = (Texture2D[])textures.Clone();
+                for (int i = 0; i < variants.Length; i++)
+                    if (SeasonalAsset(RequiredText(map.TileSets[i].Properties, "contentAsset"), season) is string variant)
+                        variants[i] = content.Load<Texture2D>(variant);
+                renderers[season] = new TileMapRenderer(map, variants);
+            }
+            return new MapAssets(definition, map, renderers);
         }
         catch (Exception exception) when (exception is InvalidDataException or ArgumentException or ContentLoadException)
         {
@@ -89,12 +126,16 @@ internal sealed class MapAssets
 
         /// <summary>Camadas originais com depthMode=feet, cada uma tratada como uma unidade visual.</summary>
         public IReadOnlyList<DepthElement> DepthElements { get; }
+        public AreaClimate Climate { get; }
+        public Light2D[] Lights { get; }
+        public Vector2? ForecastPoint { get; }
         public Vector2? SleepPoint { get; }
         public TrainingDummyPlacement? TrainingDummy { get; }
 
         private Definition(string id, string sourcePath, TileMap map, Dictionary<string, Vector2> spawns,
             Transition[] transitions, NpcDefinition[] npcs, PropPlacement[] props, DepthElement[] depthElements,
-            Vector2? sleepPoint, TrainingDummyPlacement? trainingDummy, int tileSize)
+            Vector2? sleepPoint, TrainingDummyPlacement? trainingDummy, int tileSize,
+            AreaClimate climate, Light2D[] lights, Vector2? forecastPoint)
         {
             Id = id;
             SourcePath = sourcePath;
@@ -105,6 +146,9 @@ internal sealed class MapAssets
             Npcs = Array.AsReadOnly(npcs);
             Props = Array.AsReadOnly(props);
             DepthElements = Array.AsReadOnly(depthElements);
+            Climate = climate;
+            Lights = lights;
+            ForecastPoint = forecastPoint;
             SleepPoint = sleepPoint;
             TrainingDummy = trainingDummy;
         }
@@ -131,7 +175,7 @@ internal sealed class MapAssets
         }
 
         internal static Definition Read(TileMap map, string sourcePath, int expectedTileSize, Vector2 playerSize,
-            Func<string, PropAssets.PropDefinition> getProp)
+            Func<string, PropAssets.PropDefinition> getProp, bool requireClimate = false)
         {
             ArgumentNullException.ThrowIfNull(map);
             ArgumentException.ThrowIfNullOrWhiteSpace(sourcePath);
@@ -144,6 +188,18 @@ internal sealed class MapAssets
             var transitions = new List<Transition>();
             var npcs = new List<NpcDefinition>();
             var props = new List<PropPlacement>();
+            string? classification = requireClimate
+                ? RequiredText(map.Properties, "climate") : OptionalText(map.Properties, "climate");
+            AreaClimate climate = classification switch
+            {
+                "outdoor" => AreaClimate.Outdoor,
+                "protected" => AreaClimate.Protected,
+                null or "indoor" => AreaClimate.Indoor,
+                _ => throw new InvalidDataException("climate deve ser outdoor, indoor ou protected."),
+            };
+            var lights = new List<Light2D>();
+            var lightIds = new HashSet<string>(StringComparer.Ordinal);
+            Vector2? forecastPoint = null;
             Vector2? sleepPoint = null;
             TrainingDummyPlacement? trainingDummy = null;
             for (int i = 0; i < map.Objects.Count; i++)
@@ -205,6 +261,29 @@ internal sealed class MapAssets
                         throw new InvalidDataException($"Área visual do prop '{id}' está fora do mapa.");
                     props.Add(new PropPlacement(id, item.Position, definition,
                         OptionalText(item.Properties, "checkDialogueId")));
+                }
+                else if (item.Type is "light" or "weatherForecast")
+                {
+                    if (!item.IsPoint || item.Position.X < 0 || item.Position.Y < 0
+                        || item.Position.X >= map.PixelSize.X || item.Position.Y >= map.PixelSize.Y)
+                        throw new InvalidDataException($"Ponto atmosférico fora do mapa: '{item.Name}'.");
+                    if (item.Type == "weatherForecast")
+                    {
+                        if (forecastPoint.HasValue || climate != AreaClimate.Indoor)
+                            throw new InvalidDataException("A previsão exige um ponto único no interior.");
+                        forecastPoint = item.Position;
+                        continue;
+                    }
+                    string rgb = RequiredText(item.Properties, "rgb");
+                    if (string.IsNullOrWhiteSpace(item.Name) || !lightIds.Add(item.Name) || rgb.Length != 6
+                        || !int.TryParse(rgb, System.Globalization.NumberStyles.HexNumber, null, out int color))
+                        throw new InvalidDataException($"ID ou cor de luz inválido: '{item.Name}'.");
+                    var light = new Light2D(item.Position, RequiredNumber(item.Properties, "radius"),
+                        new Color((color >> 16) & 255, (color >> 8) & 255, color & 255),
+                        RequiredNumber(item.Properties, "intensity"));
+                    if (!light.IsValid || lights.Count == Light2D.MaximumPerFrame)
+                        throw new InvalidDataException($"Limite ou parâmetros de luz inválidos: '{item.Name}'.");
+                    lights.Add(light);
                 }
                 else if (item.Type == "sleep")
                 {
@@ -277,7 +356,7 @@ internal sealed class MapAssets
                         throw new InvalidDataException($"Ponto de sono sobrepõe o gatilho '{transition.Region.Name}'.");
             return new Definition(RequiredText(map.Properties, "mapId"), sourcePath, map, spawns,
                 transitions.ToArray(), npcs.ToArray(), props.ToArray(), depthElements, sleepPoint,
-                trainingDummy, expectedTileSize);
+                trainingDummy, expectedTileSize, climate, lights.ToArray(), forecastPoint);
         }
 
         /// <summary>

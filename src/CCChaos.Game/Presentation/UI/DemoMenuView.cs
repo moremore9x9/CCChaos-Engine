@@ -63,6 +63,14 @@ internal static class DemoMenuView
 
         DrawScaleControl(renderer, font, state, text);
         DrawDiagnosticsToggle(renderer, font, state, text);
+        renderer.DrawRectangle(state.FlashOptionBounds, PanelColor);
+        DrawBorder(renderer, state.FlashOptionBounds, BorderColor, 1);
+        renderer.DrawText(font, "Efeitos de clarão", state.FlashOptionBounds.Location.ToVector2() + new Vector2(3, 2), Color.White);
+        renderer.DrawText(font, state.LightFlashes ? "Ligado" : "Desligado",
+            state.FlashOptionBounds.Location.ToVector2() + new Vector2(3, 15), Color.Wheat);
+        renderer.DrawRectangle(state.SnowOptionBounds, PanelColor);
+        DrawBorder(renderer, state.SnowOptionBounds, BorderColor, 1);
+        renderer.DrawText(font, state.SnowOpacityLabel, state.SnowOptionBounds.Location.ToVector2() + new Vector2(3, 2), Color.White);
     }
 
     /// <summary>

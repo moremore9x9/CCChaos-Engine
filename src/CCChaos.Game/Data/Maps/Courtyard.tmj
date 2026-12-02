@@ -9,12 +9,17 @@
   "tilewidth": 16,
   "tileheight": 16,
   "nextlayerid": 8,
-  "nextobjectid": 10,
+  "nextobjectid": 11,
   "properties": [
     {
       "name": "mapId",
       "type": "string",
       "value": "courtyard"
+    },
+    {
+      "name": "climate",
+      "type": "string",
+      "value": "outdoor"
     }
   ],
   "tilesets": [
@@ -947,6 +952,32 @@
               "name": "checkDialogueId",
               "type": "string",
               "value": "courtyard.arenaSign"
+            }
+          ]
+        },
+        {
+          "id": 10,
+          "name": "courtyardLamp",
+          "type": "light",
+          "x": 243,
+          "y": 214,
+          "point": true,
+          "visible": true,
+          "properties": [
+            {
+              "name": "radius",
+              "type": "float",
+              "value": 106
+            },
+            {
+              "name": "rgb",
+              "type": "string",
+              "value": "ffd39a"
+            },
+            {
+              "name": "intensity",
+              "type": "float",
+              "value": 0.9
             }
           ]
         }

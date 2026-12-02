@@ -21,7 +21,8 @@ internal sealed record DayTransitionContext(
     Func<string, PropAssets.PropDefinition> GetProp,
     SimulationClock ValidationClock,
     FarmlandCatalog Farmland,
-    int PlayerHealth = PlayerCombatState.MaximumHealth);
+    int PlayerHealth = PlayerCombatState.MaximumHealth,
+    ValleyWeather? Weather = null);
 
 /// <summary>Candidato preparado e já validado; só existe depois que a gravação teve sucesso.</summary>
 internal sealed record DayTransitionPrepared<TScene>(
@@ -87,12 +88,15 @@ internal static class DayTransitionRunner
         {
             int wakeHealth = PlayerCombatState.GetWakeHealth(context.PlayerHealth, voluntarySleep);
             candidateFarming = plan.PrepareFarming(context.Farming);
+            ValleyWeather? wakeWeather = context.Weather?.NextDay(plan.FarmingDay);
+            if (wakeWeather is { IsRainy: true }) candidateFarming.State.WaterOutdoorSoil(context.Maps);
             Vector2 wake = wakeMap.GetSpawn(MapAssets.WakeSpawnName);
             DemoNpc.State[] npcs = captureWakeNpcStates(wakeMap, plan.WakeWorldTicks);
             candidate = DemoSaveData.Capture(wakeMap.Id, new EntityState("player", wake.X, wake.Y), npcs,
                 context.Audio, context.WorldState, plan.CreateClockState(context.ClockState),
                 candidateFarming.State.CaptureState(), context.Resources.CaptureState(),
                 DemoSaveData.CurrentCalendarVersion) with { Combat = CombatSaveData.Capture(wakeHealth) };
+            if (wakeWeather is not null) candidate = candidate with { Weather = wakeWeather };
             // A validação usa a sessão de recursos ativa e confere colisão restaurada antes de
             // player, NPCs e objetos persistidos, preservando posições liberadas por recursos.
             candidate.Validate(context.Maps, context.PlayerSize, context.GetProp,
