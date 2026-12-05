@@ -1,4 +1,6 @@
-# CCChaos Engine
+<img width="100" height="100" alt="starCCChaosDrop" src="https://github.com/user-attachments/assets/8f9128fc-7a82-49b1-8093-01137efff274" />
+
+# CCChaos Engine 
 
 **CCChaos Engine** é uma engine 2D especializada, escrita em C#/.NET 10 sobre MonoGame DesktopGL, e **CCChaos.Game**, a demo jogável que a exercita. O repositório contém os dois produtos em desenvolvimento conjunto: uma biblioteca de mecanismos reutilizáveis e um jogo DesktopGL com título, catálogo de partidas, fazenda, NPCs, combate simples e menu do jogador.
 
