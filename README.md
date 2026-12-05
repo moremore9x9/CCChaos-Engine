@@ -46,7 +46,7 @@ As regras de fazenda, inventário, calendário, agenda de NPCs, combate concreto
 ## Começar no Linux
 
 ```bash
-git clone <URL-DO-REPOSITORIO> CCChaos
+git clone <https://github.com/moremore9x9/ccchaos-engine> CCChaos
 cd CCChaos
 
 dotnet tool restore
