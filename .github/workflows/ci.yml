@@ -1,0 +1,53 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-test:
+    name: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Show SDK
+        run: dotnet --info
+
+      - name: Restore tools and packages
+        run: |
+          dotnet tool restore
+          dotnet restore CCChaos.sln
+
+      - name: Build Release
+        run: dotnet build CCChaos.sln -c Release --no-restore -m:1
+
+      - name: Test Release
+        run: dotnet test --solution CCChaos.sln -c Release --no-build
+
+      - name: Validate source content
+        run: dotnet run --project src/CCChaos.Game -c Release --no-build -- --validate-content src/CCChaos.Game
+
+      - name: Validate compiled content
+        run: dotnet run --project src/CCChaos.Game -c Release --no-build -- --validate-content

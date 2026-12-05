@@ -19,7 +19,7 @@ MANIFEST = "MANIFEST.json"
 RIDS = ("linux-x64", "win-x64")
 ROOT_INPUTS = ("global.json", "Directory.Build.props", "Directory.Build.targets", "Directory.Packages.props",
                "NuGet.Config", "NuGet.config", "nuget.config", ".config/dotnet-tools.json", "README.md",
-               "DEPENDENCY-NOTICES.txt")
+               "DEPENDENCY-NOTICES.txt", "THIRD_PARTY_NOTICES.md")
 PRIVATE_DIRS = {"bin", "obj", "__pycache__", ".git", ".omo", ".codex", ".aws", ".obsidian", ".agents",
                 "tests", "testresults", "artifacts", "profiles", "archive", "saves", "logs", ".vs"}
 PRIVATE_SUFFIXES = {".pfx", ".pem", ".key", ".p12", ".user", ".log", ".tmp", ".bak", ".pyc", ".dmp"}
@@ -89,7 +89,7 @@ def snapshot(root, dest):
 
 
 def destination(root, requested, version):
-    require(version_valid(version), "Use SemVer como 0.23.0-dev.1, sem metadados +build no nome do arquivo.")
+    require(version_valid(version), "Use SemVer como 0.24.0-dev.3, sem metadados +build no nome do arquivo.")
     root, requested = Path(root).resolve(), Path(requested).absolute()
     final = requested.resolve()
     require(not os.path.lexists(requested) and not final.exists(), "O destino já existe.")

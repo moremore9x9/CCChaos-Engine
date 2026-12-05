@@ -1,0 +1,81 @@
+name: Relatar um problema
+description: Reporte uma falha reproduzível em CCChaos
+title: "[Bug]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Obrigado pelo relato. Não inclua saves pessoais, credenciais, tokens, dados privados ou logs não sanitizados.
+
+  - type: input
+    id: version
+    attributes:
+      label: Versão ou commit
+      description: Informe a release, o commit ou o branch usado.
+      placeholder: "0.24.0-dev.2 ou 437caa4"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Plataforma
+      options:
+        - Linux x64
+        - Windows x64
+        - Outra (descreva abaixo)
+    validations:
+      required: true
+
+  - type: input
+    id: environment
+    attributes:
+      label: Ambiente
+      description: Distribuição/versão do sistema, GPU/driver OpenGL, versão do .NET e se usou `./play`, `dotnet run` ou um pacote.
+      placeholder: "Manjaro, Mesa/llvmpipe, SDK 10.0.403, pacote extraído"
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Passos para reproduzir
+      description: Use uma sequência mínima e determinística.
+      placeholder: |
+        1. Abra com um diretório de dados isolado
+        2. Selecione ...
+        3. Observe ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Resultado esperado
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: Resultado observado
+      description: Inclua a mensagem de erro e o código de saída, se houver.
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs ou capturas sanitizados
+      description: Remova caminhos pessoais, nomes de perfil, saves, tokens e outros dados sensíveis. Deixe em branco se não houver evidência segura.
+      render: text
+
+  - type: checkboxes
+    id: safety
+    attributes:
+      label: Confirmações
+      options:
+        - label: Removi saves pessoais, credenciais, tokens, dados privados e caminhos sensíveis deste relato.
+          required: true
+        - label: Verifiquei que este problema não é um relato de vulnerabilidade que deva seguir SECURITY.md.
+          required: true

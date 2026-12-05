@@ -14,10 +14,11 @@ Opções do lançador:
   --personal    usa o diretório de save padrão do usuário (opt-in)
   --help, -h    mostra esta ajuda
 
+Requer .NET SDK 10 compatível com global.json no PATH (ou DOTNET_ROOT válido).
 Sem --personal, a raiz é isolada em /tmp/ccchaos-play-<UID> (ou sob TMPDIR).
 A entrada normal mostra o título. Use --save-root para outro catálogo ou
---save-directory para um único save.json. Os modos históricos de diagnóstico
-continuam entrando diretamente no cenário de jogo.
+--save-directory para um único save.json. Os modos de diagnóstico continuam
+entrando diretamente no cenário de jogo.
 Argumentos após -- são repassados intactos ao jogo. Sem --, a primeira opção
 desconhecida inicia os argumentos do jogo (ex.: ./play --frames 180).
 
@@ -71,14 +72,23 @@ if $show_help; then
     exit 0
 fi
 
-sdk_root="${HOME}/.local/share/ccchaos/dotnet"
-if [[ ! -x "$sdk_root/dotnet" ]]; then
-    printf 'SDK fixado não encontrado em %s/dotnet.\n' "$sdk_root" >&2
-    printf 'Este lançador não usa o .NET do sistema. Instale o SDK 10.0.403 documentado no README.\n' >&2
+dotnet_cmd=
+if [[ -n "${DOTNET_ROOT:-}" ]]; then
+    if [[ ! -x "$DOTNET_ROOT/dotnet" ]]; then
+        printf 'DOTNET_ROOT inválido: %s/dotnet não é executável.\n' "$DOTNET_ROOT" >&2
+        exit 1
+    fi
+    dotnet_cmd="$DOTNET_ROOT/dotnet"
+elif command -v dotnet >/dev/null 2>&1; then
+    dotnet_cmd="$(command -v dotnet)"
+else
+    printf 'SDK .NET não encontrado. Instale o .NET 10 e coloque dotnet no PATH, ou defina DOTNET_ROOT.\n' >&2
     exit 1
 fi
-export DOTNET_ROOT="$sdk_root"
-export PATH="$sdk_root:$PATH"
+if [[ "$dotnet_cmd" == */* ]]; then
+    dotnet_dir="$(cd -- "$(dirname -- "$dotnet_cmd")" && pwd)"
+    export PATH="$dotnet_dir:$PATH"
+fi
 
 explicit_save=false
 if ((${#game_args[@]} > 0)); then
@@ -133,7 +143,7 @@ fi
 
 if $build; then
     printf 'Compilando CCChaos.sln em %s...\n' "$configuration" >&2
-    dotnet build CCChaos.sln -c "$configuration" --no-restore -m:1
+    "$dotnet_cmd" build CCChaos.sln -c "$configuration" --no-restore -m:1
 fi
 
-exec dotnet run --project src/CCChaos.Game -c "$configuration" --no-build --no-restore -- "${game_args[@]}"
+exec "$dotnet_cmd" run --project src/CCChaos.Game -c "$configuration" --no-build --no-restore -- "${game_args[@]}"

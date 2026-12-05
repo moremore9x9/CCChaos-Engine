@@ -1,3 +1,18 @@
+# Progresso
+
+## Checkpoint de prontidão para GitHub (05/12/2026)
+
+Auditoria local de manutenção, **não** uma fase de gameplay nem aceite formal de fases.
+
+- HEAD de partida: `437caa4` (`feat: complete phase 24 player inventory and menu`); branch `master`; tag local `phase-24`; nenhum remote configurado.
+- Baseline automatizada: 1.165 testes aprovados em Debug e Release, 0 falhas/0 skips, builds com 0 warnings/erros e validação de conteúdo 0/0 nas formas de origem e compilada.
+- Fases 0–24 têm trabalho implementado e relatórios; os aceites e limites de cada fase permanecem os registrados abaixo. **Nenhuma Fase 25 está autorizada.**
+- O repositório foi preparado localmente para revisão: README público, guia/arquitetura/progresso atualizados, regras de ignore/atributos, launcher portátil, avisos de terceiros, contribuição/segurança, templates e CI.
+- A publicação continua bloqueada até decisão do proprietário sobre licença, visibilidade, canais de segurança, referências e limpeza de qualquer dado que venha a ser identificado. O CI remoto ainda não foi executado.
+- Nenhum arquivo foi staged, commitado, tagueado ou enviado. Consulte [GITHUB_READINESS.md](GITHUB_READINESS.md) para os gates, riscos e decisões pendentes.
+
+---
+
 ## Fase 24 — Inventário e menu do jogador
 
 A baseline local foi `c81002a` com `phase-21`. As Fases 22 e 23 estavam presentes na árvore de trabalho, incluindo título, catálogo, idioma e pipeline local autocontido. Debug começou com 1.151 testes aprovados. O SDK usado foi o local 10.0.403, com MonoGame DesktopGL 3.8.6. O índice começou e terminou vazio. Os pacotes anteriores, scripts do proprietário, caches e saves pessoais ficaram fora do trabalho.
@@ -65,7 +80,7 @@ A 150% de escala, o espaço lógico menor compacta os slots e limita o número d
 | `CCChaos-0.24.0-dev.2-linux-x64.tar.gz` | 38.306.315 | `39cd5756f1b415bbfd28710d8d1875cb9c9ba73b10d4a2391d5789d1411511a4` |
 | `CCChaos-0.24.0-dev.2-win-x64.zip` | 38.381.641 | `db38070d658a7f6efaf7d6b83514d42643c22b5fb5214311a86c36e0b6c8ac56` |
 
-O pipeline da Fase 23 gerou os dois pacotes usando `scripts/publish.sh --version 0.24.0-dev.2 --target both`. O atlas compilado está nos dois manifestos e o executável Windows foi identificado como PE32+ x64. `SHA256SUMS` e o verificador de arquivos passaram. Os logs estão em `artifacts/phase-24/evidence/`. As capturas originais estão em `artifacts/phase-24/captures/` e o painel com as dez abas em `artifacts/phase-24/runtime-contact.png`. Use o roteiro isolado do README para conferir entrada física, aparência e áudio. O HEAD final permaneceu `c81002a` com `phase-21`, índice vazio e `git diff --check` aprovado.
+O pipeline da Fase 23 gerou os dois pacotes usando `scripts/publish.sh --version 0.24.0-dev.2 --target both`. O atlas compilado está nos dois manifestos e o executável Windows foi identificado como PE32+ x64. `SHA256SUMS` e o verificador de arquivos passaram. Os logs estão em `artifacts/phase-24/evidence/`. As capturas originais estão em `artifacts/phase-24/captures/` e o painel com as dez abas em `artifacts/phase-24/runtime-contact.png`. Use o roteiro isolado do README para conferir entrada física, aparência e áudio. No encerramento do lote, o HEAD permaneceu `c81002a` com `phase-21`, índice vazio e `git diff --check` aprovado. O lote foi posteriormente commitado como `437caa4` e recebeu a tag local `phase-24`; este relatório preserva o estado observado durante a execução.
 
 ## Fase 23 — Distribuição desktop de desenvolvimento
 
@@ -180,7 +195,7 @@ Os defeitos reproduzidos durante a implementação foram o índice do botão Sai
 | G — Desempenho e recursos | **PARTIAL para latência com foco**. 1.800 draws, capturas e vida útil comprovados. Perda de foco nos dois perfis completos. |
 | H — Regressão e documentação | **PASS automatizado Linux**. Windows e Android **NOT VERIFIED**. |
 
-**Artefatos:** `/tmp/ccchaos-22-runtime.OYaSpI/fichas-do-titulo.png` e PNGs individuais em `/tmp/ccchaos-22-runtime.OYaSpI/final-captures/`. Logs principais no mesmo diretório (`cycles.log`, `restart.log`, `profile.log`, `final-profile.log` e regressão). As regressões gráficas históricas estão em `/tmp/ccchaos-22-verify.9Xjf1a`. O [README](../README.md#fase-22--título-e-partidas-locais) contém os comandos reais e o roteiro do proprietário.
+**Artefatos:** `/tmp/ccchaos-22-runtime.OYaSpI/fichas-do-titulo.png` e PNGs individuais em `/tmp/ccchaos-22-runtime.OYaSpI/final-captures/`. Logs principais no mesmo diretório (`cycles.log`, `restart.log`, `profile.log`, `final-profile.log` e regressão). As regressões gráficas históricas estão em `/tmp/ccchaos-22-verify.9Xjf1a`. Os comandos e o roteiro do proprietário estão registrados neste relatório.
 
 O HEAD final continua em `c81002a` (`phase-21`), com a Fase 22 no working tree e índice vazio. Arquivos locais e saves pessoais foram preservados. Multiplayer funcional, mapas alternativos, sistemas avançados e tradução integral do gameplay continuam fora desta entrega. O aceite manual permanece pendente.
 
@@ -248,7 +263,7 @@ A comparação direcionada na Fazenda reproduziu quatro ocorrências de 344 byte
 | D — Desempenho e lifetime | **PARTIAL**. Fazenda/Pátio medidos com janela ativa, Arena/outono com limitação de foco. Descarte e prova funcional dos perfis passaram. |
 | E — Regressão e documentação | **PASS automatizado Linux**. Inspeção manual, qualidade de áudio, Windows e Android **NOT VERIFIED**. |
 
-Para repetir o soak, compile Debug e rode `dotnet test --solution CCChaos.sln -c Debug --no-build -- --filter-class '*SeasonalIntegrationTests' '*SaveCompatibilityIntegrationTests'`. Os comandos dos perfis, roteiro manual e recuperação por cópia isolada estão no [README](../README.md#verificação-integrada-da-fase-21). As provas do host usaram o diretório de logs temporário `/tmp/ccchaos-21-verify.xle1GO`.
+Para repetir o soak, compile Debug e rode `dotnet test --solution CCChaos.sln -c Debug --no-build -- --filter-class '*SeasonalIntegrationTests' '*SaveCompatibilityIntegrationTests'`. Os comandos dos perfis, roteiro manual e recuperação por cópia isolada estão neste relatório e no [guia de desenvolvimento](GAME_DEVELOPMENT_GUIDE.md). As provas do host usaram o diretório de logs temporário `/tmp/ccchaos-21-verify.xle1GO`.
 
 Os contratos mantêm a aproximação a Stardew Valley, incluindo crescimento diário com umidade e retorno seguro da exploração. O inventário de 12 slots, dano e loot determinísticos, vida após colapso, ausência de morte sazonal, mapas fixos e F5/F9 continuam escolhas locais.
 
@@ -290,7 +305,7 @@ A mediana é o percentil nearest-rank. Os quatro intervalos estáveis da Fazenda
 
 ### Revisão do proprietário
 
-Use o [checklist e os comandos no README](../README.md#fase-20-atmosfera-e-efeitos). Input físico, decisão estética, inspeção de áudio, Windows e Android dependem de verificação separada. D082 descreve o contrato para etapas futuras. A Fase 21 depende de nova autorização.
+Use o checklist e os comandos registrados neste relatório. Input físico, decisão estética, inspeção de áudio, Windows e Android dependem de verificação separada. D082 descreve o contrato para etapas futuras. A Fase 21 depende de nova autorização.
 
 ## Fase 19C — Ciclo de combate, persistência e integração — 02/12/2026
 
@@ -313,7 +328,7 @@ O 19C integra a visita à Arena, a saúde da sessão, a recompensa de combate, a
 
 ### Pendências e transferência
 
-Input físico, inspeção visual dos extremos de UI/zoom, áudio e plataformas Windows/Android permanecem para conferência. O [roteiro manual da 19C](../README.md#verificação-manual-19c) usa diretório isolado. D081 registra os contratos que uma fase posterior deve preservar. Próximo passo autorizado é a revisão do proprietário. Fase 20 depende de autorização explícita.
+Input físico, inspeção visual dos extremos de UI/zoom, áudio e plataformas Windows/Android permanecem para conferência. O roteiro manual da 19C está registrado neste relatório e usa diretório isolado. D081 registra os contratos que uma fase posterior deve preservar. Próximo passo autorizado é a revisão do proprietário. Fase 20 depende de autorização explícita.
 
 ## Fase 19B — Encontro Ativo com Gel Verde — 01/12/2026
 
@@ -351,8 +366,6 @@ Este lote executou **somente o 19B**: a Engine ganhou recepção genérica de im
 - Permanecem fora do lote: RNG/crítico/XP/energia/profissões/loot/equipamento/projéteis/mineração/penalidades econômicas/Debuff Slimed e efeitos de partículas.
 - Próximo passo permitido: **inspeção manual do 19B** ou **19C somente com autorização explícita**.
 
-
-# Progresso
 
 ## Fase 19A — Combat Foundation & Directional Sword — 01/12/2026
 

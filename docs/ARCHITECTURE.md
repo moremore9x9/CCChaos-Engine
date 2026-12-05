@@ -1,6 +1,46 @@
 # Arquitetura
 
-## Estado e máquina de referência
+## Snapshot atual (05/12/2026)
+
+Este documento descreve a arquitetura implementada e preserva o histórico de decisões de cada fase. O snapshot abaixo orienta a leitura; os capítulos seguintes detalham contratos e a evolução.
+
+- **HEAD de referência:** `437caa4`; tag local `phase-24`; nenhuma Fase 25 autorizada.
+- **Produtos:** `CCChaos.Engine` é a biblioteca de mecanismos reutilizáveis; `CCChaos.Game` é o jogo DesktopGL que a exercita. Os dois evoluem juntos.
+- **Runtime:** .NET 10 (`net10.0`) e MonoGame DesktopGL 3.8.6. A Engine referencia o pacote MonoGame para compilação; o Game seleciona e inicializa o backend.
+- **Dependências:** `Game → Engine`, `Tests → Engine` e `Tests → Game`. A Engine **não referencia** o Game. Testes usam xUnit v3/Microsoft Testing Platform e são um executável, não um pacote redistribuível.
+- **Estado automatizado de referência:** 1.165 testes em Debug e Release, builds sem warnings/erros, validação de conteúdo 0/0 nas formas de origem e compilada. Números devem ser reconfirmados na HEAD usada.
+- **Escopo atual:** fases 0–24 têm implementação e registros de verificação; aceite manual retroativo e fases futuras não são inferidos. Co-op/multiplayer foi removido; Android/macOS estão fora do escopo atual. Windows x64 foi cross-published, mas não executado.
+- **Publicação:** o pipeline local self-contained da Fase 23 gera arquivos e somas, sem upload. Não há release publicado nem licença principal aprovada.
+
+### Mapa de dependências e inicialização
+
+```text
+CCChaos.sln
+├── src/CCChaos.Engine  (class library; MonoGame.Framework.DesktopGL)
+├── src/CCChaos.Game    (DesktopGL; referencia Engine; Content/, Data/)
+└── tests/CCChaos.Engine.Tests (referencia Engine e Game)
+
+Program → DemoGame (MonoGame Game)
+  → configuração, catálogo de perfis, assets e áudio
+  → TitleFlow (título) ou DemoScene (mundo)
+  → SceneManager, SimulationClock, sistemas Game-owned
+  → SpriteRenderer, câmera, UI, save
+```
+
+O `Game` possui o `GraphicsDevice`, o `ContentManager`, o renderer e o gerenciador de cenas; cenas e sistemas do jogo recebem essas dependências explicitamente. Estado transitório de sessão (posição, animação, entrada, menu aberto) é separado do estado persistente (`WorldState`, farming, recursos, inventário, relógio, NPCs e perfil), validado antes de trocar a sessão e serializado em JSON versionado. O título e o jogo compartilham o catálogo local, mas mantêm fluxos de atualização e desenho distintos.
+
+### Onde ler em seguida
+
+| Assunto | Referência |
+|---|---|
+| Estrutura, renderização e recursos | seções abaixo e [Guia de desenvolvimento](GAME_DEVELOPMENT_GUIDE.md) |
+| Decisões e contratos `Dnnn` | [DECISIONS.md](DECISIONS.md) |
+| Evidência datada por fase | [PROGRESS.md](PROGRESS.md) |
+| Auditoria de publicação | [GITHUB_READINESS.md](GITHUB_READINESS.md) |
+
+## Estado e máquina de referência (histórico)
+
+> Os dados desta seção descrevem a máquina usada no levantamento inicial e não são requisitos do projeto. Caminhos pessoais foram removidos; um checkout limpo não depende deles.
 
 Levantamento de 01/11/2026. Plano aprovado pelo proprietário na mesma data, incluindo dependências, referência de compilação MonoGame na engine e VS Code Microsoft nativo ao lado do Flatpak. Valores observados por comandos locais. As restrições iniciais de acesso foram removidas; o runtime gráfico e o pipeline foram exercitados nas fases seguintes.
 
@@ -14,10 +54,10 @@ Levantamento de 01/11/2026. Plano aprovado pelo proprietário na mesma data, inc
 | Sistema | Manjaro Linux rolling x86_64; kernel `6.18.49-1-MANJARO`; glibc `2.43+r22+g8362e8ce10b2-2` |
 | Sessão | `XDG_SESSION_TYPE=wayland`, `WAYLAND_DISPLAY=wayland-0`, `DISPLAY=:0` |
 | OpenGL | acesso liberado: Intel HD Graphics 2500, aceleração direta, OpenGL core/compatibility 4.2 e GLES 3.0, Mesa 26.1.1 |
-| .NET | SDK oficial 10.0.403, MSBuild 18.9.15, runtime 10.0.14; instalado em `~/.local/share/ccchaos/dotnet` e executado com sucesso |
+| .NET | SDK oficial 10.0.403, MSBuild 18.9.15, runtime 10.0.14; instalado em diretório isolado do usuário e executado com sucesso |
 | MonoGame instalado | templates e ferramentas 3.8.6; pipeline clássico e carregamento de PNG/SpriteFont validados em `net10.0` |
 | MonoGame aprovado para adoção | 3.8.6 estável, anúncio oficial em 26/10/2026; pacotes NuGet datados de 08/10/2026 |
-| Editor | Microsoft VS Code nativo 1.144.0 em `~/.local/opt/ccchaos-vscode`; C# Dev Kit 3.40.215, C# 2.160.4; Flatpak 1.139.1 preservado |
+| Editor | Microsoft VS Code nativo 1.144.0 em diretório do usuário; C# Dev Kit 3.40.215, C# 2.160.4; Flatpak 1.139.1 preservado |
 | Git | 2.55.0; repositório inicializado após liberação de acesso, commit inicial `5665135`; nenhum remote configurado |
 
 Na primeira inspeção, restrições de acesso permitiam apenas llvmpipe; após a liberação, o renderer Intel acelerado foi confirmado. `glxinfo` consulta o caminho GLX/XWayland da sessão Wayland; na Fase 2, a janela da demo também foi encontrada por `xprop` e capturada por `import`, confirmando acesso X11/XWayland nessa execução. O pacote Manjaro SDK 10.0.111/runtime 10.0.11 instalado pelo proprietário falha por exigir GLIBC_2.44 no host com glibc 2.43. A distribuição oficial isolada preserva o sistema e funciona. A Fase 9 mede os cenários reais desta demo; não extrapola para mundos maiores ou outras máquinas.

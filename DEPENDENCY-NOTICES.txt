@@ -1,5 +1,5 @@
 Avisos das dependências distribuídas com CCChaos Demo.
-Textos originais preservados; os avisos da fonte estão no README.md.
+Textos originais preservados; os avisos da fonte estão em THIRD_PARTY_NOTICES.md.
 O runtime .NET possui DOTNET-LICENSE.txt e DOTNET-NOTICES.txt próprios na saída.
 
 ==============================================================================

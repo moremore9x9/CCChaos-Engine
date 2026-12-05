@@ -4,11 +4,11 @@
 Metadados do Documento:
 - Projeto: CCChaos Engine
 - Finalidade: Guia técnico oficial para desenvolvimento de jogos 2D sobre a CCChaos Engine
-- Último lote implementado: Fase 20 (working tree)
-- Última Fase Aceita: Fase 17 (tag: `phase-17`); Fase 18 tagueada com aceite manual pendente
-- Revisão Git de Referência: HEAD `699e36d` (tag `phase-18`); trabalho 19A–20 não commitado
+- Último lote implementado: Fase 24
+- Última tag local: `phase-24`; nenhuma Fase 25 autorizada
+- Revisão Git de Referência: HEAD `437caa4`
 - Data de Publicação: Novembro de 2026
-- Última Revisão: 02/12/2026
+- Última Revisão: 05/12/2026
 - Escopo: Guia completo para desenvolvedores de jogos (C#, .NET 10, MonoGame 3.8.6 DesktopGL), capítulos 1–20
 - Documento Mestre Normativo: CCChaos Engine Master Development Plan 3.0
 -->
@@ -163,14 +163,13 @@ O ponto mais importante para um novo desenvolvedor é a fronteira: a engine forn
 ## Capítulo 2: Configuração do Ambiente de Desenvolvimento
 
 ### 2.1 SDK e Ferramentas Fixadas
-A CCChaos Engine utiliza o ecossistema .NET 10 estritamente travado para garantir compilações reprodutíveis e comportamento idêntico entre desenvolvedores.
+A CCChaos Engine utiliza o ecossistema .NET 10. O `global.json` fixa a baseline 10.0.403 e aceita feature bands posteriores compatíveis de .NET 10 com `rollForward: latestFeature`; versões anteriores ou previews não são aceitas.
 
-O arquivo `global.json` na raiz do repositório define a versão exata do SDK:
 ```json
 {
   "sdk": {
     "version": "10.0.403",
-    "rollForward": "disable",
+    "rollForward": "latestFeature",
     "allowPrerelease": false
   },
   "test": {
@@ -178,6 +177,8 @@ O arquivo `global.json` na raiz do repositório define a versão exata do SDK:
   }
 }
 ```
+
+Em 05/12/2026, a validação local usou o SDK 10.0.403 e MonoGame DesktopGL 3.8.6.
 
 O arquivo `Directory.Build.props` unifica as diretrizes de compilação da solução:
 ```xml
@@ -194,23 +195,17 @@ O arquivo `Directory.Build.props` unifica as diretrizes de compilação da solu�
 > [!IMPORTANT]
 > `TreatWarningsAsErrors` está ativado como `true`. Qualquer warning gerado pelo compilador C# interromperá a compilação como um erro fatal.
 
-### 2.2 Ambiente Linux (Manjaro)
-O ambiente de referência verificado é o Manjaro Linux x64. Pode haver divergência entre o runtime glibc do host e SDKs distribuídos via gerenciadores de pacotes de terceiros. Para isolamento completo, uma instalação oficial e autocontida do SDK .NET 10.0.403 é mantida no diretório do usuário:
-`~/.local/share/ccchaos/dotnet`
+### 2.2 Ambiente Linux
+O ambiente de referência histórico é Manjaro Linux x64. Use um SDK oficial .NET 10 compatível com `global.json`; não é necessário instalar templates MonoGame para compilar um checkout existente.
 
-Em cada terminal de desenvolvimento antes de executar comandos `dotnet`:
+Se o SDK estiver em um diretório não padrão, aponte `DOTNET_ROOT` para ele e coloque o binário no `PATH`:
 ```bash
-export DOTNET_ROOT="$HOME/.local/share/ccchaos/dotnet"
+export DOTNET_ROOT="/caminho/para/o/sdk"
 export PATH="$DOTNET_ROOT:$PATH"
 dotnet --version
 ```
-A saída esperada deve ser estritamente `10.0.403`.
 
-Caso seja necessário reproduzir a instalação do SDK oficial sem alterar o sistema operacional:
-```bash
-curl --fail --location --output /tmp/ccchaos-dotnet-install.sh https://dot.net/v1/dotnet-install.sh
-bash /tmp/ccchaos-dotnet-install.sh --version 10.0.403 --install-dir "$HOME/.local/share/ccchaos/dotnet" --no-path
-```
+O valor deve ser compatível com o `global.json`. O projeto não depende de caminhos do proprietário nem de um SDK instalado dentro do checkout.
 
 ### 2.3 Ambiente Windows (x64)
 O repositório possui build/cross-publish para `win-x64`, mas **a execução de runtime no Windows não foi verificada nesta máquina**. Não trate o pacote Windows como compatibilidade de runtime comprovada.
@@ -247,7 +242,7 @@ Todos os comandos devem ser executados a partir da raiz do repositório:
    dotnet build CCChaos.sln -c Release --no-restore -m:1
    ```
 
-3. **Executar a suíte completa de testes automatizados (1020 testes):**
+3. **Executar a suíte completa de testes automatizados (1.165 testes na baseline de 05/12/2026):**
    ```bash
    dotnet test --solution CCChaos.sln -c Debug --no-build
    ```
@@ -308,7 +303,7 @@ A solução `CCChaos.sln` possui três projetos bem definidos:
 |---|---|---|---|
 | `CCChaos.Engine` | `src/CCChaos.Engine/` | Biblioteca de Classes (`net10.0`) | Infraestrutura técnica reutilizável e agnóstica de gameplay |
 | `CCChaos.Game` | `src/CCChaos.Game/` | Executável (`net10.0`, DesktopGL) | Implementação concreta do jogo, cenas, assets e regras |
-| `CCChaos.Engine.Tests` | `tests/CCChaos.Engine.Tests/` | Projeto de Testes xUnit v3 | 1020 testes cobrindo subsistemas, targeting, clock, scheduler, persistência temporal, calendário/sono, navegação em grade, validação de conteúdo, farming, persistência/legado, terreno autorado, a Fazenda jogável do 6C (links, colisão de tronco, farming e NPC), recursos conversíveis 18A/18B/18C/18D (ferramenta, estágios, recompensa/capacidade, snapshot real, caminho de produção e transação de sono), UI de slots, layout do HUD, roda/bordas de mouse e controles contextuais |
+| `CCChaos.Engine.Tests` | `tests/CCChaos.Engine.Tests/` | Projeto de Testes xUnit v3 | 1.165 testes na baseline de 05/12/2026, cobrindo Engine, Game, conteúdo, persistência, farming, combate, título e menu |
 
 ### 3.2 O Projeto `CCChaos.Engine`
 A engine está dividida nos seguintes namespaces:
@@ -2122,17 +2117,19 @@ A suíte atual tem **998 casos** em **57 arquivos `.cs`** do projeto `tests/CCCh
 | Diagnósticos | `FrameDiagnosticsTests` | contadores e janelas |
 
 ### 17.2 Comandos de Validação
-Sempre configure o SDK fixado neste ambiente:
+Use um SDK .NET 10 compatível com `global.json`; a baseline histórica deste guia foi validada com 10.0.403. Se o SDK estiver em local não padrão, aponte `DOTNET_ROOT`.
 
 ```sh
-export DOTNET_ROOT="$HOME/.local/share/ccchaos/dotnet"
-export PATH="$DOTNET_ROOT:$PATH"
-
-dotnet --version                 # 10.0.403
-dotnet build CCChaos.sln -c Debug
-dotnet build CCChaos.sln -c Release
-dotnet test --solution CCChaos.sln -c Debug
+dotnet --version                 # baseline: 10.0.403
+dotnet tool restore
+dotnet restore CCChaos.sln
+dotnet build CCChaos.sln -c Debug --no-restore -m:1
+dotnet build CCChaos.sln -c Release --no-restore -m:1
+dotnet test --solution CCChaos.sln -c Debug --no-build
+dotnet test --solution CCChaos.sln -c Release --no-build
 ```
+
+Em 05/12/2026, a baseline da Fase 24 tinha **1.165 testes aprovados em Debug e Release**, 0 falhas/0 skips. Os números de 511, 669 e 684 citados abaixo são históricos de lotes anteriores e não substituem a contagem atual.
 
 O build usa `TreatWarningsAsErrors`: um warning quebra a compilação. A verificação automatizada da Fase 16E em 16/11/2026 teve **0 warnings e 0 erros** em Debug e Release, e **511 testes aprovados em cada configuração**, 0 falhas, 0 skips. A verificação do Lote 2 da Fidelidade 5.0 repetiu Debug/Release com **669 testes aprovados** em cada configuração, 0 falhas e 0 skips; o Lote 3 elevou o total para **684** nas duas configurações. A CLI `--validate-content` retornou `0` com **0 erros e 0 avisos** na raiz de origem e nas saídas compiladas Debug e Release. Smoke e `--scene-cycles 1000` encerraram com recursos 0/0/0. A repetição válida de `--profile 1800` registrou **0 bytes no draw** nos quatro cenários; o update alocou arrays transitórios do BFS ao replanejar. Os limites dessa medição estão em `docs/PROGRESS.md`.
 
@@ -2324,86 +2321,72 @@ O objetivo é “zero alocações no caminho medido quando nada muda”, não �
 
 ## Capítulo 19: Limitações Atuais e Roadmap de Desenvolvimento
 
-> **Status:** `phase-18` (`699e36d`) é a última tag no repositório; as Fases 19A (`Combat Foundation & Directional Sword`), 19B (`Active Enemy Encounter`) e 19C estão implementadas no working tree não commitado. Os aceites manuais das Fases 18, 19A e 19B continuam pendentes. Consulte [PROGRESS.md](PROGRESS.md) e D079–D081 em [DECISIONS.md](DECISIONS.md).
+> **Status em 05/12/2026:** HEAD `437caa4`, tag local `phase-24`. As Fases 0–24 têm trabalho implementado e registros de verificação automática; isso não constitui aceite manual retroativo nem autorização da Fase 25. Consulte [PROGRESS.md](PROGRESS.md), [DECISIONS.md](DECISIONS.md) e [GITHUB_READINESS.md](GITHUB_READINESS.md).
 
-### 19.1 Matriz de Estado
-| Área | Status | Limite principal |
+### 19.1 Estado Atual
+
+| Área | Estado | Limite principal |
 |---|---|---|
-| Cenas e lifecycle | **Implementado e verificado** | Uma cena ativa, uma pendente; sem stack, transição animada ou carregamento assíncrono |
-| Renderização 2D | **Implementado e verificado** | Sem shaders, luzes, partículas, pós-processamento ou sorting global |
-| Profundidade/ordenação | **Implementado e verificado** | Ordenação é responsabilidade do jogo; a engine fornece `DepthSortKey`/`DepthSort` e `TileLayer.IsDepthSorted`. O 5B adiciona oclusão condicional autorada (`depthMode: "feet"`); o passe `Foreground` permanece fixo. Sem máscara por pixel, silhueta ou animação |
-| Mapas Tiled | **Parcial** | Subset estrito; sem grupos, base64, `.tsx`, polígonos, templates, offsets ou parallax |
-| Colisão | **Implementado e verificado** | Grade binária; sem física, rampas, one-way, camadas ou colisão entre entidades |
-| Entidades | **Implementado e verificado** | Identidade/posição/coleção; sem ECS, hierarquia, componentes genéricos ou IA |
-| Input | **Implementado e verificado automaticamente** | Composição teclado/mouse e ações digitais; gamepad/touch não implementados |
-| Targeting espacial | **Implementado e verificado automaticamente** | Direção/cursor, tiles, entidades e objetos runtime; Fase 12 formalmente aceita pelo proprietário |
-| Animação | **Implementado e verificado** | Frames uniformes por clip; sem eventos, blending ou duração por frame |
-| UI/diálogo | **Parcial** | Caixa linear da demo; sem widgets genéricos, escolhas por mouse ou rich text |
-| UI de apresentação e inventário | **Implementado e verificado automaticamente (17B/17C/17D)** | Hotbar, menu modal e tooltip ligados ao inventário real de 12 slots, com farming e save embutido; persistência validada, legado e limites no 17C; carga de 24 células e UI sincronizada no 17D; sem equipamento, slots de save na UI ou widgets genéricos. `phase-17` é a última tag aceita; o lote 1 da Fidelidade 5.0 permanece não commitado |
-| Áudio | **Implementado e verificado** | Dois canais na demo; sem mixer, pooling, posicional ou streaming |
-| Persistência | **Implementado e verificado** | Um slot, síncrona, sem checksum/criptografia ou garantia contra queda de energia |
-| Mundo mutável | **Implementado e verificado automaticamente (18A/18B/18C/18D)** | Objetos de runtime e recursos conversíveis (árvore/pedra) com recompensa no inventário e estágio/HP/colisão persistidos; caminho de produção e transação de sono cobertos; props autorados continuam não removíveis |
-| Relógio de simulação | **Implementado e verificado (13D + lote 2)** | Clock e cursor temporal salvos; scheduler one-shot com descarte de eventos vencidos; calendário de 4×28 dias e sono/colapso game-owned |
-| Gameplay de gênero | **Parcial (farming 17B–17D; agenda de NPCs no lote 4; recursos 18A–18D; combate 19A/19B)** | Farming, inventário de 12 slots, agenda de NPCs, recursos destrutíveis e o combate 19A/19B (`starterSword`, boneco, gel ativo na Arena, HP/guarda/derrota transitória) existem no jogo. O 19C acrescenta persistência de combate, ciclo de visita e Gosma. Mineração, crafting e progressão ficam para trabalho futuro. |
-| Recursos conversíveis | **Implementado e verificado automaticamente (18A/18B/18C/18D)** | 13 árvores e 5 pedras com ferramenta autorada, dano, toco/remoção, recompensa de 12/5/1 itens e colisão/estágio persistidos; execução e transação de dia cobertas; sem drop físico, regeneração ou RNG |
-| Calendário/progressão temporal | **Parcial (lote 2)** | Data/horário, sono, colapso, processamento noturno e migração de save; sem clima, festivais, aniversários ou rotina geral de NPC |
-| Navegação/pathfinding | **Implementado e verificado automaticamente (14E)** | BFS em quatro direções para NPC de 1×1 tile; sem A*, navmesh, custo por terreno, ocupação entre agentes ou pegadas maiores |
-| Pipeline genérico de ações/ferramentas | **Planejado** | Ações são específicas da demo; não há framework de ferramentas |
-| UI de slots de save | **Planejado** | Save é um único `save.json`; é distinta da UI de apresentação da Fase 16 |
-| Validação de conteúdo | **Implementado e verificado automaticamente (15E)** | JSON, mapas, referências de textura e vínculos semânticos; CLI `--validate-content`; não cobre assets fixos no código, `.mgcb`, dimensões de `.xnb`, formatos não-PNG ou `image` do tileset |
-| Validação headless/CI | **Parcial** | Testes puros e CLI sem gráficos; sem integração de CI, backend gráfico substituto ou teste de pixels/áudio |
+| Engine reutilizável | Implementada | Cenas, mapas Tiled, colisão, entidades, input composto, targeting, animação, áudio, câmera, UI de slots, navegação BFS, relógio/scheduler, persistência JSON, combate genérico e diagnóstico |
+| Jogo de demonstração | Implementado até a Fase 24 | Fazenda jogável, agricultura, inventário real, recursos, NPCs, combate, título, perfis, menu do jogador e distribuição desktop |
+| Interface | Parcial | Inventário, opções, mapa, título e diálogo funcionam; várias abas do menu são placeholders explícitos |
+| Conteúdo | Parcial | Mapas e assets originais/provisórios; sem elenco, conteúdo de temporadas ou áudio final |
+| Persistência | Implementada | Save JSON versionado por perfil; sem checksum, criptografia, autosave contínuo ou sincronização em nuvem |
+| Plataformas | Linux x64 executado; Windows x64 cross-published | Execução Windows não verificada; Android/macOS fora do escopo atual |
+| Co-op/multiplayer | Removido do escopo | Não há rede, servidor ou segundo jogador |
+| Distribuição | Pipeline local da Fase 23 | Pacotes self-contained não publicados; sem updater, code signing ou loja |
 
-### 19.2 Plataformas
-| Plataforma | Status | Evidência |
+A baseline de 05/12/2026 tem **1.165 testes** em Debug e Release, builds sem warnings/erros e validação de conteúdo 0/0 nas formas de origem e compilada. Contagens e resultados devem ser reconfirmados na HEAD usada, não presumidos a partir deste capítulo.
+
+### 19.2 Limitações Técnicas
+
+- **Sem física:** `TileCollision` resolve AABBs contra uma grade; não há gravidade, impulso, plataformas móveis ou resposta entre corpos.
+- **Sem ECS:** `Entity` representa identidade, posição e tamanho; comportamento é composto no jogo.
+- **Navegação restrita:** BFS determinística em quatro direções para agentes de 1×1 tile; sem A*, navmesh, custo por terreno, diagonais, suavização ou ocupação entre agentes.
+- **Tempo game-owned:** `SimulationClock` e o scheduler são mecanismos da Engine; calendário, sono, colapso e virada de dia são políticas do Game. Não há clima, festivais ou rotina geral de NPC.
+- **Sem framework genérico de ferramentas:** `TargetResolver` fornece targeting; elegibilidade, alcance, custo e mutações continuam no Game.
+- **UI específica:** a Engine fornece geometria/seleção de slots, foco e utilidades de texto; o menu, HUD, título e diálogo são do jogo. Não há framework de widgets.
+- **Conteúdo parcial:** o menu tem dez abas, mas apenas inventário, opções, mapa, saída e Social (parcial) têm função; as demais são placeholders.
+- **Sem hot reload ou streaming:** mapas e JSON são carregados no startup; todos os mapas da demo ficam em memória.
+- **Sem threading ou save assíncrono:** `JsonSaveStore` é síncrono e não deve rodar no caminho por frame.
+- **Sem criptografia/checksum:** saves são JSON legível; não armazene dados sensíveis.
+- **Durabilidade limitada:** a escrita é atômica, mas queda de energia pode perder o último save.
+- **Sem validação visual/áudio automatizada:** a suíte não compara pixels nem saída de áudio.
+- **Validação de conteúdo limitada:** a CLI não cobre todos os assets fixos no código, dimensões de `.xnb`, glifos, paginação ou o caminho `image` de todos os tilesets.
+- **Sem estabilidade de API:** a Engine e o Game evoluem juntos; não há promessa de API congelada.
+
+### 19.3 Plataformas e Evidência
+
+| Plataforma | Estado | Evidência |
 |---|---|---|
-| Linux x64 (Manjaro) | **Executado** | Build, testes, smoke, perfil, ciclos e publicação |
-| Windows x64 | **Parcial** | Build/cross-publish `win-x64`; runtime não executado |
-| Android | **Planejado** | Arquitetura/seams documentadas; sem projeto, build ou runtime |
-| macOS | **Não verificado** | Não há build/teste registrado; não presuma suporte |
+| Linux x64 | Executado | Build, testes, conteúdo, smoke gráfico, perfil e pipeline de publicação |
+| Windows x64 | Não verificado em runtime | Cross-publish `win-x64`; requer validação em uma máquina Windows |
+| Android | Fora do escopo atual | Sem projeto, build ou runtime |
+| macOS | Não verificado | Sem build ou teste registrado; não presuma suporte |
 
-O pacote publicado é autocontido em relação ao .NET, mas ainda depende de driver OpenGL, bibliotecas do sistema e hardware de áudio. “Publicou” não é “rodou”.
+Pacote self-contained dispensa o SDK .NET no destino, mas ainda depende de driver OpenGL, bibliotecas nativas do sistema, áudio e permissões de arquivo. Publicar não prova execução.
 
-### 19.3 Limitações Técnicas Detalhadas
-- **Sem física:** não há gravidade, massa, impulso, plataformas móveis ou resposta entre corpos. `TileCollision` resolve uma AABB contra uma grade.
-- **Sem ECS:** `Entity` é uma identidade com posição/tamanho; comportamento é composição no jogo. Não há sistemas, queries genéricas ou componentes.
-- **Navegação restrita:** a engine oferece BFS determinística e seguimento cardinal para pegada de 1×1 tile em grade; não há A*, navmesh, custo por terreno, ocupação entre agentes, diagonal, suavização ou planejamento para pegadas maiores. `InteractionQuery` continua apenas medindo distância entre AABBs e não calcula rota.
-- **Calendário game-owned, scheduler sem recorrência:** `SimulationClock` e a fila one-shot runtime existem; o Lote 2 adicionou calendário 6h–2h e sono/colapso no Game. Não há recorrência, callbacks persistentes, clima, festivais, calendário genérico na Engine ou avanço de áreas em background.
-- **Sem pipeline genérico de ferramentas/ações:** `TargetResolver` fornece somente targeting espacial; elegibilidade, mutações e regras continuam no jogo. Farming e inventário existem como regras game-owned em `CCChaos.Game.Farming`; o combate 19A/19B é game-owned sobre primitivas Engine. Não há stamina, mineração, crafting ou framework genérico de ferramentas/combate.
-- **Sem UI framework genérica:** `SpriteRenderer` desenha sprites/retângulos/texto; widgets e layout são do jogo. A Fase 16 adiciona geometria e seleção puras de slots mais views específicas da demo, não um framework de widgets.
-- **UI de apresentação limitada:** hotbar, menu e tooltip usam o inventário real de 12 slots, com seleção por `1`–`0`/numpad, `-`/`+`, roda e clique; não há equipamento, slots de save, confirmação, inventário multi-linha/`Tab` ou arrastar-e-soltar. O perfil de desempenho não abre menu nem tooltip, então não há prova automatizada de alocação para esses caminhos de desenho.
-- **Sem hot reload:** mapas, JSON e conteúdo são carregados no startup; alterações exigem reiniciar (ou implementar recarga no jogo).
-- **Sem streaming:** todos os mapas da demo são carregados no início; não há carregamento sob demanda.
-- **Sem threading:** `SceneManager` e a demo são single-thread; não há job system.
-- **Sem save assíncrono:** `JsonSaveStore` é síncrono e não deve rodar no caminho por frame.
-- **Sem criptografia/checksum:** o save é JSON legível; não use para dados sensíveis.
-- **Sem garantia de durabilidade:** a publicação é atômica localmente, mas uma queda de energia pode perder o último save.
-- **Sem validação visual automatizada:** a suíte não compara pixels nem áudio.
-- **Validação de conteúdo limitada:** a CLI valida dados, mapas, referências de textura e vínculos semânticos, mas não assets fixos no código, o manifesto `.mgcb`, dimensões de `.xnb`, formatos de origem diferentes de PNG, o caminho `image` do tileset, glifos ou paginação de diálogo.
+### 19.4 Roadmap e Limites de Autorização
 
-### 19.4 Roadmap Registrado
-O Plano 3.0 continua autoritativo. As Fases 12 e 13 foram aceitas e tagueadas. A Fase 14 adiciona navegação em grade para NPCs de 1×1 tile, foi verificada automaticamente pela regressão 14E e foi aceita e tagueada como `phase-14` em 13/11/2026. A Fase 15 adiciona validação headless de conteúdo e a CLI `--validate-content`; ela foi verificada automaticamente pela regressão 15E e foi aceita e tagueada como `phase-15` em 15/11/2026. A Fase 16 adiciona `SlotGridLayout`/`SlotSelection` na engine e hotbar, menu modal e tooltip na demo; foi verificada automaticamente pela regressão 16E e foi aceita e tagueada como `phase-16` em 16/11/2026. A conferência interativa F5/F9, a validação visual do marcador, a inspeção visual de desvios e a checklist manual da UI da Fase 16 não foram executadas pelo agente. A Fase 17 está implementada e verificada automaticamente: o Stage 17A criou conteúdo e domínio puro de farming, o Stage 17B integrou inventário real de 12 slots, ações `G`/`H`/`N`, renderização, dias e save embutido, o Stage 17C fechou save/load, legado, limites e reconciliação de áreas inativas, e o Stage 17D executou a regressão completa, a carga de 24 células e a documentação. Em 17/11/2026, o proprietário aceitou formalmente os controles e a ausência de salto manual de dia como desvio documentado (D066), e a fase foi encerrada com a tag anotada `phase-17` (D067). O lote 1 da Fidelidade 5.0, ainda não commitado, substituiu o esquema `G`/`H`/`N` por `UseTool`/`CheckAction` contextuais, completou a infraestrutura de mouse da engine e reorganizou `CCChaos.Game` (D068). O lote 2, também não commitado, adicionou calendário 6h–2h, sono/colapso, processamento noturno, migração de save e validações de conteúdo (D069); mineração, combate, clima, festivais e crafting continuam fora do escopo implementado. O 18A, ainda não commitado, criou o catálogo Game-owned de recursos e reidratou a colisão (D075); o 18B adicionou machado/picareta, dano, toco e remoção com atualização de colisão (D076); o 18C adicionou recompensa atômica de madeira/pedra ao inventário real, snapshot esparso de estágio/HP/colisão e reconciliação de ferramentas legadas (D077). O 18D consolidou `ResourceActionExecutor`/`DayTransitionRunner`, fechou a transação de sono/colapso e elevou a suíte a 1020 testes (D078); o 18D está implementado e verificado automaticamente e nenhuma fase seguinte está autorizada.
+O Master Development Plan 3.0 e as decisões registradas continuam sendo as referências de planejamento. **Nenhuma Fase 25 está autorizada** e este guia não define cronograma, escopo ou promessa de release.
 
-Capacidades ainda **planejadas ou não implementadas**:
-1. **Pipeline genérico de ações/ferramentas:** validação, custo, cooldown, alvo e efeitos desacoplados do input.
-2. **Navegação avançada:** custo por terreno, ocupação entre agentes, A*, navmesh e pegadas maiores que 1×1 tile.
-3. **UI de slots:** seleção de save, confirmação e metadados.
-4. **Validação headless avançada:** a CLI de conteúdo existe; faltam testes de host sem device ou com backend substituto e integração em CI.
-5. **Plataformas:** execução Windows verificada e, depois, Android com projeto próprio.
+Trabalho futuro precisa de autorização explícita e deve priorizar correção, fidelidade funcional verificável, integridade de save e estabilidade antes de apresentação. Candidatos já registrados, sem autorização automática:
 
-### 19.5 Estado Documental
-O README e este guia registram as Fases 12 a 17 aceitas, o Ajuste 16.1, os Stages 17A–17D, os lotes da Fidelidade 5.0 e as Fases 18A/18B/18C/18D e as Fases 19A–19C verificadas automaticamente; `phase-18` é a última tag. O conjunto atual tem **1108 testes** em Debug e Release. O trabalho 19A–20 permanece no working tree sobre `phase-18` (`699e36d`) com aceite manual pendente. Em 17/11/2026, o proprietário aceitou formalmente o desvio de controles e avanço natural de dia da Fase 17 (D066), e a fase foi encerrada com a tag anotada `phase-17` (D067); o esquema `G`/`H`/`N` é histórico e foi substituído por `UseTool`/`CheckAction` (D068). A confirmação de sono por input físico, F5/F9 interativos, a inspeção visual de farming/placa/recursos/combate e as checklists manuais não foram executados pelo agente; consulte `docs/PROGRESS.md` para as checklists e os resultados da regressão. `PROGRESS.md`, `ARCHITECTURE.md`, `DECISIONS.md` e o README continuam sendo as fontes autoritativas do estado do projeto.
+1. concluir ou remover placeholders do menu, com regras e testes reais;
+2. ampliar conteúdo e sistemas de jogo somente após decisão de escopo;
+3. melhorar validação headless e cobertura de integração;
+4. verificar execução física em Windows;
+5. resolver licença, canal de segurança e publicação antes de abrir o repositório.
 
-### 19.6 O Que Não Prometer
-- Não prometa “zero alocações” em qualquer jogo/cenário; a demo comprova o caminho estável dela.
-- Não prometa 60 FPS em qualquer hardware; o perfil mede a máquina de referência.
-- Não prometa compatibilidade Windows/Android sem execução real.
-- Não prometa mapas Tiled completos; o subset é estrito.
-- Não prometa física, ECS, navmesh/A*, ocupação entre agentes ou gameplay de gênero como se existissem; a navegação existente é BFS de grade para pegada 1×1 tile.
-- Não prometa ausência universal de alocações no update; o BFS aloca arrays transitórios ao replanejar.
-- Não prometa inventário genérico, equipamento ou slots de save na UI: desde o Stage 17B, hotbar e menu usam o inventário real de farming de 12 slots, persistido no save; não há arrastar-e-soltar, equipamento, confirmação ou slots de save.
-- Não prometa que os controles atuais ainda sejam `G`/`H`/`N`: desde a Fidelidade 5.0, `UseTool`/`CheckAction` são contextuais e não há salto manual de dia; o esquema antigo e o desvio da Fase 17 permanecem históricos em D066 e foram substituídos por D068. `Tab`, `F` e `M` continuam sem binding.
-- Não prometa zero alocação de draw para menu e tooltip com base no perfil da 16E; esses caminhos não foram instrumentados.
-- Não prometa que `--validate-content` valida todo o conteúdo; assets fixos no código, `.mgcb`, dimensões de `.xnb`, formatos não-PNG, `image` do tileset, glifos e paginação continuam fora da cobertura.
+### 19.5 O Que Não Prometer
+
+- Não prometa “zero alocações” ou 60 FPS em qualquer hardware; meça o cenário concreto.
+- Não prometa paridade completa com Stardew Valley, estabilidade de API ou suporte universal.
+- Não prometa Windows, Android ou macOS sem execução real na plataforma.
+- Não prometa mapas Tiled completos, física, ECS, A*, navmesh ou ocupação entre agentes.
+- Não prometa que todas as abas do menu são funcionais; várias são placeholders.
+- Não prometa que `--validate-content` cobre todo o conteúdo ou que um smoke gráfico prova visuais/áudio.
+- Não prometa autosave contínuo, criptografia, nuvem, co-op ou atualizações automáticas.
 
 ---
 
@@ -2413,29 +2396,32 @@ O README e este guia registram as Fases 12 a 17 aceitas, o Ajuste 16.1, os Stage
 
 ### 20.1 Preparar o Ambiente
 ```sh
-git clone <url-do-repositorio> ProjectCCChaos
-cd ProjectCCChaos
+git clone <URL-DO-REPOSITORIO> CCChaos
+cd CCChaos
 
-export DOTNET_ROOT="$HOME/.local/share/ccchaos/dotnet"
-export PATH="$DOTNET_ROOT:$PATH"
-
-dotnet --version   # 10.0.403
+dotnet --version   # compatível com global.json; baseline validada: 10.0.403
 dotnet tool restore
+dotnet restore CCChaos.sln
 ```
 
-Requisitos: Linux x64 (Manjaro verificado), driver OpenGL funcional, SDK 10.0.403 e as dependências do MonoGame DesktopGL. Windows é build/cross-publish, não runtime verificado.
+Requisitos: SDK .NET 10 compatível com `global.json`, Git, driver OpenGL funcional para modos gráficos e as bibliotecas nativas do MonoGame DesktopGL. Linux x64 é a plataforma executada; Windows x64 é cross-published, não runtime verificado. Se o SDK estiver fora do caminho padrão, aponte `DOTNET_ROOT` para a instalação.
+
+```sh
+dotnet build CCChaos.sln -c Debug --no-restore -m:1
+dotnet test --solution CCChaos.sln -c Debug --no-build
+```
 
 ### 20.2 Validar o Repositório
 ```sh
-dotnet build CCChaos.sln -c Debug
-dotnet test --solution CCChaos.sln -c Debug
-dotnet run --project src/CCChaos.Game --no-build -- \
-  --frames 180 --save-directory /tmp/ccchaos-guide-smoke
-dotnet run --project src/CCChaos.Game --no-build -- \
+dotnet build CCChaos.sln -c Debug --no-restore -m:1
+dotnet test --solution CCChaos.sln -c Debug --no-build
+dotnet run --project src/CCChaos.Game -c Debug --no-build -- \
   --validate-content src/CCChaos.Game
+dotnet run --project src/CCChaos.Game -c Debug --no-build -- \
+  --frames 180 --save-directory "$(mktemp -d /tmp/ccchaos-guide-smoke.XXXXXX)"
 ```
 
-Se o smoke não abrir janela, verifique display/Wayland/XWayland, driver OpenGL e `DOTNET_ROOT`. Se o build falhar por SDK, confira `global.json` e o `PATH`.
+A validação de conteúdo não abre janela. O smoke gráfico precisa de uma sessão gráfica; se não abrir, verifique display/Wayland/XWayland, driver OpenGL e `DOTNET_ROOT`. Use sempre um diretório de save isolado.
 
 ### 20.3 Criar um Projeto de Jogo
 Não existe `dotnet new ccchaos-game`. O caminho manual:
@@ -2527,7 +2513,7 @@ O guia termina aqui. Para o estado exato do projeto, consulte sempre [PROGRESS.m
 - Adicione cada instância da Arena por ID estável em `Data/enemies.json`. Valide a posição autorada e a recompensa contra o mapa e o catálogo de itens. O quadro original da Gosma ocupa o frame 29. O gerador `scripts/art/generate_combat_art.py` preserva os frames 0–28 na execução padrão.
 - Use `ArenaVisit` como fonte de HP, posição e pickup dos inimigos da Arena. Construa `GreenGel` com a vida da visita e a grade local reservando os spawns do jogador. O executor informa a derrota no Update. A coleta por proximidade e linha de visão ocorre após simulação estável e após verificar que o update não abriu um modal ou portal.
 - Valide o snapshot de combate junto aos demais dados antes de publicar uma sessão. Ao restaurar, a IA, o recuo e o golpe começam neutros. A entrada na Arena protege o jogador por 500 ms. O save noturno persiste os HP de despertar no mesmo candidato de farming, inventário e calendário.
-- O perfil padrão continua no Pátio. Para medir combate real no loop do MonoGame, execute `./play --release -- --save-directory "$(mktemp -d /tmp/ccchaos-19c-arena.XXXXXX)" --profile-arena 1800`. Os contadores são observados na cena. Use o [roteiro manual](../README.md#verificação-manual-19c) para teclado/mouse físicos e inspeção visual.
+- O perfil padrão continua no Pátio. Para medir combate real no loop do MonoGame, execute `./play --release -- --save-directory "$(mktemp -d /tmp/ccchaos-19c-arena.XXXXXX)" --profile-arena 1800`. Os contadores são observados na cena. Consulte o roteiro manual registrado em [PROGRESS.md](PROGRESS.md) para teclado/mouse físicos e inspeção visual.
 
 ### Autoria de atmosfera
 
@@ -2535,7 +2521,7 @@ Em Tiled, declare `climate` como texto no mapa com um dos valores `outdoor`, `in
 
 Por exemplo, o Pátio declara a luz `courtyardLamp` em (243, 214), raio 106, `ffd39a` e intensidade 0,90. Os atlas `TerrainSeason1–3`, `FarmTerrainSeason1–3` e `FarmPropsSeason1–3` mantêm as dimensões dos originais. Primavera usa o original. O atlas legado `Props.png` permanece compartilhado e mantém seus recortes e cores. O gerador `scripts/art/generate_atmosphere_art.py` produz variantes regionais, efeitos, poses e dois WAVs determinísticos. A matriz de poses tem quatro direções nas colunas, três fases por ferramenta e pivô dos pés comum.
 
-`worldParticleCapacity` e `atmosphereParticleCapacity` em `settings.json` têm defaults 512 e 256, com faixa 1–4096. Ao adicionar efeitos, use o resultado do executor e emita somente após a mutação aceita. Chamar `Draw`, reidratar/clonar sessão ou recriar a cena não produz eventos anteriores. Use `BeginOverlay` após o passe de luz para indicadores que devam ficar legíveis sob a noite. Consulte o [roteiro e o perfil da Fase 20](../README.md#fase-20-atmosfera-e-efeitos).
+`worldParticleCapacity` e `atmosphereParticleCapacity` em `settings.json` têm defaults 512 e 256, com faixa 1–4096. Ao adicionar efeitos, use o resultado do executor e emita somente após a mutação aceita. Chamar `Draw`, reidratar/clonar sessão ou recriar a cena não produz eventos anteriores. Use `BeginOverlay` após o passe de luz para indicadores que devam ficar legíveis sob a noite. Consulte o roteiro e o perfil da Fase 20 registrados em [PROGRESS.md](PROGRESS.md).
 
 ### Provas de transação e diagnóstico da Fase 21
 

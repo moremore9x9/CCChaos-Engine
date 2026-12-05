@@ -1,0 +1,52 @@
+name: Sugerir uma melhoria
+description: Proponha uma mudança de comportamento, documentação ou ferramenta
+title: "[Feature]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Descreva o problema antes da solução. Não proponha uma fase nova como se ela já estivesse autorizada nem inclua dados privados.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problema ou oportunidade
+      description: O que está ausente, confuso ou limitado hoje?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposta
+      description: Descreva o menor comportamento coeso que resolve o problema.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: ownership
+    attributes:
+      label: Responsabilidade provável
+      options:
+        - CCChaos.Engine (mecanismo reutilizável)
+        - CCChaos.Game (regra ou conteúdo do jogo)
+        - Ferramentas, scripts ou documentação
+        - Não sei
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternativas e impactos
+      description: Considere compatibilidade de save/API, testes, conteúdo, licença e esforço. Não é necessário inventar cronograma.
+
+  - type: checkboxes
+    id: scope
+    attributes:
+      label: Confirmações
+      options:
+        - label: Entendo que esta proposta não autoriza automaticamente uma nova fase do projeto.
+          required: true
+        - label: Não incluí segredos, saves pessoais ou dados privados.
+          required: true

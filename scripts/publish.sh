@@ -3,16 +3,16 @@ set -euo pipefail
 
 repository_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 helper="$repository_dir/scripts/release_package.py"
-version="0.23.0-dev.1"
+version="0.24.0-dev.3"
 target=both
 output=
 usage() {
     cat <<'TEXT'
 Uso: scripts/publish.sh [--version SEMVER] [--target linux|windows|both] [--output NOVO_DIRETÓRIO]
      scripts/publish.sh [NOVO_DIRETÓRIO]
-Padrões: 0.23.0-dev.1, ambos os alvos, artifacts/release/<versão>.
-Requer Bash, Python 3.11+, Git (para proveniência) e o SDK local do projeto.
-DOTNET_ROOT pode apontar para outro diretório com o mesmo SDK fixado.
+Padrões: 0.24.0-dev.3, ambos os alvos, artifacts/release/<versão>.
+Requer Bash, Python 3.11+, Git (para proveniência) e .NET SDK 10 compatível
+com global.json no PATH (ou DOTNET_ROOT apontando para ele).
 TEXT
 }
 while (($#)); do
@@ -39,10 +39,16 @@ esac
 output="${output:-$repository_dir/artifacts/release/$version}"
 if ! output="$(python3 "$helper" destination "$repository_dir" "$output" "$version")"; then exit 2; fi
 
-export DOTNET_ROOT="${DOTNET_ROOT:-$HOME/.local/share/ccchaos/dotnet}"
-dotnet="$DOTNET_ROOT/dotnet"
-if [[ ! -x "$dotnet" ]]; then printf 'SDK local ausente: %s\n' "$dotnet" >&2; exit 1; fi
-export PATH="$DOTNET_ROOT:$PATH"
+if [[ -n "${DOTNET_ROOT:-}" ]]; then
+    dotnet="$DOTNET_ROOT/dotnet"
+    if [[ ! -x "$dotnet" ]]; then printf 'DOTNET_ROOT inválido: %s\n' "$dotnet" >&2; exit 1; fi
+    export PATH="$DOTNET_ROOT:$PATH"
+elif command -v dotnet >/dev/null 2>&1; then
+    dotnet="$(command -v dotnet)"
+else
+    printf 'SDK .NET não encontrado. Instale o .NET 10 ou defina DOTNET_ROOT.\n' >&2
+    exit 1
+fi
 runtime_version="${CCCHAOS_RUNTIME_VERSION:-10.0.14}"
 if [[ ! "$runtime_version" =~ ^10\.0\.[0-9]+$ ]]; then
     printf 'Versão .NET 10 inválida: %s\n' "$runtime_version" >&2

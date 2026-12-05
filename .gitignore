@@ -1,10 +1,73 @@
+# Build e testes (.NET/MonoGame)
 **/bin/
 **/obj/
 artifacts/
 TestResults/
+coverage/
+coverage.*
+*.coverage
+*.coveragexml
+*.trx
+*.nupkg
+*.snupkg
+
+# Saídas locais de publicação e staging
+/dist/
+/publish/
+/staging/
+.ccchaos-publish.*/
+
+# Ferramentas locais, caches e arquivos de agentes
+.omo/
+.claude/
+.codex/
+.cursor/
+.aider*
+docs/.obsidian/
+**/__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.dotnet/
+.nuget/
+.nuget-cache/
+
+# Configuração de máquina/IDE
 .vs/
+.idea/
 *.user
 *.suo
+*.userosscache
+*.sln.docstates
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Arquivos locais e credenciais (não versionar)
+.env
+.env.*
+*.pfx
+*.p12
+*.snk
+AGENTS.md
+
+# Dados de execução quando gravados deliberadamente no checkout.
+# Caminhos de save configurados fora do repositório não são afetados.
+/save.json
+/title-options.json
+/profiles/
+/archive/
+/saves/
+/captures/
+/screenshots/
+/logs/
+/backups/
+
+# Logs, dumps e núcleos de falha
 *.log
 *.dmp
 core

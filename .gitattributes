@@ -1,0 +1,51 @@
+# Normalização de texto e detecção de binários.
+# Não renormalize o histórico: estas regras valem para novos conteúdos/diffs.
+* text=auto eol=lf
+
+*.cs text diff=csharp
+*.csproj text
+*.props text
+*.targets text
+*.sln text
+*.slnx text
+*.json text
+*.tmj text
+*.tsj text
+*.xml text
+*.config text
+*.mgcb text
+*.spritefont text
+*.md text
+*.txt text
+*.yml text
+*.yaml text
+*.sh text eol=lf
+play text eol=lf
+*.ps1 text eol=crlf
+*.cmd text eol=crlf
+*.bat text eol=crlf
+*.py text eol=lf
+*.editorconfig text
+*.gitignore text
+*.gitattributes text
+
+# Binários: sem conversão de EOL e sem diff textual.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.wav binary
+*.ogg binary
+*.mp3 binary
+*.flac binary
+*.ttf binary
+*.otf binary
+*.xnb binary
+*.dll binary
+*.exe binary
+*.pdb binary
+*.so binary
+*.dylib binary
+*.zip binary
+*.gz binary
+*.tar binary
