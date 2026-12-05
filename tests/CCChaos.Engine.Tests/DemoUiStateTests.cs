@@ -1,3 +1,4 @@
+using CCChaos.Engine.UI;
 using System.Globalization;
 using CCChaos.Engine.Rendering;
 using CCChaos.Game;
@@ -162,134 +163,100 @@ public sealed class DemoUiStateTests
     }
 
     [Fact]
-    public void MenuLayoutMatchesTheRealPanelAndStaysAboveTheHotbar()
+    public void PlayerMenuKeepsTheBackpackGridAndCloseControlInsideLogicalBounds()
     {
         DemoUiState state = NewState();
-
-        Assert.Equal(12, state.MenuLayout.Count);
-        Assert.Equal(4, state.MenuLayout.Columns);
-        Assert.Equal(new Point(32, 32), state.MenuLayout.SlotSize);
-        Assert.Equal(4, state.MenuLayout.Gap);
-        Assert.Equal(new Rectangle(170, 72, 140, 104), state.MenuLayout.Bounds);
-        Assert.Equal(new Rectangle(162, 64, 156, 168), state.MenuBounds);
-        Assert.Equal(new Rectangle(0, 0, 480, 270), state.LogicalBounds);
-        Assert.False(state.MenuBounds.Intersects(state.HotbarBounds));
+        var layout = new PlayerMenuLayout(state.LogicalSize);
+        Assert.Equal(state.MenuBounds, layout.Panel);
+        Assert.True(state.LogicalBounds.Contains(layout.Close));
+        Assert.True(layout.Panel.Contains(layout.Slot(0)));
+        Assert.True(layout.Panel.Contains(layout.Slot(35)));
+        Assert.Equal(12, PlayerMenuLayout.Columns);
+        Assert.Equal(36, PlayerMenuLayout.VisualSlots);
     }
 
     [Fact]
-    public void MenuOpensAtTheFirstSlotAndClosePreservesTheHotbarSelection()
+    public void MenuOpensAtInventoryWithoutChangingTheHotbarSelection()
     {
         DemoUiState state = NewState();
-        Assert.True(state.TrySelectHotbar(new Point(220, 245)));
-        Assert.Equal(5, state.HotbarSelection.Index);
-
+        Assert.True(state.SelectHotbar(8));
+        var menu = new PlayerMenuState();
         Assert.True(state.OpenMenu());
-        Assert.True(state.IsMenuOpen);
-        Assert.Equal(0, state.MenuSelection.Index);
-
-        Assert.True(state.TrySelectMenu(new Point(220, 135)));
-        Assert.Equal(5, state.MenuSelection.Index);
+        menu.Open(state.LogicalSize);
+        Assert.Equal(PlayerMenuPage.Inventory, menu.Page);
+        Assert.False(state.OpenMenu());
+        Assert.Equal(-1, menu.Focus);
+        menu.SelectPage(PlayerMenuPage.Exit);
         Assert.True(state.CloseMenu());
-        Assert.False(state.IsMenuOpen);
-        Assert.Equal(5, state.HotbarSelection.Index);
-
+        Assert.Equal(8, state.HotbarSelection.Index);
         Assert.True(state.OpenMenu());
-        Assert.Equal(0, state.MenuSelection.Index);
+        menu.Open(state.LogicalSize);
+        Assert.Equal(PlayerMenuPage.Inventory, menu.Page);
     }
 
     [Fact]
-    public void MenuClickConsumesThePanelButSelectsOnlyASlot()
+    public void InventoryHitTestSelectsOnlySlotsNotTheGapsOrPanel()
     {
-        DemoUiState state = NewState();
-        Assert.True(state.OpenMenu());
-
-        Assert.True(state.TrySelectMenu(new Point(220, 135)));
-        Assert.Equal(5, state.MenuSelection.Index);
-
-        Assert.True(state.TrySelectMenu(new Point(203, 135)));
-        Assert.Equal(5, state.MenuSelection.Index);
-
-        Assert.True(state.TrySelectMenu(new Point(163, 76)));
-        Assert.Equal(5, state.MenuSelection.Index);
-
-        Assert.False(state.TrySelectMenu(new Point(161, 75)));
-        Assert.Equal(5, state.MenuSelection.Index);
-
-        Assert.True(state.CloseMenu());
-        Assert.False(state.TrySelectMenu(new Point(220, 135)));
+        var layout = new PlayerMenuLayout(NewState().LogicalSize);
+        Rectangle slot = layout.Slot(5);
+        Assert.Equal(5, layout.SlotAt(slot.Center));
+        Assert.Equal(5, layout.SlotAt(new Point(slot.Right - 1, slot.Bottom - 1)));
+        Assert.Equal(-1, layout.SlotAt(new Point(slot.Right, slot.Y)));
+        Assert.Equal(-1, layout.SlotAt(new Point(slot.X, slot.Bottom)));
+        Assert.Equal(-1, layout.SlotAt(layout.Panel.Location));
+        Assert.Equal(-1, layout.SlotAt(layout.Organize.Center));
     }
 
     [Fact]
-    public void MenuNavigationClampsWithoutCrossingRows()
+    public void PageNavigationWrapsAcrossAllTenPages()
     {
-        DemoUiState state = NewState();
-        Assert.True(state.OpenMenu());
-
-        Assert.False(state.MoveMenu(0, -1));
-        Assert.False(state.MoveMenu(-1, 0));
-
-        Assert.True(state.MoveMenu(1, 0));
-        Assert.True(state.MoveMenu(1, 0));
-        Assert.True(state.MoveMenu(1, 0));
-        Assert.Equal(3, state.MenuSelection.Index);
-        Assert.False(state.MoveMenu(1, 0));
-
-        Assert.True(state.MoveMenu(0, 1));
-        Assert.Equal(7, state.MenuSelection.Index);
-        Assert.False(state.MoveMenu(1, 0));
-
-        Assert.True(state.MoveMenu(0, 1));
-        Assert.Equal(11, state.MenuSelection.Index);
-        Assert.False(state.MoveMenu(0, 1));
-
-        Assert.True(state.MoveMenu(-1, 0));
-        Assert.Equal(10, state.MenuSelection.Index);
-        Assert.True(state.MoveMenu(0, -1));
-        Assert.Equal(6, state.MenuSelection.Index);
-        Assert.True(state.MoveMenu(0, -1));
-        Assert.Equal(2, state.MenuSelection.Index);
+        var menu = new PlayerMenuState();
+        menu.Open(NewState().LogicalSize);
+        for (int i = 0; i < 10; i++)
+        {
+            Assert.Equal(i, (int)menu.Page);
+            menu.StepPage(1);
+        }
+        Assert.Equal(PlayerMenuPage.Inventory, menu.Page);
+        for (int i = 9; i >= 0; i--)
+        {
+            menu.StepPage(-1);
+            Assert.Equal(i, (int)menu.Page);
+        }
     }
 
     [Fact]
-    public void MenuNavigationDoesNothingWhileClosed()
+    public void SelectingAnotherPageResetsFocusAndScroll()
     {
-        DemoUiState state = NewState();
-
-        Assert.False(state.MoveMenu(1, 0));
-        Assert.Equal(0, state.MenuSelection.Index);
+        var menu = new PlayerMenuState();
+        menu.Open(NewState().LogicalSize);
+        menu.SelectPage(PlayerMenuPage.Options);
+        menu.Focus = 12;
+        menu.Scroll.Reveal(12, 14, 5);
+        Assert.Equal(8, menu.Scroll.First);
+        menu.StepPage(-1);
+        Assert.Equal(-1, menu.Focus);
+        Assert.Equal(0, menu.Scroll.First);
+        Assert.Equal(PlayerMenuPage.Collections, menu.Page);
     }
 
     [Fact]
-    public void HoverUsesTheMenuWhenOpenAndTheHotbarWhenClosed()
+    public void HoverSuppressesGameplayTooltipsWhileMenuIsOpen()
     {
         DemoUiState state = NewState();
-        state.UpdateHover(new Point(100, 245));
-        Assert.Equal(0, state.HoveredHotbarIndex);
-        Assert.Equal(-1, state.HoveredMenuIndex);
-        Assert.Equal(0, state.TooltipIndex);
-        Assert.Equal(new Point(100, 245), state.PointerPosition);
-
-        Assert.True(state.OpenMenu());
-        state.UpdateHover(new Point(220, 135));
-        Assert.Equal(-1, state.HoveredHotbarIndex);
-        Assert.Equal(5, state.HoveredMenuIndex);
+        Point hotbar = state.HotbarLayout.GetBounds(5).Center;
+        state.UpdateHover(hotbar);
         Assert.Equal(5, state.TooltipIndex);
-
-        state.UpdateHover(new Point(203, 135));
-        Assert.Equal(-1, state.HoveredMenuIndex);
-        // Fora de um slot, o item selecionado continua identificado no tooltip.
-        Assert.Equal(0, state.TooltipIndex);
-        Assert.Equal(Center(state.MenuLayout.GetBounds(0)), state.TooltipAnchor);
-
-        state.UpdateHover(null);
-        Assert.Null(state.PointerPosition);
-        Assert.Equal(0, state.TooltipIndex);
-
+        Assert.Equal(hotbar, state.TooltipAnchor);
+        Assert.True(state.OpenMenu());
+        state.UpdateHover(hotbar);
+        Assert.Equal(-1, state.HoveredHotbarIndex);
+        Assert.Equal(-1, state.TooltipIndex);
+        Assert.Null(state.TooltipAnchor);
         Assert.True(state.CloseMenu());
-        state.UpdateHover(new Point(370, 245));
-        Assert.Equal(11, state.HoveredHotbarIndex);
-        Assert.Equal(-1, state.HoveredMenuIndex);
-        Assert.Equal(11, state.TooltipIndex);
+        state.UpdateHover(hotbar);
+        Assert.Equal(5, state.TooltipIndex);
+        Assert.Equal(hotbar, state.TooltipAnchor);
     }
 
     [Fact]
@@ -314,12 +281,10 @@ public sealed class DemoUiStateTests
         Assert.False(state.OpenMenu());
         Assert.False(state.OpenSleepPrompt());
         Assert.False(state.TrySelectHotbar(new Point(220, 245)));
-        Assert.False(state.TrySelectMenu(new Point(220, 135)));
         Assert.Equal(5, state.HotbarSelection.Index);
 
         state.UpdateHover(new Point(220, 135));
         Assert.Equal(-1, state.HoveredHotbarIndex);
-        Assert.Equal(-1, state.HoveredMenuIndex);
         Assert.Equal(-1, state.TooltipIndex);
         Assert.Equal(new Point(220, 135), state.PointerPosition);
 
@@ -349,9 +314,6 @@ public sealed class DemoUiStateTests
         }
     }
 
-    private static Point Center(Rectangle bounds) =>
-        new(bounds.X + bounds.Width / 2, bounds.Y + bounds.Height / 2);
-
     private static DemoHudLayout LayoutFor(int percent, params string[] lines)
     {
         Point logicalSize = UiScaleTransform.FromPercent(percent).GetLogicalSize(new Point(480, 270));
@@ -372,39 +334,42 @@ public sealed class DemoUiStateTests
         Assert.True(state.LogicalBounds.Contains(state.HotbarBounds));
         Assert.True(state.OpenMenu());
         Assert.True(state.LogicalBounds.Contains(state.MenuBounds));
-        Assert.True(state.MenuBounds.Bottom <= state.HotbarBounds.Top);
-        Assert.True(state.MenuBounds.Contains(state.MenuLayout.Bounds));
-        Assert.True(state.MenuBounds.Contains(state.MenuScaleBounds));
-        Assert.True(state.MenuBounds.Contains(state.MenuScaleMinusBounds));
-        Assert.True(state.MenuBounds.Contains(state.MenuScaleValueBounds));
-        Assert.True(state.MenuBounds.Contains(state.MenuScalePlusBounds));
-        Assert.True(state.MenuBounds.Contains(state.MenuToggleBounds));
-        Assert.True(state.LogicalBounds.Contains(state.MenuToggleBounds));
+        var layout = new PlayerMenuLayout(state.LogicalSize);
+        Assert.True(state.LogicalBounds.Contains(layout.Close));
+        Assert.True(state.MenuBounds.Contains(layout.Body));
+        Assert.True(layout.Body.Contains(layout.Slot(0)));
+        Assert.True(layout.Body.Contains(layout.Slot(35)));
+        Assert.True(layout.Body.Contains(layout.Organize));
+        Assert.True(layout.Body.Contains(layout.Trash));
+        for (int i = 0; i < PlayerMenuLayout.PageCount; i++)
+        {
+            Assert.True(state.LogicalBounds.Contains(layout.Tab(i)));
+            Assert.False(layout.Tab(i).Intersects(layout.Close));
+        }
         Assert.True(state.LogicalBounds.Contains(state.SleepPromptBounds));
     }
 
     [Fact]
-    public void MenuCompactsAtHighScaleInsteadOfCoveringTheHotbar()
+    public void MenuCompactsAtHighScaleWithoutLosingSlots()
     {
-        var normal = new DemoUiState(new Point(480, 270), 100);
-        var compact = new DemoUiState(new Point(480, 270), 150);
-
-        Assert.Equal(new Point(32, 32), normal.MenuLayout.SlotSize);
-        Assert.True(compact.MenuLayout.SlotSize.X < normal.MenuLayout.SlotSize.X);
-        Assert.True(compact.MenuBounds.Bottom <= compact.HotbarBounds.Top);
-        Assert.True(normal.MenuBounds.Bottom <= normal.HotbarBounds.Top);
+        var normal = new PlayerMenuLayout(new Point(480, 270));
+        var compact = new PlayerMenuLayout(new Point(320, 180));
+        Assert.True(compact.Slot(0).Width < normal.Slot(0).Width);
+        Assert.Equal(35, compact.SlotAt(compact.Slot(35).Center));
+        Assert.Equal(0, normal.SlotAt(normal.Slot(0).Center));
+        Assert.True(compact.Body.Contains(compact.InventoryDetails));
     }
 
     [Fact]
-    public void ApplyLayoutPreservesSelectionsInventoryAndOpenMenu()
+    public void ApplyLayoutPreservesSelectionInventoryAndOpenMenu()
     {
-        var state = new DemoUiState(new Point(480, 270));
+        var state = NewState();
         ItemCatalog items = FarmingTestData.Items();
         Inventory inventory = Inventory.CreateStarting(items);
         state.RefreshInventory(inventory, items);
         Assert.True(state.TrySelectHotbar(new Point(220, 245)));
         Assert.True(state.OpenMenu());
-        Assert.True(state.TrySelectMenu(new Point(220, 135)));
+        var entries = state.HotbarEntries;
 
         state.ApplyLayout(LayoutFor(150), 150);
 
@@ -412,150 +377,113 @@ public sealed class DemoUiStateTests
         Assert.Equal("150%", state.UiScaleText);
         Assert.Equal(new Point(320, 180), state.LogicalSize);
         Assert.Equal(5, state.HotbarSelection.Index);
-        Assert.Equal(5, state.MenuSelection.Index);
+        Assert.Same(entries, state.HotbarEntries);
         Assert.True(state.IsMenuOpen);
         Assert.Null(state.PointerPosition);
         Assert.Equal(-1, state.HoveredHotbarIndex);
-        Assert.Equal(-1, state.HoveredMenuIndex);
-        Assert.Equal(12, state.MenuLayout.Count);
-        Assert.True(state.MenuBounds.Bottom <= state.HotbarBounds.Top);
+        Assert.True(state.LogicalBounds.Contains(state.MenuBounds));
     }
 
     [Fact]
-    public void MenuScaleControlStopsAtTheDocumentedBoundsAndConsumesClicks()
+    public void ListScrollStopsAtEitherEndAndRevealsTheFocusedRow()
     {
-        var low = new DemoUiState(new Point(480, 270), 75);
-        Assert.True(low.OpenMenu());
-        Assert.False(low.CanDecreaseUiScale);
-        Assert.True(low.CanIncreaseUiScale);
-        Assert.True(low.TryGetMenuScaleAction(Center(low.MenuScaleMinusBounds), out int lowMinus));
-        Assert.Equal(0, lowMinus);
-        Assert.True(low.TryGetMenuScaleAction(Center(low.MenuScalePlusBounds), out int lowPlus));
-        Assert.Equal(DemoUiScale.Step, lowPlus);
-        Assert.True(low.TryGetMenuScaleAction(Center(low.MenuScaleValueBounds), out int lowValue));
-        Assert.Equal(0, lowValue);
-
-        var high = new DemoUiState(new Point(480, 270), 150);
-        Assert.True(high.OpenMenu());
-        Assert.True(high.CanDecreaseUiScale);
-        Assert.False(high.CanIncreaseUiScale);
-        Assert.True(high.TryGetMenuScaleAction(Center(high.MenuScaleMinusBounds), out int highMinus));
-        Assert.Equal(-DemoUiScale.Step, highMinus);
-        Assert.True(high.TryGetMenuScaleAction(Center(high.MenuScalePlusBounds), out int highPlus));
-        Assert.Equal(0, highPlus);
+        var scroll = new ScrollWindow();
+        scroll.Move(-30, 14, 6);
+        Assert.Equal(0, scroll.First);
+        scroll.Move(20, 14, 6);
+        Assert.Equal(8, scroll.First);
+        scroll.Reveal(2, 14, 6);
+        Assert.Equal(2, scroll.First);
+        scroll.Reveal(9, 14, 6);
+        Assert.Equal(4, scroll.First);
+        scroll.Reset();
+        Assert.Equal(0, scroll.First);
     }
 
     [Fact]
-    public void MenuScaleHitboxesUseHalfOpenEdgesAndStayInsideTheFooter()
+    public void OptionRowsUseHalfOpenEdgesAndStayInsideThePanel()
     {
-        var state = new DemoUiState(new Point(480, 270), 150);
-        Assert.True(state.OpenMenu());
-        Rectangle minus = state.MenuScaleMinusBounds;
-
-        Assert.True(state.TryGetMenuScaleAction(new Point(minus.Left, minus.Top), out int inside));
-        Assert.Equal(-DemoUiScale.Step, inside);
-        Assert.True(state.TryGetMenuScaleAction(new Point(minus.Right, minus.Top), out int rightEdge));
-        Assert.Equal(0, rightEdge);
-        Assert.True(state.TryGetMenuScaleAction(new Point(minus.Left, minus.Bottom - 1), out int bottomInside));
-        Assert.Equal(-DemoUiScale.Step, bottomInside);
-        Assert.False(state.TryGetMenuScaleAction(new Point(state.MenuScaleBounds.Left, state.MenuScaleBounds.Bottom),
-            out _));
+        var layout = new PlayerMenuLayout(new Point(320, 180));
+        Rectangle row = layout.ListRow(layout.VisibleRows - 1);
+        Assert.True(layout.Body.Contains(row));
+        Assert.True(row.Contains(row.Location));
+        Assert.True(row.Contains(row.Right - 1, row.Bottom - 1));
+        Assert.False(row.Contains(row.Right, row.Y));
+        Assert.False(row.Contains(row.X, row.Bottom));
+        Assert.False(row.Intersects(layout.ScrollUp));
+        Assert.False(row.Intersects(layout.ScrollDown));
     }
 
     [Fact]
-    public void ScaleChangeClearsHoverAndPointerFromThePreviousGeometry()
+    public void ScaleChangeClearsHoverAndCaptureButPreservesThePage()
     {
-        var state = new DemoUiState(new Point(480, 270));
-        Assert.True(state.OpenMenu());
-        Point oldPlus = Center(state.MenuScalePlusBounds);
-        state.UpdateHover(oldPlus);
-        Assert.NotNull(state.PointerPosition);
-        Assert.True(state.TryGetMenuScaleAction(oldPlus, out int delta));
-        Assert.Equal(DemoUiScale.Step, delta);
-
-        state.ApplyLayout(LayoutFor(150), 150);
-
-        Assert.Null(state.PointerPosition);
-        Assert.Equal(-1, state.HoveredMenuIndex);
-        Assert.True(state.IsMenuOpen);
-        Assert.Equal("150%", state.UiScaleText);
-        // O ponto do clique antigo não pertence à nova geometria; o evento já consumido não
-        // pode ser reinterpretado como um segundo ajuste.
-        Assert.False(state.TryGetMenuScaleAction(oldPlus, out int repeated));
-        Assert.Equal(0, repeated);
+        var menu = new PlayerMenuState();
+        menu.Open(new Point(480, 270));
+        menu.SelectPage(PlayerMenuPage.Options);
+        menu.Pointer = menu.Layout.ScrollDown.Center;
+        menu.PressButton(2);
+        Assert.NotNull(menu.Pointer);
+        menu.Reflow(new Point(320, 180));
+        Assert.Null(menu.Pointer);
+        Assert.Equal(-1, menu.ReleaseButton(2));
+        Assert.Equal(PlayerMenuPage.Options, menu.Page);
+        Assert.True(menu.Layout.Panel.Width < 418);
     }
 
     [Fact]
-    public void ScaleControlRequiresAnOpenMenuAndIsBlockedBySleepPrompt()
+    public void PreferencesDoNotOpenOrCloseTheSleepPrompt()
     {
-        var state = new DemoUiState(new Point(480, 270), 100);
-
-        Assert.False(state.TryGetMenuScaleAction(Center(state.MenuScalePlusBounds), out _));
+        var state = NewState();
         Assert.True(state.OpenSleepPrompt());
-        Assert.False(state.TryGetMenuScaleAction(Center(state.MenuScalePlusBounds), out _));
+        state.ApplyMenuPreferences(false, true, 25);
+        Assert.True(state.IsSleepPromptOpen);
+        Assert.False(state.IsMenuOpen);
+        Assert.False(state.OpenMenu());
+        Assert.Equal(25, state.SnowOpacity);
+        Assert.True(state.LightFlashes);
     }
 
     [Fact]
-    public void MenuToggleFlipsOnlyTheTransientPresentationFlag()
+    public void DiagnosticsToggleDoesNotChangeOtherPreferencesOrTheHotbar()
     {
-        var state = DemoUiStateTests.NewState();
-        Assert.True(state.ShowDiagnosticsAndHints);
+        var state = NewState();
         Assert.True(state.OpenMenu());
-
-        Point inside = Center(state.MenuToggleBounds);
-        Assert.True(state.TryToggleDiagnosticsAndHints(inside));
+        Assert.True(state.SelectHotbar(8));
+        Assert.True(state.ShowDiagnosticsAndHints);
+        Assert.False(state.ToggleDiagnosticsAndHints());
         Assert.False(state.ShowDiagnosticsAndHints);
-        Assert.True(state.TryToggleDiagnosticsAndHints(inside));
-        Assert.True(state.ShowDiagnosticsAndHints);
-
-        // O clique no toggle não altera a seleção do menu nem responde fora do menu.
-        Assert.Equal(0, state.MenuSelection.Index);
-        Assert.False(state.TryToggleDiagnosticsAndHints(new Point(state.MenuToggleBounds.Left - 1,
-            state.MenuToggleBounds.Top)));
-        Assert.True(state.ShowDiagnosticsAndHints);
-        Assert.True(state.CloseMenu());
-        Assert.False(state.TryToggleDiagnosticsAndHints(inside));
+        Assert.False(state.LightFlashes);
+        Assert.Equal(65, state.SnowOpacity);
+        Assert.Equal(8, state.HotbarSelection.Index);
+        Assert.True(state.ToggleDiagnosticsAndHints());
         Assert.True(state.ShowDiagnosticsAndHints);
     }
 
     [Fact]
     public void MenuToggleSurvivesAreaTransitionsAndIsRecoverableFromTheMenu()
     {
-        var state = DemoUiStateTests.NewState();
+        var state = NewState();
         Assert.True(state.OpenMenu());
-        Assert.True(state.TryToggleDiagnosticsAndHints(Center(state.MenuToggleBounds)));
+        Assert.False(state.ToggleDiagnosticsAndHints());
         Assert.False(state.ShowDiagnosticsAndHints);
-
-        // Fechar e reabrir o menu, ou relayout, não perde a escolha da sessão.
         Assert.True(state.CloseMenu());
         Assert.True(state.OpenMenu());
-        Assert.False(state.ShowDiagnosticsAndHints);
         state.ApplyLayout(LayoutFor(125), 125);
         Assert.False(state.ShowDiagnosticsAndHints);
-        Assert.True(state.TryToggleDiagnosticsAndHints(Center(state.MenuToggleBounds)));
+        Assert.True(state.ToggleDiagnosticsAndHints());
         Assert.True(state.ShowDiagnosticsAndHints);
     }
 
     [Fact]
-    public void TooltipUsesHoverThenSelectionAndAnchorsAtTheSelectedSlot()
+    public void PlayerMenuTooltipAnchorNeverLeavesVisibleBounds()
     {
-        DemoUiState state = NewState();
-        ItemCatalog items = FarmingTestData.Items();
-        Inventory inventory = Inventory.CreateStarting(items);
-        state.RefreshInventory(inventory, items);
-        Assert.True(state.OpenMenu());
-        Assert.True(state.MoveMenu(0, 1));
-
-        Assert.Equal(4, state.TooltipIndex);
-        Assert.Equal(Center(state.MenuLayout.GetBounds(4)), state.TooltipAnchor);
-
-        state.UpdateHover(Center(state.MenuLayout.GetBounds(1)));
-        Assert.Equal(1, state.TooltipIndex);
-        Assert.Equal(Center(state.MenuLayout.GetBounds(1)), state.TooltipAnchor);
-
-        // Ao sair do slot, o tooltip volta ao item selecionado por teclado.
-        state.UpdateHover(new Point(state.MenuBounds.Left + 1, state.MenuBounds.Top + 1));
-        Assert.Equal(4, state.TooltipIndex);
-        Assert.Equal(Center(state.MenuLayout.GetBounds(4)), state.TooltipAnchor);
+        var layout = new PlayerMenuLayout(new Point(320, 180));
+        var screen = new Rectangle(Point.Zero, layout.Size);
+        foreach (Point pointer in new[] { Point.Zero, new Point(319, 179), layout.Slot(11).Center })
+        {
+            Rectangle tooltip = DemoTooltipPlacement.Calculate(pointer, new Point(245, 59), screen, new Point(9, 9));
+            Assert.Equal(new Point(245, 59), tooltip.Size);
+            Assert.True(screen.Contains(tooltip));
+        }
     }
 }

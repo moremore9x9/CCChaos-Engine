@@ -55,20 +55,58 @@ dotnet run --project src/CCChaos.Game --no-build -- --validate-content src/CCCha
 O script `play` na raiz usa o SDK fixado e evita tocar no save pessoal por padrão:
 
 ```sh
-./play                          # Debug já compilado, save isolado
+./play                          # título em Debug, catálogo local isolado
 ./play --build                  # build Debug --no-restore + executar
 ./play --release --build        # build Release + executar
 ./play --frames 180             # argumentos do jogo sem `--`
-./play -- --save-directory /tmp/ccchaos-manual
-./play --personal               # save padrão do usuário (opt-in)
+./play -- --save-root /tmp/ccchaos-manual
+./play -- --save-directory /tmp/ccchaos-slot
+./play --personal               # catálogo pessoal (opt-in)
 ./play --help
 ```
 
-O save padrão do lançador é `${TMPDIR:-/tmp}/ccchaos-play-<UID>`. Use `--build` se o binário da configuração ainda não existir; sem ele, o script usa `dotnet run --no-build --no-restore`. O build usa `--no-restore`, então um restore prévio é necessário em um checkout novo. O caminho tradicional continua disponível: `dotnet run --project src/CCChaos.Game --no-build -- ...`.
+A raiz isolada padrão do lançador é `${TMPDIR:-/tmp}/ccchaos-play-<UID>`. Use `--build` se o binário da configuração ainda não existir; sem ele, o script usa `dotnet run --no-build --no-restore`. O build usa `--no-restore`, então um restore prévio é necessário em um checkout novo. O caminho tradicional continua disponível: `dotnet run --project src/CCChaos.Game --no-build -- ...`.
 
 Builds da solução Debug e Release verificados com zero warnings e erros; **1057 testes xUnit passaram em cada configuração** no 19B (0 falhas, 0 skips), cobrindo o histórico até a Fase 18, os contratos 19A e os novos contratos 19B (impacto/invulnerabilidade, recuo fracionado/bloqueado, catálogo e validação do gel, detecção/preparação/investida/recuperação, dano 3−1=2 em 12 golpes, alvos múltiplos por ID, guarda frontal/traseira/cooldown e geometria do HP). Smoke 180 frames na Fazenda em Debug e Release, 1.800 frames no Pátio, 1.000 ciclos de cena incluindo a Arena e `--validate-content` concluíram normalmente. F5/F9 por input físico, a inspeção visual/física do gel e da guarda, áudio e checklists manuais não foram executados pelo agente. Na 19C, a regressão chegou a **1076 testes** em cada configuração. A Arena foi testada no MonoGame com combate, saves antes e após a coleta, portais e reinício. Os números do perfil estão no [progresso da 19C](docs/PROGRESS.md).
 
 O manifesto local fixa ferramentas MGCB em 3.8.6 e permite roll-forward delas para o runtime 10. Nenhum runtime 8 ou Wine foi necessário. O SDK e as referências dos projetos não usam versões flutuantes. Os templates foram instalados com `dotnet new install MonoGame.Templates.CSharp@3.8.6`; não são necessários para compilar um checkout existente.
+
+## Fase 22 — Título e partidas locais
+
+A entrada interativa mostra **Novo · Carregar · Sair**, com idioma e créditos no canto inferior direito. Uma partida começa após confirmar Novo ou escolher um save. Use as setas ou Tab/Shift+Tab para mover o foco, Enter/Espaço para confirmar e Esc para voltar. O mouse confirma ao soltar sobre o controle pressionado. Na criação, Tab muda de campo. Setas, Home, End, Shift, Ctrl+A, Backspace e Delete editam texto recebido pelo MonoGame. A cobertura de glifos vai de ASCII às letras latinas do atlas, incluindo os acentos usados em PT-BR. Os campos têm até 24 caracteres e limite visual. Colagem e navegação por gamepad ficam indisponíveis nesta fase.
+
+- `--save-root DIR` usa um catálogo. As partidas novas gravam em `DIR/profiles/<id-opaco>/save.json`. `DIR/save.json` aparece como legado e continua gravando nesse caminho. A lista é ordenada por ID, com paginação e leitura limitada a 96 slots de perfil mais o legado. O ID independe de nome, fazenda e coisa favorita.
+- `--save-directory DIR` preserva o slot único `DIR/save.json`. Novo está disponível enquanto o arquivo não existe. Arquivar fica desabilitado nessa modalidade. Os modos `--frames`, `--profile*`, `--scene-cycles` e `--validate-content` continuam diretos. Os perfis que gravam exigem um slot explícito vazio.
+- `./play` usa catálogo temporário por UID. O executável interativo direto usa raiz temporária própria por usuário. `./play --personal` e a opção equivalente do executável abrem o catálogo em LocalApplicationData/CCChaos/Demo. Use uma raiz temporária exclusiva em qualquer inspeção que possa gravar.
+- Novo carrega a Fazenda padrão com idade de mundo inicial. A escolha de aparência muda a tonalidade do personagem em todas as poses e no retrato. Coisa favorita é metadado. Animais, introdução, mapas alternativos e opções avançadas têm indicação de indisponibilidade. Português brasileiro e English abrangem título, formulários, créditos e as dez abas do menu do jogador. As falas e o HUD histórico permanecem em português.
+- Em gameplay, abra o menu com E/Esc. Clique em **Sair para o título** ou alcance-o com Tab e Enter. Confirme ou cancele a saída. O retorno descarta alterações em memória, e a gravação continua por F5 e sono. F10 continua encerrando a aplicação em gameplay.
+- Arquivar move apenas o `save.json` escolhido para `DIR/archive/`. Para restaurar, com o jogo fechado, confira o arquivo arquivado identificado pelo prefixo do ID e mova-o de volta a `DIR/profiles/<id>/save.json` (ou `DIR/save.json` para prefixo `legacy`). Se necessário, recrie a pasta do ID antes de mover o arquivo. Preserve o original arquivado se já houver arquivo no destino. O modelo pressupõe um processo sobre arquivos locais.
+- A preferência em `DIR/title-options.json` é independente do save. Preferência ausente ou inválida usa PT-BR. Uma falha de gravação mantém a escolha anterior e é mostrada no seletor.
+
+### Verificação da Fase 22
+
+```bash
+ROOT="$(mktemp -d /tmp/ccchaos-22-manual.XXXXXX)"
+./play --build -- --save-root "$ROOT"
+# Reabra com a mesma raiz para conferir os perfis e o idioma.
+./play -- --save-root "$ROOT"
+
+ARTIFACTS="$(mktemp -d /tmp/ccchaos-22-title.XXXXXX)"
+./play --release -- --title-profile 1800 --save-root "$ARTIFACTS/profile" --title-capture "$ARTIFACTS/png"
+./play --release -- --title-cycles 100 --save-root "$ARTIFACTS/cycles"
+./play --release -- --title-reopen --save-root "$ARTIFACTS/cycles"
+
+dotnet test --solution CCChaos.sln -c Debug --no-build -- --filter-class '*TitleIntegrationTests'
+```
+
+Os dois diagnósticos que criam partidas exigem raiz vazia. `--title-reopen` usa a dupla de partidas sintéticas de uma execução anterior do roteiro. A captura lê o quadro interno 480×270 da demo. Execute um perfil gráfico por vez.
+
+1. Confira título, nuvens, arte, foco, teclado, mouse, áudio e F2. Redimensione a janela e teste UI 75/100/150.
+2. Crie dois perfis de aparência distinta, grave por F5 ou sono e volte ao título. Cancele uma confirmação antes de testar descarte de alterações. Reabra o processo e confira aparência, idioma e data.
+3. Use cópias sintéticas para corrupção e arquivamento. Confira lista vazia, seleção e arquivo real. Passe pelo seletor de idiomas, créditos e confirmação de saída.
+4. No mundo, confira hotbar, ferramentas, agricultura, NPC, portal, Arena, F5/F9 e sono. O mesmo clique que confirma o título deve ser consumido pela transição.
+
+O gerador `scripts/art/generate_title_art.py` cria `TitleLandscape.png` (480×270) e `TitleAtlas.png` (384×208), incorporados via MGCB. Ilustração, ícones, relevo e logotipo são próprios. O título reutiliza a fonte DejaVu Sans licenciada e as faixas originais Music/Interact, descritas em [Assets e licenças](#assets-e-licenças).
 
 ## Configuração e controles
 
@@ -332,30 +370,94 @@ Uma execução de 3600 draws na referência teve cerca de **59,6–59,8 FPS**, a
 
 Na regressão da Fase 14E, com a navegação de NPCs ativa, o draw continuou em **0 bytes**, mas as janelas de update registraram alocações transitórias do BFS quando uma perna de patrulha foi replanejada. A referência antiga de zero bytes em update/draw não deve ser interpretada como zero alocações universais.
 
-## Publicar Linux e Windows
+## Menu do jogador — Fase 24
 
-Os pacotes do checkpoint de revisão estão em `artifacts/release-review/`. A Fase 9 foi aceita com a limitação Windows documentada; a conferência manual naquele OS não foi executada.
+Abra com **E ou Esc**. O menu começa no Inventário e pausa a simulação. **Tab / Shift+Tab** percorrem as dez abas dentro do menu. Clique nas abas ou use as setas para navegar pelo conteúdo. **Enter** seleciona o slot da hotbar ou confirma um controle focado. **Espaço** pega ou coloca a pilha focada no Inventário. **E / Esc** e o botão **X** cancelam a confirmação antes de fechar o menu. A hotbar volta ao sair e a barreira aguarda a soltura das ações.
 
-O [script de publicação](scripts/publish.sh) requer Bash e utilitários GNU do host Linux. Com o SDK fixado disponível:
+- A mochila mostra 36 posições. A primeira linha é a hotbar real de 12 slots. Clique esquerdo pega ou coloca a pilha, e também aceita arrastar de um slot a outro. Clique direito pega ou transfere uma unidade. Quando o destino tem outro item, a troca deixa esse item no cursor. Devolva a sobra ou o item trocado a um slot para publicar o conjunto. Antes disso, trocar de aba, fechar, perder foco ou redimensionar restaura os slots originais. Soltar fora não descarta itens.
+- O organizador soma pilhas compatíveis e preserva a posição das ferramentas e armas. A lixeira exige confirmação e só aceita uma pilha desprotegida. O descarte não gera receita ou item no chão.
+- O Mapa usa as conexões reais entre Fazenda, Pátio, Sala e Arena. A Sala fica indicada pelo acesso no Pátio. A aba Social mostra os NPCs e sua área atual. Habilidades, Artesanato, Animais, Poderes e Coleções indicam os sistemas indisponíveis. A colocação diagnóstica por P não usa itens do catálogo. O menu não concede receitas.
+- A roda percorre listas e Opções. Opções ajusta idioma, volume, mute, apresentação inteira/ajuste, zoom, escala da UI, dicas, clarões e neve. Preferências de uma sessão de catálogo ficam em `title-options.json`, ao lado dos perfis. O áudio dos saves antigos continua como fallback para catálogos sem preferência de som. Os controles de gameplay continuam definidos em `Data/settings.json`.
+- Sair do jogo permite voltar ao título ou encerrar pelo MonoGame. Os dois caminhos pedem confirmação. O último F5 ou sono bem-sucedido continua sendo o ponto de restauração. F9 mantém a regra histórica de selecionar o primeiro slot depois de carregar.
 
-```sh
-scripts/publish.sh
-# Para repetir, escolha outra saída ainda inexistente:
-scripts/publish.sh /tmp/ccchaos-release-repeat
+Para testar com dados isolados, use os exemplos abaixo. O roteiro cria duas partidas sintéticas, injeta teclado no loop MonoGame e grava as capturas do render target. A pasta de catálogo do roteiro deve estar vazia.
+
+```bash
+WORK="$(mktemp -d /tmp/ccchaos-menu.XXXXXX)"
+./play --release -- --player-menu-tour --save-root "$WORK/catalogo" --title-capture "$WORK/capturas"
+./play --release -- --title-reopen --save-root "$WORK/catalogo"
+./play -- --save-root "$WORK/manual"
 ```
 
-Gera `artifacts/release/linux-x64/` e `win-x64/`, mais manifestos SHA-256 de caminhos relativos. A saída precisa ser nova: o script não apaga diretórios nem mistura arquivos obsoletos. Publish Release/self-contained usa runtime **10.0.14**, fixado no script e conferido no SDK 10.0.403; versões de pacotes/ferramentas permanecem fixadas. Sem trimming, single-file ou ReadyToRun; JIT/tiered compilation mantêm os defaults medidos. Cada pasta contém executável, runtime, bibliotecas nativas do RID, seis XNB, seis arquivos de dados e avisos de dependências/fonte.
+No teste manual, alterne os dois idiomas, abra o menu com E/Esc no meio de uma ação, confira a pausa e retome. Teste troca, divisão, merge parcial, lixeira, abas, hotbar, F5/F9, posições do Mapa após portais, opções/resize e saída cancelada/confirmada. Use a mesma raiz manual no reinício para conferir perfil e preferências. [Capturas e resultados](docs/PROGRESS.md).
 
-A publicação inclui .NET, sem exigir SDK/runtime instalado no computador do jogador. Continuam necessários OS compatível, bibliotecas do sistema e driver OpenGL/áudio; não presumir que o suporte de Windows 8.1 do MonoGame equivale ao do .NET 10. Consulte a [matriz atual do runtime](https://learn.microsoft.com/en-us/dotnet/core/install/windows). O pacote Linux foi executado em Manjaro; outras distribuições não foram executadas. Windows foi compilado/publicado por cross-publish, não executado pelo agente. A escolha segue os modos documentados de [.NET publish](https://learn.microsoft.com/en-us/dotnet/core/deploying/) e [distribuição MonoGame](https://docs.monogame.net/articles/getting_started/packaging_games.html).
+## Publicar Linux e Windows — Fase 23
 
-Copie a pasta inteira, preservando sua estrutura. O diretório de trabalho pode ser outro:
+Os pacotes entregam uma **versão de desenvolvimento** do mesmo Game DesktopGL e da mesma Engine. Para publicar localmente os dois alvos, use Bash, Python 3.11 ou superior e o SDK já indicado em `global.json`.
 
-```sh
-cd /tmp
-/caminho/ProjectCCChaos/artifacts/release/linux-x64/CCChaos.Game --frames 180
+```bash
+scripts/publish.sh --version 0.23.0-dev.2 --target both
+# Próxima publicação, em outro diretório novo.
+scripts/publish.sh --version 0.23.0-dev.3 --target both
+# Também há --target linux, --target windows e --output NOVO_DIRETÓRIO.
 ```
 
-Para conferir o manifesto no Linux, a partir da pasta publicada: `sha256sum -c ../linux-x64.sha256` (ou `win-x64.sha256`). Reprodutibilidade significa mesmos inputs, SDK/runtime, RID e commit: o SDK inclui o commit na versão informativa. Comparações entre commits/documentação diferentes não têm hashes iguais por definição. O script produz pastas verificáveis; para transportar, pode compactar a pasta inteira mantendo os avisos. Sem remote/provedor CI identificado; ao escolher hospedagem, recomenda-se build/test em Linux e Windows, sem presumir GPU no runner.
+A saída padrão é `artifacts/release/<versão>/`. O argumento posicional antigo continua aceitando outro diretório novo. Os subdiretórios passam a ter os mesmos nomes versionados dos archives. Caminho relativo explícito é resolvido a partir da pasta de chamada. O pipeline recusa destino existente, copia as entradas de build para um staging privado e publica todos os alvos solicitados por uma renomeação final. Nenhuma etapa envia arquivos pela rede. O restore pode consultar as fontes NuGet declaradas e usa cache HTTP temporário, sem desabilitar auditoria.
+
+A pasta contém o apphost, runtime .NET 10.0.14, Engine, Game, bibliotecas nativas do RID, dados JSON/Tiled e XNB do MGCB, além dos avisos do runtime e das dependências. Não é preciso instalar SDK ou runtime .NET no computador do jogador. O script usa publish autocontido, sem trimming, AOT ou single-file. Mantém a configuração histórica de ReadyToRun desativado no publish e o JIT padrão. Usa `DOTNET_ROOT` ou o SDK local registrado em AGENTS. A versão do runtime fica explícita no script e pode ser escolhida deliberadamente com `CCCHAOS_RUNTIME_VERSION` dentro de .NET 10, desde que os runtime packs correspondentes estejam disponíveis e a publicação seja revalidada.
+
+`release.json` separa versão do pacote e versão do assembly e registra SDK, runtime, TFM, MonoGame, RID, HEAD, estado dirty e SHA-256 das entradas copiadas. Esse digest cobre nomes e bytes do snapshot de build, incluindo documentação copiada. A exportação sem Git usa HEAD e dirty desconhecidos. O envelope de save continua v1, independente do número do pacote. `MANIFEST.json` verifica os arquivos e tamanhos extraídos, sem auto-hash. `SHA256SUMS` verifica os archives. As somas são verificações de integridade, sem assinatura. A receita é repetível com as entradas registradas. Metadados de archive e ambiente de build podem mudar os bytes entre execuções.
+
+```bash
+RELEASE="$(realpath artifacts/release/0.23.0-dev.2)"
+(cd "$RELEASE" && sha256sum -c SHA256SUMS)
+python3 scripts/release_package.py verify "$RELEASE/CCChaos-0.23.0-dev.2-linux-x64.tar.gz"
+python3 scripts/release_package.py verify "$RELEASE/CCChaos-0.23.0-dev.2-win-x64.zip"
+```
+
+Linux requer x64 glibc, bibliotecas de sistema compatíveis com .NET 10 e sessão gráfica com OpenGL. Use OpenGL 3.0 ou superior. A referência DesktopGL também descreve OpenGL 2.0 com `ARB_framebuffer_object`. SDL2 e OpenAL acompanham o jogo. No Linux, também são necessárias as bibliotecas carregadas pelo backend escolhido no host, incluindo componentes gráficos e áudio quando usados. No Windows, use uma edição x64 suportada pelo .NET 10 e driver OpenGL compatível. Consulte a [matriz do .NET 10](https://github.com/dotnet/core/blob/main/release-notes/10.0/supported-os.md), [DesktopGL](https://docs.monogame.net/articles/getting_started/platforms.html) e o [guia de distribuição MonoGame](https://docs.monogame.net/articles/getting_started/packaging_games.html).
+
+### Instalar, verificar e atualizar
+
+Copie ou extraia a pasta completa para um diretório novo. O conteúdo é resolvido pela localização do executável. O jogo distribuído usa caminho de dados estável, fora da instalação.
+
+- Linux usa `$XDG_DATA_HOME/CCChaos/Demo` se a variável for absoluta, com fallback `~/.local/share/CCChaos/Demo`.
+- Windows usa `%LOCALAPPDATA%\CCChaos\Demo`, resolvido pela API .NET.
+- `--save-root DIR` seleciona um catálogo e `--save-directory DIR` seleciona `DIR/save.json`. `--data-root` mostra o padrão da distribuição. `--personal` mantém a resolução histórica. `./play` continua isolado sem essa opção. O apphost de desenvolvimento sem marcador mantém seu comportamento anterior. Nenhum save é movido automaticamente.
+
+No Linux, verifique o tar e a permissão do apphost. Este exemplo usa somente dados isolados.
+
+```bash
+WORK="$(mktemp -d /tmp/ccchaos-desktop.XXXXXX)"
+tar -xzf "$RELEASE/CCChaos-0.23.0-dev.2-linux-x64.tar.gz" -C "$WORK"
+GAME="$WORK/CCChaos-0.23.0-dev.2-linux-x64/CCChaos.Game"
+(cd /tmp && "$GAME" --version && "$GAME" --validate-content)
+"$GAME" --frames 180 --save-directory "$WORK/slot-smoke"
+"$GAME" --save-root "$WORK/catalogo-manual"
+```
+
+No PowerShell em uma máquina Windows x64, copie o ZIP e o `SHA256SUMS`. Compare a linha do ZIP antes de extrair.
+
+```powershell
+$Archive = (Resolve-Path .\CCChaos-0.23.0-dev.2-win-x64.zip).Path
+Get-FileHash -Algorithm SHA256 $Archive
+Get-Content .\SHA256SUMS
+$Work = Join-Path $env:TEMP ("CCChaos-Test-" + [guid]::NewGuid())
+Expand-Archive -LiteralPath $Archive -DestinationPath $Work
+$Game = Join-Path $Work "CCChaos-0.23.0-dev.2-win-x64\CCChaos.Game.exe"
+& $Game --version
+& $Game --data-root
+& $Game --validate-content
+& $Game --frames 180 --save-directory (Join-Path $Work "slot-smoke") 2>&1 | Tee-Object (Join-Path $Work "smoke.log")
+$LASTEXITCODE
+& $Game --save-root (Join-Path $Work "catalogo-manual")
+```
+
+Em ambos os hosts, confirme título, duas partidas independentes, Novo/Carregar, idioma, foco/DPI, zoom e áudio. Teste agricultura, Arena, F5/F9, sono e retorno ao título. Reabra com a mesma raiz e compare os saves. A execução Windows desta versão ainda depende dessa inspeção. O Linux foi testado pelo pacote extraído, em Manjaro. Não se infere suporte a todas as distribuições.
+
+Para atualizar, feche o jogo e faça backup de **toda a raiz de dados**, incluindo preferências. Extraia a versão nova em outra pasta, confira somas e metadados e abra a mesma raiz. Em regressão após uma migração, experimente a instalação anterior com uma cópia do backup anterior. Guarde as duas instalações. APIs da Engine podem evoluir com o consumidor em desenvolvimento. Recompile e valide Game e Engine juntos, atualize dependências deliberadamente e substitua o pacote inteiro. O fluxo de desenvolvimento permanece `dotnet build/test` e `./play`.
+
+Para reproduzir a prova A/B apenas em pasta sintética, use A com `--title-cycles 100 --save-root DIR`. B abre a dupla com `--title-reopen --save-root DIR`, e a opção adicional `--title-advance-fixture` grava pela rotina de sono apenas o perfil João do roteiro. Após fechar, reabra B sem essa opção e compare o save de Lúcia e `title-options.json` com o backup. Esse modo exige a dupla sintética do diagnóstico.
 
 ## Conferência Windows — limitação documentada da Fase 9
 

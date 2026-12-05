@@ -10,11 +10,19 @@ public sealed class KeyboardInputSource<TAction> : IInputSource<TAction> where T
 {
     private readonly Dictionary<TAction, Keys[]> _bindings = new();
     private KeyboardState _state;
+    private readonly Func<KeyboardState> _readState;
 
     public bool Enabled { get; set; } = true;
 
     public KeyboardInputSource(IReadOnlyDictionary<TAction, Keys[]> bindings)
+        : this(bindings, static () => Keyboard.GetState())
     {
+    }
+
+    public KeyboardInputSource(IReadOnlyDictionary<TAction, Keys[]> bindings, Func<KeyboardState> readState)
+    {
+        ArgumentNullException.ThrowIfNull(readState);
+        _readState = readState;
         ValidateBindings(bindings);
         foreach ((TAction action, Keys[] keys) in bindings)
         {
@@ -42,7 +50,7 @@ public sealed class KeyboardInputSource<TAction> : IInputSource<TAction> where T
         }
     }
 
-    public void Poll() => _state = Enabled ? Keyboard.GetState() : default;
+    public void Poll() => _state = Enabled ? _readState() : default;
 
     public bool IsDown(TAction action)
     {

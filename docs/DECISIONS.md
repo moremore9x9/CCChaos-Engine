@@ -911,3 +911,25 @@ Iluminação é uma máscara multiplicativa por frame, preparada em outro alvo n
 - **Persistência.** O slot existente mantém envelope v1, calendário v1, Weather v1 e limite padrão de 1 MiB. A leitura entrega ao parser somente a extensão medida e rejeita crescimento observado durante a leitura. Serialização, flush e renomeação têm medições separadas. Um slot inválido no boot interrompe a inicialização com diagnóstico, evitando sobrescrita subsequente por um jogo novo. F9 inválido conserva a sessão viva.
 
 O host e o store continuam síncronos e sem backup automático. A renomeação é o ponto de commit do arquivo no filesystem local. A garantia não abrange falta de energia, escritores simultâneos ou rollback após a renomeação.
+
+## D084 — Título e seleção local substituem o escopo original da Fase 22
+
+A Fase 22 passa a tratar a entrada jogável e a criação/abertura de partidas locais. Distribuição e empacotamento ficam adiados para uma etapa posterior sem numeração definida.
+
+- A execução interativa inicia no título. CLI diagnóstica histórica entra diretamente em gameplay. O renderer e os canais de clima são adquiridos na sessão. O Game usa o preparo de cena de D083 antes de trocar de estado e libera a sessão em um retorno confirmado.
+- A raiz de catálogo preserva `save.json` legado e acrescenta slots sob IDs opacos. Um caminho explícito continua representando um slot. O save mantém o envelope v1 e acrescenta `Profile` v1 opcional. A preferência de idioma é independente do save. Arquivar move o arquivo escolhido sem sobrescrever o destino.
+- A fundação reutilizável fica na Engine. Conteúdo, traduções, layout autorado, políticas de perfil e fluxo das páginas ficam no Game. O mapa padrão e duas tonalidades expõem escolhas que têm efeito no mundo. Co-op expõe a navegação, com ações dependentes de rede indisponíveis.
+
+## D085 — Publicação desktop repetível para desenvolvimento
+
+A Fase 23 publica o Game DesktopGL existente para Linux x64 glibc e Windows x64. O script constrói o pacote inteiro a partir das entradas declaradas, mantém pastas separadas por RID, verifica conteúdo e integridade e anuncia apenas lotes completos. O runtime autocontido fica identificado junto da versão do pacote, SDK, RID e digest. Nenhum formato de save ou regra do jogo muda com a numeração da distribuição.
+
+A distribuição adiciona escolha estável de raiz de dados no host. Título, perfis e gravação continuam os mesmos. Atualização usa instalação nova, backup da raiz de dados e validação de compatibilidade. O pipeline aceita evolução conjunta dos projetos, MGCB e dependências. Android fica fora do escopo desta etapa, junto de publicação remota, auto-update e congelamento de API.
+
+## D086 — Menu do jogador, edição transacional da mochila e remoção de Co-op
+
+O título tem Novo, Carregar e Sair por decisão do proprietário. Idioma e créditos permanecem controles próprios. O menu interno mantém dez abas na ordem documentada para PC 1.6. Ausência de um domínio é apresentada na página e não produz progresso sintético.
+
+O cursor mantém um candidato dos 12 slots reais enquanto segura uma pilha. O inventário publica o conjunto somente com cursor vazio ou descarte confirmado. A revisão protege o commit e a limpeza abandona o candidato. O slot atualmente selecionado continua sendo o índice real da hotbar. O schema de save permanece igual.
+
+Preferências do menu são um campo opcional em `title-options.json`. O catálogo antigo com apenas idioma continua válido. Ajustes em execução interativa publicam o arquivo antes de aplicar o novo valor. Áudio no save permanece compatível e serve como fallback para catálogos sem ajuste de som próprio. Voltar ao título usa a transição da Fase 22 e não grava o mundo.

@@ -156,6 +156,16 @@ public sealed class SceneManager : IDisposable
         }
     }
 
+    /// <summary>Encerra a cena corrente mantendo o gerenciador disponível para outra sessão.</summary>
+    public void ClearCurrent()
+    {
+        RequireOutsideCallback();
+        if (_pending is not null) throw new InvalidOperationException("Há uma cena pendente.");
+        _inCallback = true;
+        try { ReleaseCurrent(); }
+        finally { _inCallback = false; }
+    }
+
     private void ReleaseCurrent()
     {
         IScene? previous = _current;

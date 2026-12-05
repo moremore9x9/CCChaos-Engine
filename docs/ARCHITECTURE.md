@@ -883,3 +883,25 @@ A posse do clima muda junto à sessão candidata. O sono copia farming, consome 
 `Engine/Persistence/JsonSaveStore` limita o buffer entregue ao parser e publica temporários próprios no mesmo diretório. O overload de escrita com `SaveWriteMetrics` separa tamanho, serialização, flush e renomeação. O slot inválido encerra o boot da demo com erro. F9 conserva a cena atual se a leitura, validação ou ativação do candidato falhar. Nenhum objeto gráfico entra no snapshot.
 
 O diagnóstico do Game usa acumuladores de tamanho fixo por etapa. `PROFILE_STAGE` mede calendário, captura, validação, leitura, restauração e fases da cena com timestamps monotônicos. As medições do store representam etapas de arquivo. Bytes são do thread principal e são agregados por etapa, enquanto as linhas `PROFILE` representam janelas completas. Em `--scene-cycles`, a fixture noturna de chuva exercita iluminação e entrada/saída da ambiência, alterna Integer/Fit e muda o tamanho da janela quando há suporte para modo janela. A Engine mantém o ownership de alvos e estados, o Game mantém o de instâncias de áudio e o `ContentManager` possui os clips e atlas compartilhados.
+
+### Fase 22 — Título antes da sessão
+
+O host MonoGame inicia a entrada interativa com layout, fonte, retrato emprestado, atlas, paisagem e dois canais de áudio. O mapa, a sessão de farming, o relógio e o roster são construídos a partir de um pedido confirmado. `TitleScreen` possui o estado das páginas e a projeção. `DemoGame.Title` prepara e publica cenas usando `SceneManager` e a barreira de input existente. A tela de carregamento é desenhada antes de iniciar o trabalho síncrono de preparação. O renderer candidato pertence à transição e a tela anterior continua disponível em falhas recuperáveis.
+
+No retorno, o host prepara a apresentação e os canais de título, libera a cena com `SceneManager.ClearCurrent`, descarta a sessão e reinscreve TextInput uma vez. Os assets imutáveis permanecem sob ContentManager. Título e gameplay possuem renderers vivos em momentos distintos, exceto durante a preparação que garante retorno seguro. Ajustes em memória do áudio e escala são preservados como opções da aplicação.
+
+`LocalProfiles` seleciona slots em uma raiz limitada, incluindo o legado. `PlayerProfile` é opcional no envelope v1 e guarda versão, nome, fazenda, coisa favorita e índice visual. O SaveStore mantém sua lógica de publicação e a validação completa ocorre ao selecionar o slot. F5, F9 e o runner fazem I/O no mesmo caminho escolhido. A preferência de idioma tem slot separado. A remoção do catálogo arquiva o arquivo de save individual e preserva os arquivos vizinhos. O modelo de filesystem é local, de um escritor.
+
+### Fase 23 — Distribuição desktop derivada da fonte
+
+O Game DesktopGL usa os mesmos projetos em desenvolvimento e nos dois RIDs publicados. Não há dependência de artefatos no build da solução. Bash orquestra o SDK fixado e Python copia as entradas para um estágio novo, calcula o digest e valida os archives. A cópia separa intermediários inclusive do MGCB. A compilação segue os globs e declarações existentes do MSBuild/MGCB. Os pacotes levam a Engine como referência de projeto e nunca misturam runtimes de dois RIDs. A release só fica visível depois de validar o lote inteiro.
+
+O marcador `release.json` identifica o apphost distribuído. O host seleciona a raiz de dados antes de montar o catálogo, com precedência para overrides e compatibilidade com o launcher de desenvolvimento. Dados e instalação têm ciclos de vida independentes. A responsabilidade de validação do save continua no Game e a transação continua no `JsonSaveStore`/SceneManager. A Engine não recebe lógica de distribuição.
+
+### Fase 24 — menu modal do jogador
+
+`Presentation/UI/PlayerMenu` mantém geometria, interação e páginas do Game. `DemoUiState` cuida do HUD, da seleção real e da exclusão menu/sono. O host continua usando a barreira do gameplay para pausar simulação e entradas de mundo. O render target e os assets pertencem aos mesmos donos. O atlas `PlayerMenu` é emprestado pelo ContentManager.
+
+`Engine.UI.ScrollWindow` controla o intervalo visível de listas. `Engine.UI.MenuFocus` cancela captura em mudança de contexto. A injeção opcional de amostras em `KeyboardInputSource` mantém bindings e bordas de produção durante o roteiro do menu. Nenhum tipo da Engine depende de dados da demo.
+
+`Farming.InventoryEdit` guarda somente o candidato enquanto há item no cursor. A autoridade normal continua em `Inventory`. Observar ou salvar o inventário durante a edição ainda vê todos os itens originais. Os caminhos de saída e reload abandonam candidatos. A preferência de UI usa o store limitado do catálogo local. F5, F9 e sono mantêm o formato de mundo anterior.

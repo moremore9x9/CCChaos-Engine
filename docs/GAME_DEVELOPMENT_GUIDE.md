@@ -2544,3 +2544,27 @@ Use `RequestChange` para trocas comuns. Se a publicação depender de escrita ou
 Passe um diretório exclusivo para cada execução que grava saves. `dotnet test --solution CCChaos.sln -c Debug --no-build -- --filter-class '*SeasonalIntegrationTests' '*SaveCompatibilityIntegrationTests'` roda a simulação prolongada e a matriz de compatibilidade após o build Debug. A simulação usa o relógio e a transação de dia de produção. A cena gráfica é substituída apenas na fronteira do runner. O replay abre o checkpoint do fim do inverno e faz os dois últimos dias em outro arquivo.
 
 No perfil, `PROFILE_STAGE` informa contagem, soma e máximo por etapa. Em consulta comparativa, use os campos de contagem, foco e janelas de `PROFILE`. Use os contadores por área do modo de ciclos para verificar propriedade de cenas e canais e desligamento do loop em áreas cobertas. O modo de ciclos é diagnóstico de vida útil. Cargas e redimensionamentos fazem parte desse cenário.
+
+### Autoria de páginas e slots do título
+
+As páginas em `Presentation/UI/Title` são Main, New, Load, Coop, Language e Credits. New dá acesso a FarmTypes e Advanced. Quit e Archive pedem confirmação. Loading publica uma cena de gameplay ou retorna à página de origem. O menu interno oferece retorno confirmado a Main. `TitleLayout` trabalha no espaço lógico de UI e a conversão de ponteiro usa o `PresentationLayout` apresentado. Conserve os rótulos nas duas tabelas de `Data/title-text.json`. O validador lê o mesmo parser do runtime. O carregamento gráfico valida a cobertura de glifos.
+
+A paisagem desenha em 480×270 com câmera de apresentação, seguida pelo passe de controles na escala UI. A placa e a linha de quatro botões derivam da largura lógica. Utilitários ficam no canto inferior direito. Os painéis compactam suas larguras e alturas e a lista pagina de acordo com o espaço. As duas texturas de título são do ContentManager.
+
+Use `--save-root` para ensaios de catálogo e `--save-directory` para ensaios de compatibilidade por slot. Em `--title-profile`, diferencie a janela estável da navegação com capturas. Use `--title-cycles` para vida útil, e `--title-reopen` para carregar novamente os dois snapshots após reiniciar o processo. Os roteiros acionam a lógica dos controles e da sessão, com input físico verificado separadamente.
+
+### Evolução da próxima distribuição desktop
+
+Adicione código normalmente aos projetos. Declare conteúdo em `Content.mgcb` ou às regras de cópia MSBuild apropriadas. Rode os testes focais, os validadores e a regressão da mudança. Depois publique os dois alvos por `scripts/publish.sh --version <próxima-versão> --target both`. Para validar a saída, confira `SHA256SUMS`, o manifesto interno e faça smoke do executável extraído, com uma raiz de dados sintética. Os comandos e o roteiro PowerShell estão no README.
+
+Se um sistema exigir novo formato, versione o campo ou envelope correspondente, implemente migração/validação e teste saves anteriores e recusa de corrupções. Preserve uma cópia da raiz antes da atualização. A Engine e o Game continuam compilados juntos e podem evoluir suas APIs. Para adaptar o runtime ou uma dependência nativa, atualize deliberadamente a fonte de versão e refaça os testes do pacote inteiro.
+
+A prova de upgrade usa `--title-cycles 100` em A, `--title-reopen` em B, e `--title-advance-fixture` no mesmo roteiro para gravar uma noite no perfil João. Esses caminhos exercitam o catálogo e o runner real. Para provar inclusão de novas entradas, faça uma cópia temporária do snapshot do pipeline, acrescente metadados de assembly aos dois projetos e declare um recurso MGCB na cópia. Publique a cópia sem mudar o script e confira binários, XNB e manifesto.
+
+### Menu do jogador e autoria de páginas
+
+As dez abas têm IDs em `PlayerMenuPage`. A geometria passa por `PlayerMenuLayout` e usa a escala de UI do renderer. `PlayerMenuState` gerencia página, foco, janela de lista e candidato de inventário. Projete novos dados em `PlayerMenu.View.cs` a partir do domínio que os publica. Dados dinâmicos como amizade, níveis, animais e coleção devem vir de uma sessão real. Posse no inventário não representa envio, presentear ou conclusão de receita.
+
+Use `title-text.json` com as mesmas chaves em PT-BR e EN, e acrescente os recortes originais com `scripts/art/generate_player_menu.py`. Posições dos marcos estão em `PlayerMenuMap`. As linhas vêm dos portais da definição do mapa e a validação exige um marco por área configurada. Alterações de conteúdo entram no publish por MSBuild/MGCB.
+
+O roteiro `--player-menu-tour` exige catálogo isolado vazio. Ele usa o binding de menu e a navegação Tab de produção, captura pelo renderer e exercita o retorno ao título e as cargas por perfil. O menu mantém um movimento de pilha em candidato até o cursor esvaziar. Use `InventoryEdit` para reutilizar o contrato de edição e reserve o store para estado publicado.

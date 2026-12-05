@@ -1,3 +1,189 @@
+## Fase 24 — Inventário e menu do jogador
+
+A baseline local foi `c81002a` com `phase-21`. As Fases 22 e 23 estavam presentes na árvore de trabalho, incluindo título, catálogo, idioma e pipeline local autocontido. Debug começou com 1.151 testes aprovados. O SDK usado foi o local 10.0.403, com MonoGame DesktopGL 3.8.6. O índice começou e terminou vazio. Os pacotes anteriores, scripts do proprietário, caches e saves pessoais ficaram fora do trabalho.
+
+### Contratos, arquitetura e fidelidade
+
+| Propriedade | Decisão | Implementação |
+|---|---|---|
+| Engine / input e UI | EXTEND / NEW | `KeyboardInputSource` aceita amostra injetável preservando validação e bindings. `MenuFocus` cancela captura. `ScrollWindow` limita a janela de linhas e permite revelar foco. |
+| Engine / world, save e render | KEEP | `SimulationClock`, `SimulationScheduler`, `GameplayInputGate`, `SceneManager`, `JsonSaveStore`, transformações do renderer e descarte já cobriam os contratos. O atlas novo é gerido pelo ContentManager. |
+| Game / inventário | EXTEND | `Farming/InventoryEdit` opera sobre candidato de 12 posições com publicação por revisão em `Inventory`. O HUD e gameplay continuam lendo o mesmo inventário. |
+| Game / UI | NEW / EXTEND | `Presentation/UI/PlayerMenu` reúne layout, páginas, interação e mapa. Substitui o painel 4×3. `DemoUiState` mantém hotbar e modal de sono. O título removeu Co-op, seus fluxos, arte exclusiva e traduções. |
+| Game / metadados | EXTEND | Campo opcional `Menu` nas preferências do catálogo v1, limitado a 4 KiB pelo store existente. Gravação de preferências interativas antecede aplicação. Formatos de mundo, calendário e clima permanecem v1. |
+| Infra / publish | KEEP | MSBuild/MGCB e pipeline da Fase 23 incluem Engine, Game, traduções e atlas sem mudanças de empacotamento. |
+
+A comparação funcional usa **Stardew Valley PC 1.6 em inglês**, com a [ordem das abas documentada para 1.6.9](https://stardewvalleywiki.com/User%3ACheese80) e a seção History de [Player Menu](https://stardewvalleywiki.com/Player_Menu) para delimitar a geração das telas. A documentação visual de Inventário, Habilidades, Mapa e Animais foi confrontada com as referências de tela. A tabela descreve a equivalência funcional e as diferenças para as dez páginas. A revisão de aparência pelo proprietário permanece pendente.
+
+| Aba | Capacidade CCChaos | Relação com PC 1.6 |
+|---|---|---|
+| Inventário | FUNCTIONAL para 12 posições reais | Grade visual 3×12, primeira linha ativa, retrato/equipamento na base à esquerda e perfil/data à direita. Equipamento e economia indisponíveis. A pilha no cursor é uma transação e descarte tem confirmação. [Inventory](https://stardewvalleywiki.com/Inventory) · [Controls](https://stardewvalleywiki.com/Controls) · [Trash Cans](https://stardewvalleywiki.com/Trash_Cans) |
+| Habilidades | NOT IMPLEMENTED | Retrato e cinco trilhas com marcas 5/10. Os segmentos indicam estrutura, sem representar nível zero. XP, profissões e maestria indisponíveis. [Skills](https://stardewvalleywiki.com/Skills) |
+| Social | PARTIAL | Linhas com retrato e nomes de função dos dois NPCs reais do roster. Seleção mostra localização atual mesmo fora da área ativa. Corações inativos e aviso para amizade, presentes e registro de gostos. [Friendship](https://stardewvalleywiki.com/Friendship) |
+| Mapa | FUNCTIONAL | Ilustração própria com quatro marcos, conexões dos portais, paleta sazonal e rosto marcador da área ativa. Sala ancorada ao Pátio. Sem teleporte ao clicar. [Player Menu](https://stardewvalleywiki.com/Player_Menu) |
+| Artesanato | NOT IMPLEMENTED | Grade visual e aviso. A colocação disponível por P é diagnóstico, usa um objeto autorado diretamente e não um item de catálogo. Uma receita utilizável dependeria de introduzir o domínio de item colocável. [Crafting](https://stardewvalleywiki.com/Crafting) |
+| Animais | NOT IMPLEMENTED | Composição de lista e estado indisponível. Sem animais ou cuidado inferido. [Animals](https://stardewvalleywiki.com/Animals) |
+| Itens especiais e poderes | NOT IMPLEMENTED | Grupos visualmente distintos para itens, livros e maestria, sem desbloqueios sintéticos. [Special Items & Powers](https://stardewvalleywiki.com/Special_Items_%26_Powers) |
+| Coleções | PARTIAL | Oito categorias navegáveis. Registros indisponíveis, pois a posse não comprova envio, pesca, doação ou conquista. [Collections](https://stardewvalleywiki.com/Collections) |
+| Opções | FUNCTIONAL para os controles existentes | Lista rolável, idioma, som, mute, escala, zoom, apresentação, dicas, clarões e neve. Bindings existentes ficam informativos. [Options](https://stardewvalleywiki.com/Options) |
+| Sair do jogo | FUNCTIONAL | Retorno ao título e saída do desktop, com confirmação e cancelamento. Volta ao último F5 ou sono publicado. [Player Menu](https://stardewvalleywiki.com/Player_Menu) |
+
+| Operação | Invariante |
+|---|---|
+| Clique inteiro, arrastar e troca | Publicação somente quando o cursor esvazia. Se fecha ou troca de aba com item no cursor, os slots originais continuam autoritativos. |
+| Unidade e merge | Clique direito pega ou coloca uma unidade. Limite do catálogo em cada pilha. Excedente fica no cursor. |
+| Organizar | Ordem do catálogo, combinações dentro do limite, ferramentas e armas conservam posição. Repetir com os mesmos dados não incrementa a revisão. |
+| Lixeira | Confirmação explícita. Ferramentas e armas protegidas, inclusive espada inicial. Descarte não gera dinheiro nem item físico. |
+| Preferências e saves | F5/F9/F10 de gameplay bloqueados durante modal. Revisão ou identidade divergente invalida o candidato. Sair não salva. O formato de mundo mantém limite de 1 MiB e valores legados. |
+
+A 150% de escala, o espaço lógico menor compacta os slots e limita o número de linhas visíveis. O input usa a transformação inversa da mesma UI. A área de jogo continua desenhada ao abrir o menu e o HUD volta ao fechar. Os controles extras do título permanecem separados. O gerador próprio produziu resultados idênticos em duas execuções. `PlayerMenu.png` 192×160 tem SHA-256 `22785741a41512136e03411abd8f9beb0c2e8795ef55a1811ba4a01c34522fd6`. A moldura, os símbolos e a ilustração foram criados para CCChaos. O gerador do título mantém a paisagem e remove somente o símbolo exclusivo de Co-op.
+
+### Gates e evidências
+
+| Gate | Resultado | Evidência e limite |
+|---|---|---|
+| A — baseline e fronteiras | PASS | Código e contratos das Fases 22/23 conferidos. Projeto e namespaces mantêm a dependência Engine → Game ausente. |
+| B — título | PASS automatizado | Testes de ordem, hitboxes e rejeição do quarto índice. Capturas do título com três botões. Roteiro de criação, carga, idioma, créditos, cancelamento e retorno a partir dos dois perfis sintéticos. |
+| C — menu modal | PASS automatizado | Dez páginas, 200 ciclos de abertura e fechamento, 1.000 comandos Tab injetados, relógio imóvel em cada abertura, F3/F5/F9/F10/C bloqueados com item no cursor. Layout lógico testado de 75% a 150%. Capturas em PT-BR/EN, com resize de 960×540 para 803×487, UI 150% e zoom 200%. |
+| D — inventário | PASS automatizado | Testes de troca, divisão, merge parcial, limite, slots bloqueados, descarte protegido, organização idempotente e cancelamento. Em runtime, a enxada foi movida para o índice 7, usada para arar e reaberta nesse índice após F5/F9. O cancelamento preservou a partida, e dois perfis permaneceram independentes. |
+| E — páginas de domínio | PARTIAL | Sete páginas renderizadas e navegáveis, Social com roster real e Mapa com quatro áreas validadas. A projeção e o hit-test dos quatro marcos foram testados. O roteiro não captura o marcador após cada variante de transição. Nenhum resultado de artesanato utilizável foi encontrado no catálogo atual. |
+| F — opções e saída | PARTIAL | Preferências com round-trip independente e restauração do idioma no reinício. Retorno ao título confirmado em runtime e cancelamento exercitado. Confirmação final de saída para o desktop via aba interna ficou sem verificação gráfica válida. |
+| G — regressão e publicação | PARTIAL | 1.165 testes em cada configuração, sete testes do pipeline, builds e conteúdo limpos, smoke e reabertura Linux pelo pacote extraído. ZIP Windows validado estruturalmente. A janela estável da primeira execução ficou ativa. As amostras de interação perderam foco nas duas execuções. |
+| H — capturas e aceite | PARTIAL | Título e dez abas capturados em runtime, com exemplos de item no cursor, tooltip, rolagem e confirmação. A divisão de pilha tem prova automatizada. A tentativa complementar de capturá-la via ponteiro X11 perdeu foco. Inspeção estética, áudio, input físico e execução nativa Windows seguem NOT VERIFIED. |
+
+### Regressão, persistência e perfil
+
+- Foram executados `dotnet build CCChaos.sln -c Debug --no-restore -m:1` e `dotnet test --solution CCChaos.sln -c Debug --no-build`, e os mesmos comandos em Release. Houve 1.165 aprovações em cada configuração, 14 a mais que a baseline, zero falhas e zero skips. Os builds registraram zero avisos e erros. `./play --validate-content src/CCChaos.Game`, `./play --validate-content`, `./play --release --validate-content` e as validações dos pacotes deram 0/0. O smoke isolado `./play -- --save-directory DIR --frames 180` encerrou com 205 updates, 180 frames e contadores finais de cena e iluminação zerados.
+- O roteiro Release rodou no apphost do pacote `0.24.0-dev.1` extraído, a partir de outro diretório corrente, com `--player-menu-tour --save-root DIR --title-capture CAPTURAS`. Cada execução completou 200 ciclos, injetou 1.000 comandos Tab e reportou quatro entradas e quatro retornos ao título. As contagens de recursos do roteiro terminaram em zero. `--title-reopen` reabriu os dois perfis em outro processo. As capturas também encontraram um rótulo de economia cortado no layout compacto. O texto foi encurtado e aparece inteiro na captura em UI 150%.
+- A janela estável de 185 updates e 180 draws da primeira execução teve zero updates inativos e alocou 0 B em Update e Draw. P50, P95 e máximo de frame ficaram em 16,60 / 19,13 / 24,71 ms. Fora da captura PNG, o conjunto de interações alocou 316.640 B no Update e 0 B no Draw, com 2.360 updates inativos no roteiro. A repetição teve 3.195 updates inativos e uma janela estável inteiramente sem foco. A captura PNG ficou contabilizada separadamente. Esses dados não estabelecem uma cadência ou alocação geral para interações. O ambiente foi Mesa/llvmpipe sob Wayland.
+- O pacote final `0.24.0-dev.2` preserva o gameplay e omite da preferência o campo calculado de validação. O apphost Linux extraído carregou sem alterar os arquivos do catálogo de prévia, dois perfis gerados pelo pacote real da Fase 23 e um save sintético v1 sem os blocos de perfil, clima e combate. O leitor novo aceita preferências legadas. Antes de voltar a um binário antigo, use uma cópia da raiz de dados compatível com ele.
+
+### Artefatos locais
+
+| Arquivo em `artifacts/release/0.24.0-dev.2/` | Bytes | SHA-256 |
+|---|---:|---|
+| `CCChaos-0.24.0-dev.2-linux-x64.tar.gz` | 38.306.315 | `39cd5756f1b415bbfd28710d8d1875cb9c9ba73b10d4a2391d5789d1411511a4` |
+| `CCChaos-0.24.0-dev.2-win-x64.zip` | 38.381.641 | `db38070d658a7f6efaf7d6b83514d42643c22b5fb5214311a86c36e0b6c8ac56` |
+
+O pipeline da Fase 23 gerou os dois pacotes usando `scripts/publish.sh --version 0.24.0-dev.2 --target both`. O atlas compilado está nos dois manifestos e o executável Windows foi identificado como PE32+ x64. `SHA256SUMS` e o verificador de arquivos passaram. Os logs estão em `artifacts/phase-24/evidence/`. As capturas originais estão em `artifacts/phase-24/captures/` e o painel com as dez abas em `artifacts/phase-24/runtime-contact.png`. Use o roteiro isolado do README para conferir entrada física, aparência e áudio. O HEAD final permaneceu `c81002a` com `phase-21`, índice vazio e `git diff --check` aprovado.
+
+## Fase 23 — Distribuição desktop de desenvolvimento
+
+A publicação desktop retoma a distribuição adiada pela Fase 22. O checkout começou em `c81002a8d819fc2c18e8ec8d41402053c73f3111`, com tag `phase-21` e a Fase 22 presente na árvore de trabalho. O título, os perfis e a preferência de idioma entraram nos pacotes e foram exercitados no Linux. O aceite manual da Fase 22 e o Gate D parcial da Fase 21 permanecem como em seus relatórios. O índice Git ficou vazio. Os arquivos locais do proprietário foram preservados. A baseline Debug teve 1.146 testes aprovados, build sem avisos ou erros e SDK 10.0.403.
+
+### Gates e propriedade
+
+| Gate | Resultado | Evidência |
+|---|---|---|
+| A — baseline | PASS | .NET SDK 10.0.403, `net10.0`, runtime 10.0.14, MonoGame DesktopGL 3.8.6. Host Manjaro x64, glibc 2.44, Wayland com DISPLAY e Mesa/llvmpipe. |
+| B — publicação | PASS | `scripts/publish.sh` gerou ambos os RIDs nas versões A e B. Verificação de hashes, nomes, arquitetura, manifesto, arquivos declarados no deps e conteúdo pelo validador de produção. A colisão com a saída B devolveu 2. |
+| C — dados | PASS | Instalações Linux de leitura, caminhos com espaços e acentos, cwd distinto, SDK e checkout ocultos, HOME/XDG isolados. Catálogo, slot legado e preferências exercitados. A recusa de escrita em volume somente leitura preservou os bytes da raiz de teste. |
+| D — atualização | PASS | A criou e gravou João e Lúcia. B carregou os dois, executou o sono de João pela rotina de produção, reabriu os dois e preservou Lúcia e a preferência byte a byte. A voltou a carregar uma cópia isolada do backup. Alterações na Engine, Game e conteúdo foram incluídas pela mesma receita em fonte de teste. |
+| E — execução | Linux RUNTIME PASS. Windows BUILD/PACKAGE PASS, RUNTIME NOT VERIFIED. | Apphost Linux das instalações extraídas, host trace com `libhostfxr`, `libhostpolicy` e `libcoreclr` locais. Windows publicado e inspecionado em Linux pelo cabeçalho PE x64, deps/runtimeconfig, imports, cases, conteúdo e ZIP. |
+| F — regressão | PASS | Builds Debug e Release limpos, 1.151 testes aprovados em cada, zero falhas ou skips. Três validações de conteúdo de desenvolvimento e as validações dos pacotes com 0 erros e 0 avisos. Sete testes do pipeline. |
+| G — entrega | PASS técnico | Instruções e roteiro Linux e PowerShell no README, ownership na arquitetura, evolução no guia e decisão D085. Avaliação física, visual e sonora NOT VERIFIED. Android fora do escopo. |
+
+**Engine KEEP.** SceneManager, renderização, input, relógio, combate, efeitos e JsonSaveStore já forneciam os mecanismos de produção. **Game KEEP** nas regras de gameplay, formatos e migrações de saves, catálogo de perfis e conteúdo. **Game EXTEND** no host `Program.cs` e `Persistence/DesktopStorageLocation.cs` para selecionar a raiz estável em executável publicado, expor `--version` e `--data-root` e manter os overrides existentes. `Diagnostics/TitleDiagnostics.cs` e `DemoGame.Title.cs` estendem o roteiro sintético para salvar pelo sono. **Infra EXTEND** em `scripts/publish.sh` e **NEW** em `scripts/release_package.py`, na leitura de pacote e nos testes focais. O build normal não depende da distribuição. Os assets declarados são incluídos por MSBuild/MGCB. A publicação não alterou o schema.
+
+### Arquivos entregues
+
+Ambos os lotes têm `release.json` e `MANIFEST.json` por pasta de RID e `SHA256SUMS` ao lado dos archives. Os builds apontam para o HEAD acima com `dirty=true` e versão de assembly `1.0.0.0`. O SHA-256 das entradas de A é `295b96923dc3249d86546e9dd5f45cb89f52ab6d026269907bcbefaf6daabc0a` e o de B é `c1feb66d2e1541d5470a01acc8684a074ae0f4b0e970a6f9dc397c81654690e2`. O snapshot inclui a documentação copiada. Os binários da Engine e do Game são idênticos entre A e B em ambos os RIDs.
+
+| Archive sob `artifacts/release/<versão>/` | Bytes | SHA-256 |
+|---|---:|---|
+| `CCChaos-0.23.0-dev.1-linux-x64.tar.gz` | 38.284.274 | `75511276ff57f03269c1d4faef51e1371aba3afd5233988f3620f67b7b9a66a5` |
+| `CCChaos-0.23.0-dev.1-win-x64.zip` | 38.358.604 | `f49f9317e6139ca8b1a5bffd362c253c32c3c7583d998d81b4ea7f713f352355` |
+| `CCChaos-0.23.0-dev.2-linux-x64.tar.gz` | 38.285.018 | `cd3048793d384a555f530c8db4214dae0ca65cd2a5fd258b05b6e9e296293ceb` |
+| `CCChaos-0.23.0-dev.2-win-x64.zip` | 38.360.220 | `f59e945b45153e6640328ccd1911e6bc8b3eb56ed97bc19c6cd39787c770aa25` |
+
+Cada manifesto B registra 243 arquivos. Linux inclui SDL2 e OpenAL Soft. O maior símbolo versionado GLIBC encontrado nas bibliotecas nativas examinadas foi `GLIBC_2.34`. Isso descreve a inspeção estática e não estabelece uma versão mínima validada da distribuição. Ldd resolveu as ligações diretas, incluindo libstdc++ e glibc no host. ICU, OpenSSL e as dependências dinâmicas do backend gráfico/áudio seguem os requisitos do host e do .NET. Windows inclui SDL2 e OpenAL Soft para o RID com imports, entre outros, do UCRT, Win32 e áudio. Avisos de MonoGame, SDL, OpenAL e fonte acompanham o pacote, junto da licença e dos avisos do runtime. Requisitos e referências oficiais estão no README.
+
+### Prova e reprodução
+
+- Use `scripts/publish.sh --version 0.23.0-dev.3 --target both` para a próxima versão, `sha256sum -c SHA256SUMS` dentro da saída e `python3 scripts/release_package.py verify CAMINHO_DO_ARCHIVE` para conferir um pacote. O alvo Windows isolado também foi publicado e validado com `--target windows` em outro destino. A publicação mantém o cache HTTP NuGet em seu staging para lidar com cache de host somente leitura. A consulta ao caminho do runtime pack ocorre depois do restore do RID, pois o valor MSBuild ainda não estava inicializado numa cópia nova.
+- O pacote A rodou o título padrão sem criar a raiz de dados. O smoke direto encerrou com 246 updates e 180 frames. `--title-cycles 100` registrou 100 ciclos medidos, 106 entradas e retornos, nove redimensionamentos, dano durante a Arena e zero cenas, texturas, entidades, iluminação, inscrições de texto e canais próprios de título ao sair. Foram 531 updates inativos no roteiro de título. Esses números verificam o funcionamento do pacote e descarte, sem servirem como benchmark. O primeiro sandbox bloqueou a fonte de entropia ao montar os dispositivos como somente leitura. Vincular os dispositivos normalmente e manter apenas a instalação somente leitura corrigiu a prova.
+- Reproduza A/B com os comandos de catálogo sintético no README. B abriu a raiz de A sem alteração de bytes. Após o sono de João, a área passou de Fazenda para Sala e o cursor diário de 0 para 1. Identidade, seed, inventário e recursos de João foram conferidos. B reabriu o slot legado standalone sem `Profile`, `Weather` e `Combat`. A falha de escrita do diagnóstico retornou 1 e preservou todos os bytes do catálogo. A restauração recuperou o backup numa terceira raiz isolada. As duas versões usam a mesma implementação, o que prova o fluxo lado a lado e não simula uma migração de schema futura.
+- Em slots adicionais, os roteiros `--profile-atmosphere 1800` e `--profile-arena 1800` em A produziram snapshots de produção. A Fazenda guardou dia absoluto 2, chuva, solo e árvore em toco. A Arena guardou posição, 95 HP, gel derrotado e uma Gosma após 12 golpes, guarda, dano e F5/F9. B abriu os dois com `--frames 180 --save-directory DIR` e manteve os hashes. A executou 3.744 updates de Fazenda e 3.429 de Arena, ambos com 1.800 draws. Houve respectivamente 3.611 e 743 updates inativos contabilizados pelo diagnóstico. Os cenários servem como prova de restauração e não como comparação de desempenho. Ambos desmontaram cenas e iluminação sem recursos próprios remanescentes nas contagens.
+- Para os inputs novos, uma cópia temporária recebeu novas classes com metadados próprios na Engine e no Game, um JSON declarado e um XNB autorado pelo MGCB. A versão de prova `0.23.0-dev.90` incorporou os quatro sem edição no pipeline. A configuração de idioma malformada interrompeu a versão de prova `0.23.0-dev.91` no validador de produção, sem destino final. As versões anteriores mantiveram suas somas.
+- A regressão usou `dotnet build CCChaos.sln -c Debug --no-restore -m:1`, `dotnet test --solution CCChaos.sln -c Debug --no-build` e os mesmos comandos em Release. As três validações usaram `./play --validate-content src/CCChaos.Game`, `./play --validate-content` e `./play --release --validate-content`. O smoke de desenvolvimento com `./play -- --save-directory DIR --frames 180` encerrou com 289 updates, 180 draws e contadores finais de cena e iluminação zerados. Rode os focais de empacotamento com `python3 tests/release_pipeline_test.py`. Não houve mudanças no renderer, timestep nem ownership gráfico nesta fase. As métricas históricas de perfil e o estado parcial de Arena/outono não foram reclassificados. `git diff --check` passou.
+
+Logs locais da execução e inspeção estão em `/tmp/ccchaos-23-runtime.2WSh9P74/`. A prova de novos inputs e da recusa de conteúdo está em `/tmp/ccchaos-23-inputs.ROvz0CbM/`.
+
+Use o checklist isolado do README para aceite manual em ambas as plataformas. Windows nativo, teclado/mouse físico, aparência e audição continuam pendentes. A próxima versão segue o mesmo pipeline e exige backup de toda a raiz de dados antes de abrir uma instalação nova. Os schemas só evoluem quando necessários e com migração testada. Sem publicação remota, tag, empacotamento móvel ou definição de fase posterior.
+
+## Fase 22 — Título e partidas locais
+
+O escopo da Fase 22 foi substituído a pedido do proprietário. O trabalho começou em `c81002a` (`phase-21`), com as tags `phase-18` a `phase-21` existentes e sem diff rastreado. O status inicial tinha somente `.omo/`, `AGENTS.md`, `docs/.obsidian/` e cache Python. SDK local 10.0.403. Baseline Debug com 1.127 testes aprovados e build sem erros ou avisos. Distribuição e empacotamento continuam adiados, conforme D084.
+
+### Contratos e ownership
+
+| Projeto | Classificação | Implementação |
+|---|---|---|
+| Engine | NEW | `UI/MenuFocus` concentra foco e pressão/soltura por índice. `UI/TextEntry` concentra caret, seleção, exclusão e limite defensivo. Os dois independem de jogo e GraphicsDevice. |
+| Engine | EXTEND | `Rendering/SpriteRenderer` oferece recortes escalados no retângulo lógico e captura discreta após os passes. `Scenes/SceneManager` libera a cena corrente sem encerrar o gerenciador. |
+| Engine | KEEP | `JsonSaveStore` continua com escrita atômica e leitura limitada. Layout de apresentação, conversão de ponteiro, barreira de ações, SpriteBatch e ContentManager já forneciam os mecanismos usados. |
+| Game | NEW | `Presentation/UI/Title` contém páginas, layout, traduções e a ligação do host. `Persistence/LocalProfiles` contém as regras de catálogo, preferência e arquivo. `PlayerProfile` valida identidade e aparência. `Diagnostics/TitleDiagnostics` aciona os caminhos de produção. |
+| Game | EXTEND | `DemoGame`, `DemoScene`, `DayTransitionRunner`, `DemoSaveData` e `DemoAudio` separam título de gameplay, propagam perfil no save e liberam a sessão no retorno confirmado. CLI e launcher distinguem modo direto, slot explícito e raiz. |
+| Game | KEEP | Calendário, clima, agricultura, inventário, NPCs, combate, regras de F5/F9/sono e conteúdo histórico. O novo campo opcional `Profile` conserva o envelope v1. |
+
+A navegação começa sem foco selecionado. Confirmações de ponteiro exigem pressão e soltura no mesmo controle. Foco perdido congela o tempo de apresentação e desarma o input. `Window.TextInput` está ligado somente no título. A aparência reaproveita a tonalidade já aplicada por `DemoCharacter` no sprite e nas poses. A primeira gravação ocorre por F5 ou sono. Abrir o título, cancelar criação e abandonar uma sessão não criam um save. `--save-directory` continua ligado a `DIR/save.json`. O catálogo acrescenta `profiles/<GUID>/save.json` e inclui o legado na raiz. O modo de arquivo compara o perfil e o instante do snapshot apresentado antes de mover. O limite de 1 MiB por save continua no store. A busca verifica caminhos contidos e recusa reparse points. O modelo é local, de um escritor, sem garantia contra corrida adversarial no filesystem.
+
+Arte nova desenhada pelo gerador com seed fixa. A miniatura usa terreno de `Farm.tmj` e regiões de `farmland.json`. A fonte DejaVu Sans e as faixas Music/Interact são as mesmas licenciadas/originais já descritas no README. O áudio de título possui dois canais, e o de gameplay quatro, sem loop de clima no menu. A camada de UI permanece no espaço lógico 75–150%. A escala do mundo é independente.
+
+### Equivalência funcional
+
+| Referência PC | CCChaos e evidência | Diferença deliberada |
+|---|---|---|
+| Título com placa, paisagem e quatro ações | Placa original sobre relevo animado. Ordem provada em teste e captura. | Paleta, logotipo, ícones e cenário próprios. |
+| Novo e opções avançadas | Campos, retrato, Fazenda, chave inglesa e opções desabilitadas nas capturas. Duas identidades e duas tonalidades chegam aos saves do roteiro. | Fazenda padrão jogável. Sete mapas alternativos, animais, introdução, Stardrop e sistemas avançados ficam indisponíveis. |
+| Carregar e remover partida | Lista real, data e retrato. Round-trip de perfis, reinício, arquivo e recusa de dados inválidos. | A remoção arquiva somente o save, com restauração manual. Slot explícito conserva o destino e não oferece remoção. |
+| Entrar e Hospedar | Duas abas navegáveis. | Multiplayer funcional indisponível. |
+| Idioma e créditos | Balão, grade PT-BR/English, persistência após reinício e páginas de créditos. | A tradução abrange textos desta fase. HUD e falas do gameplay permanecem no idioma histórico. |
+| Sair e voltar ao título | Confirmações, descarte de alterações e contadores no roteiro. | Escape na tela principal permanece no título. A remoção da sessão não grava e o F10 histórico é preservado. |
+
+A composição foi comparada à [captura oficial histórica do título](https://www.stardewvalley.net/wp-content/uploads/2020/02/Picture1.png) e à miniatura da [gravação de título em PC publicada em 2024](https://www.youtube.com/watch?v=rayiA_zdJHk). O rótulo exato de build não vem identificado nessa gravação. Os oito mapas e os ajustes da versão foram conferidos no [changelog 1.6](https://www.stardewvalley.net/stardew-valley-1-6-update-full-changelog/) e na [documentação dos mapas](https://stardewvalleywiki.com/Farm_Maps). Abas, créditos, opções avançadas e saída foram confrontados com o [guia oficial de multiplayer](https://www.stardewvalley.net/multiplayer-troubleshooting-guide/), a [FAQ](https://www.stardewvalley.net/faq/), as [opções](https://stardewvalleywiki.com/Options), o [menu de jogador](https://stardewvalleywiki.com/Player_Menu) e a [descrição da abertura no Wikibooks](https://en.wikibooks.org/wiki/Stardew_Valley/Getting_Started). As URLs iniciais do blog e da captura histórica de idiomas ficaram inacessíveis. A integração de texto segue a [API MonoGame](https://docs.monogame.net/api/Microsoft.Xna.Framework.GameWindow.html).
+
+### Provas automatizadas e de runtime
+
+- **Regressão**. `dotnet build CCChaos.sln -c Debug|Release --no-restore -m:1` e `dotnet test --solution CCChaos.sln -c Debug|Release --no-build`, executados separadamente com o SDK local. **1.146 testes em cada configuração**, 19 a mais que a baseline, zero falhas/skips e builds sem erros/avisos. `./play --validate-content src/CCChaos.Game`, `./play --validate-content` e `./play --release --validate-content` deram **0 erros/0 avisos**. O gerador reproduziu os dois hashes de título e os 23 PNG/WAV/TTF históricos conferidos são idênticos ao HEAD. `git diff --check` passou.
+- **Duas partidas**. O roteiro criou João/Vale do Ipê (aparência 0) e Lúcia/Sol da Serra (aparência 1), com «Café» nos metadados. Usou arar, plantar e regar pelo domínio de produção e gravou pelo caminho de F5. Cancelou o retorno de João após uma mudança em memória e restaurou pelo caminho de F9. O save de João ficou com Fazenda e Primavera 1. Com Lúcia, o runner de sono publicou Sala e Primavera 2 no slot correto. O caminho de restart abriu os dois snapshots por nome e verificou língua inglesa e bytes. A criação de Lúcia, a passagem pela Arena e os abandonos não alteraram o arquivo de João.
+- **Arena e limpeza**. Após F9 no percurso de João, o diagnóstico posicionou o jogador em um ponto transitável da Arena e aguardou contato do Gel pelo Update normal. O retorno partiu com HP reduzido e visita ativa. A criação seguinte verificou HP 100, clima/dia inicial, Fazenda e espada inicial. O fluxo de título verificou ausência de relógio, farming, roster, cena e áudio de gameplay em todos os updates de menu.
+- **Falhas**. Testes de catálogo cobrem raiz/ID inválidos, symlinks Linux, slot removido ou corrompido, capacidade do catálogo (96 slots de perfil mais o legado), origem explícita, perfil modificado antes de arquivar e preferência corrompida. O arquivamento confirmou bytes no arquivo de destino e preservou o arquivo vizinho. O roteiro cancelou o modal com o save intacto. Os testes históricos de falha de ativação e I/O continuam no caminho de preparo/commit que o host usa. No boot direto com slot truncado, exit code 1 foi esperado e o slot permaneceu idêntico. A falha de ativação não foi induzida em um dispositivo gráfico.
+- **Vida útil**. `--title-cycles 100` fez 104 reaberturas, das quais quatro de aquecimento, mais duas criações. Foram 106 entradas/106 retornos, 1.017 updates e 620 draws totais (495 no título), 9 redimensionamentos incluindo a primeira mudança da criação e oito durante os ciclos. Cliente/backbuffer alternaram 960×540 e 803×487. UI 75% e 150% foram exercitadas no host, além do padrão 100%. Heap amostrado sem GC forçado de 14.301.608 a 17.952.552 bytes. Ao retornar, havia zero cenas, texturas de cena, entidades ou luzes da sessão. Foram observados 4 canais de gameplay e 2 de título. A saída confirmou zero recursos de cena, canais de título e inscrições de texto. `--title-reopen` confirmou duas recargas em novo processo.
+- **CLI histórica**. `--frames 180` desenhou a Fazenda (202 updates no smoke após correções). O perfil padrão do Pátio completou 1.800 draws com 354 updates inativos, evidência funcional. `--scene-cycles 1000` manteve 1.000 transições após o aquecimento, 16 trocas de escala, 8 redimensionamentos e contadores de descarte zerados. Os cenários Arena e outono completaram 1.800 draws cada e tiveram zero updates inativos nas repetições. Arena fez 12 golpes, 1 guarda e 1 contato aceito, duas gravações/restaurações e 1 Gosma final. P95 de 18,17 ms na janela estável e 18,38 ms no combate, com 0/0 B estáveis e 2.264/0 B no combate. Outono registrou vento, uma queda, aração, F9 e duas transições. P95 estável 18,48 ms e 0/0 B. Esses são resultados focais de compatibilidade e foco nesta fase. O registro histórico da Fase 21 permanece preservado.
+
+As capturas vieram do alvo interno da demo em Release. A inspeção das imagens conferiu a ordem principal, painéis, texto acentuado, legibilidade no layout compacto e retorno ao título, incluindo as duas abas de Co-op. A imagem não comprova qualidade sonora ou input físico. Os testes de geometria também cobrem 1280×720, 1920×1080, 4:3 e ultrawide.
+
+### Perfil do título e classificação
+
+O comando `./play --release -- --title-profile 1800 --save-root DIR --title-capture PNG` completou 1.800 draws do título nas duas medições concluídas. A repetição isolada usou o hint de processo `SDL_VIDEO_MINIMIZE_ON_FOCUS_LOSS=0`, sem alterar configuração global. A contagem continuou identificando perda de foco. Uma tentativa intermediária foi interrompida com código 143 antes de emitir amostras. O modo medido não mistura ações físicas com as ações do roteiro.
+
+| Janela | Updates / draws | Updates inativos | Update / Draw (bytes) | P50 / P95 / máx. (ms) |
+|---|---:|---:|---:|---:|
+| Estável, primeira medição | 2.199 / 1.410 | 2.005 | 40 / 0 | 27,27 / 28,90 / 33,57 |
+| Estável, repetição isolada | 2.022 / 1.410 | 1.549 | 40 / 0 | 27,00 / 28,86 / 35,42 |
+| Mudanças, primeira medição | navegação, I/O, transições e capturas | agregado | 13.081.776 / 8.239.408 | 28,24 / 99,51 / 996,73 |
+| Mudanças, repetição isolada | navegação, I/O, transições e capturas | agregado | 13.083.984 / 8.242.184 | 28,30 / 93,17 / 1.008,92 |
+
+Os intervalos medem tempo entre draws. A janela de mudanças inclui a primeira preparação de conteúdo, leitura de arquivos e readback dos PNGs diagnósticos, que não é executado na entrada interativa. O Draw estável alocou zero nas duas janelas. Os 40 bytes de Update são o total por janela, não uma taxa por quadro. O foco impede tratar esses intervalos como um perfil com a janela ativa durante todos os draws. Os avisos DRM/Mesa foram preservados nos logs. Não há inferência de VRAM ou de FPS em outro host.
+
+Os defeitos reproduzidos durante a implementação foram o índice do botão Sair apontando para Idioma, a entrada física concorrendo com o roteiro de título e a possibilidade de truncar a listagem quando o legado ocupava uma vaga no limite. A ordem agora é explícita e testada. O diagnóstico isola as fontes físicas. O catálogo aceita 96 slots de perfil mais o legado e rejeita ultrapassar a capacidade sem ocultar uma parte arbitrária.
+
+| Gate | Resultado |
+|---|---|
+| A — Bootstrap e transições | **PASS automatizado e runtime**. Entrada interativa observada sem mundo, sem criar raiz ou slot durante a espera. O roteiro executou Novo, Carregar e retorno. |
+| B — Arte, layout, input e áudio | **PASS técnico**. Capturas runtime, viewport compacto, geometria/ponteiro testados, glifos e canais verificados. Input físico, audição e avaliação estética do proprietário **NOT VERIFIED**. |
+| C — Criação | **PASS automatizado e runtime**. Identidades e visuais diferentes, validação, F5/sono e round-trip. |
+| D — Catálogo e proteção | **PASS automatizado e runtime** para seleção, isolamento e restart. Corrupção, links e arquivamento confirmados por testes de filesystem. Falha de ativação gráfica permaneceu fora da injeção runtime. |
+| E — Co-op, idioma, créditos e saída | **PASS automatizado e runtime** para navegação, persistência e encerramento. Multiplayer funcional permanece indisponível. |
+| F — Voltar e integrar com gameplay | **PASS automatizado e runtime**. Cancelamento, F9, noite, contato do Gel e limpeza da sessão. A prova de interação usa comandos do roteiro e testes de input, além do smoke. |
+| G — Desempenho e recursos | **PARTIAL para latência com foco**. 1.800 draws, capturas e vida útil comprovados. Perda de foco nos dois perfis completos. |
+| H — Regressão e documentação | **PASS automatizado Linux**. Windows e Android **NOT VERIFIED**. |
+
+**Artefatos:** `/tmp/ccchaos-22-runtime.OYaSpI/fichas-do-titulo.png` e PNGs individuais em `/tmp/ccchaos-22-runtime.OYaSpI/final-captures/`. Logs principais no mesmo diretório (`cycles.log`, `restart.log`, `profile.log`, `final-profile.log` e regressão). As regressões gráficas históricas estão em `/tmp/ccchaos-22-verify.9Xjf1a`. O [README](../README.md#fase-22--título-e-partidas-locais) contém os comandos reais e o roteiro do proprietário.
+
+O HEAD final continua em `c81002a` (`phase-21`), com a Fase 22 no working tree e índice vazio. Arquivos locais e saves pessoais foram preservados. Multiplayer funcional, mapas alternativos, sistemas avançados e tradução integral do gameplay continuam fora desta entrega. O aceite manual permanece pendente.
+
 ## Fase 21 — Integração, persistência e estabilidade
 
 A sessão começou em `b4a8b75` (`phase-20`), com `phase-19` em `f1aee7a` e `phase-18` em `699e36d`. As únicas entradas iniciais no status eram os arquivos e diretórios locais do proprietário. A baseline Debug com o SDK local **10.0.403** teve **1.108 testes aprovados**, zero falhas, avisos ou skips. Ao encerrar a verificação técnica, o HEAD ainda estava em `b4a8b75` e o índice estava vazio.

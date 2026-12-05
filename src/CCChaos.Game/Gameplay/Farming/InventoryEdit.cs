@@ -1,0 +1,101 @@
+namespace CCChaos.Game.Farming;
+
+/// <summary>Enquanto há uma pilha no cursor, as alterações pertencem ao candidato e o inventário
+/// continua completo. Uma entrega integral publica os slots juntos; cancelar abandona o candidato.</summary>
+internal sealed class InventoryEdit
+{
+    private readonly InventorySlot[] _candidate = new InventorySlot[Inventory.SlotCount];
+    private Inventory? _inventory;
+    private long _revision;
+
+    public InventorySlot Held { get; private set; }
+    public InventorySlot Read(Inventory inventory, int index) =>
+        ReferenceEquals(_inventory, inventory) && _revision == inventory.Revision
+            ? _candidate[index] : inventory.Slots[index];
+
+    public void Cancel()
+    {
+        Held = default;
+        _inventory = null;
+    }
+
+    public bool Transfer(Inventory inventory, ItemCatalog catalog, int index, bool single)
+    {
+        if ((uint)index >= Inventory.SlotCount) return false;
+        if (_inventory is not null && (!ReferenceEquals(_inventory, inventory) || _revision != inventory.Revision))
+            Cancel();
+        InventorySlot slot = Read(inventory, index);
+        if (Held.IsEmpty)
+        {
+            if (slot.IsEmpty) return false;
+            Begin(inventory);
+            int count = single ? 1 : slot.Quantity;
+            Held = slot with { Quantity = count };
+            _candidate[index] = Remainder(slot, count);
+            return true;
+        }
+
+        if (!slot.IsEmpty && slot.ItemId != Held.ItemId)
+        {
+            if (single) return false;
+            _candidate[index] = Held;
+            Held = slot;
+            return true;
+        }
+
+        int capacity = catalog.Get(Held.ItemId!).MaxStack - slot.Quantity;
+        int moved = Math.Min(capacity, single ? 1 : Held.Quantity);
+        if (moved == 0) return false;
+        _candidate[index] = Held with { Quantity = slot.Quantity + moved };
+        Held = Remainder(Held, moved);
+        return !Held.IsEmpty || Complete();
+    }
+
+    public bool Discard(ItemCatalog catalog)
+    {
+        if (Held.IsEmpty || catalog.Get(Held.ItemId!).UsesSingleSlot) return false;
+        return Complete();
+    }
+
+    public bool Organize(Inventory inventory, ItemCatalog catalog)
+    {
+        if (!Held.IsEmpty) return false;
+        Begin(inventory);
+        for (int index = 0; index < _candidate.Length; index++)
+        {
+            InventorySlot slot = _candidate[index];
+            if (!slot.IsEmpty && !catalog.Get(slot.ItemId!).UsesSingleSlot) _candidate[index] = default;
+        }
+        int target = 0;
+        foreach (ItemDefinition item in catalog.Items)
+        {
+            if (item.UsesSingleSlot) continue;
+            int remaining = inventory.Count(item.Id);
+            while (remaining > 0)
+            {
+                while (!_candidate[target].IsEmpty) target++;
+                int count = Math.Min(remaining, item.MaxStack);
+                _candidate[target++] = new InventorySlot(item.Id, count);
+                remaining -= count;
+            }
+        }
+        return Complete();
+    }
+
+    private void Begin(Inventory inventory)
+    {
+        for (int i = 0; i < _candidate.Length; i++) _candidate[i] = inventory.Slots[i];
+        _inventory = inventory;
+        _revision = inventory.Revision;
+    }
+
+    private bool Complete()
+    {
+        bool applied = _inventory!.PublishMenuEdit(_revision, _candidate);
+        Cancel();
+        return applied;
+    }
+
+    private static InventorySlot Remainder(InventorySlot slot, int removed) =>
+        slot.Quantity == removed ? default : slot with { Quantity = slot.Quantity - removed };
+}

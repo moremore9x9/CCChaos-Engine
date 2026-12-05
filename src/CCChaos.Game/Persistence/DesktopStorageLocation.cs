@@ -17,4 +17,20 @@ internal sealed class DesktopStorageLocation : IStorageLocation
         if (!Path.IsPathFullyQualified(directory)) throw new ArgumentException("O diretório de saves deve ser absoluto.", nameof(directory));
         DirectoryPath = Path.GetFullPath(directory);
     }
+    public static DesktopStorageLocation ForDistribution()
+    {
+        if (!OperatingSystem.IsLinux()) return new DesktopStorageLocation();
+        return new DesktopStorageLocation(ResolveLinuxDistributionPath(
+            Environment.GetEnvironmentVariable("XDG_DATA_HOME"),
+            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)));
+    }
+
+    internal static string ResolveLinuxDistributionPath(string? xdgDataHome, string home)
+    {
+        if (!string.IsNullOrEmpty(xdgDataHome) && Path.IsPathFullyQualified(xdgDataHome))
+            return Path.GetFullPath(Path.Combine(xdgDataHome, "CCChaos", "Demo"));
+        if (!Path.IsPathFullyQualified(home))
+            throw new IOException("Não foi possível determinar o diretório de dados do usuário.");
+        return Path.Combine(home, ".local", "share", "CCChaos", "Demo");
+    }
 }

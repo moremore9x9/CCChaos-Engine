@@ -175,6 +175,15 @@ internal sealed class Inventory
         return remaining == 0;
     }
 
+    internal bool PublishMenuEdit(long expectedRevision, ReadOnlySpan<InventorySlot> candidate)
+    {
+        if (expectedRevision != Revision || candidate.Length != _slots.Length) return false;
+        if (candidate.SequenceEqual(_slots)) return true;
+        candidate.CopyTo(_slots);
+        Revision++;
+        return true;
+    }
+
     public InventorySaveData CaptureState()
     {
         var slots = new InventorySlotSaveData[SlotCount];

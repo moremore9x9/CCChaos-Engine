@@ -22,7 +22,8 @@ internal sealed record DayTransitionContext(
     SimulationClock ValidationClock,
     FarmlandCatalog Farmland,
     int PlayerHealth = PlayerCombatState.MaximumHealth,
-    ValleyWeather? Weather = null);
+    ValleyWeather? Weather = null,
+    PlayerProfile? Profile = null);
 
 /// <summary>Candidato validado, entregue para publicação somente após a gravação bem-sucedida.</summary>
 internal sealed record DayTransitionPrepared<TScene>(
@@ -96,6 +97,7 @@ internal static class DayTransitionRunner
                 context.Audio, context.WorldState, plan.CreateClockState(context.ClockState),
                 candidateFarming.State.CaptureState(), context.Resources.CaptureState(),
                 DemoSaveData.CurrentCalendarVersion) with { Combat = CombatSaveData.Capture(wakeHealth) };
+            if (context.Profile is not null) candidate = candidate with { Profile = context.Profile };
             if (wakeWeather is not null) candidate = candidate with { Weather = wakeWeather };
             // A validação usa a sessão de recursos ativa e confere colisão restaurada antes de
             // player, NPCs e objetos persistidos, preservando posições liberadas por recursos.

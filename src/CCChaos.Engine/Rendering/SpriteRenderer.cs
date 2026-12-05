@@ -244,6 +244,23 @@ public sealed class SpriteRenderer : IDisposable
             0f, Vector2.Zero, new Vector2(size.X / sourceWidth, size.Y / sourceHeight), SpriteEffects.None, 0f);
     }
 
+    /// <summary>Desenha um recorte em um retângulo lógico com a mesma escala dos demais controles.</summary>
+    public void DrawSprite(Texture2D texture, Rectangle destination, Color color, Rectangle? sourceRectangle = null)
+    {
+        RequireDrawing();
+        if (_state != PassState.Ui || _uiScale == 1f)
+        {
+            _spriteBatch.Draw(texture, destination, sourceRectangle, color);
+            return;
+        }
+        UiRasterRect snapped = UiRasterSnap.Snap(destination, _uiScale);
+        if (snapped.Width <= 0 || snapped.Height <= 0) return;
+        Vector2 size = snapped.LogicalSize(_uiScale);
+        var sourceSize = new Vector2(sourceRectangle?.Width ?? texture.Width, sourceRectangle?.Height ?? texture.Height);
+        _spriteBatch.Draw(texture, snapped.LogicalPosition(_uiScale), sourceRectangle, color, 0f,
+            Vector2.Zero, size / sourceSize, SpriteEffects.None, 0f);
+    }
+
     public void DrawRectangle(Rectangle bounds, Color color)
     {
         RequireDrawing();
@@ -283,6 +300,14 @@ public sealed class SpriteRenderer : IDisposable
         RequireDrawing();
         _spriteBatch.End();
         _state = PassState.Frame;
+    }
+
+    /// <summary>Captura diagnóstica do quadro interno após o fim dos passes.</summary>
+    public void CaptureFrame(Stream stream)
+    {
+        RequireState(PassState.Frame);
+        _graphicsDevice.SetRenderTarget(null);
+        _renderTarget!.SaveAsPng(stream, _internalSize.X, _internalSize.Y);
     }
 
     public void EndFrame()

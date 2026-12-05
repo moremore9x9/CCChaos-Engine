@@ -28,6 +28,8 @@ internal static class ContentValidator
             return report;
         }
 
+        _ = ReadJsonFile(report, dataDirectory, "title-text.json",
+            "os dois idiomas do título devem declarar as mesmas chaves e formatos.", TitleText.Read);
         DemoConfiguration? configuration = ValidateSettings(report, dataDirectory);
         PropReadResult? props = ValidateProps(report, dataDirectory);
         PlayerReadResult? player = ValidatePlayerAnimation(report, dataDirectory);
@@ -239,6 +241,9 @@ internal static class ContentValidator
             AssetUsage.CombatAtlas, null));
         references.Add(new AssetReference("Content/Content.mgcb", "particles", EffectArt.ParticleAsset, AssetUsage.Particles, null));
         references.Add(new AssetReference("Content/Content.mgcb", "toolPoses", EffectArt.PoseAsset, AssetUsage.ToolPoses, null));
+        references.Add(new AssetReference("Content/Content.mgcb", "titleLandscape", "Textures/TitleLandscape", AssetUsage.TitleLandscape, null));
+        references.Add(new AssetReference("Content/Content.mgcb", "titleAtlas", "Textures/TitleAtlas", AssetUsage.TitleAtlas, null));
+        references.Add(new AssetReference("Content/Content.mgcb", "playerMenu", "Textures/PlayerMenu", AssetUsage.PlayerMenu, null));
         foreach (MapDocument document in maps)
         {
             bool outdoor = document.Map.Properties.TryGetValue("climate", out JsonElement climate)
@@ -335,6 +340,15 @@ internal static class ContentValidator
                 break;
             case AssetUsage.CombatAtlas:
                 ValidateCombatTexture(report, textureSize);
+                break;
+            case AssetUsage.PlayerMenu when textureSize != new Point(192, 160):
+                report.Error(reference.Path, null, reference.Name, $"Atlas do menu com dimensões inválidas: {textureSize}.",
+                    "O atlas do menu usa 192×160.");
+                break;
+            case AssetUsage.TitleLandscape when textureSize != new Point(480, 270):
+            case AssetUsage.TitleAtlas when textureSize != new Point(384, 208):
+                report.Error(reference.Path, null, reference.Name, $"Arte de título com dimensões inválidas: {textureSize}.",
+                    "Paisagem usa 480×270 e atlas usa 384×208.");
                 break;
             case AssetUsage.Particles when textureSize != new Point(144, 16):
             case AssetUsage.ToolPoses when textureSize != new Point(128, 480):
@@ -502,6 +516,13 @@ internal static class ContentValidator
             foreach (MapAssets.LinkError error in linkErrors)
                 report.Error(error.Path, null, error.Name, error.Message, error.Requirement);
             return;
+        }
+
+        try { PlayerMenuMap.Validate(definitions); }
+        catch (InvalidDataException exception)
+        {
+            report.Error("Data/Maps", null, "playerMenuMap", exception.Message,
+                "o mapa ilustrado deve cobrir as áreas autoradas.");
         }
 
         if (schedules is not null)
@@ -753,6 +774,9 @@ internal static class ContentValidator
         CombatAtlas,
         Particles,
         ToolPoses,
+        TitleLandscape,
+        TitleAtlas,
+        PlayerMenu,
     }
 
     private sealed record PropReadResult(PropAssets.Definition Definition,

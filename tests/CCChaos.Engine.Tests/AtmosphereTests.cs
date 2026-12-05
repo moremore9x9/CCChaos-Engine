@@ -222,14 +222,17 @@ public sealed class AtmosphereTests
     {
         var ui = new DemoUiState(new Point(480, 270), percent);
         Assert.False(ui.LightFlashes);
-        Assert.True(ui.LogicalBounds.Contains(ui.FlashOptionBounds));
-        Assert.False(ui.FlashOptionBounds.Intersects(ui.MenuBounds));
-        Assert.True(ui.LogicalBounds.Contains(ui.SnowOptionBounds));
-        Assert.False(ui.TryAdjustAtmosphere(ui.FlashOptionBounds.Center));
-        ui.OpenMenu();
-        Assert.True(ui.TryAdjustAtmosphere(ui.FlashOptionBounds.Center));
+        Assert.False(ui.LightFlashes);
+        Assert.Equal(65, ui.SnowOpacity);
+        Assert.True(ui.OpenMenu());
+        ui.ApplyMenuPreferences(true, true, 100);
         Assert.True(ui.LightFlashes);
-        for (int i = 0; i < 5; i++) Assert.True(ui.TryAdjustAtmosphere(ui.SnowOptionBounds.Center));
+        Assert.Equal(100, ui.SnowOpacity);
+        ui.ApplyMenuPreferences(false, false, 0);
+        Assert.False(ui.LightFlashes);
+        Assert.False(ui.ShowDiagnosticsAndHints);
+        Assert.Equal(0, ui.SnowOpacity);
+        Assert.True(ui.CloseMenu());
         Assert.Equal(0, ui.SnowOpacity);
     }
 }

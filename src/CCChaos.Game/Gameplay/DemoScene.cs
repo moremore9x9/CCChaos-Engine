@@ -168,7 +168,7 @@ internal sealed class DemoScene : IScene
         FarmingSession farming, ResourceSession worldResources,
         Func<string?> getSelectedItemId, ValleyWeather weather, Texture2D effectsAtlas, Texture2D posesAtlas,
         string[] damageText, string[] pickupText, DemoSaveData? state = null, ArenaVisit? retainedVisit = null,
-        Vector2? initialPosition = null)
+        Vector2? initialPosition = null, PlayerProfile? profile = null)
     {
         _graphicsDevice = graphicsDevice;
         _renderer = renderer;
@@ -230,7 +230,7 @@ internal sealed class DemoScene : IScene
         Vector2 spawnPosition = initialPosition ?? area.GetSpawn(spawn);
         if (initialPosition.HasValue && TileCollision.IsBlocked(_collisionGrid, spawnPosition, playerAssets.Sheet.FrameSize.ToVector2()))
             throw new InvalidDataException("A posição inicial do perfil está obstruída.");
-        _player = new DemoCharacter("player", spawnPosition, playerAssets, Color.White);
+        _player = new DemoCharacter("player", spawnPosition, playerAssets, PlayerProfile.Tint(profile?.Appearance ?? 0));
         if (area.Id == ArenaVisit.ArenaAreaId)
         {
             _enemyCollision = new ArenaEnemyCollision(_collisionGrid, area.Spawns.Values, _player.Entity.Size);

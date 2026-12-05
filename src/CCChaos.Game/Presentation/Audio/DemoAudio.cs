@@ -46,7 +46,7 @@ internal sealed class DemoAudio : IDisposable
         _wind = wind;
     }
 
-    public static DemoAudio Load(ContentManager content, DemoAudioSettings settings)
+    public static DemoAudio Load(ContentManager content, DemoAudioSettings settings, bool titleOnly = false)
     {
         settings.Validate();
         AudioChannel? music = null;
@@ -57,6 +57,7 @@ internal sealed class DemoAudio : IDisposable
         {
             music = new AudioChannel(content.Load<SoundEffect>("Audio/Music"), true, settings.Muted ? 0 : settings.MusicVolume);
             interaction = new AudioChannel(content.Load<SoundEffect>("Audio/Interact"), false, settings.Muted ? 0 : settings.EffectsVolume);
+            if (titleOnly) return new DemoAudio(settings, music, interaction);
             rain = new AudioChannel(content.Load<SoundEffect>("Audio/Rain"), true,
                 settings.Muted ? 0 : settings.EffectsVolume * .25f);
             wind = new AudioChannel(content.Load<SoundEffect>("Audio/Wind"), true,

@@ -209,3 +209,19 @@
 /importer:WavImporter
 /processor:SoundEffectProcessor
 /build:Audio/Wind.wav
+
+#begin Textures/TitleLandscape.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/build:Textures/TitleLandscape.png
+
+#begin Textures/TitleAtlas.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/build:Textures/TitleAtlas.png
+
+#begin Textures/PlayerMenu.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/build:Textures/PlayerMenu.png

@@ -14,7 +14,10 @@ Opções do lançador:
   --personal    usa o diretório de save padrão do usuário (opt-in)
   --help, -h    mostra esta ajuda
 
-Sem --personal, o save é isolado em /tmp/ccchaos-play-<UID> (ou sob TMPDIR).
+Sem --personal, a raiz é isolada em /tmp/ccchaos-play-<UID> (ou sob TMPDIR).
+A entrada normal mostra o título. Use --save-root para outro catálogo ou
+--save-directory para um único save.json. Os modos históricos de diagnóstico
+continuam entrando diretamente no cenário de jogo.
 Argumentos após -- são repassados intactos ao jogo. Sem --, a primeira opção
 desconhecida inicia os argumentos do jogo (ex.: ./play --frames 180).
 
@@ -23,7 +26,8 @@ Exemplos:
   ./play --build
   ./play --release --build
   ./play -- --frames 180
-  ./play -- --save-directory /tmp/ccchaos-manual
+  ./play -- --save-root /tmp/ccchaos-manual
+  ./play -- --save-directory /tmp/ccchaos-slot
   ./play --validate-content src/CCChaos.Game
 
 Use --build quando o binário da configuração ainda não existir. O build usa
@@ -79,7 +83,7 @@ export PATH="$sdk_root:$PATH"
 explicit_save=false
 if ((${#game_args[@]} > 0)); then
     for arg in "${game_args[@]}"; do
-        if [[ "$arg" == "--save-directory" ]]; then
+        if [[ "$arg" == "--save-directory" || "$arg" == "--save-root" ]]; then
             explicit_save=true
             break
         fi
@@ -87,7 +91,7 @@ if ((${#game_args[@]} > 0)); then
 fi
 
 if $personal && $explicit_save; then
-    printf 'Erro: --personal não pode ser combinado com --save-directory explícito.\n' >&2
+    printf 'Erro: --personal não pode ser combinado com --save-root ou --save-directory.\n' >&2
     exit 2
 fi
 
@@ -106,7 +110,20 @@ if ! $personal && ! $explicit_save && ! $validate_mode; then
         mkdir -p -- "$save_dir"
         save_dir="$(cd -- "$save_dir" && pwd)"
     fi
-    game_args+=(--save-directory "$save_dir")
+    slot_arg="--save-root"
+    for arg in "${game_args[@]}"; do
+        case "$arg" in
+            --frames|--scene-cycles|--profile|--profile-arena|--profile-atmosphere)
+                slot_arg="--save-directory"
+                break
+                ;;
+        esac
+    done
+    game_args+=("$slot_arg" "$save_dir")
+fi
+
+if $personal && ! $validate_mode; then
+    game_args+=(--personal)
 fi
 
 configuration="Debug"

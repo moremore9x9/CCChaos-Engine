@@ -2,37 +2,99 @@
 set -euo pipefail
 
 repository_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
-cd "$repository_dir"
-if (( $# > 1 )); then
-    printf 'Uso: scripts/publish.sh [diretório de saída novo]\n' >&2
+helper="$repository_dir/scripts/release_package.py"
+version="0.23.0-dev.1"
+target=both
+output=
+usage() {
+    cat <<'TEXT'
+Uso: scripts/publish.sh [--version SEMVER] [--target linux|windows|both] [--output NOVO_DIRETÓRIO]
+     scripts/publish.sh [NOVO_DIRETÓRIO]
+Padrões: 0.23.0-dev.1, ambos os alvos, artifacts/release/<versão>.
+Requer Bash, Python 3.11+, Git (para proveniência) e o SDK local do projeto.
+DOTNET_ROOT pode apontar para outro diretório com o mesmo SDK fixado.
+TEXT
+}
+while (($#)); do
+    case "$1" in
+        --help|-h) usage; exit 0 ;;
+        --version|--target|--output)
+            if (($# < 2)) || [[ -z "$2" || "$2" == --* ]]; then usage >&2; exit 2; fi
+            case "$1" in
+                --version) version="$2" ;;
+                --target) target="$2" ;;
+                --output) if [[ -n "$output" ]]; then usage >&2; exit 2; fi; output="$2" ;;
+            esac
+            shift 2 ;;
+        -*) usage >&2; exit 2 ;;
+        *) if [[ -n "$output" ]]; then usage >&2; exit 2; fi; output="$1"; shift ;;
+    esac
+done
+case "$target" in
+    linux) rids=(linux-x64) ;;
+    windows) rids=(win-x64) ;;
+    both) rids=(linux-x64 win-x64) ;;
+    *) usage >&2; exit 2 ;;
+esac
+output="${output:-$repository_dir/artifacts/release/$version}"
+if ! output="$(python3 "$helper" destination "$repository_dir" "$output" "$version")"; then exit 2; fi
+
+export DOTNET_ROOT="${DOTNET_ROOT:-$HOME/.local/share/ccchaos/dotnet}"
+dotnet="$DOTNET_ROOT/dotnet"
+if [[ ! -x "$dotnet" ]]; then printf 'SDK local ausente: %s\n' "$dotnet" >&2; exit 1; fi
+export PATH="$DOTNET_ROOT:$PATH"
+runtime_version="${CCCHAOS_RUNTIME_VERSION:-10.0.14}"
+if [[ ! "$runtime_version" =~ ^10\.0\.[0-9]+$ ]]; then
+    printf 'Versão .NET 10 inválida: %s\n' "$runtime_version" >&2
     exit 2
 fi
-release_dir="${1:-$repository_dir/artifacts/release}"
-if [[ -e "$release_dir" ]]; then
-    printf 'A saída já existe: %s. Escolha outro diretório para evitar arquivos obsoletos.\n' "$release_dir" >&2
-    exit 2
-fi
-# O SDK vem de global.json; a versão do runtime acompanha a distribuição já validada nesta máquina.
-runtime_version=10.0.14
-dotnet tool restore
-mkdir -p -- "$release_dir"
-release_dir="$(cd -- "$release_dir" && pwd)"
-for runtime_id in linux-x64 win-x64; do
-    dotnet publish src/CCChaos.Game/CCChaos.Game.csproj --configuration Release --runtime "$runtime_id" \
-        --self-contained true --output "$release_dir/$runtime_id" \
+
+parent="$(dirname -- "$output")"
+mkdir -p -- "$parent"
+stage="$(mktemp -d "$parent/.ccchaos-publish.XXXXXXXX")"
+cleanup() { [[ -d "$stage" ]] && rm -rf -- "$stage"; }
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+python3 "$helper" snapshot "$repository_dir" "$stage/source"
+mkdir -- "$stage/release"
+# Mantém o cache HTTP da publicação dentro do staging, inclusive a auditoria NuGet.
+export NUGET_HTTP_CACHE_PATH="$stage/nuget-http"
+cd "$stage/source"
+sdk="$("$dotnet" --version)"
+project=src/CCChaos.Game/CCChaos.Game.csproj
+"$dotnet" tool restore
+assembly_version="$("$dotnet" msbuild "$project" -nologo -target:GetAssemblyVersion -getProperty:AssemblyVersion)"
+source_revision="$(python3 -c 'import json; print(json.load(open("release-inputs.json"))["head"] or "")')"
+for rid in "${rids[@]}"; do
+    folder="$stage/release/CCChaos-$version-$rid"
+    "$dotnet" publish "$project" -c Release -r "$rid" --self-contained true -o "$folder" \
         -p:RuntimeFrameworkVersion="$runtime_version" -p:PublishTrimmed=false \
-        -p:PublishSingleFile=false -p:PublishReadyToRun=false -m:1
-    # O SDK não copia estes avisos do runtime pack automaticamente para a publicação.
-    package_root="$(dotnet msbuild src/CCChaos.Game/CCChaos.Game.csproj -nologo -getProperty:NuGetPackageRoot)"
-    runtime_pack="$package_root/microsoft.netcore.app.runtime.$runtime_id/$runtime_version"
-    cp -- "$runtime_pack/LICENSE.TXT" "$release_dir/$runtime_id/DOTNET-LICENSE.txt"
-    cp -- "$runtime_pack/THIRD-PARTY-NOTICES.TXT" "$release_dir/$runtime_id/DOTNET-NOTICES.txt"
+        -p:PublishSingleFile=false -p:PublishAot=false -p:PublishReadyToRun=false \
+        -p:DebugType=none -p:DebugSymbols=false -p:EnableSourceControlManagerQueries=false \
+        -p:SourceRevisionId="$source_revision" -m:1
+    package_root="$("$dotnet" msbuild "$project" -nologo -getProperty:NuGetPackageRoot)"
+    runtime_pack="$package_root/microsoft.netcore.app.runtime.$rid/$runtime_version"
+    cp -- "$runtime_pack/LICENSE.TXT" "$folder/DOTNET-LICENSE.txt"
+    cp -- "$runtime_pack/THIRD-PARTY-NOTICES.TXT" "$folder/DOTNET-NOTICES.txt"
+    cp -- "$repository_dir/scripts/release-readme.md" "$folder/LEIA-ME.md"
+    if [[ "$rid" == linux-x64 ]]; then
+        "$folder/CCChaos.Game" --validate-content
+    elif [[ -x "$stage/release/CCChaos-$version-linux-x64/CCChaos.Game" ]]; then
+        "$stage/release/CCChaos-$version-linux-x64/CCChaos.Game" --validate-content "$folder"
+    else
+        # Publicar só Windows ainda usa o validador de produção compilado para o host.
+        "$dotnet" run --project "$project" -c Release -- --validate-content "$folder"
+    fi
+    python3 "$helper" pack "$folder" "$rid" "$version" "$PWD/release-inputs.json" "$sdk" "$runtime_version" "$assembly_version"
 done
-# Manifestos usam caminhos relativos; não incluem timestamps ou o próprio manifesto.
-for runtime_id in linux-x64 win-x64; do
-    (
-        cd "$release_dir/$runtime_id"
-        find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum > "$release_dir/$runtime_id.sha256"
-    )
-done
-printf 'Publicação concluída: %s\n' "$release_dir"
+(
+    cd "$stage/release"
+    shopt -s nullglob
+    archives=(CCChaos-*.tar.gz CCChaos-*.zip)
+    sha256sum -- "${archives[@]}" > SHA256SUMS
+)
+# Renomeia o lote inteiro no mesmo filesystem. Em colisão, preserva toda saída existente.
+mv -T --no-clobber -- "$stage/release" "$output"
+if [[ -e "$stage/release" ]]; then printf 'O destino foi ocupado: %s\n' "$output" >&2; exit 2; fi
+printf 'Publicação concluída: %s\n' "$output"

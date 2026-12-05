@@ -42,6 +42,15 @@ internal sealed record DemoSaveData
     /// </summary>
     public ResourceSaveData? Resources { get; init; }
 
+    private readonly PlayerProfile? _profile;
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public PlayerProfile? Profile
+    {
+        get => _profile;
+        init => _profile = value ?? throw new JsonException("O perfil presente não pode ser nulo.");
+    }
+
     private readonly ValleyWeather? _weather;
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -135,6 +144,7 @@ internal sealed record DemoSaveData
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(AreaId);
         Combat?.Validate(AreaId);
+        Profile?.Validate();
         ArgumentNullException.ThrowIfNull(maps);
         ArgumentNullException.ThrowIfNull(Player);
         ArgumentNullException.ThrowIfNull(Npcs);
