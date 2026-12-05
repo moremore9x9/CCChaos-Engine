@@ -2,7 +2,7 @@
 
 **CCChaos Engine** é uma engine 2D especializada, escrita em C#/.NET 10 sobre MonoGame DesktopGL, e **CCChaos.Game**, a demo jogável que a exercita. O repositório contém os dois produtos em desenvolvimento conjunto: uma biblioteca de mecanismos reutilizáveis e um jogo DesktopGL com título, catálogo de partidas, fazenda, NPCs, combate simples e menu do jogador.
 
-O projeto é inspirado funcionalmente em Stardew Valley, mas **não é afiliado, endossado ou patrocinado pela ConcernedApe ou pela Stardew Valley**. Todo o código, arte, áudio e texto originais do projeto são próprios; a única fonte incorporada é DejaVu Sans, sob sua licença.
+O projeto é inspirado funcionalmente em Stardew Valley, mas **não é afiliado, endossado ou patrocinado pela ConcernedApe ou pelo Stardew Valley**. Todo o código, arte, áudio e texto originais do projeto são próprios; a única fonte incorporada é DejaVu Sans, sob sua licença.
 
 > **Estado:** desenvolvimento ativo, sem promessa de estabilidade de API ou de jogo final. O histórico local inclui as fases 0–24 e a tag `phase-24`; **nenhuma fase seguinte está autorizada**. Resultados automatizados não substituem o aceite manual do proprietário. Consulte o [checkpoint de prontidão](docs/GITHUB_READINESS.md) e o [progresso](docs/PROGRESS.md).
 
