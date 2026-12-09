@@ -390,18 +390,18 @@ public sealed class FarmingDomainTests
         FarmlandCatalog farmland = Farmland();
         FarmingState state = FarmingState.CreateStarting(items);
 
-        state.SetTile("courtyard", 12, 20, FarmTileState.Untilled.Till().Water(), crops, farmland);
+        state.SetTile("farm", 12, 20, FarmTileState.Untilled.Till().Water(), crops, farmland);
         Assert.Equal(1, state.Count);
-        Assert.True(state.GetTile("courtyard", 12, 20).IsWatered);
+        Assert.True(state.GetTile("farm", 12, 20).IsWatered);
 
-        state.SetTile("courtyard", 12, 20, FarmTileState.Untilled, crops, farmland);
+        state.SetTile("farm", 12, 20, FarmTileState.Untilled, crops, farmland);
         Assert.Equal(0, state.Count);
-        Assert.True(state.GetTile("courtyard", 12, 20).IsDefault);
+        Assert.True(state.GetTile("farm", 12, 20).IsDefault);
 
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            state.SetTile("courtyard", 11, 20, FarmTileState.Untilled.Till(), crops, farmland));
+            state.SetTile("farm", 8, 20, FarmTileState.Untilled.Till(), crops, farmland));
         Assert.Throws<ArgumentOutOfRangeException>(() =>
-            state.SetTile("room", 12, 20, FarmTileState.Untilled.Till(), crops, farmland));
+            state.SetTile("farmhouse", 12, 20, FarmTileState.Untilled.Till(), crops, farmland));
     }
 
     [Fact]
@@ -423,17 +423,17 @@ public sealed class FarmingDomainTests
         CropCatalog crops = Crops();
         FarmlandCatalog farmland = Farmland();
         FarmingState state = FarmingState.CreateStarting(items);
-        state.SetTile("courtyard", 12, 20,
+        state.SetTile("farm", 12, 20,
             FarmTileState.Untilled.Till().Water().Plant(crops.Get("cropA")), crops, farmland);
 
         int changed = state.AdvanceDay(1, crops);
         Assert.Equal(1, changed);
-        Assert.Equal(1, state.GetTile("courtyard", 12, 20).Crop!.Phase);
+        Assert.Equal(1, state.GetTile("farm", 12, 20).Crop!.Phase);
 
-        state.SetTile("courtyard", 12, 20, state.GetTile("courtyard", 12, 20).Water(), crops, farmland);
+        state.SetTile("farm", 12, 20, state.GetTile("farm", 12, 20).Water(), crops, farmland);
         changed = state.AdvanceDay(5, crops);
         Assert.Equal(1, changed);
-        Assert.Equal(2, state.GetTile("courtyard", 12, 20).Crop!.Phase);
+        Assert.Equal(2, state.GetTile("farm", 12, 20).Crop!.Phase);
         Assert.Equal(5, state.LastProcessedDay);
     }
 
@@ -444,9 +444,9 @@ public sealed class FarmingDomainTests
         CropCatalog crops = Crops();
         FarmlandCatalog farmland = Farmland();
         FarmingState state = FarmingState.CreateStarting(items);
-        state.SetTile("courtyard", 12, 20,
+        state.SetTile("farm", 12, 20,
             FarmTileState.Untilled.Till().Water().Plant(crops.Get("cropA")), crops, farmland);
-        state.SetTile("courtyard", 13, 20, FarmTileState.Untilled.Till(), crops, farmland);
+        state.SetTile("farm", 13, 20, FarmTileState.Untilled.Till(), crops, farmland);
         state.AdvanceDay(1, crops);
 
         FarmingStateSaveData data = state.CaptureState();
@@ -456,9 +456,9 @@ public sealed class FarmingDomainTests
         Assert.Equal(state.Count, restored.Count);
         Assert.Equal(state.Inventory.Count(FarmingItemIds.CropASeed),
             restored.Inventory.Count(FarmingItemIds.CropASeed));
-        Assert.Equal(state.GetTile("courtyard", 12, 20), restored.GetTile("courtyard", 12, 20));
-        Assert.Equal(state.GetTile("courtyard", 13, 20), restored.GetTile("courtyard", 13, 20));
-        Assert.True(restored.GetTile("courtyard", 12, 20).Crop!.Phase == 1);
+        Assert.Equal(state.GetTile("farm", 12, 20), restored.GetTile("farm", 12, 20));
+        Assert.Equal(state.GetTile("farm", 13, 20), restored.GetTile("farm", 13, 20));
+        Assert.True(restored.GetTile("farm", 12, 20).Crop!.Phase == 1);
     }
 
     [Fact]
@@ -486,8 +486,8 @@ public sealed class FarmingDomainTests
             [
                 new FarmAreaSaveData
                 {
-                    AreaId = "courtyard",
-                    Tiles = [new FarmTileSaveData { TileX = 11, TileY = 20, IsTilled = true }],
+                    AreaId = "farm",
+                    Tiles = [new FarmTileSaveData { TileX = 8, TileY = 20, IsTilled = true }],
                 },
             ],
         };
@@ -500,7 +500,7 @@ public sealed class FarmingDomainTests
     {
         FarmingStateSaveData unknownArea = EmptySave() with
         {
-            Areas = [new FarmAreaSaveData { AreaId = "room", Tiles = [] }],
+            Areas = [new FarmAreaSaveData { AreaId = "farmhouse", Tiles = [] }],
         };
         FarmingStateSaveData duplicate = EmptySave() with
         {
@@ -508,7 +508,7 @@ public sealed class FarmingDomainTests
             [
                 new FarmAreaSaveData
                 {
-                    AreaId = "courtyard",
+                    AreaId = "farm",
                     Tiles =
                     [
                         new FarmTileSaveData { TileX = 12, TileY = 20, IsTilled = true },
@@ -521,8 +521,8 @@ public sealed class FarmingDomainTests
         {
             Areas =
             [
-                new FarmAreaSaveData { AreaId = "courtyard", Tiles = [] },
-                new FarmAreaSaveData { AreaId = "courtyard", Tiles = [] },
+                new FarmAreaSaveData { AreaId = "farm", Tiles = [] },
+                new FarmAreaSaveData { AreaId = "farm", Tiles = [] },
             ],
         };
 
@@ -540,7 +540,7 @@ public sealed class FarmingDomainTests
             [
                 new FarmAreaSaveData
                 {
-                    AreaId = "courtyard",
+                    AreaId = "farm",
                     Tiles = [new FarmTileSaveData { TileX = 12, TileY = 20 }],
                 },
             ],
@@ -551,7 +551,7 @@ public sealed class FarmingDomainTests
             [
                 new FarmAreaSaveData
                 {
-                    AreaId = "courtyard",
+                    AreaId = "farm",
                     Tiles =
                     [
                         new FarmTileSaveData

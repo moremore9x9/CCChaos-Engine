@@ -14,7 +14,7 @@ namespace CCChaos.Engine.Tests;
 /// </summary>
 public sealed class FarmingWorkloadTests
 {
-    private const string AreaId = "courtyard";
+    private const string AreaId = "farm";
     private const int FirstTileX = 12;
     private const int FirstTileY = 20;
     private const int Width = 6;

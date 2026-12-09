@@ -77,8 +77,14 @@ internal sealed class PropAssets
                     && ((long)item.SourceX + item.Width > size.X || (long)item.SourceY + item.Height > size.Y)))
                 throw new JsonException($"O recorte do prop '{id}' está fora da textura.");
             var source = new Rectangle(item.SourceX, item.SourceY, item.Width, item.Height);
-            props.Add(id, new PropDefinition(source, new Vector2(item.Width, item.Height),
-                new Vector2(item.FootprintWidth, item.FootprintHeight)));
+            var visualSize = new Vector2(item.Width, item.Height);
+            var footprint = new Vector2(item.FootprintWidth, item.FootprintHeight);
+            var visualOffset = new Vector2(
+                item.VisualOffsetX ?? (item.FootprintWidth - item.Width) * 0.5f,
+                item.VisualOffsetY ?? item.FootprintHeight - item.Height);
+            if (!float.IsFinite(visualOffset.X) || !float.IsFinite(visualOffset.Y))
+                throw new JsonException($"O deslocamento visual do prop '{id}' é inválido.");
+            props.Add(id, new PropDefinition(source, visualSize, footprint, visualOffset));
         }
         return props;
     }
@@ -97,11 +103,10 @@ internal sealed class PropAssets
         public required int Height { get; init; }
         public required int FootprintWidth { get; init; }
         public required int FootprintHeight { get; init; }
+        public int? VisualOffsetX { get; init; }
+        public int? VisualOffsetY { get; init; }
     }
 
-    internal sealed record PropDefinition(Rectangle SourceRectangle, Vector2 Size, Vector2 FootprintSize)
-    {
-        /// <summary>Deslocamento do recorte visual a partir do canto superior esquerdo do footprint.</summary>
-        public Vector2 VisualOffset => new((FootprintSize.X - Size.X) * 0.5f, FootprintSize.Y - Size.Y);
-    }
+    internal sealed record PropDefinition(Rectangle SourceRectangle, Vector2 Size, Vector2 FootprintSize,
+        Vector2 VisualOffset);
 }

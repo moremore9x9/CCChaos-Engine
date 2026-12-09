@@ -169,7 +169,7 @@ public sealed class GameCalendarTests
     {
         FarmingSession live = FarmingSession.CreateStarting(FarmingTestData.Items(), FarmingTestData.Crops(),
             FarmingTestData.Farmland(), FarmingTestData.Messages(), lastProcessedDay: 2);
-        const string area = "courtyard";
+        const string area = "farm";
         const int tileX = 12;
         const int tileY = 20;
         Assert.Equal(FarmingActionStatus.Success, live.UseTool(area, tileX, tileY, FarmingItemIds.Hoe).Status);
@@ -203,11 +203,11 @@ public sealed class GameCalendarTests
         FarmingSession live = FarmingSession.CreateStarting(FarmingTestData.Items(), FarmingTestData.Crops(),
             FarmingTestData.Farmland(), FarmingTestData.Messages(), lastProcessedDay: 1);
         Assert.Equal(FarmingActionStatus.Success,
-            live.UseTool("courtyard", 12, 20, FarmingItemIds.Hoe).Status);
+            live.UseTool("farm", 12, 20, FarmingItemIds.Hoe).Status);
         Assert.Equal(FarmingActionStatus.Success,
-            live.UseTool("courtyard", 12, 20, FarmingItemIds.WateringCan).Status);
+            live.UseTool("farm", 12, 20, FarmingItemIds.WateringCan).Status);
         Assert.Equal(FarmingActionStatus.Success,
-            live.Plant("courtyard", 12, 20, FarmingItemIds.CropASeed).Status);
+            live.Plant("farm", 12, 20, FarmingItemIds.CropASeed).Status);
         DayTransitionPlan plan = DayTransitionPlanner.PlanSleep(
             GameCalendar.DayLengthTicks + TimeSpan.TicksPerHour);
 
@@ -216,10 +216,10 @@ public sealed class GameCalendarTests
 
         Assert.Equal(first.LastProcessedDay, retry.LastProcessedDay);
         Assert.Equal(first.Inventory.Count(FarmingItemIds.CropASeed), retry.Inventory.Count(FarmingItemIds.CropASeed));
-        Assert.Equal(first.State.GetTile("courtyard", 12, 20), retry.State.GetTile("courtyard", 12, 20));
-        Assert.Equal(1, first.State.GetTile("courtyard", 12, 20).Crop!.Phase);
-        Assert.Equal(1, retry.State.GetTile("courtyard", 12, 20).Crop!.Phase);
-        Assert.Equal(0, live.State.GetTile("courtyard", 12, 20).Crop!.Phase);
+        Assert.Equal(first.State.GetTile("farm", 12, 20), retry.State.GetTile("farm", 12, 20));
+        Assert.Equal(1, first.State.GetTile("farm", 12, 20).Crop!.Phase);
+        Assert.Equal(1, retry.State.GetTile("farm", 12, 20).Crop!.Phase);
+        Assert.Equal(0, live.State.GetTile("farm", 12, 20).Crop!.Phase);
     }
 
     [Fact]
@@ -251,14 +251,14 @@ public sealed class GameCalendarTests
         FarmingSession live = FarmingSession.CreateStarting(FarmingTestData.Items(), FarmingTestData.Crops(),
             FarmingTestData.Farmland(), FarmingTestData.Messages(), lastProcessedDay: 1);
         Assert.Equal(FarmingActionStatus.Success,
-            live.UseTool("courtyard", 12, 20, FarmingItemIds.Hoe).Status);
+            live.UseTool("farm", 12, 20, FarmingItemIds.Hoe).Status);
         Assert.Equal(FarmingActionStatus.Success,
-            live.Plant("courtyard", 12, 20, FarmingItemIds.CropASeed).Status);
+            live.Plant("farm", 12, 20, FarmingItemIds.CropASeed).Status);
         DayTransitionPlan plan = DayTransitionPlanner.PlanSleep(
             GameCalendar.DayLengthTicks + 12 * TimeSpan.TicksPerHour);
 
         FarmingSession candidate = plan.PrepareFarming(live);
-        FarmTileState tile = candidate.State.GetTile("courtyard", 12, 20);
+        FarmTileState tile = candidate.State.GetTile("farm", 12, 20);
 
         Assert.Equal(2, candidate.LastProcessedDay);
         Assert.NotNull(tile.Crop);

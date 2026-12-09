@@ -4,8 +4,8 @@
 Metadados do Documento:
 - Projeto: CCChaos Engine
 - Finalidade: Guia técnico oficial para desenvolvimento de jogos 2D sobre a CCChaos Engine
-- Último lote implementado: Fase 24
-- Última tag local: `phase-24`; nenhuma Fase 25 autorizada
+- Último lote implementado: Fase 25
+- Última tag local: `phase-24`; Fase 25 implementada localmente como `0.2.5`, sem tag
 - Revisão Git de Referência: HEAD `437caa4`
 - Data de Publicação: Novembro de 2026
 - Última Revisão: 05/12/2026
@@ -345,7 +345,7 @@ O jogo consumidor organiza suas classes de forma orientada a composição. Desde
   - `props.json`: Metadados visuais e footprints de obstáculos/árvores.
   - `player-animation.json`: Clips e temporizações da animação do personagem.
   - `items.json`, `crops.json`, `farmland.json` e `farming-messages.json`: catálogos e mensagens do farming.
-  - `Maps/`: Mapas ortogonais Tiled JSON (`Courtyard.tmj`, `Room.tmj`).
+  - `Maps/`: Mapas ortogonais Tiled JSON (`Farm.tmj`, `Farmhouse.tmj`).
 - `Content/`: Pipeline MGCB contendo texturas originais (`Player.png`, `Terrain.png`, `Props.png`, `Farming.png`), áudios (`Music.wav`, `Interact.wav`) e fontes TrueType (`DejaVuSans.ttf`).
 
 ### 3.4 O Pipeline de Conteúdo (MGCB)
@@ -780,9 +780,9 @@ A classe estática `CCChaos.Engine.Maps.TiledMapReader` analisa arquivos `.tmj` 
 ```csharp
 // Caminho de runtime usado pela demo: Data é copiado para o diretório de saída.
 TileMap map = TiledMapReader.Load(
-    Path.Combine(AppContext.BaseDirectory, "Data", "Maps", "Courtyard.tmj"));
+    Path.Combine(AppContext.BaseDirectory, "Data", "Maps", "Farm.tmj"));
 ```
-O caminho do repositório é `src/CCChaos.Game/Data/Maps/Courtyard.tmj`; em runtime, o arquivo é copiado para `AppContext.BaseDirectory/Data/Maps/`. O leitor valida exaustivamente os dados. Campos desconhecidos ou incompatíveis com o subset geram exceções detalhadas (`InvalidDataException`) indicando o arquivo e a discrepância encontrada.
+O caminho do repositório é `src/CCChaos.Game/Data/Maps/Farm.tmj`; em runtime, o arquivo é copiado para `AppContext.BaseDirectory/Data/Maps/`. O leitor valida exaustivamente os dados. Campos desconhecidos ou incompatíveis com o subset geram exceções detalhadas (`InvalidDataException`) indicando o arquivo e a discrepância encontrada.
 
 ### 7.3 A Estrutura do `TileMap`
 Um mapa carregado (`TileMap`) é um objeto imutável em memória que implementa `ICollisionSource`:
@@ -809,12 +809,12 @@ Rectangle bounds = map.GetVisibleTileBounds(camera.DrawPosition, viewportSize);
 
 ### 7.5 Portais, Transições e Spawns
 A engine fornece apenas os objetos Tiled (`MapObject`); a interpretação de spawn, portal e NPC é uma convenção do jogo. Na demo:
-- **Identidade da área:** a propriedade string `mapId` na raiz do mapa funciona como identificador lógico (ex.: `"courtyard"` e `"room"`). Ela **não** é o nome do arquivo.
+- **Identidade da área:** a propriedade string `mapId` na raiz do mapa funciona como identificador lógico (ex.: `"farm"` e `"farmhouse"`). Ela **não** é o nome do arquivo.
 - **Pontos de Spawn:** Objetos com `Type = "spawn"`. O nome (`Name`) define o identificador do ponto de entrada (ex.: `"start"`). O jogo valida que o ponto é um ponto Tiled, que o nome é único e que a posição não está obstruída.
 - **Gatilhos de Transição:** Retângulos com `Type = "transition"`. A demo lê duas propriedades string:
-  - `targetMap`: o **`mapId`** de uma área registrada (ex.: `"room"`), não o nome do arquivo `.tmj`.
+  - `targetMap`: o **`mapId`** de uma área registrada (ex.: `"farmhouse"`), não o nome do arquivo `.tmj`.
   - `targetSpawn`: o nome do ponto de spawn no mapa de destino.
-- **NPCs e props:** a demo também interpreta `Type = "npc"` e `Type = "prop"`, com propriedades próprias. A engine não conhece esses tipos. Props podem declarar `checkDialogueId`; a placa `gardenSign` usa esse campo e é acionada pelo `CheckAction` contextual, sem um interpretador genérico de ações.
+- **NPCs e props:** a demo também interpreta `Type = "npc"` e `Type = "prop"`, com propriedades próprias. A engine não conhece esses tipos. Props podem declarar `checkDialogueId`; a placa `farmSign` usa esse campo e é acionada pelo `CheckAction` contextual, sem um interpretador genérico de ações.
 
 O jogo valida os vínculos antes da primeira cena: o destino precisa estar registrado, o spawn precisa existir, e o spawn não pode nascer sobre um portal. A classe `MapObject` expõe `Intersects(Vector2 position, Vector2 size)`, que verifica sobreposição de área estritamente positiva, evitando disparos falsos por mero contato tangencial de bordas. O portal é aplicado no próximo `Update` pelo `SceneManager`; a engine não implementa a transição.
 
@@ -896,11 +896,11 @@ Limites de adjacência: as 16 máscaras cobrem os quatro vizinhos ortogonais, in
 - Madeira: `#332218 #4A3120 #63442A #7E5936 #9A7345 #B78E5B`
 - Rocha: `#303536 #414849 #565D5D #6E7574 #888F8C`
 
-**Como o Pátio usa o kit**
+**Exemplo histórico do kit (6A/6B, mapas aposentados)**
 
-`Courtyard.tmj` declara `FarmTerrain` com `firstgid=9` e `FarmProps` com `firstgid=73`, ambos com `contentAsset`. A camada `FarmDetails` (`renderLayer=world`, plana) usa os IDs 55–58 em 9 células decorativas; a camada `FarmTree` (`renderLayer=world`, `depthMode=feet`) usa a árvore 3×4 em `(20..22,8..11)`. A árvore é uma unidade de profundidade, não 12 objetos independentes; o `Overhang` continua no passe `foreground` e pode cobrir a base. Nenhuma dessas células é sólida, e o teste de estrutura verifica isso.
+O antigo `Courtyard.tmj` declarava `FarmTerrain` com `firstgid=9` e `FarmProps` com `firstgid=73`, ambos com `contentAsset`. A camada `FarmDetails` (`renderLayer=world`, plana) usa os IDs 55–58 em 9 células decorativas; a camada `FarmTree` (`renderLayer=world`, `depthMode=feet`) usa a árvore 3×4 em `(20..22,8..11)`. A árvore é uma unidade de profundidade, não 12 objetos independentes; o `Overhang` continua no passe `foreground` e pode cobrir a base. Nenhuma dessas células é sólida, e o teste de estrutura verifica isso.
 
-**Hand-off para o 6B**
+**Hand-off histórico para o 6B**
 
 - Use `FarmTerrain` para a primeira fatia de primavera; **não** substitua nem reindexe `Farming.png` (frames 0–27 usados; 23 e 28–31 reservados no atlas 128×64) ou `Props.png`/`props.json`. Os atlas novos são aditivos.
 - Para cada célula de terra/trilha/água, escolha a máscara pelos quatro vizinhos ortogonais. Não presuma cobertura diagonal, cantos espelhados ou autotiling. Se o mapa precisar de mais orientações de cerca, acrescente peças em um lote próprio, com novos IDs e testes.
@@ -908,22 +908,17 @@ Limites de adjacência: as 16 máscaras cobrem os quatro vizinhos ortogonais, in
 - Água é somente desenho; não altere passabilidade, farming ou save. Overlays 55–58 são decoração sem colisão.
 - Preserve `firstgid`, GIDs existentes, `contentAsset`, `mapId`, spawns, portais, NPCs, placa, cama, farming e o save v1. Se um novo tileset for necessário, use uma faixa de GIDs livre e valide com `--validate-content`.
 
-### 7.8 Mapa Farm — Lotes 6B/6C (área jogável)
+### 7.8 Mapa Farm e Farmhouse — Fase 25
 
-`src/CCChaos.Game/Data/Maps/Farm.tmj` é a **primeira entrada de `mapFiles`** e a cena inicial de um jogo novo; o `areaId` salvo continua sendo a autoridade no load. O mapa tem 80×64 tiles (1280×1024 px), `mapId=farm` e 22 camadas: `Ground` (única `layerRole=terrain`, `renderLayer=background`), `Details` (`renderLayer=world`, plana), 13 camadas `Tree_*` e 5 `Rock_*` (`renderLayer=world`, `depthMode=feet`), `Obstacles` (`renderLayer=world`, invisível) e `Locations` (`objectgroup`). A fonte reproduzível é `scripts/art/generate_farm_map.py`; as prévias estáticas e o manifesto ficam em `docs/art/6b/`.
+`src/CCChaos.Game/Data/Maps/Farm.tmj` é a primeira entrada de `mapFiles` e a cena inicial de um jogo novo; `Farmhouse.tmj` é a única outra área de produção. O `areaId` salvo continua sendo a autoridade no load. A fonte reproduzível é `scripts/generate_phase25_content.py`, que também gera os atlas, props, recursos, farmland e previews em `docs/art/25/`.
 
-**Tilesets/GIDs locais:** `FarmTerrain` `firstgid=1`, 64 tiles; `FarmProps` `firstgid=65`, 64 tiles. Não reutilize `9/73` do Pátio nem reindexe os GIDs sem regenerar o mapa e os testes.
+A Fazenda tem **100×75 tiles** (1600×1200 px), `mapId=farm`, `climate=outdoor`, `contentRevision=phase25-1`, 85 camadas de tiles e um `objectgroup`. `Ground` é a única camada com `layerRole=terrain`; `Details` é decoração plana; `Obstacles` mantém 41 células sólidas autorais; 52 camadas de árvore e 30 de rocha usam `depthMode=feet`. `FarmTerrain` tem `firstgid=1`, 64 tiles, e `FarmProps` tem `firstgid=65`, 128 tiles. A casa a nordeste usa o prop de 96×96 px, e a porta leva a `Farmhouse/start`. A Fazenda contém quatro clareiras agrícolas (`farm.main`, `farm.centralClearing`, `farm.eastClearing`, `farm.southClearing`), lago principal a sudoeste, segundo lago a leste, 52 árvores e 30 rochas destrutíveis, vizinho `farm.neighbor`, placa, suporte de ferramentas, cercas de expansão bloqueadas inofensivas e boneco de treino. A casa tem 32×22 tiles, `climate=indoor`, piso de madeira, tapete, cama, baú `farmhouse.chest`, mesa, cadeira, planta, previsão e portal bidirecional.
 
-**Objetos autorais:** `start` em `(5,9)`/`(80,144)` e `toCourtyard` em `(2,9)` 16×16 → `courtyard/start`. O Pátio recebeu `toFarm` em `(3..4,13..14)` → `farm/start`. O portal Farm→Room e o link reverso Room→Farm foram removidos; a Sala continua acessível por `F3` e pelo Pátio. Os spawns de chegada não sobrepõem os portais de retorno; Pátio↔Sala foi preservado.
+A colisão estática da casa, do suporte e das cercas fica em `Obstacles`; copas e corpos de recursos não são estáticos. `Data/resources.json` reidrata os footprints dinâmicos: cada árvore bloqueia uma célula de tronco e cada rocha uma célula; remover o recurso libera somente essa contribuição. A BFS real e os testes de `FarmMapTests` cobrem a chegada à casa, ao NPC, à margem do lago, às clareiras, ao treino e às bordas bloqueadas. O mapa do menu desenha o terreno real e a posição real do jogador; não usa mais a ilustração antiga de quatro marcos.
 
-**Regiões autorais:** casa `(6..15,3..8)`, entrega `(17..18,4..5)`, correio `(17,7)`, estufa `(21..29,2..8)` e celeiro `(31..39,2..8)` são pátios de trilha não farmáveis, sem sprite, porta ou interação. `farm.main` `(9..30,20..36)` (22×17), `farm.secondary` `(36..44,24..32)` (9×9) e a parcela de teste `(11..18,23..28)` (8×6, dentro de `farm.main`) são terra farmável/escavável. O lago tem 367 células, bbox `(58..76,33..57)`, e é sólido via `solid=true` apenas neste mapa.
-
-**Colisão de recursos:** `Obstacles` mantém 120 células permanentes (cercas, arbustos e troncos caídos), usando o tile local 63 de `FarmProps` (GID 128), transparente e `solid=true`. Os 23 footprints das 13 árvores e 5 pedras saíram dessa camada e são reidratados por `Data/resources.json`: cada árvore bloqueia o tronco `(x+1,y+3)` e cada pedra, a linha inferior 2×1; copa/corpo superior continuam sem colisão. O gerador executa BFS a partir de `(5,9)` ignorando água, obstáculos permanentes e footprints de recursos e confirma que todos os acessos e canteiros continuam alcançáveis.
-
-**NPC e save:** a agenda `default` de `courtyard.greeter` viaja às 10:00 para `farm/(11,9)`, visita `(5,16)` às 11:00 e segue às 12:00 para a Sala, usando os portais diretos existentes e sem novo scheduler. O save v1 continua aceitando Pátio/Sala legados e preserva snapshots de áreas inativas, inclusive da Fazenda. A prova automatizada de 6C cobre registro/default, links recíprocos, ausência de loop, colisão de tronco, farming na Fazenda, round-trip e visita do NPC; o 18A–18D acrescentou catálogo, ferramenta, estágios, recompensa, snapshot e a transação de sono. A suíte tem **1020 testes** em Debug e Release. O perfil de desempenho inicia explicitamente no Pátio (`DemoPerformanceRun.StartingAreaId`), independente do mapa inicial de jogo novo, e concentra as amostras nos primeiros 1.100 updates. A arte continua provisória e a travessia/farming por input físico não foram automatizados.
+O save atual usa `contentRevision=phase25-1`. Saves legados sem revisão passam uma única vez pela migração de Game, com cópia `.phase25-recovery` antes da primeira escrita; revisões desconhecidas são recusadas. O baú usa a transferência genérica da Engine, com 36 slots e cursor transacional. Os mapas Courtyard, Room e Arena existem apenas em fixtures de teste/migração. Para a matriz de sistemas, limites e evidências, consulte [PROGRESS.md](PROGRESS.md#matriz-e1--sistemas-na-fazenda-e-na-casa).
 
 ---
-
 ## Capítulo 8: Sistema de Entidades e Personagens
 
 ### 8.1 A Primitiva `Entity` da Engine
@@ -1903,12 +1898,12 @@ O farming real é game-owned em `CCChaos.Game.Farming`; a engine continua sem co
 ```csharp
 // Jogo, não engine.
 FarmingSession session = FarmingSession.CreateStarting(items, crops, farmland, messages);
-FarmingActionResult result = session.UseTool("courtyard", 12, 20, FarmingItemIds.Hoe);
+FarmingActionResult result = session.UseTool("farm", 12, 20, FarmingItemIds.Hoe);
 if (result.Succeeded)
-    state.SetTile("courtyard", 12, 20, result.Tile, crops, farmland);
+    state.SetTile("farm", 12, 20, result.Tile, crops, farmland);
 ```
 
-**Sessão e input.** `DemoGame` é dono de uma única `FarmingSession`, preservada nas trocas de área. Desde a Fidelidade 5.0, `UseTool` resolve o item selecionado — enxada prepara, regador rega e semente planta — e `CheckAction` prioriza um NPC e, sem NPC, colhe um cultivo maduro. Mouse usa o alvo do cursor (`GetCursorTarget`) e teclado usa o tile à frente (`GetDirectionalTarget`); a cena só aceita ações dentro de uma região autorada. Alvo ocupado por entidade/objeto colocado retorna `Blocked`; ferramenta/semente incompatível retorna `SelectTool`/`SelectSeed`; fora do farmland retorna `NotFarmland`. A mutação só ocorre após sucesso da transação pura. Não há tecla de salto manual de dia: dormir na cama da Room ou o colapso às 2h encerram o dia pela transição única do Lote 2. O tempo normal continua na taxa `600/7` (dez minutos por sete segundos reais). O esquema anterior `G`/`H`/`N` e o desvio da Fase 17 permanecem históricos em D066; D068 registra o modelo contextual atual e D069 registra calendário/sono.
+**Sessão e input.** `DemoGame` é dono de uma única `FarmingSession`, preservada nas trocas de área. Desde a Fidelidade 5.0, `UseTool` resolve o item selecionado — enxada prepara, regador rega e semente planta — e `CheckAction` prioriza um NPC e, sem NPC, colhe um cultivo maduro. Mouse usa o alvo do cursor (`GetCursorTarget`) e teclado usa o tile à frente (`GetDirectionalTarget`); a cena só aceita ações dentro de uma região autorada. Alvo ocupado por entidade/objeto colocado retorna `Blocked`; ferramenta/semente incompatível retorna `SelectTool`/`SelectSeed`; fora do farmland retorna `NotFarmland`. A mutação só ocorre após sucesso da transação pura. Não há tecla de salto manual de dia: dormir na cama da casa da fazenda ou o colapso às 2h encerram o dia pela transição única do Lote 2. O tempo normal continua na taxa `600/7` (dez minutos por sete segundos reais). O esquema anterior `G`/`H`/`N` e o desvio da Fase 17 permanecem históricos em D066; D068 registra o modelo contextual atual e D069 registra calendário/sono.
 
 **Dias e crescimento.** O dia é ancorado às 6h e tem `864000000000` ticks simulados, definido em `farmland.json`; a janela jogável cobre 20 h e o despertar ocorre no próximo múltiplo de 24 h. `DayTransitionPlanner.PrepareFarming` restaura uma cópia da sessão viva e chama `FarmingSession.AdvanceToDay` até o dia do despertar. Desde o 17C, o salto é reconciliado em uma única passagem por célula, aplica no máximo um passo de crescimento por rega, consome a rega e processa todas as áreas persistidas, inclusive inativas. `LastProcessedDay` impede repetir o mesmo limite. O dia do plantio não conta antecipadamente; solo seco não cresce nem mata. O Cultivo A (`[1,1,2]`) tem colheita única; o Cultivo B (`[1,2,1]`, `regrowDays: 2`) volta a amadurecer. As definições atuais não declaram estações, então não há morte sazonal inventada.
 
@@ -2065,7 +2060,7 @@ Regras práticas:
 - A convenção é só de renderização: não altera colisão, `solid`, `terrain`, `farmable`, `diggable`, portais, spawns, farming, agenda ou save. GIDs flipados continuam fora do subset.
 - `--validate-content` e o runtime compartilham `MapAssets.Definition.Read`; mapas sem `depthMode` continuam válidos.
 
-Exemplo atual: `Courtyard.tmj` tem `GardenHedge` com 6 células originais em `(16..18, 10..11)`, `FeetY = 192`; `Overhang` permanece `foreground`.
+Exemplo atual: `Farm.tmj` tem `FarmTreeWestA` em `(1..3, 12..15)` como uma unidade de profundidade; a base usa o pé da linha inferior e a copa pode ser ocultada pelo foreground quando houver sobreposição.
 
 ### 16.12 Escala Independente da Interface — Fidelidade 5.0 Lote 5C
 
@@ -2164,17 +2159,17 @@ dotnet run --project src/CCChaos.Game -c Release --no-build -- \
   --scene-cycles 1000 --save-directory /tmp/ccchaos-guide-cycles-save
 ```
 
-O modo faz 64 transições de aquecimento e mede 1000, verificando uma cena ativa, uma textura de cena e as entidades esperadas após cada update. Referência da Fase 15E: 1000 transições concluídas, **1.065 updates / 1.055 draws**, código 0, recursos 0/0/0 no descarte, heap observado de 2.556.936 a 2.561.848 bytes. Na regressão 16E: **1.065 updates / 1.015 draws**, código 0, 1000 transições, recursos 0/0/0 no descarte e heap de 2.640.832 a 2.662.752 bytes. O heap não é um benchmark de FPS; coletas forçadas e cache alteram o timing.
+O modo faz 64 transições de aquecimento e mede 1000, verificando uma cena ativa, uma textura de cena e as entidades esperadas após cada update. Referência da Fase 25: **1.064 updates / 1.059 draws**, código 0, 1000 transições após o aquecimento, cena/textura/entidade `1/1/2`, recursos finais `0/0/0`, luz 0 e canais de áudio 0. O heap e as alocações de transição não são benchmark de FPS; cada ciclo reconstrói a cena e altera o timing.
 
 ### 17.6 Perfil de Desempenho
-O perfil é um roteiro determinístico de input, não um benchmark genérico. Ele inicia explicitamente no Pátio (`DemoPerformanceRun.StartingAreaId`) e não herda o mapa inicial de jogo novo; as quatro janelas de amostragem ficam nos primeiros 1.100 updates; acima disso, o restante do limite de frames permanece ocioso:
+O perfil é um roteiro determinístico de input, não um benchmark genérico. Ele inicia explicitamente na Fazenda (`DemoPerformanceRun.StartingAreaId`) e não herda o mapa inicial de jogo novo; as quatro janelas de amostragem (estável, caminhada, câmera livre e pausa) ficam nos primeiros 1.100 updates; acima disso, o restante do limite de frames permanece ocioso:
 
 ```sh
 dotnet run --project src/CCChaos.Game -c Release --no-build -- \
   --profile 1800 --save-directory /tmp/ccchaos-guide-profile-save
 ```
 
-Aceita 1800–36000 draws (o CLI chama o argumento de `frames`; `FrameLimit` conta desenhos). Ele percorre diálogo, caminhada, colisão e câmera, separa janelas estáveis de aquecimento/eventos e reporta média, p95 (nearest-rank) e máximo de intervalo, CPU de update/draw e bytes alocados. Referência da Fase 15E: **1.825 updates / 1800 draws**, código 0, recursos 0/0/0 no descarte, GC 0/0/0 e `inactiveUpdates=0`. Na regressão 16E, a repetição válida também encerrou com **1.825 updates / 1800 draws**, código 0, recursos 0/0/0, GC 0/0/0 e `inactiveUpdates=0`; o draw mediu **0 bytes** nos quatro cenários e o update mediu 0 bytes no diálogo, 111.000 na caminhada, 0 na colisão e 55.472 na câmera, compatíveis com arrays transitórios do BFS ao replanejar. A primeira execução da 16E foi descartada por throttling (`inactiveUpdates=375`, picos próximos de 1 s, FPS entre 19,8 e 37,4 e uma coleta gen 0) e não é evidência. O perfil não abre menu nem tooltip, portanto o zero de draw cobre apenas os quatro cenários instrumentados. Na verificação do 6C, o perfil iniciou no Pátio e completou **1.822 updates / 1.800 draws**, com **0 bytes no draw** nos quatro cenários e recursos **0/0/0** após o descarte.
+Aceita 1800–36000 draws (o CLI chama o argumento de `frames`; `FrameLimit` conta desenhos). Ele percorre caminhada, câmera e pausa na Fazenda, separa janelas estáveis de aquecimento/eventos e reporta média, p95 (nearest-rank) e máximo de intervalo, CPU de update/draw e bytes alocados. A Fase 25 mediu **1.804 updates / 1.800 draws**, código 0, recursos 0/0/0 no descarte, `inactiveUpdates=0` e 0 bytes de update/draw nas quatro janelas. O cenário irmão `--profile-atmosphere 1800` exercita chuva noturna, queda de árvore, aração, F5/F9 e duas transições, com pico de 272 partículas e 0 partículas descartadas. Nenhum desses roteiros abre o baú, a cama ou a conversa do NPC; essas interações têm prova automatizada e captura visual pendente. O perfil não é benchmark de GPU e não cobre todos os estados de UI.
 
 Limites da medição:
 - CPU de callback não é tempo de GPU; não há contador de GPU.
@@ -2321,14 +2316,14 @@ O objetivo é “zero alocações no caminho medido quando nada muda”, não �
 
 ## Capítulo 19: Limitações Atuais e Roadmap de Desenvolvimento
 
-> **Status em 05/12/2026:** HEAD `437caa4`, tag local `phase-24`. As Fases 0–24 têm trabalho implementado e registros de verificação automática; isso não constitui aceite manual retroativo nem autorização da Fase 25. Consulte [PROGRESS.md](PROGRESS.md), [DECISIONS.md](DECISIONS.md) e [GITHUB_READINESS.md](GITHUB_READINESS.md).
+> **Status em 05/12/2026:** HEAD de referência `aacbe8b`; a Fase 25 está implementada na árvore local como desenvolvimento **0.2.5**, sem commit, tag ou release da fase. As Fases 0–24 têm trabalho implementado e registros de verificação automática; a Fase 25 ainda depende de aceite manual do proprietário. Consulte [PROGRESS.md](PROGRESS.md), [DECISIONS.md](DECISIONS.md) e [GITHUB_READINESS.md](GITHUB_READINESS.md).
 
 ### 19.1 Estado Atual
 
 | Área | Estado | Limite principal |
 |---|---|---|
 | Engine reutilizável | Implementada | Cenas, mapas Tiled, colisão, entidades, input composto, targeting, animação, áudio, câmera, UI de slots, navegação BFS, relógio/scheduler, persistência JSON, combate genérico e diagnóstico |
-| Jogo de demonstração | Implementado até a Fase 24 | Fazenda jogável, agricultura, inventário real, recursos, NPCs, combate, título, perfis, menu do jogador e distribuição desktop |
+| Jogo de demonstração | Implementado até a Fase 25 | Fazenda e casa jogáveis, agricultura, inventário real, recursos, NPC, baú de 36 slots, treino diagnóstico, título, perfis, menu do jogador e distribuição desktop |
 | Interface | Parcial | Inventário, opções, mapa, título e diálogo funcionam; várias abas do menu são placeholders explícitos |
 | Conteúdo | Parcial | Mapas e assets originais/provisórios; sem elenco, conteúdo de temporadas ou áudio final |
 | Persistência | Implementada | Save JSON versionado por perfil; sem checksum, criptografia, autosave contínuo ou sincronização em nuvem |
@@ -2336,7 +2331,7 @@ O objetivo é “zero alocações no caminho medido quando nada muda”, não �
 | Co-op/multiplayer | Removido do escopo | Não há rede, servidor ou segundo jogador |
 | Distribuição | Pipeline local da Fase 23 | Pacotes self-contained não publicados; sem updater, code signing ou loja |
 
-A baseline de 05/12/2026 tem **1.165 testes** em Debug e Release, builds sem warnings/erros e validação de conteúdo 0/0 nas formas de origem e compilada. Contagens e resultados devem ser reconfirmados na HEAD usada, não presumidos a partir deste capítulo.
+A baseline da Fase 25 tem **1.194 testes** em Debug e Release, builds sem warnings/erros e validação de conteúdo 0/0 na origem e nas saídas. Contagens e resultados devem ser reconfirmados na HEAD usada, não presumidos a partir deste capítulo.
 
 ### 19.2 Limitações Técnicas
 
@@ -2368,7 +2363,7 @@ Pacote self-contained dispensa o SDK .NET no destino, mas ainda depende de drive
 
 ### 19.4 Roadmap e Limites de Autorização
 
-O Master Development Plan 3.0 e as decisões registradas continuam sendo as referências de planejamento. **Nenhuma Fase 25 está autorizada** e este guia não define cronograma, escopo ou promessa de release.
+O Master Development Plan 3.0 e as decisões registradas continuam sendo as referências de planejamento. A Fase 25 é o lote atualmente implementado; **a Fase 26 não está autorizada**, e este guia não define cronograma, escopo ou promessa de release.
 
 Trabalho futuro precisa de autorização explícita e deve priorizar correção, fidelidade funcional verificável, integridade de save e estabilidade antes de apresentação. Candidatos já registrados, sem autorização automática:
 
@@ -2506,6 +2501,37 @@ Para um desenvolvedor novo, a sequência mais segura é:
 6. Adicionar save/load e validar compatibilidade.
 7. Só então partir para gameplay de gênero — mantendo o estado no host e as regras no jogo.
 
+### Extensão neutra da Engine — áreas e contêineres
+
+A Fase 25 prova que um host novo pode usar a Engine sem `CCChaos.Game`, sem catálogo de fazenda e sem assumir duas áreas. O exemplo executável está em `tests/CCChaos.Engine.Contracts.Tests` e o fixture neutro em `tests/CCChaos.Engine.Contracts.Tests/Fixtures/neutral-areas.json` (`warehouse`, `hall`, `garden`; token/crate; duas capacidades).
+
+```csharp
+using CCChaos.Engine.Containers;
+using CCChaos.Engine.World;
+
+var graph = new AreaGraph();
+graph.Register(new AreaNode("warehouse", "door", "dock"));
+graph.Register(new AreaNode("hall", "lobby"));
+graph.Register(new AreaNode("garden", "gate"));
+graph.Connect("warehouse", new AreaLink("northDoor", "hall", "lobby"));
+graph.Connect("hall", new AreaLink("westDoor", "garden", "gate"));
+graph.ValidateReachable("warehouse", "door");
+AreaDestination destination = graph.Resolve("warehouse", "northDoor"); // hall/lobby
+
+var policy = new FixedContainerPolicy(defaultMaxStack: 99, maxStacks: new Dictionary<string, int>
+{
+    ["token"] = 99,
+    ["crate"] = 1,
+});
+var crate = new ItemContainer(6, policy);
+var backpack = new ItemContainer(12, policy);
+crate.Restore([new ItemStack("token", 40), new ItemStack("crate", 1)]);
+TransferResult result = ContainerTransfer.Transfer(crate, 0, backpack, 0, requestedQuantity: 15);
+// result.Outcome == PartiallyMoved; crate fica com 25 e backpack com 15.
+```
+
+As políticas são injetadas pelo host: aceitação, limite por item, empilhamento e capacidade pertencem ao jogo ou ao aplicativo. A Engine não interpreta “token”, “crate”, agricultura, clima ou layout de UI. Para o fluxo real de um baú, `ChestSession` adapta `ItemCatalogContainerPolicy` ao inventário de 12 slots e ao baú de 36; para áreas reais, `MapAssets` e `SceneManager` continuam responsáveis por carregar mapas e publicar cenas. Áreas futuras como cidade ou praia devem ser registradas pelo Game com IDs e pontos de entrada estáveis; a Engine fornece a navegação e a validação, não o conteúdo.
+
 O guia termina aqui. Para o estado exato do projeto, consulte sempre [PROGRESS.md](PROGRESS.md); para decisões e limites, [ARCHITECTURE.md](ARCHITECTURE.md) e [DECISIONS.md](DECISIONS.md); para comandos e controles, [README.md](../README.md).
 
 ### Fluxo de combate e persistência 19C
@@ -2513,13 +2539,13 @@ O guia termina aqui. Para o estado exato do projeto, consulte sempre [PROGRESS.m
 - Adicione cada instância da Arena por ID estável em `Data/enemies.json`. Valide a posição autorada e a recompensa contra o mapa e o catálogo de itens. O quadro original da Gosma ocupa o frame 29. O gerador `scripts/art/generate_combat_art.py` preserva os frames 0–28 na execução padrão.
 - Use `ArenaVisit` como fonte de HP, posição e pickup dos inimigos da Arena. Construa `GreenGel` com a vida da visita e a grade local reservando os spawns do jogador. O executor informa a derrota no Update. A coleta por proximidade e linha de visão ocorre após simulação estável e após verificar que o update não abriu um modal ou portal.
 - Valide o snapshot de combate junto aos demais dados antes de publicar uma sessão. Ao restaurar, a IA, o recuo e o golpe começam neutros. A entrada na Arena protege o jogador por 500 ms. O save noturno persiste os HP de despertar no mesmo candidato de farming, inventário e calendário.
-- O perfil padrão continua no Pátio. Para medir combate real no loop do MonoGame, execute `./play --release -- --save-directory "$(mktemp -d /tmp/ccchaos-19c-arena.XXXXXX)" --profile-arena 1800`. Os contadores são observados na cena. Consulte o roteiro manual registrado em [PROGRESS.md](PROGRESS.md) para teclado/mouse físicos e inspeção visual.
+- O perfil padrão começa na Fazenda. Para medir o cenário de combate real no loop do MonoGame, execute `./play --release -- --save-directory "$(mktemp -d /tmp/ccchaos-25-combat-profile.XXXXXX)" --profile-arena 1800`; o nome histórico `--profile-arena` permanece por compatibilidade, mas o encontro ocorre na clareira de treino da Fazenda. A execução visual interativa equivalente é `./play --release -- --combat-demo --save-directory "$(mktemp -d /tmp/ccchaos-25-combat.XXXXXX)" --frames 1800`. Os contadores são observados na cena. Consulte o roteiro manual em [PROGRESS.md](PROGRESS.md) para teclado/mouse físicos e inspeção visual.
 
 ### Autoria de atmosfera
 
-Em Tiled, declare `climate` como texto no mapa com um dos valores `outdoor`, `indoor` ou `protected`. Um objeto pontual visível do tipo `light` precisa de nome único na área e das propriedades `radius` (px de mundo, positivo, até 2048), `rgb` (seis dígitos hexadecimais) e `intensity` (0–1). O renderer considera até 32 luzes por área. A Sala também usa um ponto `weatherForecast`, interagível pelos controles contextuais existentes.
+Em Tiled, declare `climate` como texto no mapa com um dos valores `outdoor`, `indoor` ou `protected`. Um objeto pontual visível do tipo `light` precisa de nome único na área e das propriedades `radius` (px de mundo, positivo, até 2048), `rgb` (seis dígitos hexadecimais) e `intensity` (0–1). O renderer considera até 32 luzes por área. A casa da fazenda também usa um ponto `weatherForecast`, interagível pelos controles contextuais existentes.
 
-Por exemplo, o Pátio declara a luz `courtyardLamp` em (243, 214), raio 106, `ffd39a` e intensidade 0,90. Os atlas `TerrainSeason1–3`, `FarmTerrainSeason1–3` e `FarmPropsSeason1–3` mantêm as dimensões dos originais. Primavera usa o original. O atlas legado `Props.png` permanece compartilhado e mantém seus recortes e cores. O gerador `scripts/art/generate_atmosphere_art.py` produz variantes regionais, efeitos, poses e dois WAVs determinísticos. A matriz de poses tem quatro direções nas colunas, três fases por ferramenta e pivô dos pés comum.
+Por exemplo, a Fazenda declara `porchLight` junto à porta em (1312, 192), raio 96, `ffd59a` e intensidade 0,82. As áreas antigas citadas em seções históricas deste guia foram retiradas do conteúdo de produção. Os atlas `TerrainSeason1–3`, `FarmTerrainSeason1–3` e `FarmPropsSeason1–3` mantêm as dimensões dos originais. Primavera usa o original. O atlas legado `Props.png` permanece compartilhado e mantém seus recortes e cores. O gerador `scripts/art/generate_atmosphere_art.py` produz variantes regionais, efeitos, poses e dois WAVs determinísticos. A matriz de poses tem quatro direções nas colunas, três fases por ferramenta e pivô dos pés comum.
 
 `worldParticleCapacity` e `atmosphereParticleCapacity` em `settings.json` têm defaults 512 e 256, com faixa 1–4096. Ao adicionar efeitos, use o resultado do executor e emita somente após a mutação aceita. Chamar `Draw`, reidratar/clonar sessão ou recriar a cena não produz eventos anteriores. Use `BeginOverlay` após o passe de luz para indicadores que devam ficar legíveis sob a noite. Consulte o roteiro e o perfil da Fase 20 registrados em [PROGRESS.md](PROGRESS.md).
 

@@ -182,9 +182,7 @@ public sealed class PlayerMenuTests
 
     [Theory]
     [InlineData("farm", 0)]
-    [InlineData("courtyard", 1)]
-    [InlineData("room", 2)]
-    [InlineData("arena", 3)]
+    [InlineData("farmhouse", 1)]
     public void MapProjectsEachRealAreaIntoTheSameHitTestBounds(string areaId, int index)
     {
         Assert.Equal(index, PlayerMenuMap.IndexOf(areaId));

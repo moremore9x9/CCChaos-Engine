@@ -28,9 +28,8 @@ internal sealed record CombatSaveData
     {
         if (Version != CurrentVersion || PlayerHealth is < 1 or > PlayerCombatState.MaximumHealth)
             throw new InvalidDataException("Versão ou vida do jogador inválida no estado de combate.");
-        if ((areaId == ArenaVisit.ArenaAreaId) != (Arena is not null)
-            || (Arena is not null && Arena.AreaId != areaId))
-            throw new InvalidDataException("A expedição salva precisa corresponder à Arena ativa.");
+        if (Arena is not null && Arena.AreaId != areaId)
+            throw new InvalidDataException("A expedição salva precisa corresponder à área ativa.");
     }
 }
 
@@ -83,19 +82,20 @@ internal enum SwordGrantResult { AlreadyOwned, InventoryFull, Granted }
 /// <summary>Estado lógico de uma visita, ordenado por ID autorado e sem objetos gráficos.</summary>
 internal sealed class ArenaVisit
 {
-    public const string ArenaAreaId = "arena";
-    public const string EntryDialogueId = "courtyard.arenaSign";
-    public const string SwordOfferDialogueId = "courtyard.arenaSwordOffer";
+    /// <summary>Área do encontro sintético opt-in; o mesmo mapa Fazenda permanece pacífico no jogo normal.</summary>
+    public const string EncounterAreaId = "farm";
+    public const string EntryDialogueId = "farm.toolRack";
+    public const string SwordOfferDialogueId = "farm.swordOffer";
     private const float PickupReach = 12f;
     private readonly ArenaEnemyLife[] _enemies;
     private readonly Dictionary<string, ArenaEnemyLife> _byId = new(StringComparer.Ordinal);
 
-    public string AreaId => ArenaAreaId;
+    public string AreaId => EncounterAreaId;
     public IReadOnlyList<ArenaEnemyLife> Enemies => _enemies;
 
     public ArenaVisit(EnemyCatalog catalog)
     {
-        _enemies = catalog.ForArea(ArenaAreaId)
+        _enemies = catalog.ForArea(EncounterAreaId)
             .OrderBy(spawn => spawn.Id, StringComparer.Ordinal)
             .Select(spawn => new ArenaEnemyLife(spawn, catalog.GetType(spawn.TypeId))).ToArray();
         foreach (ArenaEnemyLife enemy in _enemies) _byId.Add(enemy.Spawn.Id, enemy);
@@ -188,7 +188,7 @@ internal sealed class ArenaVisit
             }
             return visit;
         }
-        if (snapshot.AreaId != ArenaAreaId
+        if (snapshot.AreaId != EncounterAreaId
             || snapshot.Enemies is null || snapshot.Enemies.Length != visit._enemies.Length
             || snapshot.Pickups is null || snapshot.Pickups.Length > visit._enemies.Length)
             throw new InvalidDataException("Área ou número de inimigos e recompensas inválido na expedição.");

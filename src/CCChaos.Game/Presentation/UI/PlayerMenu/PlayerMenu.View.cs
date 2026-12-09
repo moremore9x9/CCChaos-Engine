@@ -1,3 +1,4 @@
+using CCChaos.Engine.Maps;
 using System.Globalization;
 using CCChaos.Engine.Rendering;
 using CCChaos.Game.Calendar;
@@ -200,8 +201,7 @@ internal sealed partial class DemoGame
             DrawPortrait(renderer, new(row.X + 3, row.Y + 1, 14, 14), npc.Character.Tint);
             string name = npc.Id switch
             {
-                "courtyard.greeter" => _interfaceText[TitleKey.MenuNpcCourtyard],
-                "room.greeter" => _interfaceText[TitleKey.MenuNpcRoom],
+                "farm.neighbor" => _interfaceText[TitleKey.MenuNpcCourtyard],
                 _ => npc.Id,
             };
             MenuText(renderer, name, row.X + 22, row.Y + 2);
@@ -224,48 +224,63 @@ internal sealed partial class DemoGame
     private void DrawMapPage(SpriteRenderer renderer, Rectangle body)
     {
         Rectangle map = PlayerMenuMap.MapBounds(body);
-        int season = GameDate.FromDayIndex(GameCalendar.DayIndex(_simulationClock.WorldTicks)).SeasonIndex;
-        renderer.DrawSprite(_playerMenuAtlas, map, MapSeasonTints[season], new Rectangle(0, 40, 192, 120));
-        foreach (MapAssets area in _maps)
+        MenuFrame(renderer, map, new Color(214, 207, 162), false);
+        DemoScene? scene = _scenes.Current as DemoScene;
+        MapAssets? area = scene is null ? null : Array.Find(_maps, item => item.Id == scene.AreaId);
+        if (area is null) return;
+        TileMap source = area.Map;
+        int step = source.Width > 80 ? 2 : 1;
+        int sampledWidth = Math.Max(1, source.Width / step);
+        int sampledHeight = Math.Max(1, source.Height / step);
+        int cell = Math.Max(1, Math.Min((map.Width - 8) / sampledWidth, (map.Height - 8) / sampledHeight));
+        int originX = map.Center.X - sampledWidth * cell / 2;
+        int originY = map.Center.Y - sampledHeight * cell / 2;
+        for (int y = 0; y < source.Height; y += step)
         {
-            int from = PlayerMenuMap.IndexOf(area.Id);
-            if (from < 0) continue;
-            for (int i = 0; i < area.Transitions.Count; i++)
+            for (int x = 0; x < source.Width; x += step)
             {
-                MapAssets.Transition link = area.Transitions[i];
-                int to = PlayerMenuMap.IndexOf(link.TargetMap);
-                if (to < 0 || from == to) continue;
-                Point a = PlayerMenuMap.Project(PlayerMenuMap.Landmarks[from], map);
-                Point b = PlayerMenuMap.Project(PlayerMenuMap.Landmarks[to], map);
-                DrawMapTrail(renderer, a, b);
+                TerrainCell terrain = TerrainSemantics.GetCell(source, x, y);
+                Color color = terrain.Id switch
+                {
+                    "water" => new Color(67, 117, 151),
+                    "shore" => new Color(202, 182, 134),
+                    "dirtPath" => new Color(174, 137, 92),
+                    "dirt" => new Color(137, 101, 70),
+                    "stone" or "woodWall" or "treeCanopy" => new Color(104, 96, 87),
+                    "woodFloor" => new Color(177, 126, 76),
+                    "rug" => new Color(132, 82, 96),
+                    _ => new Color(91, 143, 76),
+                };
+                renderer.DrawRectangle(new Rectangle(originX + x / step * cell, originY + y / step * cell,
+                    Math.Max(1, cell), Math.Max(1, cell)), color);
             }
         }
-        int current = _scenes.Current is DemoScene scene ? PlayerMenuMap.IndexOf(scene.AreaId) : -1;
-        int focus = _playerMenu.Pointer is Point cursor ? PlayerMenuMap.HitTest(cursor, map) : -1;
-        if (focus < 0) focus = _playerMenu.Focus >= 0 ? _playerMenu.Focus : current;
-        for (int i = 0; i < PlayerMenuMap.Landmarks.Length; i++)
+        // A casa é desenhada a partir do footprint real do prop, não da ilustração antiga.
+        foreach (MapAssets.PropPlacement prop in area.Props)
         {
-            PlayerMenuMap.Place place = PlayerMenuMap.Landmarks[i];
-            Point p = PlayerMenuMap.Project(place, map);
-            Rectangle symbol = new(p.X - 10, p.Y - 9, 20, 18);
-            MenuFrame(renderer, symbol, focus == i ? LightPaper : TintPaper, current == i);
-            MenuIcon(renderer, place.Icon, new(symbol.X + 3, symbol.Y + 1, 14, 14));
-            if (current == i) DrawPortrait(renderer, new(symbol.Right - 2, symbol.Y - 11, 17, 17), ProfileTint());
+            if (!string.Equals(prop.Id, "house.farm", StringComparison.Ordinal)) continue;
+            int left = (int)(prop.Position.X / source.TileSize.X);
+            int top = (int)(prop.Position.Y / source.TileSize.Y);
+            int width = Math.Max(4, (int)(prop.Definition.FootprintSize.X / source.TileSize.X));
+            int height = Math.Max(4, (int)(prop.Definition.FootprintSize.Y / source.TileSize.Y));
+            var house = new Rectangle(originX + left / step * cell, originY + top / step * cell,
+                Math.Max(6, width / step * cell), Math.Max(6, height / step * cell));
+            MenuFrame(renderer, house, new Color(158, 91, 62), true);
+            renderer.DrawRectangle(new Rectangle(house.Center.X - 2, house.Bottom - 6, 4, 6), new Color(86, 57, 43));
         }
-        if (focus >= 0)
-            MenuText(renderer, _interfaceText[PlayerMenuMap.Landmarks[focus].Label], body.X, map.Bottom + 3);
+        if (scene is not null)
+        {
+            Vector2 player = scene.PlayerPosition;
+            int px = originX + (int)(player.X / source.TileSize.X) / step * cell;
+            int py = originY + (int)(player.Y / source.TileSize.Y) / step * cell;
+            var marker = new Rectangle(px - 2, py - 2, 5, 5);
+            renderer.DrawRectangle(new Rectangle(marker.X - 1, marker.Y - 1, marker.Width + 2, marker.Height + 2), Ink);
+            renderer.DrawRectangle(marker, new Color(246, 206, 103));
+        }
+        string label = _interfaceText[PlayerMenuMap.Landmarks[Math.Max(0, PlayerMenuMap.IndexOf(
+            scene?.AreaId ?? "farm"))].Label];
+        MenuText(renderer, label, body.X, map.Bottom + 3);
         MenuText(renderer, _interfaceText[TitleKey.MenuHere], body.Right - 76, map.Bottom + 3, MutedInk);
-    }
-
-    private static void DrawMapTrail(SpriteRenderer renderer, Point a, Point b)
-    {
-        int distance = Math.Max(Math.Abs(a.X - b.X), Math.Abs(a.Y - b.Y));
-        for (int step = 0; step < distance; step += 4)
-        {
-            int x = a.X + (b.X - a.X) * step / distance;
-            int y = a.Y + (b.Y - a.Y) * step / distance;
-            renderer.DrawRectangle(new Rectangle(x, y, 3, 2), LightPaper);
-        }
     }
 
     private void DrawCraftingPage(SpriteRenderer renderer, Rectangle body)

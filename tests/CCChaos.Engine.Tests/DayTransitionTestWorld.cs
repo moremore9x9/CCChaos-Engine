@@ -32,9 +32,10 @@ internal sealed class DayTransitionTestWorld
 
     public DayTransitionTestWorld()
     {
-        string root = Path.Combine(FarmingTestData.RepositoryRoot(), "src", "CCChaos.Game");
+        string root = FarmingTestData.ProductionContentRoot();
+        string productionRoot = FarmingTestData.ProductionContentRoot();
         PropAssets.Definition propDoc;
-        using (FileStream stream = File.OpenRead(Path.Combine(root, "Data", "props.json")))
+        using (FileStream stream = File.OpenRead(Path.Combine(productionRoot, "Data", "props.json")))
             propDoc = PropAssets.ReadDocument(stream);
         Dictionary<string, PropAssets.PropDefinition> props =
             PropAssets.BuildDefinitions(propDoc, textureSize: null);
@@ -42,8 +43,7 @@ internal sealed class DayTransitionTestWorld
         Maps =
         [
             Load(root, "Farm.tmj", GetProp),
-            Load(root, "Courtyard.tmj", GetProp),
-            Load(root, "Room.tmj", GetProp),
+            Load(productionRoot, "Farmhouse.tmj", GetProp),
         ];
         Catalog = ResourceGameplayHarness.LoadCatalog();
         Resources = ResourceSession.CreateStarting(Catalog);
@@ -54,11 +54,11 @@ internal sealed class DayTransitionTestWorld
 
     public void PrepareDirtyLiveState()
     {
-        Assert.True(Farming.UseTool("courtyard", 12, 20, FarmingItemIds.Hoe).Status
+        Assert.True(Farming.UseTool("farm", 12, 20, FarmingItemIds.Hoe).Status
             == FarmingActionStatus.Success);
-        Assert.True(Farming.UseTool("courtyard", 12, 20, FarmingItemIds.WateringCan).Status
+        Assert.True(Farming.UseTool("farm", 12, 20, FarmingItemIds.WateringCan).Status
             == FarmingActionStatus.Success);
-        Assert.True(Farming.Plant("courtyard", 12, 20, FarmingItemIds.CropASeed).Status
+        Assert.True(Farming.Plant("farm", 12, 20, FarmingItemIds.CropASeed).Status
             == FarmingActionStatus.Success);
         Assert.Equal(17, Farming.Inventory.Add(FarmingItemIds.Wood, 17, Farming.Items));
         Assert.Equal(3, Farming.Inventory.Add(FarmingItemIds.Stone, 3, Farming.Items));
@@ -70,8 +70,8 @@ internal sealed class DayTransitionTestWorld
     }
 
     public DemoSaveData CaptureBaseline(SimulationClockState time) =>
-        DemoSaveData.Capture("room", new EntityState("player",
-                Maps[2].GetSpawn(MapAssets.WakeSpawnName).X, Maps[2].GetSpawn(MapAssets.WakeSpawnName).Y),
+        DemoSaveData.Capture("farmhouse", new EntityState("player",
+                Maps[1].GetSpawn(MapAssets.WakeSpawnName).X, Maps[1].GetSpawn(MapAssets.WakeSpawnName).Y),
             [], Audio, new WorldState(), time, Farming.State.CaptureState(),
             ResourceSession.CreateStarting(Catalog).CaptureState(), DemoSaveData.CurrentCalendarVersion);
 

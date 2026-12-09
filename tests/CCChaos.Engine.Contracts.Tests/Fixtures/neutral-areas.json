@@ -1,0 +1,14 @@
+{
+  "initialArea": "warehouse",
+  "initialEntry": "door",
+  "areas": [
+    { "id": "warehouse", "entries": ["door", "hallGate"] },
+    { "id": "hall", "entries": ["warehouseGate", "gardenGate"] },
+    { "id": "garden", "entries": ["hallGate", "shed"] }
+  ],
+  "links": [
+    { "area": "warehouse", "portal": "toHall", "targetArea": "hall", "targetEntry": "warehouseGate" },
+    { "area": "hall", "portal": "toWarehouse", "targetArea": "warehouse", "targetEntry": "hallGate" },
+    { "area": "hall", "portal": "toGarden", "targetArea": "garden", "targetEntry": "hallGate" }
+  ]
+}

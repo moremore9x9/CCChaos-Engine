@@ -20,7 +20,7 @@ public sealed class DemoTemporalPersistenceTests : IDisposable
             DemoSaveData.SimulationRateNumerator, DemoSaveData.SimulationRateDenominator);
         var world = new WorldState();
         AreaWorldState courtyard = world.GetOrCreate(DemoTemporalProgression.MarkerAreaId);
-        AreaWorldState room = world.GetOrCreate("room");
+        AreaWorldState room = world.GetOrCreate("farmhouse");
         Assert.True(courtyard.TryAdd("tree", new Point(4, 5), out PlacedObjectState? courtyardTree));
         Assert.True(room.TryAdd("tree", new Point(2, 3), out PlacedObjectState? roomTree));
 
@@ -47,7 +47,7 @@ public sealed class DemoTemporalPersistenceTests : IDisposable
             .ToArray();
         var save = new DemoSaveData
         {
-            AreaId = "room",
+            AreaId = "farmhouse",
             Player = new EntityState("player", 32, 32),
             Npcs = [],
             Audio = new DemoAudioSettings { MusicVolume = 0.1f, EffectsVolume = 0.35f, Muted = false },
@@ -63,14 +63,14 @@ public sealed class DemoTemporalPersistenceTests : IDisposable
             DemoSaveData.SimulationRateNumerator, DemoSaveData.SimulationRateDenominator));
         (SimulationClock restoredClock, WorldState restoredWorld) = loaded.Value.CreateRestoredState(clock);
 
-        Assert.Equal("room", loaded.Value.AreaId);
+        Assert.Equal("farmhouse", loaded.Value.AreaId);
         Assert.Equal(clock.CaptureState(), restoredClock.CaptureState());
         Assert.True(restoredWorld.TryGet(DemoTemporalProgression.MarkerAreaId, out AreaWorldState? restoredCourtyard));
         Assert.Equal(DemoTemporalProgression.MarkerBoundaryTicks, restoredCourtyard!.LastProcessedWorldTicks);
         Assert.True(DemoTemporalProgression.IsMarkerReached(restoredCourtyard));
         Assert.True(restoredCourtyard.TryGetAt(new Point(4, 5), out PlacedObjectState? restoredCourtyardTree));
         Assert.Equal(courtyardTree!.Id, restoredCourtyardTree!.Id);
-        Assert.True(restoredWorld.TryGet("room", out AreaWorldState? restoredRoom));
+        Assert.True(restoredWorld.TryGet("farmhouse", out AreaWorldState? restoredRoom));
         Assert.True(restoredRoom!.TryGetAt(new Point(2, 3), out PlacedObjectState? restoredRoomTree));
         Assert.Equal(roomTree!.Id, restoredRoomTree!.Id);
         Assert.False(DemoTemporalProgression.Reconcile(restoredCourtyard, restoredClock.WorldTicks));

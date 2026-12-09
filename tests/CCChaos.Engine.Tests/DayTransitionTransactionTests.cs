@@ -59,7 +59,7 @@ public sealed class DayTransitionTransactionTests
             Assert.Null(prepared);
             Assert.True(oldSave.SequenceEqual(File.ReadAllBytes(savePath)));
             Assert.Equal(2, world.Farming.LastProcessedDay);
-            Assert.Equal(0, world.Farming.State.GetTile("courtyard", 12, 20).Crop!.Phase);
+            Assert.Equal(0, world.Farming.State.GetTile("farm", 12, 20).Crop!.Phase);
             Assert.Equal(ResourceStage.Stump, world.Resources.Get("farm.tree.west_b").Stage);
             Assert.Equal(5, world.Resources.Get("farm.tree.west_b").RemainingHits);
             Assert.Equal(wood, world.Farming.Inventory.Count(FarmingItemIds.Wood));
@@ -82,12 +82,11 @@ public sealed class DayTransitionTransactionTests
             Assert.Equal(3, result.Plan.FarmingDay);
             Assert.Equal(3, result.Farming.LastProcessedDay);
             Assert.Equal(3, result.Candidate.WorldTime.WorldTicks / GameCalendar.DayLengthTicks);
-            Assert.Equal(1, result.Farming.State.GetTile("courtyard", 12, 20).Crop!.Phase);
-            Assert.False(result.Farming.State.GetTile("courtyard", 12, 20).IsWatered);
+            Assert.Equal(1, result.Farming.State.GetTile("farm", 12, 20).Crop!.Phase);
+            Assert.False(result.Farming.State.GetTile("farm", 12, 20).IsWatered);
             Assert.Equal(wood, result.Farming.Inventory.Count(FarmingItemIds.Wood));
             Assert.Equal(stone, result.Farming.Inventory.Count(FarmingItemIds.Stone));
-            Assert.Single(result.Candidate.Npcs);
-            Assert.Equal("room.greeter", result.Candidate.Npcs[0].Entity.Id);
+            Assert.Empty(result.Candidate.Npcs);
 
             var restored = ResourceSession.Restore(world.Catalog, result.Candidate.Resources);
             Assert.Equal(ResourceStage.Stump, restored.Get("farm.tree.west_b").Stage);
@@ -135,7 +134,10 @@ public sealed class DayTransitionTransactionTests
 
             // O roster vazio viola a exigência de todos os NPCs da área ativa antes de criar a cena.
             bool result = DayTransitionRunner.TryRun(ticks, voluntarySleep: true, world.Context(time),
-                (_, _) => [],
+                (_, _) => [new DemoNpc.State(new EntityState("farm.neighbor", 12 * 16, 18 * 16), 0)
+                {
+                    AreaId = "missing",
+                }],
                 (_, _, _, _) => { created++; return new WakeScene(); },
                 _ => { written++; return new SaveWriteResult(true); },
                 _ => published++, _ => disposed++, message => invalid = message, _ => { });
@@ -145,7 +147,7 @@ public sealed class DayTransitionTransactionTests
             Assert.Equal(0, written);
             Assert.Equal(0, published);
             Assert.Equal(0, disposed);
-            Assert.Contains("room.greeter", invalid);
+            Assert.Contains("Área do NPC salvo não existe", invalid);
             Assert.True(oldSave.SequenceEqual(File.ReadAllBytes(savePath)));
             Assert.Equal(2, world.Farming.LastProcessedDay);
             Assert.Equal(ResourceStage.Stump, world.Resources.Get("farm.tree.west_b").Stage);

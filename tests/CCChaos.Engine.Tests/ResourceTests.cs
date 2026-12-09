@@ -42,14 +42,14 @@ public sealed class ResourceTests
                 Assert.False(rock.HasStump);
             });
 
-        Assert.Equal(18, catalog.Instances.Count);
-        Assert.Equal(13, catalog.Instances.Count(instance => instance.TypeId == "tree"));
-        Assert.Equal(5, catalog.Instances.Count(instance => instance.TypeId == "rock"));
-        Assert.Equal(23, catalog.Instances.Sum(instance => instance.BlockingCells.Length));
+        Assert.Equal(82, catalog.Instances.Count);
+        Assert.Equal(52, catalog.Instances.Count(instance => instance.TypeId == "tree"));
+        Assert.Equal(30, catalog.Instances.Count(instance => instance.TypeId == "rock"));
+        Assert.Equal(82, catalog.Instances.Sum(instance => instance.BlockingCells.Length));
         Assert.All(catalog.Instances, instance =>
         {
             Assert.Equal("farm", instance.AreaId);
-            Assert.Equal(instance.TypeId == "tree" ? 1 : 2, instance.BlockingCells.Length);
+            Assert.Single(instance.BlockingCells);
             Assert.Equal(instance.TypeId == "tree" ? 1 : 0, instance.Visual.StumpRows);
             Assert.All(instance.BlockingCells,
                 cell => Assert.True(instance.Visual.Contains(cell.X, cell.Y)));
@@ -77,13 +77,12 @@ public sealed class ResourceTests
         hydrator.Apply(session, "farm");
         hydrator.Apply(session, "farm");
 
-        Assert.Equal(23, hydrator.BlockedCells.Count);
+        Assert.Equal(82, hydrator.BlockedCells.Count);
         Assert.True(grid.IsSolid(3, 25), "O tronco autorado deve bloquear após a reidratação.");
         Assert.True(grid.IsSolid(4, 27));
-        Assert.True(grid.IsSolid(5, 27));
         Assert.False(grid.IsSolid(2, 22), "A copa da árvore não faz parte do footprint.");
         Assert.False(map.IsSolid(3, 25), "A célula convertida não deve continuar estática no mapa.");
-        Assert.True(map.IsSolid(9, 19), "Cercas permanecem estáticas.");
+        Assert.True(map.IsSolid(82, 9), "A casa permanece estática.");
 
         // 15 acertos removem a árvore oeste B. Se a hidratação tivesse somado o
         // blocker duas vezes, uma única remoção não liberaria a célula.
@@ -91,8 +90,8 @@ public sealed class ResourceTests
         hydrator.Apply(session, "farm");
 
         Assert.False(grid.IsSolid(3, 25));
-        Assert.True(grid.IsSolid(9, 19), "A remoção do recurso não pode liberar colisão estática.");
-        Assert.True(grid.IsSolid(60, 40), "Água permanece sólida.");
+        Assert.True(grid.IsSolid(82, 9), "A remoção do recurso não pode liberar colisão estática.");
+        Assert.True(grid.IsSolid(83, 44), "Água permanece sólida.");
     }
 
     [Fact]
@@ -103,7 +102,7 @@ public sealed class ResourceTests
         Assert.True(session.TryGetAt("farm", 3, 25, out ResourceState? tree));
         Assert.Equal("farm.tree.west_b", tree!.Instance.Id);
         Assert.False(session.TryGetAt("farm", 2, 22, out _), "A copa não é alvo de ferramenta.");
-        Assert.False(session.TryGetAt("courtyard", 3, 25, out _));
+        Assert.True(session.TryGetAt("farm", 3, 25, out _));
 
         for (int hit = 0; hit < 15; hit++)
             Assert.NotEqual(ResourceHitResult.Unchanged,
@@ -160,7 +159,7 @@ public sealed class ResourceTests
 
         hydrator.Apply(session, "farm");
         Assert.False(grid.IsSolid(3, 25));
-        Assert.True(map.IsSolid(9, 19));
+        Assert.True(map.IsSolid(82, 9));
 
         Assert.Equal(ResourceHitResult.Unchanged,
             session.ApplyHit("farm.tree.west_b", FarmingItemIds.Axe).Result);
@@ -179,7 +178,6 @@ public sealed class ResourceTests
         ResourceState rock = session.Get("farm.rock.west");
 
         Assert.True(grid.IsSolid(4, 27));
-        Assert.True(grid.IsSolid(5, 27));
         Assert.False(grid.IsSolid(4, 26));
 
         Assert.Equal(ResourceHitResult.WrongTool,
@@ -192,10 +190,9 @@ public sealed class ResourceTests
         hydrator.Apply(session, "farm");
 
         Assert.False(grid.IsSolid(4, 27));
-        Assert.False(grid.IsSolid(5, 27));
         Assert.False(grid.IsSolid(4, 26));
-        Assert.True(grid.IsSolid(9, 19), "Cerca estática preservada.");
-        Assert.True(grid.IsSolid(60, 40), "Água estática preservada.");
+        Assert.True(grid.IsSolid(82, 9), "Casa estática preservada.");
+        Assert.True(grid.IsSolid(83, 44), "Água estática preservada.");
         Assert.Equal(ResourceHitResult.Unchanged,
             session.ApplyHit("farm.rock.west", FarmingItemIds.Pickaxe).Result);
     }
@@ -302,47 +299,47 @@ public sealed class ResourceTests
         ResourceSession session = ResourceSession.CreateStarting(LoadResources());
 
         hydrator.Apply(session, "farm");
-        Assert.Equal(23, hydrator.BlockedCells.Count);
+        Assert.Equal(82, hydrator.BlockedCells.Count);
 
-        hydrator.Apply(session, "courtyard");
+        hydrator.Apply(session, "farmhouse");
         Assert.Empty(hydrator.BlockedCells);
         Assert.False(grid.IsSolid(3, 25));
         Assert.False(grid.IsSolid(4, 27));
-        Assert.True(grid.IsSolid(9, 19));
+        Assert.True(grid.IsSolid(82, 9));
     }
 
     [Fact]
     public void CatalogRejectsInvalidAuthoring()
     {
         Assert.Throws<JsonException>(() => ReadCatalog(
-            [Instance("Farm.tree.a", "tree", "Tree_West_A", 1, 12, 3, 4, (2, 15))]));
+            [Instance("Farm.tree.a", "tree", "FarmTreeWestA", 1, 12, 3, 4, (2, 15))]));
         Assert.Throws<JsonException>(() => ReadCatalog(
-            [Instance("farm.tree.a", "bush", "Tree_West_A", 1, 12, 3, 4, (2, 15))]));
+            [Instance("farm.tree.a", "bush", "FarmTreeWestA", 1, 12, 3, 4, (2, 15))]));
         Assert.Throws<JsonException>(() => ReadCatalog(
-            [Instance("farm.tree.a", "tree", "Tree_West_A", 1, 12, 3, 4, (9, 19))]));
+            [Instance("farm.tree.a", "tree", "FarmTreeWestA", 1, 12, 3, 4, (9, 19))]));
         Assert.Throws<JsonException>(() => ReadCatalog(
             [
-                Instance("farm.tree.a", "tree", "Tree_West_A", 1, 12, 3, 4, (2, 15)),
-                Instance("farm.tree.a", "tree", "Tree_West_B", 2, 22, 3, 4, (3, 25)),
+                Instance("farm.tree.a", "tree", "FarmTreeWestA", 1, 12, 3, 4, (2, 15)),
+                Instance("farm.tree.a", "tree", "FarmTreeWestB", 2, 22, 3, 4, (3, 25)),
             ]));
         Assert.Throws<JsonException>(() => ReadCatalog(
             [
-                Instance("farm.tree.a", "tree", "Tree_West_A", 1, 12, 3, 4, (2, 15)),
-                Instance("farm.tree.b", "tree", "Tree_West_A", 2, 22, 3, 4, (3, 25)),
+                Instance("farm.tree.a", "tree", "FarmTreeWestA", 1, 12, 3, 4, (2, 15)),
+                Instance("farm.tree.b", "tree", "FarmTreeWestA", 2, 22, 3, 4, (3, 25)),
             ]));
         Assert.Throws<JsonException>(() => ReadCatalog(
-            [Instance("farm.tree.a", "tree", "Tree_West_A", 1, 12, 3, 4)],
+            [Instance("farm.tree.a", "tree", "FarmTreeWestA", 1, 12, 3, 4)],
             version: ResourceCatalog.CurrentVersion + 1));
         Assert.Throws<JsonException>(() => ReadCatalog(
-            [Instance("farm.tree.a", "tree", "Tree_West_A", 1, 12, 3, 4)],
+            [Instance("farm.tree.a", "tree", "FarmTreeWestA", 1, 12, 3, 4)],
             types: new object[] { Type("tree", intactHits: 0, stumpHits: 5) }));
         Assert.Throws<JsonException>(() => ReadCatalog(
-            [Instance("farm.tree.a", "tree", "Tree_West_A", 1, 12, 3, 4)],
+            [Instance("farm.tree.a", "tree", "FarmTreeWestA", 1, 12, 3, 4)],
             types: new object[] { Type("tree", intactHits: 10, stumpHits: 5, toolItemId: "Axe") }));
         Assert.Throws<JsonException>(() => ReadCatalog(
-            [InstanceWithStumpRows("farm.tree.a", "tree", "Tree_West_A", 1, 12, 3, 4, 0, (2, 15))]));
+            [InstanceWithStumpRows("farm.tree.a", "tree", "FarmTreeWestA", 1, 12, 3, 4, 0, (2, 15))]));
         Assert.Throws<JsonException>(() => ReadCatalog(
-            [InstanceWithStumpRows("farm.tree.a", "tree", "Tree_West_A", 1, 12, 3, 4, 1, (2, 12))]));
+            [InstanceWithStumpRows("farm.tree.a", "tree", "FarmTreeWestA", 1, 12, 3, 4, 1, (2, 12))]));
         Assert.Throws<JsonException>(() => ReadCatalog(
             [InstanceWithStumpRows("farm.rock.a", "rock", "Rock_West", 4, 26, 2, 2, 1, (4, 27))],
             types: new object[] { Type("rock", intactHits: 1, stumpHits: 0, toolItemId: "pickaxe") }));
@@ -355,14 +352,14 @@ public sealed class ResourceTests
         FarmlandCatalog farmland = LoadFarmland();
 
         ResourceCatalog unknown = ReadCatalog(
-            [Instance("farm.tree.a", "tree", "Tree_West_A", 1, 12, 3, 4, (2, 15))],
+            [Instance("farm.tree.a", "tree", "FarmTreeWestA", 1, 12, 3, 4, (2, 15))],
             types: new object[] { Type("tree", intactHits: 10, stumpHits: 5, toolItemId: "missingTool") });
         IReadOnlyList<ResourceContentError> unknownErrors = ResourceValidator.Validate(unknown,
             new[] { farm }, farmland, PlayerSize, FarmingTestData.Items());
         Assert.Contains(unknownErrors, error => error.Message.Contains("ferramenta inexistente", StringComparison.Ordinal));
 
         ResourceCatalog seed = ReadCatalog(
-            [Instance("farm.tree.a", "tree", "Tree_West_A", 1, 12, 3, 4, (2, 15))],
+            [Instance("farm.tree.a", "tree", "FarmTreeWestA", 1, 12, 3, 4, (2, 15))],
             types: new object[] { Type("tree", intactHits: 10, stumpHits: 5, toolItemId: FarmingItemIds.CropASeed) });
         IReadOnlyList<ResourceContentError> seedErrors = ResourceValidator.Validate(seed,
             new[] { farm }, farmland, PlayerSize, FarmingTestData.Items());
@@ -374,7 +371,7 @@ public sealed class ResourceTests
     {
         MapAssets.Definition farm = LoadFarmDefinition();
         FarmlandCatalog farmland = LoadFarmland();
-        object[] instance = [Instance("farm.tree.a", "tree", "Tree_West_A", 1, 12, 3, 4, (2, 15))];
+        object[] instance = [Instance("farm.tree.a", "tree", "FarmTreeWestA", 1, 12, 3, 4, (2, 15))];
 
         ResourceCatalog missing = ReadCatalog(instance,
             types: [Type("tree", intactHits: 10, stumpHits: 5)]);
@@ -408,30 +405,30 @@ public sealed class ResourceTests
         FarmlandCatalog farmland = LoadFarmland();
 
         IReadOnlyList<ResourceContentError> staticErrors = ResourceValidator.Validate(
-            ReadCatalog([Instance("farm.synthetic.static", "tree", "Tree_West_A", 9, 19, 1, 1, (9, 19))]),
+            ReadCatalog([Instance("farm.synthetic.static", "tree", "FarmTreeWestA", 82, 9, 1, 1, (82, 9))]),
             new[] { farm }, farmland, PlayerSize);
         Assert.Contains(staticErrors, error => error.Message.Contains("célula estática", StringComparison.Ordinal));
 
         IReadOnlyList<ResourceContentError> portalErrors = ResourceValidator.Validate(
-            ReadCatalog([Instance("farm.synthetic.portal", "tree", "Tree_West_A", 2, 9, 1, 1, (2, 9))]),
+            ReadCatalog([Instance("farm.synthetic.portal", "tree", "FarmTreeWestA", 82, 12, 1, 1, (82, 12))]),
             new[] { farm }, farmland, PlayerSize);
         Assert.Contains(portalErrors, error => error.Message.Contains("portal", StringComparison.Ordinal));
 
         IReadOnlyList<ResourceContentError> spawnErrors = ResourceValidator.Validate(
-            ReadCatalog([Instance("farm.synthetic.spawn", "tree", "Tree_West_A", 5, 9, 1, 1, (5, 9))]),
+            ReadCatalog([Instance("farm.synthetic.spawn", "tree", "FarmTreeWestA", 78, 18, 1, 1, (78, 18))]),
             new[] { farm }, farmland, PlayerSize);
         Assert.Contains(spawnErrors, error => error.Message.Contains("spawn", StringComparison.Ordinal));
 
         IReadOnlyList<ResourceContentError> farmlandErrors = ResourceValidator.Validate(
-            ReadCatalog([Instance("farm.synthetic.field", "tree", "Tree_West_A", 11, 23, 1, 1, (11, 23))]),
+            ReadCatalog([Instance("farm.synthetic.field", "tree", "FarmTreeWestA", 12, 20, 1, 1, (12, 20))]),
             new[] { farm }, farmland, PlayerSize);
         Assert.Contains(farmlandErrors, error => error.Message.Contains("farmland", StringComparison.Ordinal));
 
         IReadOnlyList<ResourceContentError> sharedErrors = ResourceValidator.Validate(
             ReadCatalog(
             [
-                Instance("farm.synthetic.a", "tree", "Tree_West_A", 4, 26, 1, 1, (4, 26)),
-                Instance("farm.synthetic.b", "tree", "Tree_West_B", 4, 26, 1, 1, (4, 26)),
+                Instance("farm.synthetic.a", "tree", "FarmTreeWestA", 4, 26, 1, 1, (4, 26)),
+                Instance("farm.synthetic.b", "tree", "FarmTreeWestB", 4, 26, 1, 1, (4, 26)),
             ]),
             new[] { farm }, farmland, PlayerSize);
         Assert.Contains(sharedErrors, error => error.Message.Contains("compartilha a célula", StringComparison.Ordinal));
@@ -491,25 +488,28 @@ public sealed class ResourceTests
         new() { ItemId = itemId, Quantity = quantity };
 
     private static TileMap LoadFarm() =>
-        TiledMapReader.Load(Path.Combine(RepositoryRoot(), "src", "CCChaos.Game", "Data", "Maps", "Farm.tmj"));
+        TiledMapReader.Load(Path.Combine(FarmingTestData.ContentRoot(), "Data", "Maps", "Farm.tmj"));
 
     private static MapAssets.Definition LoadFarmDefinition()
     {
         TileMap map = LoadFarm();
-        return MapAssets.Definition.Read(map, "Data/Maps/Farm.tmj", 16, PlayerSize,
-            _ => throw new InvalidOperationException("Farm.tmj não deve referenciar props.json."));
+        PropAssets.Definition propDoc;
+        using (FileStream stream = File.OpenRead(Path.Combine(FarmingTestData.ContentRoot(), "Data", "props.json")))
+            propDoc = PropAssets.ReadDocument(stream);
+        Dictionary<string, PropAssets.PropDefinition> props = PropAssets.BuildDefinitions(propDoc, null);
+        return MapAssets.Definition.Read(map, "Data/Maps/Farm.tmj", 16, PlayerSize, id => props[id]);
     }
 
     private static FarmlandCatalog LoadFarmland()
     {
-        string path = Path.Combine(RepositoryRoot(), "src", "CCChaos.Game", "Data", "farmland.json");
+        string path = Path.Combine(FarmingTestData.ContentRoot(), "Data", "farmland.json");
         using FileStream stream = File.OpenRead(path);
         return FarmlandCatalog.ReadDocument(stream);
     }
 
     private static ResourceCatalog LoadResources()
     {
-        string path = Path.Combine(RepositoryRoot(), "src", "CCChaos.Game", "Data", "resources.json");
+        string path = Path.Combine(FarmingTestData.ContentRoot(), "Data", "resources.json");
         using FileStream stream = File.OpenRead(path);
         return ResourceCatalog.ReadDocument(stream);
     }

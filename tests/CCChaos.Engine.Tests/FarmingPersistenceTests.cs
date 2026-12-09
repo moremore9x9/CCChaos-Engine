@@ -14,8 +14,8 @@ namespace CCChaos.Engine.Tests;
 /// </summary>
 public sealed class FarmingPersistenceTests : IDisposable
 {
-    private const string Courtyard = "courtyard";
-    private const string Room = "room";
+    private const string Courtyard = "farm";
+    private const string Room = "farmhouse";
     private const int TileX = 12;
     private const int TileY = 20;
     private const long DayLength = 864000000000;

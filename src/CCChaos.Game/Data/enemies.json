@@ -31,11 +31,11 @@
   ],
   "spawns": [
     {
-      "id": "arena.green_gel.01",
-      "areaId": "arena",
+      "id": "farm.green_gel.demo",
+      "areaId": "farm",
       "typeId": "green_gel",
-      "x": 320,
-      "y": 224
+      "x": 1376,
+      "y": 1072
     }
   ]
 }

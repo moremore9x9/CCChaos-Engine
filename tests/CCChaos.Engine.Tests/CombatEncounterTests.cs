@@ -50,18 +50,18 @@ public sealed class CombatEncounterTests
         using (FileStream stream = File.OpenRead(Path.Combine(root, "Data", "props.json")))
             propDoc = PropAssets.ReadDocument(stream);
         Dictionary<string, PropAssets.PropDefinition> props = PropAssets.BuildDefinitions(propDoc, null);
-        TileMap map = TiledMapReader.Load(Path.Combine(root, "Data", "Maps", "Arena.tmj"));
-        MapAssets.Definition arena = MapAssets.Definition.Read(map, "Data/Maps/Arena.tmj", 16,
+        TileMap map = TiledMapReader.Load(Path.Combine(root, "Data", "Maps", "Farm.tmj"));
+        MapAssets.Definition arena = MapAssets.Definition.Read(map, "Data/Maps/Farm.tmj", 16,
             PlayerSize, id => props[id]);
         EnemyCatalog catalog;
         using (FileStream stream = File.OpenRead(Path.Combine(root, "Data", "enemies.json")))
             catalog = EnemyCatalog.ReadDocument(stream);
-        EnemySpawnDefinition spawn = Assert.Single(catalog.ForArea("arena"));
-        Assert.Equal("arena.green_gel.01", spawn.Id);
+        EnemySpawnDefinition spawn = Assert.Single(catalog.ForArea("farm"));
+        Assert.Equal("farm.green_gel.demo", spawn.Id);
         var world = new DynamicObstacleGrid(map);
         var enemy = new GreenGel(spawn, catalog.GetType(spawn.TypeId), world);
 
-        Vector2 start = arena.GetSpawn("start") + PlayerSize * 0.5f;
+        Vector2 start = arena.GetSpawn("training") + PlayerSize * 0.5f;
         float distance = MathF.Max(MathF.Abs(start.X - (enemy.Position.X + 8)),
             MathF.Abs(start.Y - (enemy.Position.Y + 8)));
         Assert.True(distance > enemy.Definition.DetectionDistance);
@@ -81,8 +81,8 @@ public sealed class CombatEncounterTests
         using (FileStream stream = File.OpenRead(Path.Combine(root, "Data", "props.json")))
             propDoc = PropAssets.ReadDocument(stream);
         Dictionary<string, PropAssets.PropDefinition> props = PropAssets.BuildDefinitions(propDoc, null);
-        TileMap map = TiledMapReader.Load(Path.Combine(root, "Data", "Maps", "Arena.tmj"));
-        MapAssets.Definition arena = MapAssets.Definition.Read(map, "Data/Maps/Arena.tmj", 16,
+        TileMap map = TiledMapReader.Load(Path.Combine(root, "Data", "Maps", "Farm.tmj"));
+        MapAssets.Definition arena = MapAssets.Definition.Read(map, "Data/Maps/Farm.tmj", 16,
             PlayerSize, id => props[id]);
 
         EnemyCatalog Mutate(Action<JsonNode> change)
@@ -117,7 +117,7 @@ public sealed class CombatEncounterTests
                 break;
             }
         }
-        Assert.True(found, "A Arena deve possuir parede interna para a prova.");
+        Assert.True(found, "A Fazenda deve possuir terreno sólido para a prova.");
         EnemyCatalog blocked = Mutate(node =>
         {
             node["spawns"]![0]!["x"] = solid.X * 16;
@@ -136,7 +136,7 @@ public sealed class CombatEncounterTests
         Assert.Contains(EnemyValidator.Validate(onPortal, new[] { arena }, PlayerSize),
             error => error.Message.Contains("portal", StringComparison.Ordinal));
 
-        Vector2 start = arena.GetSpawn("start");
+        Vector2 start = arena.GetSpawn("training");
         EnemyCatalog nearStart = Mutate(node =>
         {
             node["spawns"]![0]!["x"] = (int)start.X + 24;
@@ -202,7 +202,7 @@ public sealed class CombatEncounterTests
     public void EnemyDetectsChasesLocksWindupLungesAndRecovers()
     {
         var type = GreenGelType();
-        var spawn = new EnemySpawnDefinition("arena.test", "arena", type.Id, 32, 32);
+        var spawn = new EnemySpawnDefinition("arena.test", "farm", type.Id, 32, 32);
         var enemy = new GreenGel(spawn, type, new OpenCollision());
 
         enemy.Update(TimeSpan.FromMilliseconds(1), new Vector2(88, 40), lineOfSight: true);
@@ -227,7 +227,7 @@ public sealed class CombatEncounterTests
     public void EnemyHitReactionRecoilsBlocksImmediateRepeatAndDeathStopsContact()
     {
         var type = GreenGelType();
-        var enemy = new GreenGel(new EnemySpawnDefinition("arena.test", "arena", type.Id, 32, 32),
+        var enemy = new GreenGel(new EnemySpawnDefinition("arena.test", "farm", type.Id, 32, 32),
             type, new OpenCollision());
         Vector2 playerCenter = new(80, 40);
 
@@ -255,7 +255,7 @@ public sealed class CombatEncounterTests
         var world = new OpenCollision(width: 48, height: 32);
         world.SetSolid(new Point(21, 14));
         var type = GreenGelType();
-        var enemy = new GreenGel(new EnemySpawnDefinition("arena.green_gel.01", "arena", type.Id,
+        var enemy = new GreenGel(new EnemySpawnDefinition("farm.green_gel.demo", "farm", type.Id,
             320, 224), type, world);
         var executor = new CombatActionExecutor(world, [enemy]);
         var origin = new Vector2(288, 224);
@@ -273,7 +273,7 @@ public sealed class CombatEncounterTests
         }
 
         Assert.True(enemy.IsDefeated);
-        var recreated = new GreenGel(new EnemySpawnDefinition("arena.green_gel.01", "arena", type.Id,
+        var recreated = new GreenGel(new EnemySpawnDefinition("farm.green_gel.demo", "farm", type.Id,
             320, 224), type, world);
         Assert.Equal(24, recreated.Health.CurrentHealth);
         Assert.True(executor.TryBegin(Sword(), origin, PlayerSize, new Point(1, 0), null));

@@ -5,6 +5,7 @@ using CCChaos.Engine.Animation;
 using CCChaos.Engine.Maps;
 using CCChaos.Engine.Rendering;
 using CCChaos.Game;
+using CCChaos.Game.Calendar;
 using CCChaos.Game.ContentValidation;
 using Microsoft.Xna.Framework;
 using Xunit;
@@ -358,8 +359,8 @@ public sealed class ContentStructureTests
         DemoConfiguration configuration = ReadSettings(CurrentSettings());
 
         Assert.Equal(16, configuration.TileSize);
-        Assert.Equal(["Maps/Farm.tmj", "Maps/Courtyard.tmj", "Maps/Room.tmj", "Maps/Arena.tmj"], configuration.MapFiles);
-        Assert.Equal(["Fazenda", "Pátio", "Sala de teste", "Arena de treino"], configuration.Text.SceneNames);
+        Assert.Equal(["Maps/Farm.tmj", "Maps/Farmhouse.tmj"], configuration.MapFiles);
+        Assert.Equal(["Fazenda", "Casa da fazenda"], configuration.Text.SceneNames);
         Assert.True(configuration.DiagnosticsVisible);
         Assert.True(configuration.LogDiagnostics);
     }
@@ -423,126 +424,96 @@ public sealed class ContentStructureTests
             PropAssets.BuildDefinitions(propsDefinition, textureSize: null);
 
         TileMap farmMap = TiledMapReader.Load(Path.Combine(root, "Data", "Maps", "Farm.tmj"));
-        TileMap courtyardMap = TiledMapReader.Load(Path.Combine(root, "Data", "Maps", "Courtyard.tmj"));
-        TileMap roomMap = TiledMapReader.Load(Path.Combine(root, "Data", "Maps", "Room.tmj"));
-        TileMap arenaMap = TiledMapReader.Load(Path.Combine(root, "Data", "Maps", "Arena.tmj"));
+        TileMap houseMap = TiledMapReader.Load(Path.Combine(root, "Data", "Maps", "Farmhouse.tmj"));
         MapAssets.Definition farm = MapAssets.Definition.Read(farmMap, "Data/Maps/Farm.tmj",
             16, new Vector2(16, 16), id => props[id]);
-        MapAssets.Definition courtyard = MapAssets.Definition.Read(courtyardMap, "Data/Maps/Courtyard.tmj",
-            16, new Vector2(16, 16), id => props[id]);
-        MapAssets.Definition room = MapAssets.Definition.Read(roomMap, "Data/Maps/Room.tmj",
-            16, new Vector2(16, 16), id => props[id]);
-        MapAssets.Definition arena = MapAssets.Definition.Read(arenaMap, "Data/Maps/Arena.tmj",
+        MapAssets.Definition house = MapAssets.Definition.Read(houseMap, "Data/Maps/Farmhouse.tmj",
             16, new Vector2(16, 16), id => props[id]);
 
         Assert.Equal("farm", farm.Id);
-        Assert.Equal(new Vector2(80, 144), farm.GetSpawn("start"));
-        Assert.Single(farm.Spawns);
+        Assert.Equal("Outdoor", farm.Climate.ToString());
+        Assert.Equal("phase25-1", farm.ContentRevision);
+        Assert.Equal(new Point(100, 75), new Point(farmMap.Width, farmMap.Height));
+        Assert.Equal(new Vector2(78 * 16, 18 * 16), farm.GetSpawn("start"));
+        Assert.Equal(new Vector2(82 * 16, 15 * 16), farm.GetSpawn("houseDoor"));
+        Assert.Equal(new Vector2(80 * 16, 61 * 16), farm.GetSpawn("training"));
         Assert.Single(farm.Transitions);
-        Assert.Contains(farm.Transitions, item => item.TargetMap == "courtyard" && item.TargetSpawn == "start");
-        Assert.DoesNotContain(farm.Transitions, item => item.TargetMap == "room");
-        Assert.Empty(farm.Npcs);
-        Assert.Empty(farm.Props);
+        MapAssets.Transition toHouse = Assert.Single(farm.Transitions);
+        Assert.Equal("toFarmhouse", toHouse.Region.Name);
+        Assert.Equal("farmhouse", toHouse.TargetMap);
+        Assert.Equal("start", toHouse.TargetSpawn);
         Assert.Null(farm.SleepPoint);
+        Assert.NotNull(farm.TrainingDummy);
+        Assert.Equal(new Vector2(81 * 16, 64 * 16), farm.TrainingDummy!.Value.Position);
 
-        Assert.Equal("courtyard", courtyard.Id);
-        Assert.Equal(new Vector2(240, 208), courtyard.GetSpawn("start"));
-        Assert.Null(courtyard.SleepPoint);
-        Assert.Equal(3, courtyard.Transitions.Count);
-        MapAssets.Transition transition = Assert.Single(courtyard.Transitions, item => item.Region.Name == "portal");
-        Assert.Equal("room", transition.TargetMap);
-        Assert.Equal("start", transition.TargetSpawn);
-        MapAssets.Transition toFarm = Assert.Single(courtyard.Transitions, item => item.Region.Name == "toFarm");
+        MapAssets.NpcDefinition npc = Assert.Single(farm.Npcs);
+        Assert.Equal("farm.neighbor", npc.Id);
+        Assert.Equal("farm.neighbor", npc.DialogueId);
+        Assert.Equal(new Vector2(12 * 16, 18 * 16), npc.Position);
+
+        MapAssets.PropPlacement houseProp = Assert.Single(farm.Props, candidate => candidate.Id == "house.farm");
+        Assert.Equal(new Vector2(80 * 16, 6 * 16), houseProp.Position);
+        Assert.All(farm.Props.Where(p => p.Id != "house.farm"), prop =>
+            Assert.NotEmpty(prop.Id));
+        MapAssets.PropPlacement rack = Assert.Single(farm.Props, candidate => candidate.Id == "rack.farm");
+        Assert.Equal("farm.toolRack", rack.DialogueId);
+        MapAssets.PropPlacement sign = Assert.Single(farm.Props, candidate => candidate.Id == "sign.farm");
+        Assert.Equal("farm.sign", sign.DialogueId);
+        Assert.Equal(sign, farm.FindPropAt(new Point(52, 34)));
+        Assert.Null(farm.FindPropAt(new Point(52, 35)));
+        Assert.Equal(houseProp, farm.FindPropAt(new Point(80, 6)));
+        Assert.Null(farm.FindPropAt(new Point(86, 6)));
+        Assert.True(farm.Map.IsSolid(80, 6));
+        Assert.True(farm.Map.IsSolid(85, 11));
+        Assert.False(farm.Map.IsSolid(86, 6));
+
+        Assert.Equal(2, farm.Lights.Length);
+        Assert.Equal(82, farm.DepthElements.Count);
+        MapAssets.DepthElement tree = Assert.Single(farm.DepthElements, element => element.Id == "depth:FarmTree01");
+        Assert.Equal(RenderLayer.World, tree.Layer.RenderLayer);
+        Assert.True(tree.Layer.IsDepthSorted);
+        Assert.NotEmpty(tree.Cells);
+        Assert.True(farm.DepthElements.All(element => element.Id.StartsWith("depth:FarmTree", StringComparison.Ordinal)
+            || element.Id.StartsWith("depth:FarmRock", StringComparison.Ordinal)));
+        Assert.Equal(RenderLayer.Background, farmMap.Layers.Single(layer => layer.Name == "Ground").RenderLayer);
+        Assert.Equal(RenderLayer.World, farmMap.Layers.Single(layer => layer.Name == "Obstacles").RenderLayer);
+
+        Assert.Equal("farmhouse", house.Id);
+        Assert.Equal("Indoor", house.Climate.ToString());
+        Assert.Equal("phase25-1", house.ContentRevision);
+        Assert.Equal(new Vector2(15 * 16, 17 * 16), house.GetSpawn("start"));
+        Assert.Equal(new Vector2(8 * 16, 6 * 16), house.SleepPoint);
+        Assert.Equal(house.SleepPoint, house.GetSpawn(MapAssets.WakeSpawnName));
+        Assert.Single(house.Transitions);
+        MapAssets.Transition toFarm = Assert.Single(house.Transitions);
+        Assert.Equal("toFarm", toFarm.Region.Name);
         Assert.Equal("farm", toFarm.TargetMap);
-        Assert.Equal("start", toFarm.TargetSpawn);
-        Assert.Equal(new Vector2(48, 208), toFarm.Region.Position);
-        MapAssets.Transition toArena = Assert.Single(courtyard.Transitions, item => item.Region.Name == "toArena");
-        Assert.Equal("arena", toArena.TargetMap);
-        Assert.Equal("start", toArena.TargetSpawn);
-        Assert.Equal(new Vector2(208, 256), toArena.Region.Position);
-        Assert.Equal(new Vector2(208, 224), courtyard.GetSpawn("arenaReturn"));
-        MapAssets.NpcDefinition npc = Assert.Single(courtyard.Npcs);
-        Assert.Equal("courtyard.greeter", npc.Id);
-        Assert.Equal("courtyard.greeting", npc.DialogueId);
-        MapAssets.PropPlacement prop = Assert.Single(courtyard.Props, candidate => candidate.Id == "tree.courtyard");
-        Assert.Null(prop.DialogueId);
-        MapAssets.PropPlacement sign = Assert.Single(courtyard.Props, candidate => candidate.Id == "sign.courtyard");
-        Assert.Equal("courtyard.gardenSign", sign.DialogueId);
-        Assert.Equal(sign, courtyard.FindPropAt(new Point(19, 15)));
-        Assert.Null(courtyard.FindPropAt(new Point(19, 16)));
+        Assert.Equal("houseDoor", toFarm.TargetSpawn);
+        Assert.NotNull(house.ForecastPoint);
+        Assert.Empty(house.Npcs);
+        Assert.Null(house.TrainingDummy);
+        Assert.Equal(5, house.Props.Count);
+        MapAssets.PropPlacement bed = Assert.Single(house.Props, candidate => candidate.Id == "bed.farmhouse");
+        Assert.Equal(new Vector2(5 * 16, 4 * 16), bed.Position);
+        MapAssets.PropPlacement chest = Assert.Single(house.Props, candidate => candidate.Id == "chest.farmhouse");
+        Assert.Equal("farmhouse.chest", chest.ContainerId);
+        Assert.Equal(new Vector2(22 * 16, 4 * 16), chest.Position);
+        for (int column = 5; column <= 7; column++)
+            Assert.True(house.Map.IsSolid(column, 4));
+        Assert.True(house.Map.IsSolid(22, 4));
+        Assert.False(house.Map.IsSolid(15, 20));
+        Assert.Equal(RenderLayer.Foreground, houseMap.Layers.Single(layer => layer.Name == "Overhang").RenderLayer);
+        Assert.Empty(house.DepthElements);
 
-        Assert.Equal(2, courtyard.DepthElements.Count);
-        MapAssets.DepthElement hedge = Assert.Single(courtyard.DepthElements, element => element.Id == "depth:GardenHedge");
-        Assert.Equal(192, hedge.FeetY);
-        Assert.Equal(new Rectangle(256, 160, 48, 32), hedge.VisualBounds);
-        Assert.Equal(6, hedge.Cells.Count);
-        for (int row = 10; row <= 11; row++)
-            for (int column = 16; column <= 18; column++)
-                Assert.False(courtyard.Map.IsSolid(column, row));
-
-        MapAssets.DepthElement farmTree = Assert.Single(courtyard.DepthElements, element => element.Id == "depth:FarmTree");
-        Assert.Equal(192, farmTree.FeetY);
-        Assert.Equal(new Rectangle(320, 128, 48, 64), farmTree.VisualBounds);
-        Assert.Equal(12, farmTree.Cells.Count);
-        for (int row = 8; row <= 11; row++)
-            for (int column = 20; column <= 22; column++)
-                Assert.False(courtyard.Map.IsSolid(column, row));
-
-        Assert.Contains(courtyard.Map.TileSets, set => set.Name == "FarmTerrain" && set.FirstGlobalId == 9);
-        Assert.Contains(courtyard.Map.TileSets, set => set.Name == "FarmProps" && set.FirstGlobalId == 73);
-        TileLayer farmDetails = Assert.Single(courtyard.Map.Layers, layer => layer.Name == "FarmDetails");
-        Assert.Equal(RenderLayer.World, farmDetails.RenderLayer);
-        Assert.False(farmDetails.IsDepthSorted);
-        Assert.Equal(64u, farmDetails.GetTile(14, 9));
-        Assert.Equal(65u, farmDetails.GetTile(14, 13));
-        Assert.Equal(66u, farmDetails.GetTile(16, 14));
-        Assert.Equal(67u, farmDetails.GetTile(13, 15));
-        int detailCells = 0;
-        for (int row = 0; row < farmDetails.Height; row++)
-            for (int column = 0; column < farmDetails.Width; column++)
-            {
-                if (farmDetails.GetTile(column, row) == 0) continue;
-                detailCells++;
-                Assert.False(courtyard.Map.IsSolid(column, row));
-                Assert.Null(courtyard.FindPropAt(new Point(column, row)));
-            }
-        Assert.Equal(9, detailCells);
-        TileLayer farmTreeLayer = Assert.Single(courtyard.Map.Layers, layer => layer.Name == "FarmTree");
-        Assert.Equal(RenderLayer.World, farmTreeLayer.RenderLayer);
-        Assert.True(farmTreeLayer.IsDepthSorted);
-        TileLayer overhang = Assert.Single(courtyard.Map.Layers, layer => layer.Name == "Overhang");
-        Assert.Equal(RenderLayer.Foreground, overhang.RenderLayer);
-        Assert.False(overhang.IsDepthSorted);
-        Assert.Empty(room.DepthElements);
-
-        Assert.Equal("room", room.Id);
-        Assert.Equal(new Vector2(304, 176), room.SleepPoint);
-        Assert.Equal(room.SleepPoint, room.GetSpawn(MapAssets.WakeSpawnName));
-        Assert.False(room.Spawns.ContainsKey("farm"));
-        Assert.Single(room.Transitions);
-        Assert.Contains(room.Transitions, item => item.TargetMap == "courtyard" && item.TargetSpawn == "start");
-        Assert.DoesNotContain(room.Transitions, item => item.TargetMap == "farm");
-        MapAssets.PropPlacement bed = Assert.Single(room.Props, candidate => candidate.Id == "bed.room");
-        Assert.Equal(new Vector2(304, 192), bed.Position);
-        for (int column = 19; column <= 21; column++)
-            Assert.True(room.Map.IsSolid(column, 12));
-        Assert.False(room.Map.IsSolid(19, 11));
-        Assert.Equal("arena", arena.Id);
-        Assert.Equal(new Vector2(80, 224), arena.GetSpawn("start"));
-        Assert.Single(arena.Transitions);
-        Assert.Null(arena.SleepPoint);
-        Assert.Empty(arena.Npcs);
-        Assert.Empty(arena.Props);
-        Assert.Null(arena.TrainingDummy);
-        Assert.Empty(MapAssets.Definition.FindLinkErrors([farm, courtyard, room, arena], "start",
+        Assert.Empty(MapAssets.Definition.FindLinkErrors([farm, house], "start",
             requireSleepPoint: true));
         MapAssets.LinkError missingSleep = Assert.Single(
-            MapAssets.Definition.FindLinkErrors([farm, courtyard], "start", requireSleepPoint: true),
+            MapAssets.Definition.FindLinkErrors([farm], "start", requireSleepPoint: true),
             error => error.Name == "sleep");
         Assert.Contains("ponto de sono", missingSleep.Message, StringComparison.Ordinal);
 
         // Cada link é recíproco e o spawn de chegada nunca cai no portal de retorno.
-        MapAssets.Definition[] maps = [farm, courtyard, room, arena];
+        MapAssets.Definition[] maps = [farm, house];
         foreach (MapAssets.Definition source in maps)
             foreach (MapAssets.Transition link in source.Transitions)
             {

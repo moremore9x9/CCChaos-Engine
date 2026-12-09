@@ -3,14 +3,14 @@ set -euo pipefail
 
 repository_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 helper="$repository_dir/scripts/release_package.py"
-version="0.24.0-dev.3"
+version=
 target=both
 output=
 usage() {
     cat <<'TEXT'
 Uso: scripts/publish.sh [--version SEMVER] [--target linux|windows|both] [--output NOVO_DIRETÓRIO]
      scripts/publish.sh [NOVO_DIRETÓRIO]
-Padrões: 0.24.0-dev.3, ambos os alvos, artifacts/release/<versão>.
+Padrões: versão efetiva de Directory.Build.props, ambos os alvos, artifacts/release/<versão>.
 Requer Bash, Python 3.11+, Git (para proveniência) e .NET SDK 10 compatível
 com global.json no PATH (ou DOTNET_ROOT apontando para ele).
 TEXT
@@ -36,9 +36,6 @@ case "$target" in
     both) rids=(linux-x64 win-x64) ;;
     *) usage >&2; exit 2 ;;
 esac
-output="${output:-$repository_dir/artifacts/release/$version}"
-if ! output="$(python3 "$helper" destination "$repository_dir" "$output" "$version")"; then exit 2; fi
-
 if [[ -n "${DOTNET_ROOT:-}" ]]; then
     dotnet="$DOTNET_ROOT/dotnet"
     if [[ ! -x "$dotnet" ]]; then printf 'DOTNET_ROOT inválido: %s\n' "$dotnet" >&2; exit 1; fi
@@ -49,6 +46,16 @@ else
     printf 'SDK .NET não encontrado. Instale o .NET 10 ou defina DOTNET_ROOT.\n' >&2
     exit 1
 fi
+project=src/CCChaos.Game/CCChaos.Game.csproj
+effective_version="$("$dotnet" msbuild "$project" -nologo -getProperty:Version)"
+if [[ -z "$version" ]]; then
+    version="$effective_version"
+elif [[ "$version" != "$effective_version" ]]; then
+    printf 'Versão solicitada (%s) diverge da versão efetiva do projeto (%s).\n' "$version" "$effective_version" >&2
+    exit 2
+fi
+output="${output:-$repository_dir/artifacts/release/$version}"
+if ! output="$(python3 "$helper" destination "$repository_dir" "$output" "$version")"; then exit 2; fi
 runtime_version="${CCCHAOS_RUNTIME_VERSION:-10.0.14}"
 if [[ ! "$runtime_version" =~ ^10\.0\.[0-9]+$ ]]; then
     printf 'Versão .NET 10 inválida: %s\n' "$runtime_version" >&2
@@ -68,7 +75,6 @@ mkdir -- "$stage/release"
 export NUGET_HTTP_CACHE_PATH="$stage/nuget-http"
 cd "$stage/source"
 sdk="$("$dotnet" --version)"
-project=src/CCChaos.Game/CCChaos.Game.csproj
 "$dotnet" tool restore
 assembly_version="$("$dotnet" msbuild "$project" -nologo -target:GetAssemblyVersion -getProperty:AssemblyVersion)"
 source_revision="$(python3 -c 'import json; print(json.load(open("release-inputs.json"))["head"] or "")')"

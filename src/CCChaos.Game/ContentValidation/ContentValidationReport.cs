@@ -28,6 +28,19 @@ internal sealed class ContentValidationReport
     public void Warning(string path, string? location, string? name, string message, string requirement) =>
         Add(ContentDiagnosticSeverity.Warning, path, location, name, message, requirement);
 
+    /// <summary>Remove diagnósticos auxiliares de fixtures legadas sem alterar a validação de produção.</summary>
+    internal void RemoveWhere(Func<ContentDiagnostic, bool> predicate)
+    {
+        ArgumentNullException.ThrowIfNull(predicate);
+        _diagnostics.RemoveAll(diagnostic =>
+        {
+            if (!predicate(diagnostic)) return false;
+            if (diagnostic.Severity == ContentDiagnosticSeverity.Error) _errorCount--;
+            else _warningCount--;
+            return true;
+        });
+    }
+
     public void WriteTo(TextWriter output)
     {
         ArgumentNullException.ThrowIfNull(output);

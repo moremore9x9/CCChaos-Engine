@@ -1,0 +1,395 @@
+{
+  "version": 2,
+  "types": [
+    {
+      "id": "tree",
+      "displayName": "Árvore",
+      "intactHits": 10,
+      "stumpHits": 5,
+      "toolItemId": "axe",
+      "intactReward": {
+        "itemId": "wood",
+        "quantity": 12
+      },
+      "stumpReward": {
+        "itemId": "wood",
+        "quantity": 5
+      }
+    },
+    {
+      "id": "rock",
+      "displayName": "Pedra",
+      "intactHits": 1,
+      "stumpHits": 0,
+      "toolItemId": "pickaxe",
+      "intactReward": {
+        "itemId": "stone",
+        "quantity": 1
+      }
+    }
+  ],
+  "instances": [
+    {
+      "id": "farm.tree.west_a",
+      "areaId": "farm",
+      "typeId": "tree",
+      "visual": {
+        "layerId": "Tree_West_A",
+        "tileX": 1,
+        "tileY": 12,
+        "width": 3,
+        "height": 4,
+        "stumpRows": 1
+      },
+      "blockingCells": [
+        {
+          "x": 2,
+          "y": 15
+        }
+      ]
+    },
+    {
+      "id": "farm.tree.west_b",
+      "areaId": "farm",
+      "typeId": "tree",
+      "visual": {
+        "layerId": "Tree_West_B",
+        "tileX": 2,
+        "tileY": 22,
+        "width": 3,
+        "height": 4,
+        "stumpRows": 1
+      },
+      "blockingCells": [
+        {
+          "x": 3,
+          "y": 25
+        }
+      ]
+    },
+    {
+      "id": "farm.tree.west_c",
+      "areaId": "farm",
+      "typeId": "tree",
+      "visual": {
+        "layerId": "Tree_West_C",
+        "tileX": 1,
+        "tileY": 40,
+        "width": 3,
+        "height": 4,
+        "stumpRows": 1
+      },
+      "blockingCells": [
+        {
+          "x": 2,
+          "y": 43
+        }
+      ]
+    },
+    {
+      "id": "farm.tree.west_d",
+      "areaId": "farm",
+      "typeId": "tree",
+      "visual": {
+        "layerId": "Tree_West_D",
+        "tileX": 2,
+        "tileY": 50,
+        "width": 3,
+        "height": 4,
+        "stumpRows": 1
+      },
+      "blockingCells": [
+        {
+          "x": 3,
+          "y": 53
+        }
+      ]
+    },
+    {
+      "id": "farm.tree.north_a",
+      "areaId": "farm",
+      "typeId": "tree",
+      "visual": {
+        "layerId": "Tree_North_A",
+        "tileX": 46,
+        "tileY": 2,
+        "width": 3,
+        "height": 4,
+        "stumpRows": 1
+      },
+      "blockingCells": [
+        {
+          "x": 47,
+          "y": 5
+        }
+      ]
+    },
+    {
+      "id": "farm.tree.north_b",
+      "areaId": "farm",
+      "typeId": "tree",
+      "visual": {
+        "layerId": "Tree_North_B",
+        "tileX": 52,
+        "tileY": 4,
+        "width": 3,
+        "height": 4,
+        "stumpRows": 1
+      },
+      "blockingCells": [
+        {
+          "x": 53,
+          "y": 7
+        }
+      ]
+    },
+    {
+      "id": "farm.tree.north_c",
+      "areaId": "farm",
+      "typeId": "tree",
+      "visual": {
+        "layerId": "Tree_North_C",
+        "tileX": 58,
+        "tileY": 2,
+        "width": 3,
+        "height": 4,
+        "stumpRows": 1
+      },
+      "blockingCells": [
+        {
+          "x": 59,
+          "y": 5
+        }
+      ]
+    },
+    {
+      "id": "farm.tree.north_d",
+      "areaId": "farm",
+      "typeId": "tree",
+      "visual": {
+        "layerId": "Tree_North_D",
+        "tileX": 66,
+        "tileY": 4,
+        "width": 3,
+        "height": 4,
+        "stumpRows": 1
+      },
+      "blockingCells": [
+        {
+          "x": 67,
+          "y": 7
+        }
+      ]
+    },
+    {
+      "id": "farm.tree.east_a",
+      "areaId": "farm",
+      "typeId": "tree",
+      "visual": {
+        "layerId": "Tree_East_A",
+        "tileX": 74,
+        "tileY": 8,
+        "width": 3,
+        "height": 4,
+        "stumpRows": 1
+      },
+      "blockingCells": [
+        {
+          "x": 75,
+          "y": 11
+        }
+      ]
+    },
+    {
+      "id": "farm.tree.east_b",
+      "areaId": "farm",
+      "typeId": "tree",
+      "visual": {
+        "layerId": "Tree_East_B",
+        "tileX": 76,
+        "tileY": 18,
+        "width": 3,
+        "height": 4,
+        "stumpRows": 1
+      },
+      "blockingCells": [
+        {
+          "x": 77,
+          "y": 21
+        }
+      ]
+    },
+    {
+      "id": "farm.tree.south_a",
+      "areaId": "farm",
+      "typeId": "tree",
+      "visual": {
+        "layerId": "Tree_South_A",
+        "tileX": 6,
+        "tileY": 58,
+        "width": 3,
+        "height": 4,
+        "stumpRows": 1
+      },
+      "blockingCells": [
+        {
+          "x": 7,
+          "y": 61
+        }
+      ]
+    },
+    {
+      "id": "farm.tree.south_b",
+      "areaId": "farm",
+      "typeId": "tree",
+      "visual": {
+        "layerId": "Tree_South_B",
+        "tileX": 44,
+        "tileY": 59,
+        "width": 3,
+        "height": 4,
+        "stumpRows": 1
+      },
+      "blockingCells": [
+        {
+          "x": 45,
+          "y": 62
+        }
+      ]
+    },
+    {
+      "id": "farm.tree.south_c",
+      "areaId": "farm",
+      "typeId": "tree",
+      "visual": {
+        "layerId": "Tree_South_C",
+        "tileX": 70,
+        "tileY": 59,
+        "width": 3,
+        "height": 4,
+        "stumpRows": 1
+      },
+      "blockingCells": [
+        {
+          "x": 71,
+          "y": 62
+        }
+      ]
+    },
+    {
+      "id": "farm.rock.west",
+      "areaId": "farm",
+      "typeId": "rock",
+      "visual": {
+        "layerId": "Rock_West",
+        "tileX": 4,
+        "tileY": 26,
+        "width": 2,
+        "height": 2,
+        "stumpRows": 0
+      },
+      "blockingCells": [
+        {
+          "x": 4,
+          "y": 27
+        },
+        {
+          "x": 5,
+          "y": 27
+        }
+      ]
+    },
+    {
+      "id": "farm.rock.east_a",
+      "areaId": "farm",
+      "typeId": "rock",
+      "visual": {
+        "layerId": "Rock_East_A",
+        "tileX": 60,
+        "tileY": 28,
+        "width": 2,
+        "height": 2,
+        "stumpRows": 0
+      },
+      "blockingCells": [
+        {
+          "x": 60,
+          "y": 29
+        },
+        {
+          "x": 61,
+          "y": 29
+        }
+      ]
+    },
+    {
+      "id": "farm.rock.east_b",
+      "areaId": "farm",
+      "typeId": "rock",
+      "visual": {
+        "layerId": "Rock_East_B",
+        "tileX": 72,
+        "tileY": 30,
+        "width": 2,
+        "height": 2,
+        "stumpRows": 0
+      },
+      "blockingCells": [
+        {
+          "x": 72,
+          "y": 31
+        },
+        {
+          "x": 73,
+          "y": 31
+        }
+      ]
+    },
+    {
+      "id": "farm.rock.lake",
+      "areaId": "farm",
+      "typeId": "rock",
+      "visual": {
+        "layerId": "Rock_Lake",
+        "tileX": 50,
+        "tileY": 44,
+        "width": 2,
+        "height": 2,
+        "stumpRows": 0
+      },
+      "blockingCells": [
+        {
+          "x": 50,
+          "y": 45
+        },
+        {
+          "x": 51,
+          "y": 45
+        }
+      ]
+    },
+    {
+      "id": "farm.rock.south",
+      "areaId": "farm",
+      "typeId": "rock",
+      "visual": {
+        "layerId": "Rock_South",
+        "tileX": 18,
+        "tileY": 52,
+        "width": 2,
+        "height": 2,
+        "stumpRows": 0
+      },
+      "blockingCells": [
+        {
+          "x": 18,
+          "y": 53
+        },
+        {
+          "x": 19,
+          "y": 53
+        }
+      ]
+    }
+  ]
+}

@@ -69,9 +69,9 @@ internal static class EnemyValidator
                 continue;
             }
 
-            if (map.Id != ArenaVisit.ArenaAreaId || map.SleepPoint is not null)
+            if (map.SleepPoint is not null)
                 errors.Add(new EnemyContentError(spawn.Id, "Área de expedição inválida.",
-                    "Os géis da expedição pertencem à Arena e ela não contém cama."));
+                    "Uma área com ponto de sono não pode hospedar o encontro sintético de combate."));
 
             var position = new Vector2(spawn.X, spawn.Y);
             var footprint = new Rectangle(spawn.X, spawn.Y, (int)type.FootprintSize.X,

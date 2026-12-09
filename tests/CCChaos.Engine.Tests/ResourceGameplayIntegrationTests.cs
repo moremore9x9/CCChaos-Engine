@@ -67,7 +67,7 @@ public sealed class ResourceGameplayIntegrationTests
         Assert.Null(tree.VisibleMinimumRow);
         Assert.Equal(17, harness.Farming.Inventory.Count(FarmingItemIds.Wood));
         Assert.False(harness.Grid.IsSolid(3, 25));
-        Assert.True(harness.Grid.IsSolid(9, 19), "A cerca estática permanece intacta.");
+        Assert.True(harness.Grid.IsSolid(82, 9), "A casa estática permanece intacta.");
         Assert.Equal(2, harness.Invalidations);
         Assert.Equal(2, harness.Rebuilds);
 
@@ -98,7 +98,6 @@ public sealed class ResourceGameplayIntegrationTests
         Assert.True(harness.Session.TryGetAt(Area, 4, 27, out ResourceState? targeted));
         Assert.Same(rock, targeted);
         Assert.True(harness.Grid.IsSolid(4, 27));
-        Assert.True(harness.Grid.IsSolid(5, 27));
 
         Assert.Equal(ResourceHitResult.WrongTool,
             harness.Session.ApplyHit("farm.rock.west", FarmingItemIds.Axe).Result);
@@ -110,8 +109,7 @@ public sealed class ResourceGameplayIntegrationTests
         Assert.Equal(ResourceStage.Removed, rock.Stage);
         Assert.Equal(1, harness.Farming.Inventory.Count(FarmingItemIds.Stone));
         Assert.False(harness.Grid.IsSolid(4, 27));
-        Assert.False(harness.Grid.IsSolid(5, 27));
-        Assert.Equal(1, harness.Invalidations);
+                Assert.Equal(1, harness.Invalidations);
         Assert.Equal(1, harness.Rebuilds);
 
         ResourceActionResult again = harness.Execute(rock, FarmingItemIds.Pickaxe);

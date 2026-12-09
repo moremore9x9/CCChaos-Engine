@@ -82,6 +82,10 @@ internal sealed class GreenGel : ICombatTarget
     public Point Facing { get; private set; }
     public bool IsWindup => _state == GreenGelState.Windup;
     public bool IsLunging => _state == GreenGelState.Lunge;
+    /// <summary>Tempo restante do aquecimento; o perfil de combate usa para erguer a guarda no momento real.</summary>
+    public TimeSpan WindupRemaining => _state == GreenGelState.Windup
+        ? _type.Windup - _stateElapsed
+        : TimeSpan.Zero;
     public bool CanDealContact => !IsDefeated && !_contactResolved
         && (_state is GreenGelState.Chase or GreenGelState.Lunge || _finishedLungeThisStep);
     public bool IsRecoiling => _recoil.IsActive;

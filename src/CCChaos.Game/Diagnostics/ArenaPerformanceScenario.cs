@@ -101,8 +101,14 @@ internal sealed class ArenaPerformanceScenario
 
         if (scene.GuardBlocks == 0)
         {
+            Point towardDirection = toward == DemoAction.MoveRight ? new Point(1, 0) : new Point(-1, 0);
+            if (scene.PlayerFacing != towardDirection && distance <= 40) return Hold(toward);
             if (distance > 32) return Hold(toward);
-            if (enemy.IsLunging && distance <= 25) return Hold(DemoAction.CheckAction);
+            // A guarda dura 250 ms. Erguê-la no fim do aquecimento cobre o contato real; iniciar
+            // no primeiro quadro do avanço chegava tarde para o deslocamento até o jogador.
+            if (enemy.IsWindup && enemy.WindupRemaining <= TimeSpan.FromMilliseconds(90))
+                return Hold(DemoAction.CheckAction);
+            if (enemy.IsLunging && distance <= 20) return Hold(DemoAction.CheckAction);
             return 0;
         }
 
@@ -120,7 +126,12 @@ internal sealed class ArenaPerformanceScenario
     {
         if (enemy?.Life.Pickup is not ArenaPickup pickup) return 0;
         Vector2 delta = pickup.Center - _scene!.PlayerCenter;
-        return Hold(delta.X >= 0 ? DemoAction.MoveRight : DemoAction.MoveLeft);
+        ulong actions = 0;
+        if (MathF.Abs(delta.Y) > 2)
+            actions |= Hold(delta.Y >= 0 ? DemoAction.MoveDown : DemoAction.MoveUp);
+        if (MathF.Abs(delta.X) > 2)
+            actions |= Hold(delta.X >= 0 ? DemoAction.MoveRight : DemoAction.MoveLeft);
+        return actions;
     }
 
     public void Observe(DemoScene scene, ulong actions)
@@ -148,9 +159,9 @@ internal sealed class ArenaPerformanceScenario
                 break;
             case Step.ReadCollected:
                 ValidateLoadedReward(scene, hasPickup: false);
-                _step = Step.Exit;
+                _step = Step.Done;
                 break;
-            case Step.Exit when scene.AreaId == "courtyard":
+            case Step.Exit when scene.AreaId == "farm":
                 _step = Step.Reenter;
                 break;
             case Step.Reenter when scene.HasCombatArea:
@@ -159,7 +170,7 @@ internal sealed class ArenaPerformanceScenario
                     throw new InvalidOperationException("A nova visita não preservou a saúde e o inventário ou reciclou o encontro anterior.");
                 _step = Step.ExitAgain;
                 break;
-            case Step.ExitAgain when scene.AreaId == "courtyard":
+            case Step.ExitAgain when scene.AreaId == "farm":
                 _step = Step.Done;
                 break;
         }
@@ -199,7 +210,7 @@ internal sealed class ArenaPerformanceScenario
         if (_step != Step.Done || _chases == 0 || _lunges == 0 || _guards == 0 || _contacts == 0
             || _hits != 12 || _defeats != 1 || _pickups != 2 || _loads != 2
             || _visualEvents != _hits + _contacts + _guards + _pickups)
-            throw new InvalidOperationException("O roteiro não completou combate, ida e volta e dois snapshots na Arena.");
+            throw new InvalidOperationException("O roteiro não completou combate, ida e volta e dois snapshots no treino da Fazenda.");
     }
 
     private static ulong Hold(DemoAction action) => 1UL << (int)action;

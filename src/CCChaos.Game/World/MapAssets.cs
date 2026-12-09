@@ -2,6 +2,7 @@ using System.Text.Json;
 using CCChaos.Engine.Collision;
 using CCChaos.Engine.Maps;
 using CCChaos.Engine.Rendering;
+using CCChaos.Engine.World;
 using CCChaos.Game.Calendar;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Content;
@@ -117,6 +118,7 @@ internal sealed class MapAssets
         private readonly int _tileSize;
 
         public string Id { get; }
+        public string? ContentRevision { get; }
         public string SourcePath { get; }
         public TileMap Map { get; }
         public IReadOnlyDictionary<string, Vector2> Spawns => _spawns;
@@ -132,12 +134,13 @@ internal sealed class MapAssets
         public Vector2? SleepPoint { get; }
         public TrainingDummyPlacement? TrainingDummy { get; }
 
-        private Definition(string id, string sourcePath, TileMap map, Dictionary<string, Vector2> spawns,
+        private Definition(string id, string? contentRevision, string sourcePath, TileMap map, Dictionary<string, Vector2> spawns,
             Transition[] transitions, NpcDefinition[] npcs, PropPlacement[] props, DepthElement[] depthElements,
             Vector2? sleepPoint, TrainingDummyPlacement? trainingDummy, int tileSize,
             AreaClimate climate, Light2D[] lights, Vector2? forecastPoint)
         {
             Id = id;
+            ContentRevision = contentRevision;
             SourcePath = sourcePath;
             Map = map;
             _spawns = spawns;
@@ -188,6 +191,7 @@ internal sealed class MapAssets
             var transitions = new List<Transition>();
             var npcs = new List<NpcDefinition>();
             var props = new List<PropPlacement>();
+            var containerIds = new HashSet<string>(StringComparer.Ordinal);
             string? classification = requireClimate
                 ? RequiredText(map.Properties, "climate") : OptionalText(map.Properties, "climate");
             AreaClimate climate = classification switch
@@ -259,8 +263,11 @@ internal sealed class MapAssets
                         || (double)visual.X + definition.Size.X > map.PixelSize.X
                         || (double)visual.Y + definition.Size.Y > map.PixelSize.Y)
                         throw new InvalidDataException($"Área visual do prop '{id}' está fora do mapa.");
+                    string? containerId = OptionalText(item.Properties, "containerId");
+                    if (containerId is not null && !containerIds.Add(containerId))
+                        throw new InvalidDataException($"containerId repetido: '{containerId}'.");
                     props.Add(new PropPlacement(id, item.Position, definition,
-                        OptionalText(item.Properties, "checkDialogueId")));
+                        OptionalText(item.Properties, "checkDialogueId"), containerId));
                 }
                 else if (item.Type is "light" or "weatherForecast")
                 {
@@ -354,7 +361,11 @@ internal sealed class MapAssets
                 foreach (Transition transition in transitions)
                     if (transition.Region.Intersects(sleep, playerSize))
                         throw new InvalidDataException($"Ponto de sono sobrepõe o gatilho '{transition.Region.Name}'.");
-            return new Definition(RequiredText(map.Properties, "mapId"), sourcePath, map, spawns,
+            string? contentRevision = OptionalText(map.Properties, "contentRevision");
+            if (contentRevision is not null && (contentRevision.Length > 64 || !contentRevision.All(character =>
+                    char.IsAsciiLetterOrDigit(character) || character is '-' or '.' or '_')))
+                throw new InvalidDataException("contentRevision deve conter apenas letras ASCII, dígitos, hífen, ponto ou underscore.");
+            return new Definition(RequiredText(map.Properties, "mapId"), contentRevision, sourcePath, map, spawns,
                 transitions.ToArray(), npcs.ToArray(), props.ToArray(), depthElements, sleepPoint,
                 trainingDummy, expectedTileSize, climate, lights.ToArray(), forecastPoint);
         }
@@ -473,6 +484,27 @@ internal sealed class MapAssets
                             $"o mapa de destino '{transition.TargetMap}' não define o spawn '{transition.TargetSpawn}'.",
                             "targetSpawn deve existir no mapa de destino."));
                 }
+
+            // A validação de alcance usa o grafo público da Engine, sem presumir duas áreas.
+            if (errors.Count == 0)
+            {
+                try
+                {
+                    var graph = new AreaGraph();
+                    foreach (Definition map in maps)
+                        graph.Register(new AreaNode(map.Id, [.. map.Spawns.Keys]));
+                    foreach (Definition map in maps)
+                        foreach (Transition transition in map.Transitions)
+                            graph.Connect(map.Id, new AreaLink(transition.Region.Name,
+                                transition.TargetMap, transition.TargetSpawn));
+                    graph.ValidateReachable(maps[0].Id, initialSpawn);
+                }
+                catch (Exception exception) when (exception is ArgumentException or InvalidDataException)
+                {
+                    errors.Add(new LinkError(maps[0].SourcePath, "areaGraph", exception.Message,
+                        "as áreas devem formar um grafo alcançável a partir da entrada inicial."));
+                }
+            }
             return errors;
         }
     }
@@ -513,7 +545,7 @@ internal sealed class MapAssets
     internal readonly record struct Transition(MapObject Region, string TargetMap, string TargetSpawn);
     internal sealed record NpcDefinition(string Id, Vector2 Position, float PatrolDistance, float PatrolSpeed, string ResponseText, string DialogueId);
     internal sealed record PropPlacement(string Id, Vector2 Position, PropAssets.PropDefinition Definition,
-        string? DialogueId = null);
+        string? DialogueId = null, string? ContainerId = null);
 
     /// <summary>Uma célula da composição, com bounds próprios para culling e ordem interna estável.</summary>
     internal readonly record struct DepthCell(int Column, int Row, Rectangle Bounds);

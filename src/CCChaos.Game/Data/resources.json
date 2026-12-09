@@ -30,11 +30,961 @@
   ],
   "instances": [
     {
+      "id": "farm.tree.01",
+      "areaId": "farm",
+      "typeId": "tree",
+      "visual": {
+        "layerId": "FarmTree01",
+        "tileX": 74,
+        "tileY": 9,
+        "width": 3,
+        "height": 4,
+        "stumpRows": 1
+      },
+      "blockingCells": [
+        {
+          "x": 75,
+          "y": 12
+        }
+      ]
+    },
+    {
+      "id": "farm.tree.02",
+      "areaId": "farm",
+      "typeId": "tree",
+      "visual": {
+        "layerId": "FarmTree02",
+        "tileX": 45,
+        "tileY": 58,
+        "width": 3,
+        "height": 4,
+        "stumpRows": 1
+      },
+      "blockingCells": [
+        {
+          "x": 46,
+          "y": 61
+        }
+      ]
+    },
+    {
+      "id": "farm.tree.03",
+      "areaId": "farm",
+      "typeId": "tree",
+      "visual": {
+        "layerId": "FarmTree03",
+        "tileX": 92,
+        "tileY": 36,
+        "width": 3,
+        "height": 4,
+        "stumpRows": 1
+      },
+      "blockingCells": [
+        {
+          "x": 93,
+          "y": 39
+        }
+      ]
+    },
+    {
+      "id": "farm.tree.04",
+      "areaId": "farm",
+      "typeId": "tree",
+      "visual": {
+        "layerId": "FarmTree04",
+        "tileX": 6,
+        "tileY": 14,
+        "width": 3,
+        "height": 4,
+        "stumpRows": 1
+      },
+      "blockingCells": [
+        {
+          "x": 7,
+          "y": 17
+        }
+      ]
+    },
+    {
+      "id": "farm.tree.05",
+      "areaId": "farm",
+      "typeId": "tree",
+      "visual": {
+        "layerId": "FarmTree05",
+        "tileX": 60,
+        "tileY": 34,
+        "width": 3,
+        "height": 4,
+        "stumpRows": 1
+      },
+      "blockingCells": [
+        {
+          "x": 61,
+          "y": 37
+        }
+      ]
+    },
+    {
+      "id": "farm.tree.06",
+      "areaId": "farm",
+      "typeId": "tree",
+      "visual": {
+        "layerId": "FarmTree06",
+        "tileX": 92,
+        "tileY": 9,
+        "width": 3,
+        "height": 4,
+        "stumpRows": 1
+      },
+      "blockingCells": [
+        {
+          "x": 93,
+          "y": 12
+        }
+      ]
+    },
+    {
+      "id": "farm.tree.07",
+      "areaId": "farm",
+      "typeId": "tree",
+      "visual": {
+        "layerId": "FarmTree07",
+        "tileX": 30,
+        "tileY": 11,
+        "width": 3,
+        "height": 4,
+        "stumpRows": 1
+      },
+      "blockingCells": [
+        {
+          "x": 31,
+          "y": 14
+        }
+      ]
+    },
+    {
+      "id": "farm.tree.08",
+      "areaId": "farm",
+      "typeId": "tree",
+      "visual": {
+        "layerId": "FarmTree08",
+        "tileX": 48,
+        "tileY": 67,
+        "width": 3,
+        "height": 4,
+        "stumpRows": 1
+      },
+      "blockingCells": [
+        {
+          "x": 49,
+          "y": 70
+        }
+      ]
+    },
+    {
+      "id": "farm.tree.09",
+      "areaId": "farm",
+      "typeId": "tree",
+      "visual": {
+        "layerId": "FarmTree09",
+        "tileX": 30,
+        "tileY": 5,
+        "width": 3,
+        "height": 4,
+        "stumpRows": 1
+      },
+      "blockingCells": [
+        {
+          "x": 31,
+          "y": 8
+        }
+      ]
+    },
+    {
+      "id": "farm.tree.10",
+      "areaId": "farm",
+      "typeId": "tree",
+      "visual": {
+        "layerId": "FarmTree10",
+        "tileX": 47,
+        "tileY": 6,
+        "width": 3,
+        "height": 4,
+        "stumpRows": 1
+      },
+      "blockingCells": [
+        {
+          "x": 48,
+          "y": 9
+        }
+      ]
+    },
+    {
+      "id": "farm.tree.11",
+      "areaId": "farm",
+      "typeId": "tree",
+      "visual": {
+        "layerId": "FarmTree11",
+        "tileX": 39,
+        "tileY": 13,
+        "width": 3,
+        "height": 4,
+        "stumpRows": 1
+      },
+      "blockingCells": [
+        {
+          "x": 40,
+          "y": 16
+        }
+      ]
+    },
+    {
+      "id": "farm.tree.12",
+      "areaId": "farm",
+      "typeId": "tree",
+      "visual": {
+        "layerId": "FarmTree12",
+        "tileX": 23,
+        "tileY": 42,
+        "width": 3,
+        "height": 4,
+        "stumpRows": 1
+      },
+      "blockingCells": [
+        {
+          "x": 24,
+          "y": 45
+        }
+      ]
+    },
+    {
+      "id": "farm.tree.13",
+      "areaId": "farm",
+      "typeId": "tree",
+      "visual": {
+        "layerId": "FarmTree13",
+        "tileX": 40,
+        "tileY": 7,
+        "width": 3,
+        "height": 4,
+        "stumpRows": 1
+      },
+      "blockingCells": [
+        {
+          "x": 41,
+          "y": 10
+        }
+      ]
+    },
+    {
+      "id": "farm.tree.14",
+      "areaId": "farm",
+      "typeId": "tree",
+      "visual": {
+        "layerId": "FarmTree14",
+        "tileX": 10,
+        "tileY": 11,
+        "width": 3,
+        "height": 4,
+        "stumpRows": 1
+      },
+      "blockingCells": [
+        {
+          "x": 11,
+          "y": 14
+        }
+      ]
+    },
+    {
+      "id": "farm.tree.15",
+      "areaId": "farm",
+      "typeId": "tree",
+      "visual": {
+        "layerId": "FarmTree15",
+        "tileX": 66,
+        "tileY": 7,
+        "width": 3,
+        "height": 4,
+        "stumpRows": 1
+      },
+      "blockingCells": [
+        {
+          "x": 67,
+          "y": 10
+        }
+      ]
+    },
+    {
+      "id": "farm.tree.16",
+      "areaId": "farm",
+      "typeId": "tree",
+      "visual": {
+        "layerId": "FarmTree16",
+        "tileX": 54,
+        "tileY": 28,
+        "width": 3,
+        "height": 4,
+        "stumpRows": 1
+      },
+      "blockingCells": [
+        {
+          "x": 55,
+          "y": 31
+        }
+      ]
+    },
+    {
+      "id": "farm.tree.17",
+      "areaId": "farm",
+      "typeId": "tree",
+      "visual": {
+        "layerId": "FarmTree17",
+        "tileX": 51,
+        "tileY": 41,
+        "width": 3,
+        "height": 4,
+        "stumpRows": 1
+      },
+      "blockingCells": [
+        {
+          "x": 52,
+          "y": 44
+        }
+      ]
+    },
+    {
+      "id": "farm.tree.18",
+      "areaId": "farm",
+      "typeId": "tree",
+      "visual": {
+        "layerId": "FarmTree18",
+        "tileX": 76,
+        "tileY": 3,
+        "width": 3,
+        "height": 4,
+        "stumpRows": 1
+      },
+      "blockingCells": [
+        {
+          "x": 77,
+          "y": 6
+        }
+      ]
+    },
+    {
+      "id": "farm.tree.19",
+      "areaId": "farm",
+      "typeId": "tree",
+      "visual": {
+        "layerId": "FarmTree19",
+        "tileX": 16,
+        "tileY": 3,
+        "width": 3,
+        "height": 4,
+        "stumpRows": 1
+      },
+      "blockingCells": [
+        {
+          "x": 17,
+          "y": 6
+        }
+      ]
+    },
+    {
+      "id": "farm.tree.20",
+      "areaId": "farm",
+      "typeId": "tree",
+      "visual": {
+        "layerId": "FarmTree20",
+        "tileX": 65,
+        "tileY": 60,
+        "width": 3,
+        "height": 4,
+        "stumpRows": 1
+      },
+      "blockingCells": [
+        {
+          "x": 66,
+          "y": 63
+        }
+      ]
+    },
+    {
+      "id": "farm.tree.21",
+      "areaId": "farm",
+      "typeId": "tree",
+      "visual": {
+        "layerId": "FarmTree21",
+        "tileX": 89,
+        "tileY": 15,
+        "width": 3,
+        "height": 4,
+        "stumpRows": 1
+      },
+      "blockingCells": [
+        {
+          "x": 90,
+          "y": 18
+        }
+      ]
+    },
+    {
+      "id": "farm.tree.22",
+      "areaId": "farm",
+      "typeId": "tree",
+      "visual": {
+        "layerId": "FarmTree22",
+        "tileX": 72,
+        "tileY": 45,
+        "width": 3,
+        "height": 4,
+        "stumpRows": 1
+      },
+      "blockingCells": [
+        {
+          "x": 73,
+          "y": 48
+        }
+      ]
+    },
+    {
+      "id": "farm.tree.23",
+      "areaId": "farm",
+      "typeId": "tree",
+      "visual": {
+        "layerId": "FarmTree23",
+        "tileX": 3,
+        "tileY": 34,
+        "width": 3,
+        "height": 4,
+        "stumpRows": 1
+      },
+      "blockingCells": [
+        {
+          "x": 4,
+          "y": 37
+        }
+      ]
+    },
+    {
+      "id": "farm.tree.24",
+      "areaId": "farm",
+      "typeId": "tree",
+      "visual": {
+        "layerId": "FarmTree24",
+        "tileX": 51,
+        "tileY": 59,
+        "width": 3,
+        "height": 4,
+        "stumpRows": 1
+      },
+      "blockingCells": [
+        {
+          "x": 52,
+          "y": 62
+        }
+      ]
+    },
+    {
+      "id": "farm.tree.25",
+      "areaId": "farm",
+      "typeId": "tree",
+      "visual": {
+        "layerId": "FarmTree25",
+        "tileX": 14,
+        "tileY": 37,
+        "width": 3,
+        "height": 4,
+        "stumpRows": 1
+      },
+      "blockingCells": [
+        {
+          "x": 15,
+          "y": 40
+        }
+      ]
+    },
+    {
+      "id": "farm.tree.26",
+      "areaId": "farm",
+      "typeId": "tree",
+      "visual": {
+        "layerId": "FarmTree26",
+        "tileX": 91,
+        "tileY": 69,
+        "width": 3,
+        "height": 4,
+        "stumpRows": 1
+      },
+      "blockingCells": [
+        {
+          "x": 92,
+          "y": 72
+        }
+      ]
+    },
+    {
+      "id": "farm.tree.27",
+      "areaId": "farm",
+      "typeId": "tree",
+      "visual": {
+        "layerId": "FarmTree27",
+        "tileX": 5,
+        "tileY": 7,
+        "width": 3,
+        "height": 4,
+        "stumpRows": 1
+      },
+      "blockingCells": [
+        {
+          "x": 6,
+          "y": 10
+        }
+      ]
+    },
+    {
+      "id": "farm.tree.28",
+      "areaId": "farm",
+      "typeId": "tree",
+      "visual": {
+        "layerId": "FarmTree28",
+        "tileX": 72,
+        "tileY": 4,
+        "width": 3,
+        "height": 4,
+        "stumpRows": 1
+      },
+      "blockingCells": [
+        {
+          "x": 73,
+          "y": 7
+        }
+      ]
+    },
+    {
+      "id": "farm.tree.29",
+      "areaId": "farm",
+      "typeId": "tree",
+      "visual": {
+        "layerId": "FarmTree29",
+        "tileX": 31,
+        "tileY": 41,
+        "width": 3,
+        "height": 4,
+        "stumpRows": 1
+      },
+      "blockingCells": [
+        {
+          "x": 32,
+          "y": 44
+        }
+      ]
+    },
+    {
+      "id": "farm.tree.30",
+      "areaId": "farm",
+      "typeId": "tree",
+      "visual": {
+        "layerId": "FarmTree30",
+        "tileX": 61,
+        "tileY": 66,
+        "width": 3,
+        "height": 4,
+        "stumpRows": 1
+      },
+      "blockingCells": [
+        {
+          "x": 62,
+          "y": 69
+        }
+      ]
+    },
+    {
+      "id": "farm.tree.31",
+      "areaId": "farm",
+      "typeId": "tree",
+      "visual": {
+        "layerId": "FarmTree31",
+        "tileX": 55,
+        "tileY": 9,
+        "width": 3,
+        "height": 4,
+        "stumpRows": 1
+      },
+      "blockingCells": [
+        {
+          "x": 56,
+          "y": 12
+        }
+      ]
+    },
+    {
+      "id": "farm.tree.32",
+      "areaId": "farm",
+      "typeId": "tree",
+      "visual": {
+        "layerId": "FarmTree32",
+        "tileX": 6,
+        "tileY": 29,
+        "width": 3,
+        "height": 4,
+        "stumpRows": 1
+      },
+      "blockingCells": [
+        {
+          "x": 7,
+          "y": 32
+        }
+      ]
+    },
+    {
+      "id": "farm.tree.33",
+      "areaId": "farm",
+      "typeId": "tree",
+      "visual": {
+        "layerId": "FarmTree33",
+        "tileX": 94,
+        "tileY": 50,
+        "width": 3,
+        "height": 4,
+        "stumpRows": 1
+      },
+      "blockingCells": [
+        {
+          "x": 95,
+          "y": 53
+        }
+      ]
+    },
+    {
+      "id": "farm.tree.34",
+      "areaId": "farm",
+      "typeId": "tree",
+      "visual": {
+        "layerId": "FarmTree34",
+        "tileX": 57,
+        "tileY": 67,
+        "width": 3,
+        "height": 4,
+        "stumpRows": 1
+      },
+      "blockingCells": [
+        {
+          "x": 58,
+          "y": 70
+        }
+      ]
+    },
+    {
+      "id": "farm.tree.35",
+      "areaId": "farm",
+      "typeId": "tree",
+      "visual": {
+        "layerId": "FarmTree35",
+        "tileX": 19,
+        "tileY": 14,
+        "width": 3,
+        "height": 4,
+        "stumpRows": 1
+      },
+      "blockingCells": [
+        {
+          "x": 20,
+          "y": 17
+        }
+      ]
+    },
+    {
+      "id": "farm.tree.36",
+      "areaId": "farm",
+      "typeId": "tree",
+      "visual": {
+        "layerId": "FarmTree36",
+        "tileX": 87,
+        "tileY": 5,
+        "width": 3,
+        "height": 4,
+        "stumpRows": 1
+      },
+      "blockingCells": [
+        {
+          "x": 88,
+          "y": 8
+        }
+      ]
+    },
+    {
+      "id": "farm.tree.37",
+      "areaId": "farm",
+      "typeId": "tree",
+      "visual": {
+        "layerId": "FarmTree37",
+        "tileX": 6,
+        "tileY": 19,
+        "width": 3,
+        "height": 4,
+        "stumpRows": 1
+      },
+      "blockingCells": [
+        {
+          "x": 7,
+          "y": 22
+        }
+      ]
+    },
+    {
+      "id": "farm.tree.38",
+      "areaId": "farm",
+      "typeId": "tree",
+      "visual": {
+        "layerId": "FarmTree38",
+        "tileX": 4,
+        "tileY": 42,
+        "width": 3,
+        "height": 4,
+        "stumpRows": 1
+      },
+      "blockingCells": [
+        {
+          "x": 5,
+          "y": 45
+        }
+      ]
+    },
+    {
+      "id": "farm.tree.39",
+      "areaId": "farm",
+      "typeId": "tree",
+      "visual": {
+        "layerId": "FarmTree39",
+        "tileX": 35,
+        "tileY": 7,
+        "width": 3,
+        "height": 4,
+        "stumpRows": 1
+      },
+      "blockingCells": [
+        {
+          "x": 36,
+          "y": 10
+        }
+      ]
+    },
+    {
+      "id": "farm.tree.40",
+      "areaId": "farm",
+      "typeId": "tree",
+      "visual": {
+        "layerId": "FarmTree40",
+        "tileX": 90,
+        "tileY": 59,
+        "width": 3,
+        "height": 4,
+        "stumpRows": 1
+      },
+      "blockingCells": [
+        {
+          "x": 91,
+          "y": 62
+        }
+      ]
+    },
+    {
+      "id": "farm.tree.41",
+      "areaId": "farm",
+      "typeId": "tree",
+      "visual": {
+        "layerId": "FarmTree41",
+        "tileX": 84,
+        "tileY": 26,
+        "width": 3,
+        "height": 4,
+        "stumpRows": 1
+      },
+      "blockingCells": [
+        {
+          "x": 85,
+          "y": 29
+        }
+      ]
+    },
+    {
+      "id": "farm.tree.42",
+      "areaId": "farm",
+      "typeId": "tree",
+      "visual": {
+        "layerId": "FarmTree42",
+        "tileX": 87,
+        "tileY": 35,
+        "width": 3,
+        "height": 4,
+        "stumpRows": 1
+      },
+      "blockingCells": [
+        {
+          "x": 88,
+          "y": 38
+        }
+      ]
+    },
+    {
+      "id": "farm.tree.43",
+      "areaId": "farm",
+      "typeId": "tree",
+      "visual": {
+        "layerId": "FarmTree43",
+        "tileX": 64,
+        "tileY": 2,
+        "width": 3,
+        "height": 4,
+        "stumpRows": 1
+      },
+      "blockingCells": [
+        {
+          "x": 65,
+          "y": 5
+        }
+      ]
+    },
+    {
+      "id": "farm.tree.44",
+      "areaId": "farm",
+      "typeId": "tree",
+      "visual": {
+        "layerId": "FarmTree44",
+        "tileX": 21,
+        "tileY": 8,
+        "width": 3,
+        "height": 4,
+        "stumpRows": 1
+      },
+      "blockingCells": [
+        {
+          "x": 22,
+          "y": 11
+        }
+      ]
+    },
+    {
+      "id": "farm.tree.45",
+      "areaId": "farm",
+      "typeId": "tree",
+      "visual": {
+        "layerId": "FarmTree45",
+        "tileX": 52,
+        "tileY": 64,
+        "width": 3,
+        "height": 4,
+        "stumpRows": 1
+      },
+      "blockingCells": [
+        {
+          "x": 53,
+          "y": 67
+        }
+      ]
+    },
+    {
+      "id": "farm.tree.46",
+      "areaId": "farm",
+      "typeId": "tree",
+      "visual": {
+        "layerId": "FarmTree46",
+        "tileX": 61,
+        "tileY": 47,
+        "width": 3,
+        "height": 4,
+        "stumpRows": 1
+      },
+      "blockingCells": [
+        {
+          "x": 62,
+          "y": 50
+        }
+      ]
+    },
+    {
+      "id": "farm.tree.47",
+      "areaId": "farm",
+      "typeId": "tree",
+      "visual": {
+        "layerId": "FarmTree47",
+        "tileX": 48,
+        "tileY": 11,
+        "width": 3,
+        "height": 4,
+        "stumpRows": 1
+      },
+      "blockingCells": [
+        {
+          "x": 49,
+          "y": 14
+        }
+      ]
+    },
+    {
+      "id": "farm.tree.48",
+      "areaId": "farm",
+      "typeId": "tree",
+      "visual": {
+        "layerId": "FarmTree48",
+        "tileX": 62,
+        "tileY": 11,
+        "width": 3,
+        "height": 4,
+        "stumpRows": 1
+      },
+      "blockingCells": [
+        {
+          "x": 63,
+          "y": 14
+        }
+      ]
+    },
+    {
+      "id": "farm.tree.49",
+      "areaId": "farm",
+      "typeId": "tree",
+      "visual": {
+        "layerId": "FarmTree49",
+        "tileX": 95,
+        "tileY": 42,
+        "width": 3,
+        "height": 4,
+        "stumpRows": 1
+      },
+      "blockingCells": [
+        {
+          "x": 96,
+          "y": 45
+        }
+      ]
+    },
+    {
+      "id": "farm.tree.50",
+      "areaId": "farm",
+      "typeId": "tree",
+      "visual": {
+        "layerId": "FarmTree50",
+        "tileX": 35,
+        "tileY": 40,
+        "width": 3,
+        "height": 4,
+        "stumpRows": 1
+      },
+      "blockingCells": [
+        {
+          "x": 36,
+          "y": 43
+        }
+      ]
+    },
+    {
       "id": "farm.tree.west_a",
       "areaId": "farm",
       "typeId": "tree",
       "visual": {
-        "layerId": "Tree_West_A",
+        "layerId": "FarmTreeWestA",
         "tileX": 1,
         "tileY": 12,
         "width": 3,
@@ -53,7 +1003,7 @@
       "areaId": "farm",
       "typeId": "tree",
       "visual": {
-        "layerId": "Tree_West_B",
+        "layerId": "FarmTreeWestB",
         "tileX": 2,
         "tileY": 22,
         "width": 3,
@@ -68,211 +1018,553 @@
       ]
     },
     {
-      "id": "farm.tree.west_c",
+      "id": "farm.rock.01",
       "areaId": "farm",
-      "typeId": "tree",
+      "typeId": "rock",
       "visual": {
-        "layerId": "Tree_West_C",
-        "tileX": 1,
-        "tileY": 40,
-        "width": 3,
-        "height": 4,
-        "stumpRows": 1
+        "layerId": "FarmRock01",
+        "tileX": 18,
+        "tileY": 11,
+        "width": 2,
+        "height": 2,
+        "stumpRows": 0
       },
       "blockingCells": [
         {
-          "x": 2,
-          "y": 43
+          "x": 18,
+          "y": 12
         }
       ]
     },
     {
-      "id": "farm.tree.west_d",
+      "id": "farm.rock.02",
       "areaId": "farm",
-      "typeId": "tree",
+      "typeId": "rock",
       "visual": {
-        "layerId": "Tree_West_D",
-        "tileX": 2,
-        "tileY": 50,
-        "width": 3,
-        "height": 4,
-        "stumpRows": 1
+        "layerId": "FarmRock02",
+        "tileX": 95,
+        "tileY": 60,
+        "width": 2,
+        "height": 2,
+        "stumpRows": 0
       },
       "blockingCells": [
         {
-          "x": 3,
-          "y": 53
-        }
-      ]
-    },
-    {
-      "id": "farm.tree.north_a",
-      "areaId": "farm",
-      "typeId": "tree",
-      "visual": {
-        "layerId": "Tree_North_A",
-        "tileX": 46,
-        "tileY": 2,
-        "width": 3,
-        "height": 4,
-        "stumpRows": 1
-      },
-      "blockingCells": [
-        {
-          "x": 47,
-          "y": 5
-        }
-      ]
-    },
-    {
-      "id": "farm.tree.north_b",
-      "areaId": "farm",
-      "typeId": "tree",
-      "visual": {
-        "layerId": "Tree_North_B",
-        "tileX": 52,
-        "tileY": 4,
-        "width": 3,
-        "height": 4,
-        "stumpRows": 1
-      },
-      "blockingCells": [
-        {
-          "x": 53,
-          "y": 7
-        }
-      ]
-    },
-    {
-      "id": "farm.tree.north_c",
-      "areaId": "farm",
-      "typeId": "tree",
-      "visual": {
-        "layerId": "Tree_North_C",
-        "tileX": 58,
-        "tileY": 2,
-        "width": 3,
-        "height": 4,
-        "stumpRows": 1
-      },
-      "blockingCells": [
-        {
-          "x": 59,
-          "y": 5
-        }
-      ]
-    },
-    {
-      "id": "farm.tree.north_d",
-      "areaId": "farm",
-      "typeId": "tree",
-      "visual": {
-        "layerId": "Tree_North_D",
-        "tileX": 66,
-        "tileY": 4,
-        "width": 3,
-        "height": 4,
-        "stumpRows": 1
-      },
-      "blockingCells": [
-        {
-          "x": 67,
-          "y": 7
-        }
-      ]
-    },
-    {
-      "id": "farm.tree.east_a",
-      "areaId": "farm",
-      "typeId": "tree",
-      "visual": {
-        "layerId": "Tree_East_A",
-        "tileX": 74,
-        "tileY": 8,
-        "width": 3,
-        "height": 4,
-        "stumpRows": 1
-      },
-      "blockingCells": [
-        {
-          "x": 75,
-          "y": 11
-        }
-      ]
-    },
-    {
-      "id": "farm.tree.east_b",
-      "areaId": "farm",
-      "typeId": "tree",
-      "visual": {
-        "layerId": "Tree_East_B",
-        "tileX": 76,
-        "tileY": 18,
-        "width": 3,
-        "height": 4,
-        "stumpRows": 1
-      },
-      "blockingCells": [
-        {
-          "x": 77,
-          "y": 21
-        }
-      ]
-    },
-    {
-      "id": "farm.tree.south_a",
-      "areaId": "farm",
-      "typeId": "tree",
-      "visual": {
-        "layerId": "Tree_South_A",
-        "tileX": 6,
-        "tileY": 58,
-        "width": 3,
-        "height": 4,
-        "stumpRows": 1
-      },
-      "blockingCells": [
-        {
-          "x": 7,
+          "x": 95,
           "y": 61
         }
       ]
     },
     {
-      "id": "farm.tree.south_b",
+      "id": "farm.rock.03",
       "areaId": "farm",
-      "typeId": "tree",
+      "typeId": "rock",
       "visual": {
-        "layerId": "Tree_South_B",
-        "tileX": 44,
-        "tileY": 59,
-        "width": 3,
-        "height": 4,
-        "stumpRows": 1
+        "layerId": "FarmRock03",
+        "tileX": 96,
+        "tileY": 56,
+        "width": 2,
+        "height": 2,
+        "stumpRows": 0
       },
       "blockingCells": [
         {
-          "x": 45,
-          "y": 62
+          "x": 96,
+          "y": 57
         }
       ]
     },
     {
-      "id": "farm.tree.south_c",
+      "id": "farm.rock.04",
       "areaId": "farm",
-      "typeId": "tree",
+      "typeId": "rock",
       "visual": {
-        "layerId": "Tree_South_C",
-        "tileX": 70,
-        "tileY": 59,
-        "width": 3,
-        "height": 4,
-        "stumpRows": 1
+        "layerId": "FarmRock04",
+        "tileX": 77,
+        "tileY": 24,
+        "width": 2,
+        "height": 2,
+        "stumpRows": 0
+      },
+      "blockingCells": [
+        {
+          "x": 77,
+          "y": 25
+        }
+      ]
+    },
+    {
+      "id": "farm.rock.05",
+      "areaId": "farm",
+      "typeId": "rock",
+      "visual": {
+        "layerId": "FarmRock05",
+        "tileX": 44,
+        "tileY": 69,
+        "width": 2,
+        "height": 2,
+        "stumpRows": 0
+      },
+      "blockingCells": [
+        {
+          "x": 44,
+          "y": 70
+        }
+      ]
+    },
+    {
+      "id": "farm.rock.06",
+      "areaId": "farm",
+      "typeId": "rock",
+      "visual": {
+        "layerId": "FarmRock06",
+        "tileX": 71,
+        "tileY": 62,
+        "width": 2,
+        "height": 2,
+        "stumpRows": 0
       },
       "blockingCells": [
         {
           "x": 71,
-          "y": 62
+          "y": 63
+        }
+      ]
+    },
+    {
+      "id": "farm.rock.07",
+      "areaId": "farm",
+      "typeId": "rock",
+      "visual": {
+        "layerId": "FarmRock07",
+        "tileX": 47,
+        "tileY": 63,
+        "width": 2,
+        "height": 2,
+        "stumpRows": 0
+      },
+      "blockingCells": [
+        {
+          "x": 47,
+          "y": 64
+        }
+      ]
+    },
+    {
+      "id": "farm.rock.08",
+      "areaId": "farm",
+      "typeId": "rock",
+      "visual": {
+        "layerId": "FarmRock08",
+        "tileX": 29,
+        "tileY": 16,
+        "width": 2,
+        "height": 2,
+        "stumpRows": 0
+      },
+      "blockingCells": [
+        {
+          "x": 29,
+          "y": 17
+        }
+      ]
+    },
+    {
+      "id": "farm.rock.09",
+      "areaId": "farm",
+      "typeId": "rock",
+      "visual": {
+        "layerId": "FarmRock09",
+        "tileX": 69,
+        "tileY": 45,
+        "width": 2,
+        "height": 2,
+        "stumpRows": 0
+      },
+      "blockingCells": [
+        {
+          "x": 69,
+          "y": 46
+        }
+      ]
+    },
+    {
+      "id": "farm.rock.10",
+      "areaId": "farm",
+      "typeId": "rock",
+      "visual": {
+        "layerId": "FarmRock10",
+        "tileX": 72,
+        "tileY": 70,
+        "width": 2,
+        "height": 2,
+        "stumpRows": 0
+      },
+      "blockingCells": [
+        {
+          "x": 72,
+          "y": 71
+        }
+      ]
+    },
+    {
+      "id": "farm.rock.11",
+      "areaId": "farm",
+      "typeId": "rock",
+      "visual": {
+        "layerId": "FarmRock11",
+        "tileX": 57,
+        "tileY": 6,
+        "width": 2,
+        "height": 2,
+        "stumpRows": 0
+      },
+      "blockingCells": [
+        {
+          "x": 57,
+          "y": 7
+        }
+      ]
+    },
+    {
+      "id": "farm.rock.12",
+      "areaId": "farm",
+      "typeId": "rock",
+      "visual": {
+        "layerId": "FarmRock12",
+        "tileX": 96,
+        "tileY": 37,
+        "width": 2,
+        "height": 2,
+        "stumpRows": 0
+      },
+      "blockingCells": [
+        {
+          "x": 96,
+          "y": 38
+        }
+      ]
+    },
+    {
+      "id": "farm.rock.13",
+      "areaId": "farm",
+      "typeId": "rock",
+      "visual": {
+        "layerId": "FarmRock13",
+        "tileX": 9,
+        "tileY": 44,
+        "width": 2,
+        "height": 2,
+        "stumpRows": 0
+      },
+      "blockingCells": [
+        {
+          "x": 9,
+          "y": 45
+        }
+      ]
+    },
+    {
+      "id": "farm.rock.14",
+      "areaId": "farm",
+      "typeId": "rock",
+      "visual": {
+        "layerId": "FarmRock14",
+        "tileX": 57,
+        "tileY": 16,
+        "width": 2,
+        "height": 2,
+        "stumpRows": 0
+      },
+      "blockingCells": [
+        {
+          "x": 57,
+          "y": 17
+        }
+      ]
+    },
+    {
+      "id": "farm.rock.15",
+      "areaId": "farm",
+      "typeId": "rock",
+      "visual": {
+        "layerId": "FarmRock15",
+        "tileX": 36,
+        "tileY": 37,
+        "width": 2,
+        "height": 2,
+        "stumpRows": 0
+      },
+      "blockingCells": [
+        {
+          "x": 36,
+          "y": 38
+        }
+      ]
+    },
+    {
+      "id": "farm.rock.16",
+      "areaId": "farm",
+      "typeId": "rock",
+      "visual": {
+        "layerId": "FarmRock16",
+        "tileX": 24,
+        "tileY": 37,
+        "width": 2,
+        "height": 2,
+        "stumpRows": 0
+      },
+      "blockingCells": [
+        {
+          "x": 24,
+          "y": 38
+        }
+      ]
+    },
+    {
+      "id": "farm.rock.17",
+      "areaId": "farm",
+      "typeId": "rock",
+      "visual": {
+        "layerId": "FarmRock17",
+        "tileX": 62,
+        "tileY": 53,
+        "width": 2,
+        "height": 2,
+        "stumpRows": 0
+      },
+      "blockingCells": [
+        {
+          "x": 62,
+          "y": 54
+        }
+      ]
+    },
+    {
+      "id": "farm.rock.18",
+      "areaId": "farm",
+      "typeId": "rock",
+      "visual": {
+        "layerId": "FarmRock18",
+        "tileX": 70,
+        "tileY": 50,
+        "width": 2,
+        "height": 2,
+        "stumpRows": 0
+      },
+      "blockingCells": [
+        {
+          "x": 70,
+          "y": 51
+        }
+      ]
+    },
+    {
+      "id": "farm.rock.19",
+      "areaId": "farm",
+      "typeId": "rock",
+      "visual": {
+        "layerId": "FarmRock19",
+        "tileX": 36,
+        "tileY": 56,
+        "width": 2,
+        "height": 2,
+        "stumpRows": 0
+      },
+      "blockingCells": [
+        {
+          "x": 36,
+          "y": 57
+        }
+      ]
+    },
+    {
+      "id": "farm.rock.20",
+      "areaId": "farm",
+      "typeId": "rock",
+      "visual": {
+        "layerId": "FarmRock20",
+        "tileX": 56,
+        "tileY": 64,
+        "width": 2,
+        "height": 2,
+        "stumpRows": 0
+      },
+      "blockingCells": [
+        {
+          "x": 56,
+          "y": 65
+        }
+      ]
+    },
+    {
+      "id": "farm.rock.21",
+      "areaId": "farm",
+      "typeId": "rock",
+      "visual": {
+        "layerId": "FarmRock21",
+        "tileX": 14,
+        "tileY": 10,
+        "width": 2,
+        "height": 2,
+        "stumpRows": 0
+      },
+      "blockingCells": [
+        {
+          "x": 14,
+          "y": 11
+        }
+      ]
+    },
+    {
+      "id": "farm.rock.22",
+      "areaId": "farm",
+      "typeId": "rock",
+      "visual": {
+        "layerId": "FarmRock22",
+        "tileX": 89,
+        "tileY": 27,
+        "width": 2,
+        "height": 2,
+        "stumpRows": 0
+      },
+      "blockingCells": [
+        {
+          "x": 89,
+          "y": 28
+        }
+      ]
+    },
+    {
+      "id": "farm.rock.23",
+      "areaId": "farm",
+      "typeId": "rock",
+      "visual": {
+        "layerId": "FarmRock23",
+        "tileX": 74,
+        "tileY": 37,
+        "width": 2,
+        "height": 2,
+        "stumpRows": 0
+      },
+      "blockingCells": [
+        {
+          "x": 74,
+          "y": 38
+        }
+      ]
+    },
+    {
+      "id": "farm.rock.24",
+      "areaId": "farm",
+      "typeId": "rock",
+      "visual": {
+        "layerId": "FarmRock24",
+        "tileX": 67,
+        "tileY": 53,
+        "width": 2,
+        "height": 2,
+        "stumpRows": 0
+      },
+      "blockingCells": [
+        {
+          "x": 67,
+          "y": 54
+        }
+      ]
+    },
+    {
+      "id": "farm.rock.25",
+      "areaId": "farm",
+      "typeId": "rock",
+      "visual": {
+        "layerId": "FarmRock25",
+        "tileX": 56,
+        "tileY": 36,
+        "width": 2,
+        "height": 2,
+        "stumpRows": 0
+      },
+      "blockingCells": [
+        {
+          "x": 56,
+          "y": 37
+        }
+      ]
+    },
+    {
+      "id": "farm.rock.26",
+      "areaId": "farm",
+      "typeId": "rock",
+      "visual": {
+        "layerId": "FarmRock26",
+        "tileX": 74,
+        "tileY": 54,
+        "width": 2,
+        "height": 2,
+        "stumpRows": 0
+      },
+      "blockingCells": [
+        {
+          "x": 74,
+          "y": 55
+        }
+      ]
+    },
+    {
+      "id": "farm.rock.27",
+      "areaId": "farm",
+      "typeId": "rock",
+      "visual": {
+        "layerId": "FarmRock27",
+        "tileX": 6,
+        "tileY": 70,
+        "width": 2,
+        "height": 2,
+        "stumpRows": 0
+      },
+      "blockingCells": [
+        {
+          "x": 6,
+          "y": 71
+        }
+      ]
+    },
+    {
+      "id": "farm.rock.28",
+      "areaId": "farm",
+      "typeId": "rock",
+      "visual": {
+        "layerId": "FarmRock28",
+        "tileX": 58,
+        "tileY": 47,
+        "width": 2,
+        "height": 2,
+        "stumpRows": 0
+      },
+      "blockingCells": [
+        {
+          "x": 58,
+          "y": 48
+        }
+      ]
+    },
+    {
+      "id": "farm.rock.29",
+      "areaId": "farm",
+      "typeId": "rock",
+      "visual": {
+        "layerId": "FarmRock29",
+        "tileX": 82,
+        "tileY": 36,
+        "width": 2,
+        "height": 2,
+        "stumpRows": 0
+      },
+      "blockingCells": [
+        {
+          "x": 82,
+          "y": 37
         }
       ]
     },
@@ -281,7 +1573,7 @@
       "areaId": "farm",
       "typeId": "rock",
       "visual": {
-        "layerId": "Rock_West",
+        "layerId": "FarmRockWest",
         "tileX": 4,
         "tileY": 26,
         "width": 2,
@@ -292,102 +1584,6 @@
         {
           "x": 4,
           "y": 27
-        },
-        {
-          "x": 5,
-          "y": 27
-        }
-      ]
-    },
-    {
-      "id": "farm.rock.east_a",
-      "areaId": "farm",
-      "typeId": "rock",
-      "visual": {
-        "layerId": "Rock_East_A",
-        "tileX": 60,
-        "tileY": 28,
-        "width": 2,
-        "height": 2,
-        "stumpRows": 0
-      },
-      "blockingCells": [
-        {
-          "x": 60,
-          "y": 29
-        },
-        {
-          "x": 61,
-          "y": 29
-        }
-      ]
-    },
-    {
-      "id": "farm.rock.east_b",
-      "areaId": "farm",
-      "typeId": "rock",
-      "visual": {
-        "layerId": "Rock_East_B",
-        "tileX": 72,
-        "tileY": 30,
-        "width": 2,
-        "height": 2,
-        "stumpRows": 0
-      },
-      "blockingCells": [
-        {
-          "x": 72,
-          "y": 31
-        },
-        {
-          "x": 73,
-          "y": 31
-        }
-      ]
-    },
-    {
-      "id": "farm.rock.lake",
-      "areaId": "farm",
-      "typeId": "rock",
-      "visual": {
-        "layerId": "Rock_Lake",
-        "tileX": 50,
-        "tileY": 44,
-        "width": 2,
-        "height": 2,
-        "stumpRows": 0
-      },
-      "blockingCells": [
-        {
-          "x": 50,
-          "y": 45
-        },
-        {
-          "x": 51,
-          "y": 45
-        }
-      ]
-    },
-    {
-      "id": "farm.rock.south",
-      "areaId": "farm",
-      "typeId": "rock",
-      "visual": {
-        "layerId": "Rock_South",
-        "tileX": 18,
-        "tileY": 52,
-        "width": 2,
-        "height": 2,
-        "stumpRows": 0
-      },
-      "blockingCells": [
-        {
-          "x": 18,
-          "y": 53
-        },
-        {
-          "x": 19,
-          "y": 53
         }
       ]
     }

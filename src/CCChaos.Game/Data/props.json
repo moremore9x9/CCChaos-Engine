@@ -24,6 +24,62 @@
       "height": 16,
       "footprintWidth": 16,
       "footprintHeight": 16
+    },
+    "chest": {
+      "sourceX": 48,
+      "sourceY": 16,
+      "width": 16,
+      "height": 16,
+      "footprintWidth": 16,
+      "footprintHeight": 16
+    },
+    "house": {
+      "sourceX": 64,
+      "sourceY": 0,
+      "width": 96,
+      "height": 112,
+      "footprintWidth": 96,
+      "footprintHeight": 96
+    },
+    "table": {
+      "sourceX": 0,
+      "sourceY": 64,
+      "width": 32,
+      "height": 16,
+      "footprintWidth": 32,
+      "footprintHeight": 16
+    },
+    "chair": {
+      "sourceX": 32,
+      "sourceY": 64,
+      "width": 16,
+      "height": 16,
+      "footprintWidth": 16,
+      "footprintHeight": 16
+    },
+    "plant": {
+      "sourceX": 48,
+      "sourceY": 48,
+      "width": 16,
+      "height": 32,
+      "footprintWidth": 16,
+      "footprintHeight": 32
+    },
+    "rack": {
+      "sourceX": 0,
+      "sourceY": 112,
+      "width": 32,
+      "height": 16,
+      "footprintWidth": 32,
+      "footprintHeight": 16
+    },
+    "fence": {
+      "sourceX": 16,
+      "sourceY": 16,
+      "width": 16,
+      "height": 16,
+      "footprintWidth": 16,
+      "footprintHeight": 16
     }
   }
 }

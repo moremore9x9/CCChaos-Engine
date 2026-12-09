@@ -4,12 +4,12 @@
 
 Este documento descreve a arquitetura implementada e preserva o histórico de decisões de cada fase. O snapshot abaixo orienta a leitura; os capítulos seguintes detalham contratos e a evolução.
 
-- **HEAD de referência:** `437caa4`; tag local `phase-24`; nenhuma Fase 25 autorizada.
+- **Estado local da Fase 25:** desenvolvimento **0.2.5**, sem commit/tag/release da fase; o HEAD de referência é `aacbe8b` e o trabalho está na árvore local.
 - **Produtos:** `CCChaos.Engine` é a biblioteca de mecanismos reutilizáveis; `CCChaos.Game` é o jogo DesktopGL que a exercita. Os dois evoluem juntos.
 - **Runtime:** .NET 10 (`net10.0`) e MonoGame DesktopGL 3.8.6. A Engine referencia o pacote MonoGame para compilação; o Game seleciona e inicializa o backend.
-- **Dependências:** `Game → Engine`, `Tests → Engine` e `Tests → Game`. A Engine **não referencia** o Game. Testes usam xUnit v3/Microsoft Testing Platform e são um executável, não um pacote redistribuível.
-- **Estado automatizado de referência:** 1.165 testes em Debug e Release, builds sem warnings/erros, validação de conteúdo 0/0 nas formas de origem e compilada. Números devem ser reconfirmados na HEAD usada.
-- **Escopo atual:** fases 0–24 têm implementação e registros de verificação; aceite manual retroativo e fases futuras não são inferidos. Co-op/multiplayer foi removido; Android/macOS estão fora do escopo atual. Windows x64 foi cross-published, mas não executado.
+- **Dependências:** `Game → Engine`, `Tests → Engine` e `Tests → Game`; `CCChaos.Engine.Contracts.Tests → Engine` somente. A Engine **não referencia** o Game. Testes usam xUnit v3/Microsoft Testing Platform e são executáveis, não pacotes redistribuíveis.
+- **Estado automatizado:** **1.194 testes** aprovados em Debug e Release, 0 falhas/0 skips; builds 0 warnings/0 erros; validação de conteúdo 0/0 na origem, Debug e Release. A evidência visual está em `docs/art/25/` e a matriz de sistemas em `PROGRESS.md`.
+- **Escopo atual:** fases 0–24 têm implementação e registros; a Fase 25 foi autorizada como reconstrução do hub e evolução da Engine para 0.2.5. Co-op/multiplayer foi removido; Android/macOS estão fora do escopo. Windows x64 foi cross-published, mas não executado.
 - **Publicação:** o pipeline local self-contained da Fase 23 gera arquivos e somas, sem upload. Não há release publicado nem licença principal aprovada.
 
 ### Mapa de dependências e inicialização
@@ -27,7 +27,16 @@ Program → DemoGame (MonoGame Game)
   → SpriteRenderer, câmera, UI, save
 ```
 
-O `Game` possui o `GraphicsDevice`, o `ContentManager`, o renderer e o gerenciador de cenas; cenas e sistemas do jogo recebem essas dependências explicitamente. Estado transitório de sessão (posição, animação, entrada, menu aberto) é separado do estado persistente (`WorldState`, farming, recursos, inventário, relógio, NPCs e perfil), validado antes de trocar a sessão e serializado em JSON versionado. O título e o jogo compartilham o catálogo local, mas mantêm fluxos de atualização e desenho distintos.
+O `Game` possui o `GraphicsDevice`, o `ContentManager`, o renderer e o gerenciador de cenas; cenas e sistemas do jogo recebem essas dependências explicitamente. Estado transitório de sessão (posição, animação, entrada, menu aberto) é separado do estado persistente (`WorldState`, farming, recursos, inventário, baú, relógio, NPCs e perfil), validado antes de trocar a sessão e serializado em JSON versionado. O título e o jogo compartilham o catálogo local, mas mantêm fluxos de atualização e desenho distintos.
+
+### Fase 25: hub Farm/Farmhouse, contêineres e revisão de conteúdo
+
+- **Mapas de produção:** apenas `Farm` (100×75, outdoor) e `Farmhouse` (32×22, indoor). `Courtyard`, `Room` e `Arena` não são registrados; fixtures genéricas de teste não pertencem ao conteúdo publicado.
+- **Engine / contêineres:** `ItemStack`, `ItemContainer`, `ContainerTransfer`, `ContainerCursor` e `IContainerPolicy` são genéricos, sem catálogo ou regra de farming. O Game injeta a política do `ItemCatalog`; o baú usa 36 slots e a mochila continua com 12.
+- **Engine / áreas:** `AreaGraph` registra áreas e links por IDs opacos, valida destinos e alcançabilidade. O Game resolve os links de `MapAssets` e mantém spawns, clima, recursos e política de transição.
+- **Casa e baú:** a casa é uma cena real com porta bidirecional, cama, baú, mesa e previsão. A sessão do baú mantém um único cursor transacional; fechar, F5, sono e F9 não podem omitir ou duplicar uma pilha.
+- **Revisão de conteúdo:** o save carrega `contentRevision` (`phase25-1`). Saves legados sem revisão são reconhecidos e migrados uma vez; antes da primeira gravação é preservada uma cópia `.phase25-recovery`. Revisão desconhecida e bloco de baú ausente no formato atual são rejeitados.
+- **Demonstração:** o NPC `farm.neighbor` usa agenda/patrulha local; o combate com gel é opt-in por sessão diagnóstica na clareira de treino, nunca no jogo novo normal.
 
 ### Onde ler em seguida
 
@@ -183,6 +192,8 @@ Camadas podem declarar a propriedade opcional `depthMode` (`flat` é o padrão; 
 mapId identifica a área; spawn é ponto nomeado, e transition é retângulo com targetMap/targetSpawn. A interpretação é do jogo e deixa outros tipos de objeto disponíveis para conteúdo futuro sem mudar a engine. A demo ignora objetos invisíveis, valida posições e impede spawns sobre portais para evitar retorno imediato. Uma interseção pede uma troca de área, aplicada pelo host no próximo Update usando SceneManager; `F3`/scene-cycles cancela um pedido de portal pendente antes de pedir a troca manual. Não são criadas duas cenas pendentes. A fonte opcional de input do host é emprestada e permite prova gráfica determinística sem simular teclado no desktop; usa a interface da Fase 3, sem nova abstração de input.
 
 Terrain.png, Courtyard.tmj e Room.tmj são originais. Os mapas possuem 96×64 tiles, chão, obstáculos, foreground e objetos de entrada/portal. O padrão de linhas e os marcadores anteriores continuam disponíveis. Dados .tmj são copiados fora do pipeline; PNG vira XNB pelo MGCB. Tiled não está instalado nesta máquina: a conformidade foi verificada contra o formato oficial e o leitor/testes, sem alegar execução do editor. Empacotamento Android de JSON/Content continua a validar na plataforma, e Windows ainda não foi executado.
+
+> **Nota de leitura:** as seções históricas abaixo preservam os contratos e medições das fases em que foram escritas. Referências a Courtyard, Room, Arena, ao Pátio, às três/quatro áreas e aos números antigos são **históricas**; o contrato vigente da Fase 25 é o resumo acima (Farm/Farmhouse, dois mapas de produção e fixtures aposentadas apenas em testes).
 
 ## Entidades e interação — Fase 6
 

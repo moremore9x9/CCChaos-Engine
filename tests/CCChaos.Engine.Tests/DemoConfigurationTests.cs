@@ -189,7 +189,7 @@ public sealed class DemoConfigurationTests
     public void PerformanceProfileStartsWithExplicitRegisteredArea()
     {
         DemoConfiguration configuration = CurrentConfiguration();
-        Assert.Equal("courtyard", DemoPerformanceRun.StartingAreaId);
+        Assert.Equal("farm", DemoPerformanceRun.StartingAreaId);
 
         string? profileFile = null;
         foreach (string mapFile in configuration.MapFiles)
@@ -205,8 +205,8 @@ public sealed class DemoConfigurationTests
         }
 
         Assert.NotNull(profileFile);
-        // O perfil não pode depender implicitamente da primeira entrada de mapFiles.
-        Assert.NotEqual(configuration.MapFiles[0], profileFile);
+        // A Fazenda é a área inicial explícita do perfil e também a primeira área registrada.
+        Assert.Equal(configuration.MapFiles[0], profileFile);
     }
 
     [Fact]

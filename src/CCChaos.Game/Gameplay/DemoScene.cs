@@ -34,6 +34,7 @@ internal sealed class DemoScene : IScene
     private readonly Action<MapAssets.Transition> _requestTransition;
     private readonly Func<string, bool> _tryOpenDialogue;
     private readonly Func<bool> _requestSleep;
+    private readonly Func<MapAssets.PropPlacement, bool>? _openContainer;
     private readonly EntityCollection _entities = new();
     private readonly DemoCharacter _player;
     private readonly DemoNpc[] _npcs;
@@ -79,6 +80,7 @@ internal sealed class DemoScene : IScene
     public int Season => _season;
     public WeatherKind OutdoorWeather => Climate == AreaClimate.Outdoor ? _weather.Today : WeatherKind.Sunny;
     private readonly ArenaEnemyCollision? _enemyCollision;
+    private readonly bool _diagnosticCombat;
     public ArenaVisit? Visit { get; }
     private readonly PlayerCombatState _playerCombat;
     private readonly CombatActionExecutor _combat;
@@ -137,6 +139,7 @@ internal sealed class DemoScene : IScene
 
     public bool ShowPlayerHealth => _playerCombat.ShouldShowHealth(HasCombatArea);
     public bool IsPlayerGuarding => _playerCombat.IsGuarding;
+    public Point PlayerFacing => _player.FacingDirection;
     public bool IsPlayerHitFlashing => _playerCombat.IsHitFlashing;
     internal AreaWorldState AreaState => _areaState;
     public string StatusText
@@ -168,7 +171,8 @@ internal sealed class DemoScene : IScene
         FarmingSession farming, ResourceSession worldResources,
         Func<string?> getSelectedItemId, ValleyWeather weather, Texture2D effectsAtlas, Texture2D posesAtlas,
         string[] damageText, string[] pickupText, DemoSaveData? state = null, ArenaVisit? retainedVisit = null,
-        Vector2? initialPosition = null, PlayerProfile? profile = null)
+        Vector2? initialPosition = null, PlayerProfile? profile = null, bool diagnosticCombat = false,
+        Func<MapAssets.PropPlacement, bool>? openContainer = null)
     {
         _graphicsDevice = graphicsDevice;
         _renderer = renderer;
@@ -194,6 +198,8 @@ internal sealed class DemoScene : IScene
         _requestTransition = requestTransition;
         _tryOpenDialogue = tryOpenDialogue;
         _requestSleep = requestSleep;
+        _diagnosticCombat = diagnosticCombat;
+        _openContainer = openContainer;
         _areaState = areaState;
         _farmingTexture = farmingTexture;
         _farmingPlantTexture = farmingPlantTexture;
@@ -231,7 +237,7 @@ internal sealed class DemoScene : IScene
         if (initialPosition.HasValue && TileCollision.IsBlocked(_collisionGrid, spawnPosition, playerAssets.Sheet.FrameSize.ToVector2()))
             throw new InvalidDataException("A posição inicial do perfil está obstruída.");
         _player = new DemoCharacter("player", spawnPosition, playerAssets, PlayerProfile.Tint(profile?.Appearance ?? 0));
-        if (area.Id == ArenaVisit.ArenaAreaId)
+        if (diagnosticCombat && area.Id == ArenaVisit.EncounterAreaId)
         {
             _enemyCollision = new ArenaEnemyCollision(_collisionGrid, area.Spawns.Values, _player.Entity.Size);
             Visit = retainedVisit ?? ArenaVisit.Restore(enemyCatalog, state?.Combat?.Arena, _enemyCollision);
@@ -309,7 +315,7 @@ internal sealed class DemoScene : IScene
                 CombatBox.FromPosition(prop.Position, prop.Definition.FootprintSize)))
             || _npcs.Any(npc => npc.CurrentAreaId == AreaId && footprint.Intersects(
                 CombatBox.FromPosition(npc.Character.Entity.Position, npc.Character.Entity.Size))))
-            throw new InvalidDataException("O ponto de resgate no pátio está obstruído.");
+            throw new InvalidDataException("O ponto de resgate na Fazenda está obstruído.");
     }
 
     private void RecordEnemyDefeat(GreenGel enemy)
@@ -683,6 +689,13 @@ internal sealed class DemoScene : IScene
                         ? result.Message
                         : $"{result.Message} {result.SecondaryMessage}";
                 }
+                return;
+            }
+
+            // Props com contêiner abrem o modal próprio antes de qualquer diálogo.
+            if (_area.FindPropAt(target.TilePosition) is MapAssets.PropPlacement containerProp
+                && containerProp.ContainerId is not null && _openContainer?.Invoke(containerProp) == true)
+            {
                 return;
             }
 

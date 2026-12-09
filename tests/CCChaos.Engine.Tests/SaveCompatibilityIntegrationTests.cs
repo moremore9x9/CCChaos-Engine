@@ -83,7 +83,7 @@ public sealed class SaveCompatibilityIntegrationTests(ITestOutputHelper output)
         DemoSaveData Canonicalize(DemoSaveData data)
         {
             data = data.MigrateCalendar();
-            Assert.Equal(2, data.Validate(world.Maps, new Vector2(16), world.GetProp, world.Clock, world.Farmland, world.Catalog));
+            Assert.Equal(1, data.Validate(world.Maps, new Vector2(16), world.GetProp, world.Clock, world.Farmland, world.Catalog));
             FarmingSession restored = FarmingSession.RestoreForWorldDay(data.Farming, original.Items, original.Crops,
                 original.Farmland, original.Messages, currentDay: 2);
             restored.ReconcileLegacyToolsOnLoad();
@@ -117,7 +117,7 @@ public sealed class SaveCompatibilityIntegrationTests(ITestOutputHelper output)
                 tiles++;
             }
         }
-        Assert.Equal(479, tiles);
+        Assert.Equal(858, tiles);
         DemoSaveData snapshot = world.CaptureBaseline(world.Clock.CaptureState() with
         {
             WorldTicks = 2 * GameCalendar.DayLengthTicks,
@@ -130,7 +130,7 @@ public sealed class SaveCompatibilityIntegrationTests(ITestOutputHelper output)
             Assert.InRange(metrics.Bytes, 65536, 1024 * 1024);
             Assert.Equal(metrics.Bytes, new FileInfo(store.FilePath).Length);
             DemoSaveData loaded = store.Load().Value!;
-            Assert.Equal(2, loaded.Validate(world.Maps, new Vector2(16), world.GetProp, world.Clock, world.Farmland, world.Catalog));
+            Assert.Equal(1, loaded.Validate(world.Maps, new Vector2(16), world.GetProp, world.Clock, world.Farmland, world.Catalog));
             FarmingSession restored = FarmingSession.Restore(loaded.Farming!, farm.Items, farm.Crops, farm.Farmland, farm.Messages);
             Assert.Equal(tiles, restored.State.Count);
             Assert.True(JsonNode.DeepEquals(JsonSerializer.SerializeToNode(snapshot), JsonSerializer.SerializeToNode(loaded)));
@@ -142,6 +142,6 @@ public sealed class SaveCompatibilityIntegrationTests(ITestOutputHelper output)
         }
     }
 
-    private static DemoNpc.State[] RoomRoster(DayTransitionTestWorld world) => world.Maps[2].Npcs.Select(npc =>
+    private static DemoNpc.State[] RoomRoster(DayTransitionTestWorld world) => world.Maps[1].Npcs.Select(npc =>
         new DemoNpc.State(new EntityState(npc.Id, npc.Position.X, npc.Position.Y), 0)).ToArray();
 }

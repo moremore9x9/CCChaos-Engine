@@ -133,7 +133,7 @@ public sealed class TiledMapTests
             {"type":"objectgroup","name":"Locations","objects":[
               {"id":1,"name":"start","type":"spawn","point":true,"x":16.5,"y":32},
               {"id":2,"name":"door","type":"transition","x":64,"y":32,"width":16,"height":24,
-               "properties":[{"name":"targetMap","value":"room"}]}]}
+               "properties":[{"name":"targetMap","value":"farmhouse"}]}]}
             """));
         using var stream = new MemoryStream(Encoding.UTF8.GetBytes(data.ToJsonString()));
         TileMap map = TiledMapReader.Read(stream);
@@ -146,7 +146,7 @@ public sealed class TiledMapTests
         Assert.False(map.Objects[0].Intersects(Vector2.Zero, new Vector2(100)));
         Assert.False(map.Objects[1].Intersects(new Vector2(48, 32), new Vector2(16)));
         Assert.True(map.Objects[1].Intersects(new Vector2(49, 32), new Vector2(16)));
-        Assert.Equal("room", map.Objects[1].Properties["targetMap"].GetString());
+        Assert.Equal("farmhouse", map.Objects[1].Properties["targetMap"].GetString());
         var properties = Assert.IsAssignableFrom<IDictionary<string, JsonElement>>(map.Properties);
         Assert.Throws<NotSupportedException>(() => properties.Clear());
     }

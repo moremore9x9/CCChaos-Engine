@@ -9,7 +9,7 @@ namespace CCChaos.Engine.Tests;
 
 public sealed class FarmingIntegrationTests : IDisposable
 {
-    private const string AreaId = "courtyard";
+    private const string AreaId = "farm";
     private const int TileX = 12;
     private const int TileY = 20;
 
@@ -30,7 +30,7 @@ public sealed class FarmingIntegrationTests : IDisposable
         FarmingSession session = NewSession();
 
         Assert.Equal(FarmingActionStatus.NotFarmland,
-            session.UseTool("room", TileX, TileY, FarmingItemIds.Hoe).Status);
+            session.UseTool("farmhouse", TileX, TileY, FarmingItemIds.Hoe).Status);
         Assert.Equal(FarmingActionStatus.SelectTool,
             session.UseTool(AreaId, TileX, TileY, FarmingItemIds.CropASeed).Status);
         Assert.Equal(FarmingActionStatus.Success,
@@ -128,7 +128,7 @@ public sealed class FarmingIntegrationTests : IDisposable
             [
                 new AreaSaveData
                 {
-                    AreaId = "courtyard",
+                    AreaId = "farm",
                     PlacedObjects = [],
                     LastProcessedWorldTicks = 2 * TimeSpan.TicksPerHour,
                 },
@@ -144,7 +144,7 @@ public sealed class FarmingIntegrationTests : IDisposable
         Assert.Equal(SaveLoadStatus.Loaded, loaded.Status);
         Assert.Equal("farm", loaded.Value!.AreaId);
         AreaSaveData courtyard = Assert.Single(loaded.Value.Areas!);
-        Assert.Equal("courtyard", courtyard.AreaId);
+        Assert.Equal("farm", courtyard.AreaId);
         Assert.Equal(2 * TimeSpan.TicksPerHour, courtyard.LastProcessedWorldTicks);
 
         FarmingSession restored = FarmingSession.RestoreForWorldDay(loaded.Value.Farming, Items(), Crops(),
@@ -152,7 +152,7 @@ public sealed class FarmingIntegrationTests : IDisposable
         FarmTileState tile = restored.State.GetTile(farm, tileX, tileY);
         Assert.True(tile.IsTilled);
         Assert.Equal(FarmingCropIds.CropA, tile.Crop!.CropId);
-        Assert.False(restored.OverlapsFarmland("courtyard", tileX, tileY, 1, 1));
+        Assert.True(restored.OverlapsFarmland("farm", tileX, tileY, 1, 1));
     }
 
     [Fact]
@@ -207,9 +207,9 @@ public sealed class FarmingIntegrationTests : IDisposable
 
         Assert.True(session.OverlapsFarmland(AreaId, 12, 20, 1, 1));
         Assert.True(session.OverlapsFarmland(AreaId, 16, 23, 2, 1));
-        Assert.False(session.OverlapsFarmland(AreaId, 11, 20, 1, 1));
-        Assert.False(session.OverlapsFarmland(AreaId, 18, 23, 1, 1));
-        Assert.False(session.OverlapsFarmland("room", 12, 20, 1, 1));
+        Assert.False(session.OverlapsFarmland(AreaId, 8, 20, 1, 1));
+        Assert.False(session.OverlapsFarmland(AreaId, 31, 20, 1, 1));
+        Assert.False(session.OverlapsFarmland("farmhouse", 12, 20, 1, 1));
     }
 
     [Fact]

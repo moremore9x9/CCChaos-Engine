@@ -60,6 +60,16 @@
 /processorParam:TextureFormat=Color
 /build:Textures/FarmTerrain.png
 
+#begin Textures/FarmhouseTerrain.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Textures/FarmhouseTerrain.png
+
 #begin Textures/FarmProps.png
 /importer:TextureImporter
 /processor:TextureProcessor

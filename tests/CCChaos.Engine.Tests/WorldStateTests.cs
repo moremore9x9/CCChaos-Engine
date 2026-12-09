@@ -35,7 +35,7 @@ public sealed class WorldStateTests
     [Fact]
     public void AreaWorldState_PlacementInOneArea_CreatesStableSequentialIds()
     {
-        var area = new AreaWorldState("courtyard");
+        var area = new AreaWorldState("farm");
         Assert.Equal(0, area.Count);
 
         bool placed1 = area.TryAdd("tree", new Point(5, 5), out PlacedObjectState? state1);
@@ -45,8 +45,8 @@ public sealed class WorldStateTests
         Assert.True(placed2);
         Assert.NotNull(state1);
         Assert.NotNull(state2);
-        Assert.Equal("placed.courtyard.5.5.1", state1.Id);
-        Assert.Equal("placed.courtyard.6.5.2", state2.Id);
+        Assert.Equal("placed.farm.5.5.1", state1.Id);
+        Assert.Equal("placed.farm.6.5.2", state2.Id);
         Assert.Equal(2, area.Count);
         Assert.True(area.ContainsAt(new Point(5, 5)));
         Assert.True(area.ContainsAt(new Point(6, 5)));
@@ -56,22 +56,22 @@ public sealed class WorldStateTests
     public void WorldState_IndependentPlacementInMultipleAreas()
     {
         var world = new WorldState();
-        AreaWorldState courtyard = world.GetOrCreate("courtyard");
-        AreaWorldState room = world.GetOrCreate("room");
+        AreaWorldState courtyard = world.GetOrCreate("farm");
+        AreaWorldState room = world.GetOrCreate("farmhouse");
 
         courtyard.TryAdd("tree", new Point(10, 10), out PlacedObjectState? tree);
         room.TryAdd("tree", new Point(10, 10), out PlacedObjectState? roomTree);
 
         Assert.NotNull(tree);
         Assert.NotNull(roomTree);
-        Assert.Equal("placed.courtyard.10.10.1", tree.Id);
-        Assert.Equal("placed.room.10.10.1", roomTree.Id);
+        Assert.Equal("placed.farm.10.10.1", tree.Id);
+        Assert.Equal("placed.farmhouse.10.10.1", roomTree.Id);
 
         Assert.Equal(1, courtyard.Count);
         Assert.Equal(1, room.Count);
 
         // Retornar à primeira área recupera o mesmo estado sem interferência da segunda área
-        AreaWorldState revisitedCourtyard = world.GetOrCreate("courtyard");
+        AreaWorldState revisitedCourtyard = world.GetOrCreate("farm");
         Assert.Same(courtyard, revisitedCourtyard);
         Assert.True(revisitedCourtyard.TryGetAt(new Point(10, 10), out PlacedObjectState? found));
         Assert.Equal(tree.Id, found!.Id);
@@ -80,7 +80,7 @@ public sealed class WorldStateTests
     [Fact]
     public void AreaWorldState_RemovingPlacedObject_ClearsIndexAndReturnsState()
     {
-        var area = new AreaWorldState("courtyard");
+        var area = new AreaWorldState("farm");
         area.TryAdd("tree", new Point(3, 4), out PlacedObjectState? created);
         Assert.NotNull(created);
         Assert.Equal(1, area.Count);
@@ -97,11 +97,11 @@ public sealed class WorldStateTests
     [Fact]
     public void AreaWorldState_RepeatedPlacementAndRemoval()
     {
-        var area = new AreaWorldState("courtyard");
+        var area = new AreaWorldState("farm");
 
         // 1ª colocação
         Assert.True(area.TryAdd("tree", new Point(2, 2), out PlacedObjectState? first));
-        Assert.Equal("placed.courtyard.2.2.1", first!.Id);
+        Assert.Equal("placed.farm.2.2.1", first!.Id);
 
         // Remoção
         Assert.True(area.TryRemoveAt(new Point(2, 2), out _));
@@ -113,14 +113,14 @@ public sealed class WorldStateTests
 
         // 2ª colocação no mesmo local obtém novo ID sequencial sem colisão
         Assert.True(area.TryAdd("tree", new Point(2, 2), out PlacedObjectState? second));
-        Assert.Equal("placed.courtyard.2.2.2", second!.Id);
+        Assert.Equal("placed.farm.2.2.2", second!.Id);
         Assert.Equal(1, area.Count);
     }
 
     [Fact]
     public void AreaWorldState_RejectsInvalidPlacements()
     {
-        var area = new AreaWorldState("courtyard");
+        var area = new AreaWorldState("farm");
         area.TryAdd("tree", new Point(5, 5), out _);
 
         // Posição já ocupada
@@ -137,7 +137,7 @@ public sealed class WorldStateTests
     public void AreaWorldState_SceneReconstruction_PopulatesCollisionAndRenderingConsistently()
     {
         var world = new WorldState();
-        AreaWorldState areaState = world.GetOrCreate("courtyard");
+        AreaWorldState areaState = world.GetOrCreate("farm");
         areaState.TryAdd("tree", new Point(4, 4), out _);
         areaState.TryAdd("tree", new Point(7, 8), out _);
 
@@ -209,24 +209,24 @@ public sealed class WorldStateTests
     [Fact]
     public void AreaWorldState_Restore_PreservesStateAndPreventsIdCollisions()
     {
-        var area = new AreaWorldState("courtyard");
+        var area = new AreaWorldState("farm");
         var restoredItems = new[]
         {
-            new PlacedObjectState { Id = "placed.courtyard.1.1.5", DefinitionId = "tree", TileX = 1, TileY = 1 },
-            new PlacedObjectState { Id = "placed.courtyard.2.2.12", DefinitionId = "tree", TileX = 2, TileY = 2 },
+            new PlacedObjectState { Id = "placed.farm.1.1.5", DefinitionId = "tree", TileX = 1, TileY = 1 },
+            new PlacedObjectState { Id = "placed.farm.2.2.12", DefinitionId = "tree", TileX = 2, TileY = 2 },
         };
 
         area.Restore(restoredItems);
 
         Assert.Equal(2, area.Count);
         Assert.True(area.TryGetAt(new Point(1, 1), out PlacedObjectState? item1));
-        Assert.Equal("placed.courtyard.1.1.5", item1!.Id);
+        Assert.Equal("placed.farm.1.1.5", item1!.Id);
         Assert.True(area.TryGetAt(new Point(2, 2), out PlacedObjectState? item2));
-        Assert.Equal("placed.courtyard.2.2.12", item2!.Id);
+        Assert.Equal("placed.farm.2.2.12", item2!.Id);
 
         // Novo objeto colocado após Restore deve ter sequência superior ao maior ID prévio (12)
         Assert.True(area.TryAdd("tree", new Point(3, 3), out PlacedObjectState? item3));
-        Assert.Equal("placed.courtyard.3.3.13", item3!.Id);
+        Assert.Equal("placed.farm.3.3.13", item3!.Id);
     }
 
     [Fact]
@@ -256,14 +256,14 @@ public sealed class WorldStateTests
 
         var original = new PlacedObjectState
         {
-            Id = "placed.courtyard.10.12.1",
+            Id = "placed.farm.10.12.1",
             DefinitionId = "tree",
             TileX = 10,
             TileY = 12,
         };
 
         string json = System.Text.Json.JsonSerializer.Serialize(original, options);
-        Assert.Contains("\"id\":\"placed.courtyard.10.12.1\"", json);
+        Assert.Contains("\"id\":\"placed.farm.10.12.1\"", json);
         Assert.Contains("\"definitionId\":\"tree\"", json);
         Assert.Contains("\"tileX\":10", json);
         Assert.Contains("\"tileY\":12", json);
@@ -292,16 +292,16 @@ public sealed class WorldStateTests
         };
 
         // Simula save antigo (Fase 10) sem o campo 'placedObjects'
-        string oldJson = """{"areaId":"courtyard"}""";
+        string oldJson = """{"areaId":"farm"}""";
         TestSaveEnvelope? loaded = System.Text.Json.JsonSerializer.Deserialize<TestSaveEnvelope>(oldJson, options);
 
         Assert.NotNull(loaded);
-        Assert.Equal("courtyard", loaded.AreaId);
+        Assert.Equal("farm", loaded.AreaId);
         Assert.NotNull(loaded.PlacedObjects);
         Assert.Empty(loaded.PlacedObjects);
 
         // Save novo com 'placedObjects'
-        string newJson = """{"areaId":"courtyard","placedObjects":[{"id":"p1","definitionId":"tree","tileX":3,"tileY":4}]}""";
+        string newJson = """{"areaId":"farm","placedObjects":[{"id":"p1","definitionId":"tree","tileX":3,"tileY":4}]}""";
         TestSaveEnvelope? loadedNew = System.Text.Json.JsonSerializer.Deserialize<TestSaveEnvelope>(newJson, options);
 
         Assert.NotNull(loadedNew);
@@ -318,7 +318,7 @@ public sealed class WorldStateTests
             UnmappedMemberHandling = System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow,
         };
 
-        string corruptJson = """{"areaId":"courtyard","unknownProperty":"maliciousPayload"}""";
+        string corruptJson = """{"areaId":"farm","unknownProperty":"maliciousPayload"}""";
         Assert.Throws<System.Text.Json.JsonException>(() =>
             System.Text.Json.JsonSerializer.Deserialize<TestSaveEnvelope>(corruptJson, options));
     }
@@ -334,8 +334,8 @@ public sealed class WorldStateTests
 
         // 1. Criar mundo ativo e colocar objetos em duas áreas distintas
         var world = new WorldState();
-        AreaWorldState courtyard = world.GetOrCreate("courtyard");
-        AreaWorldState room = world.GetOrCreate("room");
+        AreaWorldState courtyard = world.GetOrCreate("farm");
+        AreaWorldState room = world.GetOrCreate("farmhouse");
 
         Assert.True(courtyard.TryAdd("tree", new Point(5, 5), out PlacedObjectState? treeCourtyard));
         Assert.True(room.TryAdd("tree", new Point(2, 3), out PlacedObjectState? treeRoom));
@@ -356,7 +356,7 @@ public sealed class WorldStateTests
 
         var saveEnvelope = new MultiAreaSaveDto
         {
-            ActiveArea = "courtyard",
+            ActiveArea = "farm",
             Areas = areaSnapshots.ToArray(),
         };
 
@@ -365,7 +365,7 @@ public sealed class WorldStateTests
         // 3. Desserializar como novo estado de save
         MultiAreaSaveDto? loadedEnvelope = System.Text.Json.JsonSerializer.Deserialize<MultiAreaSaveDto>(json, options);
         Assert.NotNull(loadedEnvelope);
-        Assert.Equal("courtyard", loadedEnvelope.ActiveArea);
+        Assert.Equal("farm", loadedEnvelope.ActiveArea);
         Assert.Equal(2, loadedEnvelope.Areas.Length);
 
         // 4. Restaurar em uma nova instância limpa de WorldState
@@ -377,19 +377,19 @@ public sealed class WorldStateTests
         }
 
         // 5. Validar que cada área possui seu objeto correspondente
-        AreaWorldState restoredCourtyard = newWorld.GetOrCreate("courtyard");
+        AreaWorldState restoredCourtyard = newWorld.GetOrCreate("farm");
         Assert.Equal(1, restoredCourtyard.Count);
         Assert.True(restoredCourtyard.TryGetAt(new Point(5, 5), out PlacedObjectState? cFound));
         Assert.Equal(treeCourtyard!.Id, cFound!.Id);
 
-        AreaWorldState restoredRoom = newWorld.GetOrCreate("room");
+        AreaWorldState restoredRoom = newWorld.GetOrCreate("farmhouse");
         Assert.Equal(1, restoredRoom.Count);
         Assert.True(restoredRoom.TryGetAt(new Point(2, 3), out PlacedObjectState? rFound));
         Assert.Equal(treeRoom!.Id, rFound!.Id);
 
         // 6. Validar que novos objetos criados após Restore recebem sequência coerente
         Assert.True(restoredCourtyard.TryAdd("tree", new Point(6, 6), out PlacedObjectState? newPlaced));
-        Assert.Equal("placed.courtyard.6.6.2", newPlaced!.Id);
+        Assert.Equal("placed.farm.6.6.2", newPlaced!.Id);
     }
 
     private sealed record MultiAreaSaveDto

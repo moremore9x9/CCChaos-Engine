@@ -19,7 +19,7 @@
   "diagnosticsVisible": true,
   "logDiagnostics": true,
   "text": {
-    "heading": "CCChaos Engine - Fidelity 5.0",
+    "heading": "CCChaos Engine - Fase 25",
     "instructions": "WASD: mover | Shift: correr | Clique esq./C: usar | Clique dir./X: interagir\n1-0/-/= ou roda: hotbar | E/Esc: menu | P: colocar | Del: remover | F1: inspecionar\nF2: escala | F3: área | F4: câmera | F5/F9: salvar/carregar | F12: diagnósticos | F10: sair",
     "warmingUp": "Inicializando diagnósticos...",
     "diagnosticsFormat": "FPS: {0:F1} | UPS: {1:F1}\nIntervalo entre frames: {2:F2} ms\nCPU update: {3:F3} ms | draw: {4:F3} ms\nAlocações update/draw no intervalo: {5}/{6} bytes\nGC no intervalo (gen 0/1/2): {7}/{8}/{9}\nCâmera: {10:0}, {11:0} ({17}) | Escala: {12}\nCena: {13} | Cenas/texturas: {14}/{15} | Entidades: {18} | Trocas: {16}",
@@ -29,9 +29,7 @@
     "freeCameraLabel": "livre",
     "sceneNames": [
       "Fazenda",
-      "Pátio",
-      "Sala de teste",
-      "Arena de treino"
+      "Casa da fazenda"
     ],
     "seasonNames": [
       "Primavera",
@@ -41,8 +39,8 @@
     ],
     "dateFormat": "{0} {1}, Ano {2}",
     "calendarFormat": "{0} | {1}",
-    "interactionHint": "X/clique direito: interagir com NPC, placa ou cama.",
-    "noInteractionHint": "Aproxime-se de um NPC, placa ou da cama para interagir (X ou clique direito).",
+    "interactionHint": "X/clique direito: conversar, usar a cama ou abrir o baú.",
+    "noInteractionHint": "Aproxime-se de um NPC, da cama ou do baú para interagir (X ou clique direito).",
     "targetInspectionFormat": "Alvo inspecionado: tile ({0}, {1}) | entidade: {2} | objeto: {3}",
     "placedObjectIdentityFormat": "{0} [{1}]",
     "noTargetLabel": "nenhum",
@@ -62,9 +60,9 @@
     "saveUnsupported": "Versão do save incompatível. Arquivo preservado.",
     "saveReadFailed": "Não foi possível ler o save. Consulte o log.",
     "simulationBoundaryReached": "Uma hora simulada passou.",
-    "temporalMarkerPending": "Pátio: marcador aguarda duas horas simuladas.",
-    "temporalMarkerReached": "Pátio: marcador temporal avançou.",
-    "temporalMarkerNotification": "O marcador temporal do Pátio avançou.",
+    "temporalMarkerPending": "Fazenda: marcador aguarda duas horas simuladas.",
+    "temporalMarkerReached": "Fazenda: marcador temporal avançou.",
+    "temporalMarkerNotification": "O marcador temporal da Fazenda avançou.",
     "farmingDayNotification": "Novo dia {0}. Os cultivos regados avançaram.",
     "sleepHint": "X/clique direito: dormir.",
     "sleepPromptTitle": "Dormir até amanhã?",
@@ -208,9 +206,7 @@
   },
   "mapFiles": [
     "Maps/Farm.tmj",
-    "Maps/Courtyard.tmj",
-    "Maps/Room.tmj",
-    "Maps/Arena.tmj"
+    "Maps/Farmhouse.tmj"
   ],
   "initialSpawn": "start",
   "interactionRange": 24,

@@ -3,6 +3,7 @@ using CCChaos.Engine.Persistence;
 using CCChaos.Engine.Simulation;
 using CCChaos.Engine.World;
 using CCChaos.Game.Combat;
+using CCChaos.Game.Containers;
 using CCChaos.Game.Farming;
 using CCChaos.Game.Resources;
 using Microsoft.Xna.Framework;
@@ -23,7 +24,8 @@ internal sealed record DayTransitionContext(
     FarmlandCatalog Farmland,
     int PlayerHealth = PlayerCombatState.MaximumHealth,
     ValleyWeather? Weather = null,
-    PlayerProfile? Profile = null);
+    PlayerProfile? Profile = null,
+    ChestCollectionSaveData? Chests = null);
 
 /// <summary>Candidato validado, entregue para publicação somente após a gravação bem-sucedida.</summary>
 internal sealed record DayTransitionPrepared<TScene>(
@@ -71,7 +73,7 @@ internal static class DayTransitionRunner
         int sleepIndex = -1;
         for (int i = 0; i < context.Maps.Count; i++)
         {
-            if (!context.Maps[i].SleepPoint.HasValue || context.Maps[i].Id == ArenaVisit.ArenaAreaId) continue;
+            if (!context.Maps[i].SleepPoint.HasValue) continue;
             sleepIndex = i;
             break;
         }
@@ -96,7 +98,12 @@ internal static class DayTransitionRunner
             candidate = DemoSaveData.Capture(wakeMap.Id, new EntityState("player", wake.X, wake.Y), npcs,
                 context.Audio, context.WorldState, plan.CreateClockState(context.ClockState),
                 candidateFarming.State.CaptureState(), context.Resources.CaptureState(),
-                DemoSaveData.CurrentCalendarVersion) with { Combat = CombatSaveData.Capture(wakeHealth) };
+                DemoSaveData.CurrentCalendarVersion) with
+            {
+                Combat = CombatSaveData.Capture(wakeHealth),
+                ContentRevision = DemoSaveData.CurrentContentRevision,
+                Chests = context.Chests,
+            };
             if (context.Profile is not null) candidate = candidate with { Profile = context.Profile };
             if (wakeWeather is not null) candidate = candidate with { Weather = wakeWeather };
             // A validação usa a sessão de recursos ativa e confere colisão restaurada antes de

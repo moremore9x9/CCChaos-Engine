@@ -154,15 +154,15 @@ public sealed class CombatLifecycleTests
 
         for (int hit = 1; hit <= 12; hit++)
         {
-            Swing(executor, new Vector2(288, 232), expectedHits: 2);
+            Swing(executor, new Vector2(1368, 1064), expectedHits: 2);
             Assert.All(gels, gel =>
             {
                 Assert.Equal(24 - hit * 2, gel.Health.CurrentHealth);
                 Assert.Equal(hit == 12, gel.Life.Pickup.HasValue);
-                gel.Update(TimeSpan.FromMilliseconds(400), new Vector2(280, 232), lineOfSight: false);
+                gel.Update(TimeSpan.FromMilliseconds(400), new Vector2(1368, 1064), lineOfSight: false);
             });
         }
-        Swing(executor, new Vector2(288, 232), expectedHits: 0);
+        Swing(executor, new Vector2(1360, 1064), expectedHits: 0);
         Vector2 midpoint = (gels[0].Life.Pickup!.Value.Center + gels[1].Life.Pickup!.Value.Center) * 0.5f;
         Assert.Equal(0, visit.Collect(midpoint, world.Grid, full, items));
         Assert.True(gels[0].Life.Pickup.HasValue);
@@ -226,7 +226,8 @@ public sealed class CombatLifecycleTests
         try
         {
             var store = new JsonSaveStore<DemoSaveData>(new TestLocation(directory), "save.json", 1);
-            DemoSaveData Snapshot() => DemoSaveData.Capture("arena", new EntityState("player", 80, 224), [],
+            DemoSaveData Snapshot() => DemoSaveData.Capture("farm", new EntityState("player", 80, 224),
+                [new DemoNpc.State(new EntityState("farm.neighbor", 12 * 16, 18 * 16), 0) { AreaId = "farm" }],
                 world.Audio, world.World, new SimulationClockState(2 * TimeSpan.TicksPerDay, 0,
                     DemoSaveData.SimulationRateNumerator, DemoSaveData.SimulationRateDenominator),
                 world.Farming.State.CaptureState(), world.Resources.CaptureState(), 1)
@@ -236,7 +237,7 @@ public sealed class CombatLifecycleTests
             DemoSaveData pending = store.Load().Value!;
             Assert.Equal(67, pending.SavedPlayerHealth);
             Assert.Equal(rainyDay, pending.Weather);
-            Assert.Equal(3, pending.Validate([.. world.Maps, arena.Map], Footprint,
+            Assert.Equal(0, pending.Validate([arena.Map, world.Maps[1]], Footprint,
                 world.GetProp, world.Clock, world.Farmland, world.Catalog));
             Assert.Equal(ResourceStage.Removed, ResourceSession.Restore(world.Catalog, pending.Resources)
                 .Get("farm.rock.west").Stage);
@@ -298,7 +299,7 @@ public sealed class CombatLifecycleTests
         ArenaPickupSaveData pickup = Assert.Single(good.Pickups);
         ArenaVisitSaveData[] invalid =
         [
-            good with { AreaId = "farm" },
+            good with { AreaId = "farmhouse" },
             good with { Enemies = [first] },
             good with { Enemies = [first, first] },
             good with { Enemies = [first with { InstanceId = "unknown" }, other] },
@@ -315,8 +316,8 @@ public sealed class CombatLifecycleTests
         ];
         foreach (ArenaVisitSaveData malformed in invalid)
             Assert.Throws<InvalidDataException>(() => ArenaVisit.Restore(arena.Catalog, malformed, arena.EnemyCollision));
-        Assert.Throws<InvalidDataException>(() => CombatSaveData.Capture(80, live).Validate("room"));
-        Assert.Throws<InvalidDataException>(() => CombatSaveData.Capture(80).Validate("arena"));
+        Assert.Throws<InvalidDataException>(() => CombatSaveData.Capture(80, live).Validate("farmhouse"));
+        Assert.Null(CombatSaveData.Capture(80).Arena);
         Assert.Equal(0, gel.Health.CurrentHealth);
         Assert.Equal(good.Pickups, live.Capture().Pickups);
     }
@@ -355,9 +356,13 @@ public sealed class CombatLifecycleTests
         public ArenaTestWorld(bool twoGels = false)
         {
             string root = FarmingTestData.ContentRoot();
-            TileMap map = TiledMapReader.Load(Path.Combine(root, "Data", "Maps", "Arena.tmj"));
-            Map = MapAssets.Definition.Read(map, "Data/Maps/Arena.tmj", 16, Footprint,
-                id => throw new InvalidOperationException(id));
+            TileMap map = TiledMapReader.Load(Path.Combine(root, "Data", "Maps", "Farm.tmj"));
+            PropAssets.Definition propDoc;
+            using (FileStream propStream = File.OpenRead(Path.Combine(root, "Data", "props.json")))
+                propDoc = PropAssets.ReadDocument(propStream);
+            Dictionary<string, PropAssets.PropDefinition> props =
+                PropAssets.BuildDefinitions(propDoc, textureSize: null);
+            Map = MapAssets.Definition.Read(map, "Data/Maps/Farm.tmj", 16, Footprint, id => props[id]);
             Grid = new DynamicObstacleGrid(map);
             EnemyCollision = new ArenaEnemyCollision(Grid, Map.Spawns.Values, Footprint);
             string json = File.ReadAllText(Path.Combine(root, "Data", "enemies.json"));
@@ -365,8 +370,9 @@ public sealed class CombatLifecycleTests
                 json = FarmingTestData.MutateContentFile("Data/enemies.json", node =>
                 {
                     JsonObject other = (JsonObject)node["spawns"]![0]!.DeepClone();
-                    other["id"] = "arena.green_gel.02";
-                    other["y"] = 240;
+                    other["id"] = "farm.green_gel.02";
+                    other["x"] = 1392;
+                    other["y"] = 1072;
                     node["types"]![0]!["recoilDistance"] = 0;
                     node["spawns"]!.AsArray().Add(other);
                 });

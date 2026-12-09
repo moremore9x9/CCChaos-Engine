@@ -1,0 +1,46 @@
+{
+  "dialogues": [
+    {
+      "id": "courtyard.greeting",
+      "speaker": "Guia do pátio",
+      "lines": [
+        "Olá! Eu sou o guia deste pátio. Aqui você pode explorar o mapa, testar as paredes e atravessar os portais azuis.",
+        "Enquanto conversamos, o personagem, os NPCs e a câmera ficam parados. As teclas de movimento e troca de área não controlam o mundo durante o diálogo. Você pode avançar com E, Enter ou Espaço, ou fechar com Esc. Ao terminar, solte as teclas antes de voltar a caminhar. Esta fala é longa para demonstrar a divisão automática em páginas sem perder nenhuma palavra. Cada página mantém a ordem da conversa e usa as medidas reais da fonte. Se uma fala ficar maior que a caixa, o restante aparece na página seguinte, sem cortar letras ou esconder o final. Este exemplo também permite conferir a acentuação e a separação entre palavras em uma janela redimensionada.",
+        "Acentos fazem parte da conversa: ação, café, avô, maçã, coração e você.\n\nAté logo!"
+      ]
+    },
+    {
+      "id": "room.greeting",
+      "speaker": "Guia da sala",
+      "lines": [
+        "Bem-vindo à sala de teste! A conversa pertence aos dados do jogo, e a engine oferece apenas os mecanismos técnicos.",
+        "A caixa usa a resolução interna e permanece fixa enquanto o mundo aparece atrás dela. O texto respeita a largura disponível e pode ocupar várias páginas.",
+        "Quando quiser voltar ao pátio, encerre a conversa e caminhe até o portal azul. Até já!"
+      ]
+    },
+    {
+      "id": "courtyard.gardenSign",
+      "speaker": "Placa do jardim",
+      "lines": [
+        "Jardim do pátio. Use a enxada no solo farmável, regue com o regador e plante uma semente da hotbar.",
+        "X ou clique direito examina a placa e colhe cultivos maduros; o mesmo terreno autorado também limita onde árvores podem ser colocadas."
+      ]
+    },
+    {
+      "id": "courtyard.arenaSign",
+      "speaker": "Placa da arena",
+      "lines": [
+        "Arena de treino ao sul. O gel verde persegue, recua quando ferido e ataca depois de se comprimir.",
+        "A espada causa dano reduzido pela defesa do gel. X ou clique direito ergue a guarda frontal quando nenhuma outra interação consome a ação. A saída fica a oeste do portão.",
+        "Recolha a gosma chegando perto dela. Ao sair da Arena, os materiais no chão ficam para trás e uma nova visita começa com géis novos."
+      ]
+    },
+    {
+      "id": "courtyard.arenaSwordOffer",
+      "speaker": "Placa da arena",
+      "lines": [
+        "Há uma Espada Simples para visitantes sem arma. Confirme com X ou clique direito para recebê-la. Use Esc para cancelar."
+      ]
+    }
+  ]
+}

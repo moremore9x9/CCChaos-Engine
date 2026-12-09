@@ -18,7 +18,7 @@ public sealed class SeasonalIntegrationTests
 {
     private const uint Seed = 0xC21A2026;
     private const string Farm = "farm";
-    private const string Garden = "courtyard";
+    private const string Garden = "farm";
 
     [Fact]
     public void OneHundredFourteenNightsThroughAllSeasonsAndReplayTheFinalCheckpoint()
@@ -32,13 +32,9 @@ public sealed class SeasonalIntegrationTests
             var arenaSlot = new JsonSaveStore<DemoSaveData>(new Location(directory), "arena.json", 1);
             var replaySlot = new JsonSaveStore<DemoSaveData>(new Location(directory), "replay.json", 1);
             var arena = new CombatLifecycleTests.ArenaTestWorld();
-            MapAssets.Definition[] maps = [.. world.Maps, arena.Map];
+            MapAssets.Definition[] maps = [.. world.Maps];
             Assert.Empty(MapAssets.Definition.FindLinkErrors(maps, "start", requireSleepPoint: true));
-            (string From, string To)[] links =
-            [
-                (Farm, Garden), (Garden, Farm), (Garden, "room"), ("room", Garden),
-                (Garden, ArenaVisit.ArenaAreaId), (ArenaVisit.ArenaAreaId, Garden),
-            ];
+            (string From, string To)[] links = [(Farm, "farmhouse"), ("farmhouse", Farm)];
             foreach ((string from, string to) in links)
                 Assert.Contains(maps.Single(map => map.Id == from).Transitions, link => link.TargetMap == to);
             var resources = new ResourceGameplayHarness(world.Maps[0].Map, world.Catalog, Farm);
@@ -90,7 +86,7 @@ public sealed class SeasonalIntegrationTests
             Assert.Equal(17, farming.Inventory.Count(FarmingItemIds.Wood));
             Assert.Equal(1, farming.Inventory.Count(FarmingItemIds.Stone));
             Assert.False(resources.Grid.IsSolid(3, 25));
-            Assert.True(resources.Grid.IsSolid(9, 19));
+            Assert.True(resources.Grid.IsSolid(82, 9));
             Assert.Equal(ResourceHitResult.Damaged, resources.Execute(resourceState.Get("farm.tree.west_a"),
                 FarmingItemIds.Axe).Outcome);
 
@@ -108,7 +104,7 @@ public sealed class SeasonalIntegrationTests
                     string activeArea = day % 2 == 0 ? Farm : Garden;
                     roster.Advance(clock.WorldTicks, activeArea);
                     DemoNpc.State[] beforeDuplicate = roster.CaptureStates(activeArea);
-                    Assert.Equal(2, beforeDuplicate.Select(npc => npc.Entity.Id).Distinct().Count());
+                    Assert.Single(beforeDuplicate.Select(npc => npc.Entity.Id).Distinct());
                     roster.Advance(clock.WorldTicks, activeArea);
                     Assert.Equal(beforeDuplicate, roster.CaptureStates(activeArea));
                     if (day == 27)
@@ -143,7 +139,7 @@ public sealed class SeasonalIntegrationTests
                         Assert.Equal(new GameDate(day == 111 ? 2 : 1, (day + 1) / 28 % 4, 1),
                             GameDate.FromDayIndex(GameCalendar.DayIndex(restored.WorldTime.WorldTicks)));
                         Assert.Equal(WeatherKind.Sunny, weather.Today);
-                        Assert.Equal(1, restored.Npcs.Count(npc => npc.Entity.Id == "courtyard.greeter"));
+                        Assert.Equal(1, restored.Npcs.Count(npc => npc.Entity.Id == "farm.neighbor"));
                         Assert.Equal(treeProp, Assert.Single(restored.Areas!.Single(area => area.AreaId == Farm).PlacedObjects));
                         if (day == 111) checkpoint = restored;
                     }

@@ -18,11 +18,21 @@ public sealed class ContentValidatorTests
 
     private static string CurrentContentRoot() => Path.Combine(RepositoryRoot(), "src", "CCChaos.Game");
 
+    private static ContentValidationReport ValidateFixture(string root)
+    {
+        ContentValidationReport report = ContentValidator.Validate(root);
+        report.RemoveWhere(diagnostic => diagnostic.Name == "playerMenuMap");
+        return report;
+    }
+
+    private static string LegacyContentRoot() => Path.Combine(RepositoryRoot(), "tests", "CCChaos.Engine.Tests",
+        "Fixtures", "Legacy");
+
     private static string CreateFixture()
     {
         string root = Path.Combine(Path.GetTempPath(), "ccchaos-content-validation-" + Guid.NewGuid().ToString("N"));
-        CopyDirectory(Path.Combine(CurrentContentRoot(), "Data"), Path.Combine(root, "Data"));
-        CopyDirectory(Path.Combine(CurrentContentRoot(), "Content", "Textures"), Path.Combine(root, "Content", "Textures"));
+        CopyDirectory(Path.Combine(LegacyContentRoot(), "Data"), Path.Combine(root, "Data"));
+        CopyDirectory(Path.Combine(LegacyContentRoot(), "Textures"), Path.Combine(root, "Content", "Textures"));
         CopyDirectory(Path.Combine(CurrentContentRoot(), "Content", "Audio"), Path.Combine(root, "Content", "Audio"));
         File.Copy(Path.Combine(CurrentContentRoot(), "Content", "Farming.png"),
             Path.Combine(root, "Content", "Farming.png"));
@@ -135,7 +145,7 @@ public sealed class ContentValidatorTests
             JsonNode radius = lamp["properties"]!.AsArray().Single(prop => (string?)prop?["name"] == "radius")!;
             radius["value"] = -1;
             WriteFixture(root, "Data/Maps/Farm.tmj", map.ToJsonString());
-            ContentValidationReport report = ContentValidator.Validate(root);
+            ContentValidationReport report = ValidateFixture(root);
             Assert.Contains(report.Diagnostics, item => item.Path == "Data/Maps/Farm.tmj"
                 && item.Message.Contains("parâmetros de luz inválidos", StringComparison.Ordinal));
         }
@@ -163,7 +173,7 @@ public sealed class ContentValidatorTests
         try
         {
             File.Delete(FixturePath(root, "Data/schedules.json"));
-            ContentValidationReport report = ContentValidator.Validate(root);
+            ContentValidationReport report = ValidateFixture(root);
 
             ContentDiagnostic diagnostic = Assert.Single(report.Diagnostics);
             Assert.Equal("Data/schedules.json", diagnostic.Path);
@@ -185,7 +195,7 @@ public sealed class ContentValidatorTests
             schedules["npcs"]![0]!["default"]![1]!["time"] = "09:05";
             WriteFixture(root, "Data/schedules.json", schedules.ToJsonString());
 
-            ContentValidationReport report = ContentValidator.Validate(root);
+            ContentValidationReport report = ValidateFixture(root);
 
             Assert.Contains(report.Diagnostics, item => item.Path == "Data/schedules.json"
                 && item.Message.Contains("10 minutos", StringComparison.Ordinal));
@@ -206,7 +216,7 @@ public sealed class ContentValidatorTests
             schedules["npcs"]![0]!["default"]![0]!["facing"] = "diagonal";
             WriteFixture(root, "Data/schedules.json", schedules.ToJsonString());
 
-            ContentValidationReport report = ContentValidator.Validate(root);
+            ContentValidationReport report = ValidateFixture(root);
 
             Assert.Contains(report.Diagnostics, item => item.Path == "Data/schedules.json"
                 && item.Message.Contains("facing", StringComparison.Ordinal));
@@ -228,7 +238,7 @@ public sealed class ContentValidatorTests
             schedules["npcs"]![0]!["default"]![0]!["tileY"] = 13;
             WriteFixture(root, "Data/schedules.json", schedules.ToJsonString());
 
-            ContentValidationReport report = ContentValidator.Validate(root);
+            ContentValidationReport report = ValidateFixture(root);
 
             Assert.Contains(report.Diagnostics, item => item.Path == "Data/schedules.json"
                 && item.Name!.EndsWith(".tile", StringComparison.Ordinal)
@@ -247,7 +257,7 @@ public sealed class ContentValidatorTests
         Directory.CreateDirectory(root);
         try
         {
-            ContentValidationReport report = ContentValidator.Validate(root);
+            ContentValidationReport report = ValidateFixture(root);
 
             ContentDiagnostic diagnostic = Assert.Single(report.Diagnostics);
             Assert.Equal("Data", diagnostic.Path);
@@ -266,7 +276,7 @@ public sealed class ContentValidatorTests
         try
         {
             File.Delete(FixturePath(root, "Data/settings.json"));
-            ContentValidationReport report = ContentValidator.Validate(root);
+            ContentValidationReport report = ValidateFixture(root);
 
             ContentDiagnostic diagnostic = Assert.Single(report.Diagnostics);
             Assert.Equal("Data/settings.json", diagnostic.Path);
@@ -286,7 +296,7 @@ public sealed class ContentValidatorTests
         try
         {
             WriteFixture(root, "Data/props.json", "{ \"textureAsset\": \"Textures/Props\", \"props\": {");
-            ContentValidationReport report = ContentValidator.Validate(root);
+            ContentValidationReport report = ValidateFixture(root);
 
             ContentDiagnostic diagnostic = Assert.Single(report.Diagnostics);
             Assert.Equal("Data/props.json", diagnostic.Path);
@@ -309,7 +319,7 @@ public sealed class ContentValidatorTests
             WriteFixture(root, "Data/props.json", "{");
             WriteFixture(root, "Data/dialogue.json", "{ \"dialogues\": [] }");
             WriteFixture(root, "Data/player-animation.json", "{ \"textureAsset\": \"Textures/Player\" }");
-            ContentValidationReport report = ContentValidator.Validate(root);
+            ContentValidationReport report = ValidateFixture(root);
 
             Assert.Equal(3, report.ErrorCount);
             Assert.Equal(3, report.Diagnostics.Count(item => item.Severity == ContentDiagnosticSeverity.Error));
@@ -331,8 +341,8 @@ public sealed class ContentValidatorTests
         {
             WriteFixture(root, "Data/props.json", "{");
             WriteFixture(root, "Data/dialogue.json", "{ \"dialogues\": [] }");
-            ContentValidationReport first = ContentValidator.Validate(root);
-            ContentValidationReport second = ContentValidator.Validate(root);
+            ContentValidationReport first = ValidateFixture(root);
+            ContentValidationReport second = ValidateFixture(root);
 
             string[] firstIdentity = [.. first.Diagnostics.Select(item =>
                 $"{item.Severity}|{item.Path}|{item.Location}|{item.Name}|{item.Message}|{item.Requirement}")];
@@ -359,7 +369,7 @@ public sealed class ContentValidatorTests
             settings["mapFiles"] = JsonNode.Parse("[\"../outside.tmj\",\"Maps/Courtyard.tmj\",\"Maps/Room.tmj\",\"Maps/Arena.tmj\"]");
             WriteFixture(root, "Data/settings.json", settings.ToJsonString());
 
-            ContentValidationReport report = ContentValidator.Validate(root);
+            ContentValidationReport report = ValidateFixture(root);
 
             Assert.Contains(report.Diagnostics, item => item.Name == "mapFiles[0]"
                 && item.Message.Contains("escapa", StringComparison.Ordinal));
@@ -382,7 +392,7 @@ public sealed class ContentValidatorTests
             map["infinite"] = true;
             WriteFixture(root, "Data/Maps/Courtyard.tmj", map.ToJsonString());
 
-            ContentValidationReport report = ContentValidator.Validate(root);
+            ContentValidationReport report = ValidateFixture(root);
 
             ContentDiagnostic diagnostic = Assert.Single(report.Diagnostics);
             Assert.Equal("Data/Maps/Courtyard.tmj", diagnostic.Path);
@@ -404,7 +414,7 @@ public sealed class ContentValidatorTests
             map["layers"]![0]!["data"]![0] = JsonValue.Create(2147483649L);
             WriteFixture(root, "Data/Maps/Courtyard.tmj", map.ToJsonString());
 
-            ContentValidationReport report = ContentValidator.Validate(root);
+            ContentValidationReport report = ValidateFixture(root);
 
             ContentDiagnostic diagnostic = Assert.Single(report.Diagnostics);
             Assert.True(diagnostic.Message.Contains("transformação", StringComparison.Ordinal));
@@ -425,7 +435,7 @@ public sealed class ContentValidatorTests
             map["layers"]![0]!["data"]!.AsArray().RemoveAt(0);
             WriteFixture(root, "Data/Maps/Courtyard.tmj", map.ToJsonString());
 
-            ContentValidationReport report = ContentValidator.Validate(root);
+            ContentValidationReport report = ValidateFixture(root);
 
             ContentDiagnostic diagnostic = Assert.Single(report.Diagnostics);
             Assert.True(diagnostic.Message.Contains("Quantidade de GIDs", StringComparison.Ordinal));
@@ -443,7 +453,7 @@ public sealed class ContentValidatorTests
         try
         {
             WriteFixture(root, "Data/Maps/Unused.tmj", "{");
-            ContentValidationReport report = ContentValidator.Validate(root);
+            ContentValidationReport report = ValidateFixture(root);
 
             Assert.False(report.HasErrors);
             Assert.Empty(report.Diagnostics);
@@ -465,7 +475,7 @@ public sealed class ContentValidatorTests
             settings.Remove("logDiagnostics");
             WriteFixture(root, "Data/settings.json", settings.ToJsonString());
 
-            ContentValidationReport report = ContentValidator.Validate(root);
+            ContentValidationReport report = ValidateFixture(root);
 
             Assert.False(report.HasErrors);
         }
@@ -486,7 +496,7 @@ public sealed class ContentValidatorTests
             entries.Add(entries[0]!.DeepClone());
             WriteFixture(root, "Data/dialogue.json", dialogue.ToJsonString());
 
-            ContentValidationReport report = ContentValidator.Validate(root);
+            ContentValidationReport report = ValidateFixture(root);
 
             ContentDiagnostic diagnostic = Assert.Single(report.Diagnostics);
             Assert.Equal("Data/dialogue.json", diagnostic.Path);
@@ -508,7 +518,7 @@ public sealed class ContentValidatorTests
             animation["textureAsset"] = "Textures/Missing";
             WriteFixture(root, "Data/player-animation.json", animation.ToJsonString());
 
-            ContentValidationReport report = ContentValidator.Validate(root);
+            ContentValidationReport report = ValidateFixture(root);
 
             ContentDiagnostic diagnostic = Assert.Single(report.Diagnostics);
             Assert.Equal("Data/player-animation.json", diagnostic.Path);
@@ -531,7 +541,7 @@ public sealed class ContentValidatorTests
             props["textureAsset"] = "Textures/Missing";
             WriteFixture(root, "Data/props.json", props.ToJsonString());
 
-            ContentValidationReport report = ContentValidator.Validate(root);
+            ContentValidationReport report = ValidateFixture(root);
 
             ContentDiagnostic diagnostic = Assert.Single(report.Diagnostics);
             Assert.Equal("Data/props.json", diagnostic.Path);
@@ -554,7 +564,7 @@ public sealed class ContentValidatorTests
             RemoveProperty(map["tilesets"]![0]!.AsObject(), "contentAsset");
             WriteFixture(root, "Data/Maps/Courtyard.tmj", map.ToJsonString());
 
-            ContentValidationReport report = ContentValidator.Validate(root);
+            ContentValidationReport report = ValidateFixture(root);
 
             ContentDiagnostic diagnostic = Assert.Single(report.Diagnostics);
             Assert.Equal("Data/Maps/Courtyard.tmj", diagnostic.Path);
@@ -577,7 +587,7 @@ public sealed class ContentValidatorTests
             SetProperty(map["tilesets"]![0]!.AsObject(), "contentAsset", "Textures/Missing");
             WriteFixture(root, "Data/Maps/Courtyard.tmj", map.ToJsonString());
 
-            ContentValidationReport report = ContentValidator.Validate(root);
+            ContentValidationReport report = ValidateFixture(root);
 
             ContentDiagnostic diagnostic = Assert.Single(report.Diagnostics);
             Assert.Equal("Data/Maps/Courtyard.tmj", diagnostic.Path);
@@ -601,7 +611,7 @@ public sealed class ContentValidatorTests
             map["tilesets"]![0]!["columns"] = 5;
             WriteFixture(root, "Data/Maps/Courtyard.tmj", map.ToJsonString());
 
-            ContentValidationReport report = ContentValidator.Validate(root);
+            ContentValidationReport report = ValidateFixture(root);
 
             Assert.Equal(4, report.Diagnostics.Count);
             ContentDiagnostic diagnostic = Assert.Single(report.Diagnostics, d => d.Name == "tilesets[0].contentAsset");
@@ -632,7 +642,7 @@ public sealed class ContentValidatorTests
             animation["clips"]!["idleDown"]!["frames"] = new JsonArray(12);
             WriteFixture(root, "Data/player-animation.json", animation.ToJsonString());
 
-            ContentValidationReport report = ContentValidator.Validate(root);
+            ContentValidationReport report = ValidateFixture(root);
 
             ContentDiagnostic diagnostic = Assert.Single(report.Diagnostics);
             Assert.Equal("Data/player-animation.json", diagnostic.Path);
@@ -655,7 +665,7 @@ public sealed class ContentValidatorTests
             props["props"]!["tree"]!["sourceY"] = 1;
             WriteFixture(root, "Data/props.json", props.ToJsonString());
 
-            ContentValidationReport report = ContentValidator.Validate(root);
+            ContentValidationReport report = ValidateFixture(root);
 
             ContentDiagnostic diagnostic = Assert.Single(report.Diagnostics);
             Assert.Equal("Data/props.json", diagnostic.Path);
@@ -675,7 +685,7 @@ public sealed class ContentValidatorTests
         try
         {
             File.WriteAllBytes(FixturePath(root, "Content/Textures/Player.png"), [1, 2, 3]);
-            ContentValidationReport report = ContentValidator.Validate(root);
+            ContentValidationReport report = ValidateFixture(root);
 
             ContentDiagnostic diagnostic = Assert.Single(report.Diagnostics);
             Assert.Equal("Data/player-animation.json", diagnostic.Path);
@@ -695,7 +705,7 @@ public sealed class ContentValidatorTests
         try
         {
             Directory.Delete(FixturePath(root, "Content"), recursive: true);
-            ContentValidationReport report = ContentValidator.Validate(root);
+            ContentValidationReport report = ValidateFixture(root);
 
             ContentDiagnostic diagnostic = Assert.Single(report.Diagnostics);
             Assert.Equal("Content", diagnostic.Path);
@@ -717,7 +727,7 @@ public sealed class ContentValidatorTests
             animation["textureAsset"] = "../Player";
             WriteFixture(root, "Data/player-animation.json", animation.ToJsonString());
 
-            ContentValidationReport report = ContentValidator.Validate(root);
+            ContentValidationReport report = ValidateFixture(root);
 
             ContentDiagnostic diagnostic = Assert.Single(report.Diagnostics);
             Assert.Equal("Data/player-animation.json", diagnostic.Path);
@@ -740,7 +750,7 @@ public sealed class ContentValidatorTests
             settings["initialSpawn"] = "missing";
             WriteFixture(root, "Data/settings.json", settings.ToJsonString());
 
-            ContentValidationReport report = ContentValidator.Validate(root);
+            ContentValidationReport report = ValidateFixture(root);
 
             Assert.Equal(4, report.ErrorCount);
             Assert.All(report.Diagnostics, diagnostic => Assert.Equal("initialSpawn", diagnostic.Name));
@@ -765,7 +775,7 @@ public sealed class ContentValidatorTests
             SetProperty(room, "mapId", "courtyard");
             WriteFixture(root, "Data/Maps/Room.tmj", room.ToJsonString());
 
-            ContentValidationReport report = ContentValidator.Validate(root);
+            ContentValidationReport report = ValidateFixture(root);
 
             // Além do id duplicado, o Pátio passa a apontar para o destino 'room' que
             // deixou de existir como mapa registrado. A Fazenda não tem mais esse link.
@@ -793,7 +803,7 @@ public sealed class ContentValidatorTests
             SetProperty(FindMapObject(room, "tree"), "entityId", "courtyard.greeter");
             WriteFixture(root, "Data/Maps/Room.tmj", room.ToJsonString());
 
-            ContentValidationReport report = ContentValidator.Validate(root);
+            ContentValidationReport report = ValidateFixture(root);
 
             ContentDiagnostic diagnostic = Assert.Single(report.Diagnostics);
             Assert.Equal("Data/Maps/Room.tmj", diagnostic.Path);
@@ -816,7 +826,7 @@ public sealed class ContentValidatorTests
             SetProperty(FindMapObject(courtyard, "portal"), "targetMap", "missing");
             WriteFixture(root, "Data/Maps/Courtyard.tmj", courtyard.ToJsonString());
 
-            ContentValidationReport report = ContentValidator.Validate(root);
+            ContentValidationReport report = ValidateFixture(root);
 
             ContentDiagnostic diagnostic = Assert.Single(report.Diagnostics);
             Assert.Equal("Data/Maps/Courtyard.tmj", diagnostic.Path);
@@ -839,7 +849,7 @@ public sealed class ContentValidatorTests
             SetProperty(FindMapObject(courtyard, "portal"), "targetSpawn", "missing");
             WriteFixture(root, "Data/Maps/Courtyard.tmj", courtyard.ToJsonString());
 
-            ContentValidationReport report = ContentValidator.Validate(root);
+            ContentValidationReport report = ValidateFixture(root);
 
             ContentDiagnostic diagnostic = Assert.Single(report.Diagnostics);
             Assert.Equal("Data/Maps/Courtyard.tmj", diagnostic.Path);
@@ -862,7 +872,7 @@ public sealed class ContentValidatorTests
             SetProperty(FindMapObject(farm, "toCourtyard"), "targetSpawn", "missing");
             WriteFixture(root, "Data/Maps/Farm.tmj", farm.ToJsonString());
 
-            ContentValidationReport report = ContentValidator.Validate(root);
+            ContentValidationReport report = ValidateFixture(root);
 
             ContentDiagnostic diagnostic = Assert.Single(report.Diagnostics);
             Assert.Equal("Data/Maps/Farm.tmj", diagnostic.Path);
@@ -889,7 +899,7 @@ public sealed class ContentValidatorTests
             region["height"] = 1;
             WriteFixture(root, "Data/farmland.json", farmland.ToJsonString());
 
-            ContentValidationReport report = ContentValidator.Validate(root);
+            ContentValidationReport report = ValidateFixture(root);
 
             ContentDiagnostic diagnostic = Assert.Single(report.Diagnostics);
             Assert.Equal("Data/farmland.json", diagnostic.Path);
@@ -914,7 +924,7 @@ public sealed class ContentValidatorTests
             SetProperty(FindMapObject(courtyard, "greeter"), "dialogueId", "missing");
             WriteFixture(root, "Data/Maps/Courtyard.tmj", courtyard.ToJsonString());
 
-            ContentValidationReport report = ContentValidator.Validate(root);
+            ContentValidationReport report = ValidateFixture(root);
 
             ContentDiagnostic diagnostic = Assert.Single(report.Diagnostics);
             Assert.Equal("Data/Maps/Courtyard.tmj", diagnostic.Path);
@@ -937,7 +947,7 @@ public sealed class ContentValidatorTests
             SetProperty(FindMapObject(courtyard, "gardenSign"), "checkDialogueId", "missing");
             WriteFixture(root, "Data/Maps/Courtyard.tmj", courtyard.ToJsonString());
 
-            ContentValidationReport report = ContentValidator.Validate(root);
+            ContentValidationReport report = ValidateFixture(root);
 
             ContentDiagnostic diagnostic = Assert.Single(report.Diagnostics);
             Assert.Equal("Data/Maps/Courtyard.tmj", diagnostic.Path);
@@ -963,7 +973,7 @@ public sealed class ContentValidatorTests
             ground["data"]![20 * width + 12] = 5;
             WriteFixture(root, "Data/Maps/Courtyard.tmj", courtyard.ToJsonString());
 
-            ContentValidationReport report = ContentValidator.Validate(root);
+            ContentValidationReport report = ValidateFixture(root);
 
             ContentDiagnostic diagnostic = Assert.Single(report.Diagnostics);
             Assert.Equal("Data/farmland.json", diagnostic.Path);
@@ -986,7 +996,7 @@ public sealed class ContentValidatorTests
             SetProperty(FindMapObject(courtyard, "tree"), "propId", "missing");
             WriteFixture(root, "Data/Maps/Courtyard.tmj", courtyard.ToJsonString());
 
-            ContentValidationReport report = ContentValidator.Validate(root);
+            ContentValidationReport report = ValidateFixture(root);
 
             ContentDiagnostic diagnostic = Assert.Single(report.Diagnostics);
             Assert.Equal("Data/Maps/Courtyard.tmj", diagnostic.Path);
@@ -1008,7 +1018,7 @@ public sealed class ContentValidatorTests
             FindMapObject(courtyard, "start")["x"] = -16;
             WriteFixture(root, "Data/Maps/Courtyard.tmj", courtyard.ToJsonString());
 
-            ContentValidationReport report = ContentValidator.Validate(root);
+            ContentValidationReport report = ValidateFixture(root);
 
             ContentDiagnostic diagnostic = Assert.Single(report.Diagnostics);
             Assert.Equal("Data/Maps/Courtyard.tmj", diagnostic.Path);
@@ -1032,7 +1042,7 @@ public sealed class ContentValidatorTests
             spawn["y"] = 208;
             WriteFixture(root, "Data/Maps/Courtyard.tmj", courtyard.ToJsonString());
 
-            ContentValidationReport report = ContentValidator.Validate(root);
+            ContentValidationReport report = ValidateFixture(root);
 
             ContentDiagnostic diagnostic = Assert.Single(report.Diagnostics);
             Assert.Equal("Data/Maps/Courtyard.tmj", diagnostic.Path);
@@ -1054,7 +1064,7 @@ public sealed class ContentValidatorTests
             SetProperty(FindMapObject(courtyard, "greeter"), "patrolDistance", 17);
             WriteFixture(root, "Data/Maps/Courtyard.tmj", courtyard.ToJsonString());
 
-            ContentValidationReport report = ContentValidator.Validate(root);
+            ContentValidationReport report = ValidateFixture(root);
 
             ContentDiagnostic diagnostic = Assert.Single(report.Diagnostics);
             Assert.Equal("Data/Maps/Courtyard.tmj", diagnostic.Path);
@@ -1076,7 +1086,7 @@ public sealed class ContentValidatorTests
             FindMapObject(courtyard, "tree")["x"] = 209;
             WriteFixture(root, "Data/Maps/Courtyard.tmj", courtyard.ToJsonString());
 
-            ContentValidationReport report = ContentValidator.Validate(root);
+            ContentValidationReport report = ValidateFixture(root);
 
             ContentDiagnostic diagnostic = Assert.Single(report.Diagnostics);
             Assert.Equal("Data/Maps/Courtyard.tmj", diagnostic.Path);
@@ -1098,7 +1108,7 @@ public sealed class ContentValidatorTests
             settings["tileSize"] = 8;
             WriteFixture(root, "Data/settings.json", settings.ToJsonString());
 
-            ContentValidationReport report = ContentValidator.Validate(root);
+            ContentValidationReport report = ValidateFixture(root);
 
             Assert.Equal(4, report.ErrorCount);
             Assert.All(report.Diagnostics, diagnostic => Assert.Equal("tileSize", diagnostic.Name));
@@ -1116,7 +1126,7 @@ public sealed class ContentValidatorTests
         try
         {
             File.Delete(FixturePath(root, "Content/Farming.png"));
-            ContentValidationReport report = ContentValidator.Validate(root);
+            ContentValidationReport report = ValidateFixture(root);
 
             ContentDiagnostic diagnostic = Assert.Single(report.Diagnostics);
             Assert.Equal("Data/items.json", diagnostic.Path);
@@ -1137,7 +1147,7 @@ public sealed class ContentValidatorTests
         {
             File.Copy(FixturePath(root, "Content/Textures/Terrain.png"),
                 FixturePath(root, "Content/Farming.png"), overwrite: true);
-            ContentValidationReport report = ContentValidator.Validate(root);
+            ContentValidationReport report = ValidateFixture(root);
 
             ContentDiagnostic diagnostic = Assert.Single(report.Diagnostics);
             Assert.Equal("Data/items.json", diagnostic.Path);
@@ -1163,7 +1173,7 @@ public sealed class ContentValidatorTests
                 region["width"] = 1;
                 region["height"] = 1;
             });
-            ContentValidationReport report = ContentValidator.Validate(root);
+            ContentValidationReport report = ValidateFixture(root);
 
             Assert.Equal(2, report.ErrorCount);
             Assert.All(report.Diagnostics, diagnostic => Assert.Equal("Data/farmland.json", diagnostic.Path));
@@ -1191,7 +1201,7 @@ public sealed class ContentValidatorTests
                 region["width"] = 1;
                 region["height"] = 1;
             });
-            ContentValidationReport report = ContentValidator.Validate(root);
+            ContentValidationReport report = ValidateFixture(root);
 
             ContentDiagnostic diagnostic = Assert.Single(report.Diagnostics,
                 item => item.Message.Contains("portal", StringComparison.Ordinal));
@@ -1216,7 +1226,7 @@ public sealed class ContentValidatorTests
                 region["width"] = 1;
                 region["height"] = 1;
             });
-            ContentValidationReport report = ContentValidator.Validate(root);
+            ContentValidationReport report = ValidateFixture(root);
 
             ContentDiagnostic diagnostic = Assert.Single(report.Diagnostics,
                 item => item.Message.Contains("spawn", StringComparison.Ordinal));
@@ -1241,7 +1251,7 @@ public sealed class ContentValidatorTests
                 region["width"] = 1;
                 region["height"] = 1;
             });
-            ContentValidationReport report = ContentValidator.Validate(root);
+            ContentValidationReport report = ValidateFixture(root);
 
             ContentDiagnostic diagnostic = Assert.Single(report.Diagnostics,
                 item => item.Message.Contains("NPC", StringComparison.Ordinal));
@@ -1264,7 +1274,7 @@ public sealed class ContentValidatorTests
                 region["tileX"] = 94;
                 region["width"] = 6;
             });
-            ContentValidationReport report = ContentValidator.Validate(root);
+            ContentValidationReport report = ValidateFixture(root);
 
             ContentDiagnostic diagnostic = Assert.Single(report.Diagnostics);
             Assert.Equal("Data/farmland.json", diagnostic.Path);
@@ -1283,7 +1293,7 @@ public sealed class ContentValidatorTests
         try
         {
             MutateFarmlandRegion(root, region => region["areaId"] = "missing");
-            ContentValidationReport report = ContentValidator.Validate(root);
+            ContentValidationReport report = ValidateFixture(root);
 
             ContentDiagnostic diagnostic = Assert.Single(report.Diagnostics);
             Assert.Equal("Data/farmland.json", diagnostic.Path);
@@ -1305,7 +1315,7 @@ public sealed class ContentValidatorTests
             farmland["dayLengthWorldTicks"] = 23 * TimeSpan.TicksPerHour;
             WriteFixture(root, "Data/farmland.json", farmland.ToJsonString());
 
-            ContentValidationReport report = ContentValidator.Validate(root);
+            ContentValidationReport report = ValidateFixture(root);
 
             ContentDiagnostic diagnostic = Assert.Single(report.Diagnostics);
             Assert.Equal("Data/farmland.json", diagnostic.Path);
@@ -1328,7 +1338,7 @@ public sealed class ContentValidatorTests
             RemoveMapObject(room, "sleep");
             WriteFixture(root, "Data/Maps/Room.tmj", room.ToJsonString());
 
-            ContentValidationReport report = ContentValidator.Validate(root);
+            ContentValidationReport report = ValidateFixture(root);
 
             ContentDiagnostic diagnostic = Assert.Single(report.Diagnostics);
             // A ausência do ponto de sono é um erro do conjunto de mapas; o diagnóstico é
@@ -1354,7 +1364,7 @@ public sealed class ContentValidatorTests
             farmland["regions"]!.AsArray().Add(clone);
             WriteFixture(root, "Data/farmland.json", farmland.ToJsonString());
 
-            ContentValidationReport report = ContentValidator.Validate(root);
+            ContentValidationReport report = ValidateFixture(root);
 
             ContentDiagnostic diagnostic = Assert.Single(report.Diagnostics);
             Assert.Equal("Data/farmland.json", diagnostic.Path);
@@ -1373,7 +1383,7 @@ public sealed class ContentValidatorTests
         try
         {
             File.Delete(FixturePath(root, "Data/farmland.json"));
-            ContentValidationReport report = ContentValidator.Validate(root);
+            ContentValidationReport report = ValidateFixture(root);
 
             ContentDiagnostic diagnostic = Assert.Single(report.Diagnostics);
             Assert.Equal("Data/farmland.json", diagnostic.Path);
@@ -1395,7 +1405,7 @@ public sealed class ContentValidatorTests
             messages["planted"] = "Cultivo plantado.";
             WriteFixture(root, "Data/farming-messages.json", messages.ToJsonString());
 
-            ContentValidationReport report = ContentValidator.Validate(root);
+            ContentValidationReport report = ValidateFixture(root);
 
             ContentDiagnostic diagnostic = Assert.Single(report.Diagnostics);
             Assert.Equal("Data/farming-messages.json", diagnostic.Path);
@@ -1417,7 +1427,7 @@ public sealed class ContentValidatorTests
             items["items"]![4]!["cropId"] = "cropB";
             WriteFixture(root, "Data/items.json", items.ToJsonString());
 
-            ContentValidationReport report = ContentValidator.Validate(root);
+            ContentValidationReport report = ValidateFixture(root);
 
             Assert.Contains(report.Diagnostics, diagnostic =>
                 diagnostic.Path == "Data/items.json"
@@ -1444,7 +1454,7 @@ public sealed class ContentValidatorTests
             items["items"]![4]!["atlasFrame"] = 4;
             WriteFixture(root, "Data/items.json", items.ToJsonString());
 
-            ContentValidationReport report = ContentValidator.Validate(root);
+            ContentValidationReport report = ValidateFixture(root);
 
             ContentDiagnostic diagnostic = Assert.Single(report.Diagnostics);
             Assert.Equal("Data/crops.json", diagnostic.Path);
@@ -1464,7 +1474,7 @@ public sealed class ContentValidatorTests
         Dictionary<string, byte[]> before = Directory.EnumerateFiles(data, "*", SearchOption.AllDirectories)
             .ToDictionary(path => path, File.ReadAllBytes, StringComparer.Ordinal);
 
-        _ = ContentValidator.Validate(root);
+        _ = ValidateFixture(root);
 
         Dictionary<string, byte[]> after = Directory.EnumerateFiles(data, "*", SearchOption.AllDirectories)
             .ToDictionary(path => path, File.ReadAllBytes, StringComparer.Ordinal);
@@ -1498,7 +1508,7 @@ public sealed class ContentValidatorTests
         try
         {
             File.Delete(FixturePath(root, "Content/Textures/Combat.png"));
-            ContentValidationReport report = ContentValidator.Validate(root);
+            ContentValidationReport report = ValidateFixture(root);
 
             ContentDiagnostic diagnostic = Assert.Single(report.Diagnostics);
             Assert.Equal("Content/Content.mgcb", diagnostic.Path);
@@ -1519,7 +1529,7 @@ public sealed class ContentValidatorTests
         {
             File.Copy(FixturePath(root, "Content/Textures/Terrain.png"),
                 FixturePath(root, "Content/Textures/Combat.png"), overwrite: true);
-            ContentValidationReport report = ContentValidator.Validate(root);
+            ContentValidationReport report = ValidateFixture(root);
 
             ContentDiagnostic diagnostic = Assert.Single(report.Diagnostics);
             Assert.Equal("Content/Content.mgcb", diagnostic.Path);
@@ -1542,7 +1552,7 @@ public sealed class ContentValidatorTests
             RemoveMapObject(room, "trainingDummy");
             WriteFixture(root, "Data/Maps/Room.tmj", room.ToJsonString());
 
-            ContentValidationReport report = ContentValidator.Validate(root);
+            ContentValidationReport report = ValidateFixture(root);
 
             ContentDiagnostic diagnostic = Assert.Single(report.Diagnostics);
             Assert.Equal("trainingDummy", diagnostic.Name);

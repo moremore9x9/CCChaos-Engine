@@ -4,7 +4,7 @@ namespace CCChaos.Game;
 
 internal static class DemoTemporalProgression
 {
-    public const string MarkerAreaId = "courtyard";
+    public const string MarkerAreaId = "farm";
     public const long MarkerBoundaryTicks = 2 * TimeSpan.TicksPerHour;
 
     public static bool Reconcile(AreaWorldState areaState, long worldTicks)

@@ -13,7 +13,7 @@ public sealed class DemoSaveDataCalendarTests
 {
     private static DemoSaveData CreateData(long worldTicks, long? farmingDay, int calendarVersion = 0) => new()
     {
-        AreaId = "courtyard",
+        AreaId = "farm",
         Player = new EntityState("player", 32, 32),
         Npcs = [],
         Audio = new DemoAudioSettings { MusicVolume = 0.1f, EffectsVolume = 0.35f, Muted = false },
@@ -59,7 +59,7 @@ public sealed class DemoSaveDataCalendarTests
             [
                 new AreaSaveData
                 {
-                    AreaId = "courtyard",
+                    AreaId = "farm",
                     PlacedObjects = [],
                     LastProcessedWorldTicks = 3 * GameCalendar.DayLengthTicks + 22 * TimeSpan.TicksPerHour,
                 },
@@ -121,19 +121,19 @@ public sealed class DemoSaveDataCalendarTests
     public void CaptureCopiesWorldAreasAndCalendarVersion()
     {
         var world = new WorldState();
-        AreaWorldState courtyard = world.GetOrCreate("courtyard");
+        AreaWorldState courtyard = world.GetOrCreate("farm");
         Assert.True(courtyard.TryAdd("tree", new Point(4, 5), out PlacedObjectState? tree));
         courtyard.RecordTemporalProgress(TimeSpan.TicksPerHour);
-        world.GetOrCreate("room");
+        world.GetOrCreate("farmhouse");
 
-        DemoSaveData data = DemoSaveData.Capture("courtyard", new EntityState("player", 32, 32), [],
+        DemoSaveData data = DemoSaveData.Capture("farm", new EntityState("player", 32, 32), [],
             new DemoAudioSettings { MusicVolume = 0.1f, EffectsVolume = 0.35f, Muted = false },
             world, new SimulationClockState(TimeSpan.TicksPerHour, 0,
                 DemoSaveData.SimulationRateNumerator, DemoSaveData.SimulationRateDenominator),
             null, null, DemoSaveData.CurrentCalendarVersion);
 
         AreaSaveData area = Assert.Single(data.Areas!);
-        Assert.Equal("courtyard", area.AreaId);
+        Assert.Equal("farm", area.AreaId);
         PlacedObjectState placed = Assert.Single(area.PlacedObjects);
         Assert.Equal("tree", placed.DefinitionId);
         Assert.Equal(tree!.Id, placed.Id);

@@ -1,45 +1,35 @@
 {
   "dialogues": [
     {
-      "id": "courtyard.greeting",
-      "speaker": "Guia do pátio",
+      "id": "farm.neighbor",
+      "speaker": "Vizinho da fazenda",
       "lines": [
-        "Olá! Eu sou o guia deste pátio. Aqui você pode explorar o mapa, testar as paredes e atravessar os portais azuis.",
-        "Enquanto conversamos, o personagem, os NPCs e a câmera ficam parados. As teclas de movimento e troca de área não controlam o mundo durante o diálogo. Você pode avançar com E, Enter ou Espaço, ou fechar com Esc. Ao terminar, solte as teclas antes de voltar a caminhar. Esta fala é longa para demonstrar a divisão automática em páginas sem perder nenhuma palavra. Cada página mantém a ordem da conversa e usa as medidas reais da fonte. Se uma fala ficar maior que a caixa, o restante aparece na página seguinte, sem cortar letras ou esconder o final. Este exemplo também permite conferir a acentuação e a separação entre palavras em uma janela redimensionada.",
-        "Acentos fazem parte da conversa: ação, café, avô, maçã, coração e você.\n\nAté logo!"
+        "Bom dia! Esta é a sua fazenda. O lago fica a sudoeste e a casa ao nordeste, com a porta voltada para o caminho.",
+        "As clareiras de terra são boas para plantar. Use a enxada, depois as sementes da hotbar e o regador. A chuva também rega o solo.",
+        "Se precisar de uma arma, há um velho suporte de ferramentas perto da casa. E não se preocupe com monstros por aqui: o campo costuma ficar tranquilo.",
+        "Entre para guardar itens no baú ou dormir na cama. Um novo dia começa às seis da manhã."
       ]
     },
     {
-      "id": "room.greeting",
-      "speaker": "Guia da sala",
+      "id": "farm.sign",
+      "speaker": "Placa da fazenda",
       "lines": [
-        "Bem-vindo à sala de teste! A conversa pertence aos dados do jogo, e a engine oferece apenas os mecanismos técnicos.",
-        "A caixa usa a resolução interna e permanece fixa enquanto o mundo aparece atrás dela. O texto respeita a largura disponível e pode ocupar várias páginas.",
-        "Quando quiser voltar ao pátio, encerre a conversa e caminhe até o portal azul. Até já!"
+        "Terras de cultivo. As clareiras são amplas de propósito: prepare o solo, plante e regue.",
+        "Árvores e pedras podem ser removidas com machado e picareta. A mata ao redor esconde materiais, mas também abriga caminhos."
       ]
     },
     {
-      "id": "courtyard.gardenSign",
-      "speaker": "Placa do jardim",
+      "id": "farm.swordOffer",
+      "speaker": "Suporte de ferramentas",
       "lines": [
-        "Jardim do pátio. Use a enxada no solo farmável, regue com o regador e plante uma semente da hotbar.",
-        "X ou clique direito examina a placa e colhe cultivos maduros; o mesmo terreno autorado também limita onde árvores podem ser colocadas."
+        "Há uma Espada Simples encostada no suporte. Confirme com X ou clique direito para recebê-la. Use Esc para cancelar."
       ]
     },
     {
-      "id": "courtyard.arenaSign",
-      "speaker": "Placa da arena",
+      "id": "farm.toolRack",
+      "speaker": "Suporte de ferramentas",
       "lines": [
-        "Arena de treino ao sul. O gel verde persegue, recua quando ferido e ataca depois de se comprimir.",
-        "A espada causa dano reduzido pela defesa do gel. X ou clique direito ergue a guarda frontal quando nenhuma outra interação consome a ação. A saída fica a oeste do portão.",
-        "Recolha a gosma chegando perto dela. Ao sair da Arena, os materiais no chão ficam para trás e uma nova visita começa com géis novos."
-      ]
-    },
-    {
-      "id": "courtyard.arenaSwordOffer",
-      "speaker": "Placa da arena",
-      "lines": [
-        "Há uma Espada Simples para visitantes sem arma. Confirme com X ou clique direito para recebê-la. Use Esc para cancelar."
+        "O suporte está vazio. A Espada Simples já está com você."
       ]
     }
   ]

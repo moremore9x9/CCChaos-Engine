@@ -131,7 +131,7 @@ internal sealed partial class DemoGame
             candidate?.Dispose();
             DisposeGameplay();
             _title!.FailStart();
-            Console.Error.WriteLine($"Entrada de jogo recusada ({ex.GetType().Name}).");
+            Console.Error.WriteLine($"Entrada de jogo recusada ({ex.GetType().Name}): {ex.Message}");
             return;
         }
 
@@ -210,6 +210,7 @@ internal sealed partial class DemoGame
         _playerCombat = null!;
         _npcRoster = null;
         _arenaVisit = null;
+        _combatDemo = false;
         _playerProfile = null;
         _selectedSlot = null;
         _newSlot = false;
@@ -243,7 +244,11 @@ internal sealed partial class DemoGame
             || _simulationClock.WorldTicks != 0 || _playerCombat.Health.CurrentHealth != 100 || _arenaVisit is not null
             || _weather.Day != 0 || _farming!.Inventory.Count(FarmingItemIds.StarterSword) != 1
             || _scenes.Current is not DemoScene scene || scene.AreaId != "farm")
-            throw new InvalidOperationException("Estado inicial da partida inconsistente.");
+            throw new InvalidOperationException(
+                $"Estado inicial da partida inconsistente: perfil={_playerProfile?.Name}/{_playerProfile?.Appearance}, "
+                + $"ticks={_simulationClock.WorldTicks}, hp={_playerCombat.Health.CurrentHealth}, "
+                + $"arena={_arenaVisit is not null}, dia={_weather.Day}, espadas={_farming?.Inventory.Count(FarmingItemIds.StarterSword)}, "
+                + $"cena={_scenes.Current?.GetType().Name ?? "nula"}, área={( _scenes.Current as DemoScene)?.AreaId ?? "n/d"}.");
         if (!_farming.UseTool("farm", 9, 20, FarmingItemIds.Hoe).Succeeded
             || !_farming.Plant("farm", 9, 20, FarmingItemIds.CropASeed).Succeeded
             || !_farming.UseTool("farm", 9, 20, FarmingItemIds.WateringCan).Succeeded)
@@ -258,7 +263,7 @@ internal sealed partial class DemoGame
         if (_playerProfile?.Name != name || _playerProfile.Appearance != (alternateAppearance ? 1 : 0)
             || soil.IsWatered == overnight || soil.Crop?.CropId != "cropA"
             || _farming.LastProcessedDay != (overnight ? 1 : 0)
-            || (_scenes.Current as DemoScene)?.AreaId != (overnight ? "room" : "farm")
+            || (_scenes.Current as DemoScene)?.AreaId != (overnight ? "farmhouse" : "farm")
             || _playerCombat.Health.CurrentHealth != 100 || _arenaVisit is not null)
             throw new InvalidOperationException("A partida restaurada difere do snapshot selecionado.");
     }
@@ -268,8 +273,10 @@ internal sealed partial class DemoGame
 
     internal void ExerciseTitleArena()
     {
-        int index = Array.FindIndex(_maps, map => map.Id == ArenaVisit.ArenaAreaId);
-        PublishScene(CreateScene(sceneIndex: index, initialPosition: new Vector2(280, 224)), index);
+        int index = Array.FindIndex(_maps, map => map.Id == ArenaVisit.EncounterAreaId);
+        _combatDemo = true;
+        PublishScene(CreateScene(spawn: "training", sceneIndex: index,
+            initialPosition: new Vector2(84 * 16, 66 * 16)), index);
     }
 
     internal void ExerciseTitleSaveRetry(bool overnight)

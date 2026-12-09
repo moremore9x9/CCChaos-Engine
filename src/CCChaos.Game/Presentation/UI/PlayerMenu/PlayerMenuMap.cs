@@ -7,10 +7,8 @@ internal static class PlayerMenuMap
     internal readonly record struct Place(string Id, TitleKey Label, Point Position, int Icon);
     private static readonly Place[] Places =
     [
-        new("farm", TitleKey.MenuFarm, new(34, 56), 0),
-        new("courtyard", TitleKey.MenuCourtyard, new(94, 56), 18),
-        new("room", TitleKey.MenuRoom, new(112, 35), 9),
-        new("arena", TitleKey.MenuArena, new(156, 73), 4),
+        new("farm", TitleKey.MenuFarm, new(38, 61), 0),
+        new("farmhouse", TitleKey.MenuRoom, new(124, 38), 9),
     ];
 
     public static ReadOnlySpan<Place> Landmarks => Places;

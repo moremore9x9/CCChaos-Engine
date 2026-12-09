@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Globalization;
 using System.Text.Json;
 using CCChaos.Game.ContentValidation;
@@ -15,7 +16,7 @@ internal static class Program
             if (args is ["--version"])
             {
                 Console.WriteLine(packaged ? ReadReleaseIdentity(releaseInfo)
-                    : $"CCChaos.Game {typeof(Program).Assembly.GetName().Version} (desenvolvimento)");
+                    : $"CCChaos.Game {ProductVersion()} (desenvolvimento)");
                 return 0;
             }
             if (args is ["--data-root"])
@@ -36,6 +37,7 @@ internal static class Program
             bool playerMenuTour = false;
             int? titleCycles = null;
             bool personal = false;
+            bool combatDemo = false;
             bool titleReopen = false;
             bool titleAdvanceFixture = false;
             bool profileArena = false;
@@ -64,6 +66,12 @@ internal static class Program
                 if (args[i] == "--personal" && !personal)
                 {
                     personal = true;
+                    i--;
+                    continue;
+                }
+                if (args[i] == "--combat-demo" && !combatDemo)
+                {
+                    combatDemo = true;
                     i--;
                     continue;
                 }
@@ -136,7 +144,7 @@ internal static class Program
                 return 2;
             }
 
-            bool direct = frameLimit.HasValue || sceneCycles.HasValue || profileFrames.HasValue;
+            bool direct = frameLimit.HasValue || sceneCycles.HasValue || profileFrames.HasValue || combatDemo;
             bool titleDiagnostic = titleProfile.HasValue || titleCycles.HasValue || titleReopen || playerMenuTour;
             if ((saveDirectory is not null && saveRoot is not null)
                 || personal && (saveDirectory is not null || saveRoot is not null) || (direct && (saveRoot is not null || titleDiagnostic))
@@ -144,6 +152,7 @@ internal static class Program
                 || titleReopen && (titleProfile.HasValue || titleCycles.HasValue)
                 || playerMenuTour && (titleReopen || titleProfile.HasValue || titleCycles.HasValue)
                 || titleAdvanceFixture && !titleReopen
+                || combatDemo && (saveDirectory is null || saveRoot is not null || sceneCycleOverlap(saveDirectory))
                 || titleDiagnostic && saveRoot is null
                 || titleDiagnostic && !titleReopen && Directory.Exists(saveRoot)
                     && Directory.EnumerateFileSystemEntries(saveRoot).Any())
@@ -182,7 +191,8 @@ internal static class Program
             TitleDiagnostics? titleRun = titleDiagnostic ? new(titleProfile, titleCycles,
                 storage.DirectoryPath, titleCaptureDirectory, titleReopen, titleAdvanceFixture, playerMenuTour) : null;
             using (var game = new DemoGame(configuration, frameLimit, sceneCycles, inputSource: profile,
-                storageLocation: storage, performanceRun: profile, profiles: profiles, titleDiagnostics: titleRun))
+                storageLocation: storage, performanceRun: profile, profiles: profiles, titleDiagnostics: titleRun,
+                combatDemo: combatDemo))
             {
                 game.Run();
                 draws = game.DrawCount;
@@ -212,6 +222,15 @@ internal static class Program
         }
     }
 
+    private static string ProductVersion()
+    {
+        string? informational = typeof(Program).Assembly
+            .GetCustomAttribute<System.Reflection.AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+        return string.IsNullOrWhiteSpace(informational)
+            ? typeof(Program).Assembly.GetName().Version?.ToString(3) ?? "0.0.0"
+            : informational.Split('+')[0];
+    }
+
     private static string ReadReleaseIdentity(string path)
     {
         using FileStream file = File.OpenRead(path);
@@ -236,9 +255,12 @@ internal static class Program
         return ContentValidationCommand.Run(contentRoot, Console.Out, Console.Error);
     }
 
+    private static bool sceneCycleOverlap(string? directory) => false;
+
     private static void WriteUsage()
     {
         Console.Error.WriteLine("Uso: CCChaos.Game [--frames N | --scene-cycles N | --profile N | --profile-arena N | --profile-atmosphere N] [--preview-season 0–3] [--save-directory <diretório absoluto>]");
+        Console.Error.WriteLine("     CCChaos.Game --combat-demo --save-directory <diretório absoluto isolado>");
         Console.Error.WriteLine("     CCChaos.Game [--save-root <raiz absoluta> | --save-directory <slot absoluto> | --personal]");
         Console.Error.WriteLine("     CCChaos.Game (--title-profile 1800–36000 | --title-cycles 100–1000) --save-root <raiz vazia> [--title-capture <pasta>]");
         Console.Error.WriteLine("     CCChaos.Game --title-reopen --save-root <raiz criada pelo roteiro de título> [--title-advance-fixture]");

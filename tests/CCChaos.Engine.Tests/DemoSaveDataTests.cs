@@ -19,7 +19,7 @@ public sealed class DemoSaveDataTests : IDisposable
         JsonSaveStore<DemoSaveData> store = Store();
         Directory.CreateDirectory(_directory);
         File.WriteAllText(store.FilePath,
-            """{"version":1,"data":{"areaId":"courtyard","player":{"id":"player","x":32,"y":32},"npcs":[],"audio":{"musicVolume":0.1,"effectsVolume":0.35,"muted":false}}}""");
+            """{"version":1,"data":{"areaId":"farm","player":{"id":"player","x":32,"y":32},"npcs":[],"audio":{"musicVolume":0.1,"effectsVolume":0.35,"muted":false}}}""");
 
         SaveLoadResult<DemoSaveData> result = store.Load();
 
@@ -42,13 +42,13 @@ public sealed class DemoSaveDataTests : IDisposable
         JsonSaveStore<DemoSaveData> store = Store();
         Directory.CreateDirectory(_directory);
         File.WriteAllText(store.FilePath,
-            """{"version":1,"data":{"areaId":"courtyard","player":{"id":"player","x":32,"y":32},"npcs":[],"audio":{"musicVolume":0.1,"effectsVolume":0.35,"muted":false},"areas":[{"areaId":"courtyard","placedObjects":[]}]}}""");
+            """{"version":1,"data":{"areaId":"farm","player":{"id":"player","x":32,"y":32},"npcs":[],"audio":{"musicVolume":0.1,"effectsVolume":0.35,"muted":false},"areas":[{"areaId":"farm","placedObjects":[]}]}}""");
 
         SaveLoadResult<DemoSaveData> result = store.Load();
 
         Assert.Equal(SaveLoadStatus.Loaded, result.Status);
         Assert.Equal(0, result.Value!.Areas![0].LastProcessedWorldTicks);
-        Assert.Equal(0, result.Value.CreateWorldState().GetOrCreate("courtyard").LastProcessedWorldTicks);
+        Assert.Equal(0, result.Value.CreateWorldState().GetOrCreate("farm").LastProcessedWorldTicks);
     }
 
     [Fact]
@@ -61,23 +61,18 @@ public sealed class DemoSaveDataTests : IDisposable
             [
                 new AreaSaveData
                 {
-                    AreaId = "courtyard",
-                    PlacedObjects = [],
-                    LastProcessedWorldTicks = 2 * TimeSpan.TicksPerHour,
-                },
-                new AreaSaveData
-                {
-                    AreaId = "room",
+                    AreaId = "farmhouse",
                     PlacedObjects =
                     [
                         new PlacedObjectState
                         {
-                            Id = "placed.room.3.4.1",
+                            Id = "placed.farmhouse.3.4.1",
                             DefinitionId = "tree",
                             TileX = 3,
                             TileY = 4,
                         },
                     ],
+                    LastProcessedWorldTicks = 2 * TimeSpan.TicksPerHour,
                 },
                 new AreaSaveData
                 {
@@ -109,11 +104,10 @@ public sealed class DemoSaveDataTests : IDisposable
         (SimulationClock restoredClock, WorldState restored) = loaded.Value.CreateRestoredState(clockTemplate);
         Assert.Equal(data.WorldTime, restoredClock.CaptureState());
         Assert.Equal(templateState, clockTemplate.CaptureState());
-        Assert.True(restored.TryGet("courtyard", out AreaWorldState? courtyard));
-        Assert.Equal(2 * TimeSpan.TicksPerHour, courtyard!.LastProcessedWorldTicks);
-        Assert.True(restored.TryGet("room", out AreaWorldState? room));
-        Assert.True(room!.TryGetAt(new Microsoft.Xna.Framework.Point(3, 4), out PlacedObjectState? placed));
-        Assert.Equal("placed.room.3.4.1", placed!.Id);
+        Assert.True(restored.TryGet("farmhouse", out AreaWorldState? room));
+        Assert.Equal(2 * TimeSpan.TicksPerHour, room!.LastProcessedWorldTicks);
+        Assert.True(room.TryGetAt(new Microsoft.Xna.Framework.Point(3, 4), out PlacedObjectState? placed));
+        Assert.Equal("placed.farmhouse.3.4.1", placed!.Id);
         Assert.True(restored.TryGet("farm", out AreaWorldState? farm));
         Assert.Equal(TimeSpan.TicksPerHour, farm!.LastProcessedWorldTicks);
         Assert.True(farm.TryGetAt(new Microsoft.Xna.Framework.Point(6, 9), out PlacedObjectState? farmPlaced));
@@ -137,7 +131,7 @@ public sealed class DemoSaveDataTests : IDisposable
         currentClock.Advance(TimeSpan.FromSeconds(7));
         SimulationClockState currentClockState = currentClock.CaptureState();
         var currentWorld = new WorldState();
-        AreaWorldState currentArea = currentWorld.GetOrCreate("room");
+        AreaWorldState currentArea = currentWorld.GetOrCreate("farmhouse");
         Assert.True(currentArea.TryAdd("tree", new Microsoft.Xna.Framework.Point(2, 2), out _));
         int currentObjectCount = currentArea.Count;
 
@@ -147,7 +141,7 @@ public sealed class DemoSaveDataTests : IDisposable
 
         Assert.Equal(currentClockState, currentClock.CaptureState());
         Assert.Equal(currentObjectCount, currentArea.Count);
-        Assert.True(currentWorld.TryGet("room", out AreaWorldState? unchanged));
+        Assert.True(currentWorld.TryGet("farmhouse", out AreaWorldState? unchanged));
         Assert.Same(currentArea, unchanged);
         Assert.Equal(publishedBytes, File.ReadAllBytes(store.FilePath));
     }
@@ -159,7 +153,7 @@ public sealed class DemoSaveDataTests : IDisposable
             new SimulationClockState(10, 0,
                 DemoSaveData.SimulationRateNumerator, DemoSaveData.SimulationRateDenominator),
             [
-                new AreaSaveData { AreaId = "courtyard", PlacedObjects = [], LastProcessedWorldTicks = 11 },
+                new AreaSaveData { AreaId = "farm", PlacedObjects = [], LastProcessedWorldTicks = 11 },
             ]);
 
         Assert.Throws<InvalidDataException>(() => data.ValidateTemporalState(new SimulationClock(
@@ -173,7 +167,7 @@ public sealed class DemoSaveDataTests : IDisposable
             new SimulationClockState(10, 0,
                 DemoSaveData.SimulationRateNumerator, DemoSaveData.SimulationRateDenominator),
             [
-                new AreaSaveData { AreaId = "courtyard", PlacedObjects = [], LastProcessedWorldTicks = -1 },
+                new AreaSaveData { AreaId = "farm", PlacedObjects = [], LastProcessedWorldTicks = -1 },
             ]);
 
         Assert.Throws<InvalidDataException>(() => data.ValidateTemporalState(new SimulationClock(
@@ -225,14 +219,14 @@ public sealed class DemoSaveDataTests : IDisposable
         var active = new DemoNpc.State(new EntityState("courtyard.greeter", 272, 208), 4);
         var away = new DemoNpc.State(new EntityState("courtyard.greeter", 224, 208), 4)
         {
-            AreaId = "room",
+            AreaId = "farmhouse",
         };
 
         using JsonDocument activeDocument = JsonDocument.Parse(JsonSerializer.Serialize(active, options));
         using JsonDocument awayDocument = JsonDocument.Parse(JsonSerializer.Serialize(away, options));
 
         Assert.False(activeDocument.RootElement.TryGetProperty("areaId", out _));
-        Assert.Equal("room", awayDocument.RootElement.GetProperty("areaId").GetString());
+        Assert.Equal("farmhouse", awayDocument.RootElement.GetProperty("areaId").GetString());
     }
 
     public void Dispose()
@@ -242,7 +236,7 @@ public sealed class DemoSaveDataTests : IDisposable
 
     private static DemoSaveData CreateData(SimulationClockState worldTime, AreaSaveData[]? areas) => new()
     {
-        AreaId = "courtyard",
+        AreaId = "farm",
         Player = new EntityState("player", 32, 32),
         Npcs = [],
         Audio = new DemoAudioSettings { MusicVolume = 0.1f, EffectsVolume = 0.35f, Muted = false },

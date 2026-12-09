@@ -82,7 +82,21 @@ if [[ -n "${DOTNET_ROOT:-}" ]]; then
 elif command -v dotnet >/dev/null 2>&1; then
     dotnet_cmd="$(command -v dotnet)"
 else
+    # Instalações locais documentadas não ficam necessariamente no PATH.
+    for candidate in \
+        "${HOME}/.local/share/ccchaos/dotnet/dotnet" \
+        "${HOME}/.dotnet/dotnet" \
+        "/usr/share/dotnet/dotnet" \
+        "/usr/lib/dotnet/dotnet"; do
+        if [[ -x "$candidate" ]]; then
+            dotnet_cmd="$candidate"
+            break
+        fi
+    done
+fi
+if [[ -z "$dotnet_cmd" ]]; then
     printf 'SDK .NET não encontrado. Instale o .NET 10 e coloque dotnet no PATH, ou defina DOTNET_ROOT.\n' >&2
+    printf 'Exemplo local: export DOTNET_ROOT="$HOME/.local/share/ccchaos/dotnet"; export PATH="$DOTNET_ROOT:$PATH".\n' >&2
     exit 1
 fi
 if [[ "$dotnet_cmd" == */* ]]; then
@@ -106,24 +120,43 @@ if $personal && $explicit_save; then
 fi
 
 validate_mode=false
-if ((${#game_args[@]} > 0)) && [[ "${game_args[0]}" == "--validate-content" ]]; then
-    validate_mode=true
+info_mode=false
+title_capture_mode=false
+combat_demo=false
+if ((${#game_args[@]} > 0)); then
+    case "${game_args[0]}" in
+        --validate-content) validate_mode=true ;;
+        --version|--data-root) info_mode=true ;;
+    esac
+    for arg in "${game_args[@]}"; do
+        case "$arg" in
+            --combat-demo) combat_demo=true ;;
+            --player-menu-tour|--title-profile|--title-cycles|--title-reopen) title_capture_mode=true ;;
+        esac
+    done
 fi
 
-if ! $personal && ! $explicit_save && ! $validate_mode; then
-    save_dir="${TMPDIR:-/tmp}/ccchaos-play-${UID}"
-    mkdir -p -- "$save_dir"
-    save_dir="$(cd -- "$save_dir" && pwd)"
-    if [[ "$save_dir" == "$script_dir" || "$save_dir" == "$script_dir"/* ]]; then
-        printf 'Aviso: o diretório temporário aponta para o repositório; usando /tmp/ccchaos-play-%s.\n' "$UID" >&2
-        save_dir="/tmp/ccchaos-play-${UID}"
+# Modos informativos e capturas explícitas não recebem armazenamento implícito.
+# O treino de combate exige um --save-directory isolado; criar um por execução
+# evita reutilizar perfis do diretório interativo padrão.
+if ! $personal && ! $explicit_save && ! $validate_mode && ! $info_mode && ! $title_capture_mode; then
+    if $combat_demo; then
+        save_dir="$(mktemp -d "${TMPDIR:-/tmp}/ccchaos-combat-${UID}.XXXXXX")"
+    else
+        save_dir="${TMPDIR:-/tmp}/ccchaos-play-${UID}"
         mkdir -p -- "$save_dir"
         save_dir="$(cd -- "$save_dir" && pwd)"
+        if [[ "$save_dir" == "$script_dir" || "$save_dir" == "$script_dir"/* ]]; then
+            printf 'Aviso: o diretório temporário aponta para o repositório; usando /tmp/ccchaos-play-%s.\n' "$UID" >&2
+            save_dir="/tmp/ccchaos-play-${UID}"
+            mkdir -p -- "$save_dir"
+            save_dir="$(cd -- "$save_dir" && pwd)"
+        fi
     fi
     slot_arg="--save-root"
     for arg in "${game_args[@]}"; do
         case "$arg" in
-            --frames|--scene-cycles|--profile|--profile-arena|--profile-atmosphere)
+            --frames|--scene-cycles|--profile|--profile-arena|--profile-atmosphere|--combat-demo)
                 slot_arg="--save-directory"
                 break
                 ;;

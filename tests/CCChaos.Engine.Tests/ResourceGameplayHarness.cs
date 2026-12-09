@@ -47,7 +47,7 @@ internal sealed class ResourceGameplayHarness
         Executor.Execute(resource, itemId);
 
     public static TileMap LoadFarmMap() => TiledMapReader.Load(Path.Combine(
-        FarmingTestData.RepositoryRoot(), "src", "CCChaos.Game", "Data", "Maps", "Farm.tmj"));
+        FarmingTestData.ContentRoot(), "Data", "Maps", "Farm.tmj"));
 
     public static ResourceCatalog LoadCatalog()
     {

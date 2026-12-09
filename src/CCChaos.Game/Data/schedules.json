@@ -1,42 +1,48 @@
 {
   "npcs": [
     {
-      "npcId": "courtyard.greeter",
+      "npcId": "farm.neighbor",
       "default": [
-        { "time": "06:00", "commitment": "stay", "areaId": "courtyard", "tileX": 17, "tileY": 13, "facing": "down" },
-        { "time": "09:00", "commitment": "visit", "areaId": "courtyard", "tileX": 10, "tileY": 20, "facing": "left" },
-        { "time": "10:00", "commitment": "travel", "areaId": "farm", "tileX": 11, "tileY": 9, "facing": "right" },
-        { "time": "11:00", "commitment": "visit", "areaId": "farm", "tileX": 5, "tileY": 16, "facing": "down" },
-        { "time": "12:00", "commitment": "travel", "areaId": "courtyard", "tileX": 17, "tileY": 13, "facing": "down" },
-        { "time": "13:00", "commitment": "travel", "areaId": "room", "tileX": 14, "tileY": 13, "facing": "down" },
-        { "time": "14:00", "commitment": "visit", "areaId": "room", "tileX": 10, "tileY": 18, "facing": "right" },
-        { "time": "18:00", "commitment": "stay", "areaId": "room", "tileX": 16, "tileY": 17, "facing": "up" },
-        { "time": "21:00", "commitment": "travel", "areaId": "courtyard", "tileX": 17, "tileY": 13, "facing": "down" },
-        { "time": "22:00", "commitment": "stay", "areaId": "courtyard", "tileX": 17, "tileY": 13, "facing": "down" }
-      ],
-      "variants": [
         {
-          "season": "spring",
-          "day": 5,
-          "entries": [
-            { "time": "06:00", "commitment": "stay", "areaId": "courtyard", "tileX": 10, "tileY": 20, "facing": "right" },
-            { "time": "08:00", "commitment": "visit", "areaId": "courtyard", "tileX": 17, "tileY": 13, "facing": "left" },
-            { "time": "11:00", "commitment": "travel", "areaId": "room", "tileX": 14, "tileY": 13, "facing": "down" },
-            { "time": "15:00", "commitment": "visit", "areaId": "room", "tileX": 10, "tileY": 18, "facing": "right" },
-            { "time": "19:00", "commitment": "stay", "areaId": "room", "tileX": 16, "tileY": 17, "facing": "up" },
-            { "time": "23:00", "commitment": "travel", "areaId": "courtyard", "tileX": 10, "tileY": 20, "facing": "left" },
-            { "time": "23:50", "commitment": "stay", "areaId": "courtyard", "tileX": 10, "tileY": 20, "facing": "right" }
-          ]
+          "time": "06:00",
+          "commitment": "stay",
+          "areaId": "farm",
+          "tileX": 12,
+          "tileY": 18,
+          "facing": "down"
+        },
+        {
+          "time": "10:00",
+          "commitment": "visit",
+          "areaId": "farm",
+          "tileX": 20,
+          "tileY": 18,
+          "facing": "right"
+        },
+        {
+          "time": "14:00",
+          "commitment": "visit",
+          "areaId": "farm",
+          "tileX": 26,
+          "tileY": 18,
+          "facing": "left"
+        },
+        {
+          "time": "16:00",
+          "commitment": "stay",
+          "areaId": "farm",
+          "tileX": 14,
+          "tileY": 18,
+          "facing": "left"
+        },
+        {
+          "time": "20:00",
+          "commitment": "stay",
+          "areaId": "farm",
+          "tileX": 12,
+          "tileY": 18,
+          "facing": "down"
         }
-      ]
-    },
-    {
-      "npcId": "room.greeter",
-      "default": [
-        { "time": "06:00", "commitment": "stay", "areaId": "room", "tileX": 17, "tileY": 13, "facing": "down" },
-        { "time": "10:00", "commitment": "visit", "areaId": "room", "tileX": 10, "tileY": 20, "facing": "right" },
-        { "time": "16:00", "commitment": "stay", "areaId": "room", "tileX": 12, "tileY": 18, "facing": "up" },
-        { "time": "22:00", "commitment": "stay", "areaId": "room", "tileX": 17, "tileY": 13, "facing": "down" }
       ]
     }
   ]

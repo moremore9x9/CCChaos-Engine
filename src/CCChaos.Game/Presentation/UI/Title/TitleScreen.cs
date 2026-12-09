@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Text;
 using CCChaos.Engine.Persistence;
 using CCChaos.Engine.Rendering;
@@ -93,7 +94,9 @@ internal sealed partial class TitleScreen
             throw new InvalidDataException("Dimensões da arte do título inválidas.");
         _supportsGlyph = ch => PlayerProfile.IsAllowedCharacter(ch) && _font.Characters.Contains(ch);
         _fitsField = value => _font.MeasureString(value).X <= Math.Min(FieldWidth - 10, CompactFieldTextWidth);
-        _profileSummaryVersion = typeof(TitleScreen).Assembly.GetName().Version?.ToString() ?? string.Empty;
+        _profileSummaryVersion = typeof(TitleScreen).Assembly
+            .GetCustomAttribute<System.Reflection.AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0]
+            ?? typeof(TitleScreen).Assembly.GetName().Version?.ToString(3) ?? string.Empty;
     }
 
     private int FieldWidth => _panel.Width - 139;

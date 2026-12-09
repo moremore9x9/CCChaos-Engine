@@ -4,7 +4,9 @@ using CCChaos.Engine.Entities;
 using CCChaos.Engine.Simulation;
 using CCChaos.Engine.World;
 using CCChaos.Game.Calendar;
+using CCChaos.Game.Persistence;
 using CCChaos.Game.Combat;
+using CCChaos.Game.Containers;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using CCChaos.Game.Farming;
@@ -21,6 +23,9 @@ internal sealed record DemoSaveData
 
     /// <summary>Versão do contrato de calendário embutida no save principal; não é a versão do envelope.</summary>
     public const int CurrentCalendarVersion = 1;
+
+    /// <summary>Revisão global dos mapas autorados da Fase 25. Ausente em saves reconhecidos como legado.</summary>
+    public const string CurrentContentRevision = "phase25-1";
 
     public required string AreaId { get; init; }
     public required EntityState Player { get; init; }
@@ -41,6 +46,12 @@ internal sealed record DemoSaveData
     /// restauram todas as instâncias no estado autoral intacto.
     /// </summary>
     public ResourceSaveData? Resources { get; init; }
+
+    /// <summary>Marcador de conteúdo/mapa; ausente em saves anteriores à Fase 25.</summary>
+    public string? ContentRevision { get; init; }
+
+    /// <summary>Baús persistidos por ID. Ausente só é aceitável em save legado reconhecido.</summary>
+    public ChestCollectionSaveData? Chests { get; init; }
 
     private readonly PlayerProfile? _profile;
 
@@ -102,6 +113,104 @@ internal sealed record DemoSaveData
             CalendarVersion = Farming is null ? 0 : CurrentCalendarVersion,
             WorldTime = WorldTime with { WorldTicks = migratedTicks },
             Areas = migratedAreas ?? Areas,
+        };
+    }
+
+    /// <summary>
+    /// Reconcilia um save anterior à revisão de conteúdo. Áreas de teste aposentadas usam o
+    /// spawn seguro do destino; atores e recursos sem correspondência autoral são retirados,
+    /// mas inventário, relógio, clima, farming e progresso independentes são preservados.
+    /// Um save do formato atual não passa por esta rota.
+    /// </summary>
+    internal DemoSaveData MigrateLegacyContent(IReadOnlyList<MapAssets.Definition> maps,
+        ResourceCatalog? resources = null)
+    {
+        ArgumentNullException.ThrowIfNull(maps);
+        if (!SaveMigrationGuard.IsLegacyRevision(ContentRevision)) return this;
+
+        var byId = maps.ToDictionary(map => map.Id, StringComparer.Ordinal);
+        string targetAreaId = AreaId switch
+        {
+            "courtyard" => "farm",
+            "arena" => "farm",
+            "room" => "farmhouse",
+            _ => AreaId,
+        };
+        if (!byId.TryGetValue(targetAreaId, out MapAssets.Definition? targetArea))
+            throw new InvalidDataException($"Save legado aponta para área desconhecida: '{AreaId}'.");
+        bool moved = !string.Equals(targetAreaId, AreaId, StringComparison.Ordinal);
+        Vector2 position = moved
+            ? targetArea.GetSpawn("start")
+            : new Vector2(Player.X, Player.Y);
+
+        var knownNpcs = maps.SelectMany(map => map.Npcs).ToDictionary(npc => npc.Id, StringComparer.Ordinal);
+        var npcStates = Npcs
+            .Where(state => state?.Entity is not null && knownNpcs.ContainsKey(state.Entity.Id))
+            .Select(state => state.AreaId is "courtyard" or "arena" or "room"
+                ? state with { AreaId = state.AreaId == "room" ? "farmhouse" : "farm" }
+                : state)
+            .ToList();
+        var present = npcStates.Select(state => state.Entity.Id).ToHashSet(StringComparer.Ordinal);
+        foreach (MapAssets.NpcDefinition npc in targetArea.Npcs)
+        {
+            if (!present.Add(npc.Id)) continue;
+            npcStates.Add(new DemoNpc.State(
+                new EntityState(npc.Id, npc.Position.X, npc.Position.Y), 0) { AreaId = targetAreaId });
+        }
+
+        AreaSaveData[]? migratedAreas = null;
+        if (Areas is not null)
+        {
+            var mappedAreas = new List<AreaSaveData>();
+            foreach (AreaSaveData? area in Areas)
+            {
+                if (area is null) continue;
+                string areaId = area.AreaId switch
+                {
+                    "courtyard" or "arena" => "farm",
+                    "room" => "farmhouse",
+                    _ => area.AreaId,
+                };
+                if (!byId.ContainsKey(areaId)) continue;
+                if (!string.Equals(areaId, area.AreaId, StringComparison.Ordinal)
+                    && area.PlacedObjects.Length > 0)
+                    throw new InvalidDataException(
+                        $"O save legado contém objetos posicionados na área aposentada '{area.AreaId}'; "
+                        + "preserve o arquivo original e remova-os antes de migrar.");
+                AreaSaveData target = area with { AreaId = areaId };
+                int existing = mappedAreas.FindIndex(candidate => candidate.AreaId == areaId);
+                if (existing < 0) mappedAreas.Add(target);
+                else if (target.LastProcessedWorldTicks > mappedAreas[existing].LastProcessedWorldTicks)
+                    mappedAreas[existing] = mappedAreas[existing] with
+                    {
+                        LastProcessedWorldTicks = target.LastProcessedWorldTicks,
+                    };
+            }
+            migratedAreas = mappedAreas.ToArray();
+        }
+
+        ResourceSaveData? migratedResources = null;
+        if (Resources is not null && resources is not null)
+        {
+            migratedResources = new ResourceSaveData
+            {
+                Instances = Resources.Instances
+                    .Where(instance => instance is not null
+                        && resources.TryGetInstance(instance.InstanceId, out ResourceInstanceDefinition? definition)
+                        && definition is not null
+                        && string.Equals(definition.AreaId, instance.AreaId, StringComparison.Ordinal))
+                    .ToArray(),
+            };
+        }
+
+        return this with
+        {
+            AreaId = targetAreaId,
+            Player = moved ? new EntityState(Player.Id, position.X, position.Y) : Player,
+            Npcs = npcStates.ToArray(),
+            Areas = migratedAreas ?? Areas,
+            Resources = migratedResources ?? Resources,
+            ContentRevision = CurrentContentRevision,
         };
     }
 

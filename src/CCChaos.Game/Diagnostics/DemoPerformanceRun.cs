@@ -13,7 +13,7 @@ internal sealed class DemoPerformanceRun : IInputSource<DemoAction>
     /// Área inicial explícita do roteiro. O mapa inicial de jogo novo pode mudar sem
     /// deslocar as amostras de diálogo, colisão e câmera para outro cenário.
     /// </summary>
-    public const string StartingAreaId = "courtyard";
+    public const string StartingAreaId = "farm";
 
     private readonly Samples[] _samples;
     private readonly StageSample[] _stages = new StageSample[(int)Stage.Count];
@@ -75,13 +75,13 @@ internal sealed class DemoPerformanceRun : IInputSource<DemoAction>
     public int FrameLimit { get; }
     private int Tick => (int)_tick;
     public bool UsesArena => _arena is not null;
-    public string AreaId => UsesArena ? Combat.ArenaVisit.ArenaAreaId : Atmosphere is not null ? "farm" : StartingAreaId;
+    public string AreaId => UsesArena ? Combat.ArenaVisit.EncounterAreaId : Atmosphere is not null ? "farm" : StartingAreaId;
     private int SampleIndex => _arena?.SampleIndex ?? Atmosphere?.SampleIndex ?? (Tick switch
     {
-        >= 140 and <= 230 => 0,
-        >= 270 and <= 350 or >= 390 and <= 470 => 1,
-        >= 560 and <= 600 => 2,
-        >= 750 and <= 830 => 3,
+        >= 100 and <= 200 => 0,
+        >= 300 and <= 500 => 1,
+        >= 600 and <= 800 => 2,
+        >= 900 and <= 1000 => 3,
         _ => -1,
     });
 
@@ -95,7 +95,7 @@ internal sealed class DemoPerformanceRun : IInputSource<DemoAction>
             ? [new("arenaStable", frameLimit), new("arenaCombat", frameLimit), new("arenaLoadAndTransitions", frameLimit)]
             : Atmosphere is not null
             ? [new("farmStable", frameLimit), new("farmActions", frameLimit), new("farmLoadAndTransitions", frameLimit)]
-            : [new("dialogue", frameLimit), new("walking", frameLimit), new("collision", frameLimit), new("camera", frameLimit)];
+            : [new("farmStable", frameLimit), new("farmWalking", frameLimit), new("farmCamera", frameLimit), new("farmIdle", frameLimit)];
     }
 
     public void Poll()
@@ -113,16 +113,9 @@ internal sealed class DemoPerformanceRun : IInputSource<DemoAction>
         }
         DemoAction? action = Tick switch
         {
-            >= 60 and <= 80 => DemoAction.MoveRight,
-            120 => DemoAction.CheckAction,
-            240 => DemoAction.CancelDialogue,
-            >= 246 and <= 365 => DemoAction.MoveDown,
-            >= 366 and <= 605 => DemoAction.MoveLeft,
-            >= 606 and <= 724 => DemoAction.MoveRight,
-            726 or 847 => DemoAction.ToggleCamera,
-            >= 727 and <= 846 => DemoAction.MoveRight,
-            >= 848 and <= 967 => DemoAction.MoveDown,
-            >= 968 and <= 1087 => DemoAction.MoveUp,
+            550 => DemoAction.ToggleCamera,
+            >= 300 and <= 400 => DemoAction.MoveRight,
+            >= 420 and <= 500 => DemoAction.MoveLeft,
             _ => null,
         };
         _held = action.HasValue ? 1UL << (int)action.Value : 0;
@@ -140,13 +133,16 @@ internal sealed class DemoPerformanceRun : IInputSource<DemoAction>
         int index = SampleIndex;
         if (index >= 0)
         {
-            if (!UsesArena && Atmosphere is null && (index == 0 && !dialogueOpen || index == 3 && !scene.FreeCamera))
-                throw new InvalidOperationException($"O roteiro do perfil não atingiu diálogo/câmera livre (amostra {index}).");
-            if (!UsesArena && Atmosphere is null && _hasPreviousPlayer && index == 2 && scene.PlayerPosition != _previousPlayer)
-                throw new InvalidOperationException($"O roteiro do perfil não manteve contato com a parede (amostra {index}).");
-            if (!UsesArena && Atmosphere is null && _hasPreviousPlayer && index == 1 && scene.PlayerPosition == _previousPlayer)
-                throw new InvalidOperationException($"O perfil não produziu movimento livre no update {Tick}, área {scene.AreaId}, posição {scene.PlayerPosition}.");
+            if (!UsesArena && Atmosphere is null && index == 2 && !scene.FreeCamera)
+                throw new InvalidOperationException($"O roteiro do perfil não atingiu a câmera livre (amostra {index}).");
+            if (!UsesArena && Atmosphere is null && _hasPreviousPlayer && index == 3 && scene.PlayerPosition != _previousPlayer)
+                throw new InvalidOperationException($"O perfil não manteve a pausa de ações (amostra {index}).");
             Samples sample = _samples[index];
+            if (!UsesArena && Atmosphere is null && index == 1 && _hasPreviousPlayer
+                && scene.PlayerPosition != _previousPlayer)
+                sample.Moved = true;
+            if (!UsesArena && Atmosphere is null && index == 1 && Tick == 500 && !sample.Moved)
+                throw new InvalidOperationException($"O perfil não produziu movimento livre, área {scene.AreaId}, posição {scene.PlayerPosition}.");
             sample.Updates++;
             sample.ParticlePeak = Math.Max(sample.ParticlePeak, scene.ActiveParticles);
             sample.Particles = scene.ActiveParticles;
@@ -253,6 +249,7 @@ internal sealed class DemoPerformanceRun : IInputSource<DemoAction>
         public double[] FrameMilliseconds { get; } = new double[capacity];
         public int Updates;
         public int Draws;
+        public bool Moved;
         public int ParticlePeak;
         public int PeakVisibleLights;
         public int Particles;

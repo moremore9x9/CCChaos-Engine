@@ -100,8 +100,8 @@ public sealed class AtmosphereTests
         var world = new DayTransitionTestWorld();
         var farm = FarmingSession.CreateStarting(world.Farming.Items, world.Farming.Crops,
             world.Farmland, world.Farming.Messages, lastProcessedDay: 1);
-        Assert.True(farm.UseTool("courtyard", 12, 20, FarmingItemIds.Hoe).Succeeded);
-        Assert.True(farm.Plant("courtyard", 12, 20, FarmingItemIds.CropASeed).Succeeded);
+        Assert.True(farm.UseTool("farm", 12, 20, FarmingItemIds.Hoe).Succeeded);
+        Assert.True(farm.Plant("farm", 12, 20, FarmingItemIds.CropASeed).Succeeded);
         Assert.True(farm.UseTool("farm", 9, 24, FarmingItemIds.Hoe).Succeeded);
         long ticks = GameCalendar.DayLengthTicks + 8 * TimeSpan.TicksPerHour;
         var time = new SimulationClockState(ticks, 0, DemoSaveData.SimulationRateNumerator, DemoSaveData.SimulationRateDenominator);
@@ -125,7 +125,7 @@ public sealed class AtmosphereTests
                 prepared =>
                 {
                     published++;
-                    var watered = prepared.Farming.State.GetTile("courtyard", 12, 20);
+                    var watered = prepared.Farming.State.GetTile("farm", 12, 20);
                     Assert.True(watered.IsWatered);
                     Assert.Equal(0, watered.Crop!.DaysInPhase);
                     Assert.True(prepared.Farming.State.GetTile("farm", 9, 24).IsWatered);
@@ -135,7 +135,7 @@ public sealed class AtmosphereTests
         Assert.False(Run(false));
         Assert.Equal(0, published);
         Assert.Equal(1, disposed);
-        Assert.False(farm.State.GetTile("courtyard", 12, 20).IsWatered);
+        Assert.False(farm.State.GetTile("farm", 12, 20).IsWatered);
         Assert.False(farm.State.GetTile("farm", 9, 24).IsWatered);
         Assert.Equal(1, farm.LastProcessedDay);
         Assert.True(Run(true));
@@ -153,7 +153,7 @@ public sealed class AtmosphereTests
         rain.ValidateSoil(farm.State.CaptureState(), world.Maps);
         Assert.Throws<InvalidDataException>(() =>
             rain.ValidateSoil(farm.State.CaptureState() with { Areas = [null!] }, world.Maps));
-        Assert.True(farm.UseTool("courtyard", 12, 20, FarmingItemIds.Hoe).Succeeded);
+        Assert.True(farm.UseTool("farm", 12, 20, FarmingItemIds.Hoe).Succeeded);
         Assert.Throws<InvalidDataException>(() => rain.ValidateSoil(farm.State.CaptureState(), world.Maps));
         farm.AdvanceToDay(3);
         Assert.False(farm.State.GetTile("farm", 9, 24).IsWatered);

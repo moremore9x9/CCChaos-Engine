@@ -15,7 +15,12 @@ internal static class FarmingTestData
             ?? throw new InvalidOperationException("Raiz do repositório não encontrada a partir do diretório de testes.");
     }
 
-    public static string ContentRoot() => Path.Combine(RepositoryRoot(), "src", "CCChaos.Game");
+    public static string ProductionContentRoot() => Path.Combine(RepositoryRoot(), "src", "CCChaos.Game");
+
+    public static string ContentRoot() => ProductionContentRoot();
+
+    public static string LegacyContentRoot() => Path.Combine(RepositoryRoot(), "tests", "CCChaos.Engine.Tests",
+        "Fixtures", "Legacy");
 
     public static string ReadContentFile(string relative) =>
         File.ReadAllText(Path.Combine(ContentRoot(), relative.Replace('/', Path.DirectorySeparatorChar)));
@@ -31,6 +36,10 @@ internal static class FarmingTestData
     public static ItemCatalog Items() => Read(ReadContentFile("Data/items.json"), ItemCatalog.ReadDocument);
     public static CropCatalog Crops() => Read(ReadContentFile("Data/crops.json"), CropCatalog.ReadDocument);
     public static FarmlandCatalog Farmland() => Read(ReadContentFile("Data/farmland.json"), FarmlandCatalog.ReadDocument);
+
+    public static FarmlandCatalog ProductionFarmland() => Read(
+        File.ReadAllText(Path.Combine(ProductionContentRoot(), "Data", "farmland.json")),
+        FarmlandCatalog.ReadDocument);
     public static FarmingMessages Messages() => Read(ReadContentFile("Data/farming-messages.json"),
         FarmingMessages.ReadDocument);
 

@@ -76,19 +76,18 @@ public sealed class ResourcePersistenceTests : IDisposable
         var hydrator = new ResourceCollisionHydrator(grid);
         hydrator.Apply(restored, "farm");
         int blocked = hydrator.BlockedCells.Count;
-        Assert.Equal(21, blocked);
+        Assert.Equal(81, blocked);
         Assert.True(grid.IsSolid(3, 25), "O toco salvo continua bloqueando.");
         Assert.False(grid.IsSolid(4, 27), "A pedra removida não volta a bloquear.");
-        Assert.False(grid.IsSolid(5, 27));
-        Assert.True(grid.IsSolid(9, 19), "Cerca estática permanece sólida.");
-        Assert.True(grid.IsSolid(60, 40), "Água estática permanece sólida.");
+                Assert.True(grid.IsSolid(82, 9), "Casa estática permanece sólida.");
+        Assert.True(grid.IsSolid(83, 44), "Água estática permanece sólida.");
 
         // Rebind de área com recursos já alterados: a cena de destino libera a contribuição da
         // área anterior e, ao voltar, reidrata exatamente o mesmo conjunto sem acumular blockers.
-        hydrator.Apply(restored, "courtyard");
+        hydrator.Apply(restored, "farmhouse");
         Assert.Empty(hydrator.BlockedCells);
-        Assert.False(grid.IsSolid(3, 25), "O toco do Farm não bloqueia a área Courtyard.");
-        Assert.True(grid.IsSolid(9, 19), "A cerca estática do mapa permanece sólida.");
+        Assert.False(grid.IsSolid(3, 25), "O toco do Farm não bloqueia a casa.");
+        Assert.True(grid.IsSolid(82, 9), "A casa estática do mapa permanece sólida.");
 
         hydrator.Apply(restored, "farm");
         Assert.Equal(blocked, hydrator.BlockedCells.Count);
@@ -202,8 +201,7 @@ public sealed class ResourcePersistenceTests : IDisposable
         new ResourceCollisionHydrator(grid).Apply(restored, "farm");
         Assert.True(grid.IsSolid(3, 25));
         Assert.True(grid.IsSolid(4, 27));
-        Assert.True(grid.IsSolid(5, 27));
-    }
+            }
 
     [Fact]
     public void RestoreRejectsMalformedSnapshotsBeforePublishing()
@@ -221,7 +219,7 @@ public sealed class ResourcePersistenceTests : IDisposable
         }));
         Assert.Throws<InvalidDataException>(() => ResourceSession.Restore(catalog, new ResourceSaveData
         {
-            Instances = [Entry("farm.tree.west_b", "removed", 0) with { AreaId = "courtyard" }],
+            Instances = [Entry("farm.tree.west_b", "removed", 0) with { AreaId = "farmhouse" }],
         }));
         Assert.Throws<InvalidDataException>(() => ResourceSession.Restore(catalog, new ResourceSaveData
         {
@@ -256,7 +254,7 @@ public sealed class ResourcePersistenceTests : IDisposable
     private static DemoSaveData CreateData(ResourceSaveData? resources,
         FarmingStateSaveData? farming = null) => new()
     {
-        AreaId = "courtyard",
+        AreaId = "farm",
         Player = new EntityState("player", 32, 32),
         Npcs = [],
         Audio = new DemoAudioSettings { MusicVolume = 0.1f, EffectsVolume = 0.35f, Muted = false },

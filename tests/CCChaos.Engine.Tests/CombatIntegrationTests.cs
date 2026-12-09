@@ -29,15 +29,15 @@ public sealed class CombatIntegrationTests
     private static readonly Vector2 PlayerSize = new(16, 16);
 
     private static (MapAssets.Definition Room, TileMap RoomMap, DynamicObstacleGrid Grid, TrainingDummy Dummy)
-        LoadRoomCombatContext()
+        LoadFarmCombatContext()
     {
-        string root = FarmingTestData.ContentRoot();
+        string root = FarmingTestData.ProductionContentRoot();
         PropAssets.Definition propDoc;
         using (FileStream stream = File.OpenRead(Path.Combine(root, "Data", "props.json")))
             propDoc = PropAssets.ReadDocument(stream);
         Dictionary<string, PropAssets.PropDefinition> props = PropAssets.BuildDefinitions(propDoc, textureSize: null);
-        TileMap roomMap = TiledMapReader.Load(Path.Combine(root, "Data", "Maps", "Room.tmj"));
-        MapAssets.Definition room = MapAssets.Definition.Read(roomMap, "Data/Maps/Room.tmj", 16, PlayerSize,
+        TileMap roomMap = TiledMapReader.Load(Path.Combine(root, "Data", "Maps", "Farm.tmj"));
+        MapAssets.Definition room = MapAssets.Definition.Read(roomMap, "Data/Maps/Farm.tmj", 16, PlayerSize,
             id => props[id]);
         Assert.NotNull(room.TrainingDummy);
         var grid = new DynamicObstacleGrid(roomMap);
@@ -78,20 +78,20 @@ public sealed class CombatIntegrationTests
     }
 
     [Fact]
-    public void FourValidHitsDefeatRoomDummyAndFifthHasNoEffect()
+    public void FourValidHitsDefeatFarmFarmDummyAndFifthHasNoEffect()
     {
-        (_, _, DynamicObstacleGrid grid, TrainingDummy dummy) = LoadRoomCombatContext();
+        (_, _, DynamicObstacleGrid grid, TrainingDummy dummy) = LoadFarmCombatContext();
         ItemCatalog items = FarmingTestData.Items();
         ItemDefinition sword = items.Get(FarmingItemIds.StarterSword);
         var executor = new CombatActionExecutor(dummy, grid);
 
-        // Quatro direções cardinais ao redor do boneco em Room.tmj (320, 272).
+        // Quatro direções cardinais ao redor do boneco em Farm.tmj (320, 272).
         (Vector2 Origin, Point Facing, int ExpectedHp)[] attacks =
         [
-            (new Vector2(320, 256), new Point(0, 1), 9),   // norte atacando para baixo
-            (new Vector2(320, 288), new Point(0, -1), 6),  // sul atacando para cima
-            (new Vector2(304, 272), new Point(1, 0), 3),   // oeste atacando para direita
-            (new Vector2(336, 272), new Point(-1, 0), 0),  // leste atacando para esquerda
+            (new Vector2(1296, 1008), new Point(0, 1), 9),   // norte atacando para baixo
+            (new Vector2(1296, 1040), new Point(0, -1), 6),  // sul atacando para cima
+            (new Vector2(1280, 1024), new Point(1, 0), 3),   // oeste atacando para direita
+            (new Vector2(1312, 1024), new Point(-1, 0), 0),  // leste atacando para esquerda
         ];
 
         for (int index = 0; index < attacks.Length; index++)
@@ -110,7 +110,7 @@ public sealed class CombatIntegrationTests
 
         Assert.True(dummy.IsDefeated);
 
-        CombatUpdateResult fifth = ExecuteFullSwing(executor, sword, new Vector2(304, 272), new Point(1, 0));
+        CombatUpdateResult fifth = ExecuteFullSwing(executor, sword, new Vector2(1280, 1024), new Point(1, 0));
         Assert.False(fifth.Hit);
         Assert.Equal(0, fifth.AppliedDamage);
         Assert.False(fifth.Defeated);
@@ -121,26 +121,26 @@ public sealed class CombatIntegrationTests
     [Fact]
     public void OutOfReachBehindAndThroughSolidWallDoNotHit()
     {
-        (_, _, DynamicObstacleGrid grid, TrainingDummy dummy) = LoadRoomCombatContext();
+        (_, _, DynamicObstacleGrid grid, TrainingDummy dummy) = LoadFarmCombatContext();
         ItemDefinition sword = FarmingTestData.Items().Get(FarmingItemIds.StarterSword);
         var executor = new CombatActionExecutor(dummy, grid);
 
         // Alcance 24 a partir da borda direita (x=280 + 16 = 296 -> right = 320, tangente ao boneco em x=320).
-        CombatUpdateResult tangent = ExecuteFullSwing(executor, sword, new Vector2(280, 272), new Point(1, 0));
+        CombatUpdateResult tangent = ExecuteFullSwing(executor, sword, new Vector2(1256, 1024), new Point(1, 0));
         Assert.False(tangent.Hit);
 
         // Atrás do jogador (boneco à direita, jogador olhando para esquerda).
-        CombatUpdateResult behind = ExecuteFullSwing(executor, sword, new Vector2(304, 272), new Point(-1, 0));
+        CombatUpdateResult behind = ExecuteFullSwing(executor, sword, new Vector2(1280, 1024), new Point(-1, 0));
         Assert.False(behind.Hit);
 
         // Parede sólida entre o atacante e o boneco impede atravessar obstáculo.
-        grid.AddObstacle(19, 17);
-        CombatUpdateResult blockedByWall = ExecuteFullSwing(executor, sword, new Vector2(288, 272), new Point(1, 0));
+        grid.AddObstacle(80, 64);
+        CombatUpdateResult blockedByWall = ExecuteFullSwing(executor, sword, new Vector2(1264, 1024), new Point(1, 0));
         Assert.False(blockedByWall.Hit);
-        grid.RemoveObstacle(19, 17);
+        grid.RemoveObstacle(80, 64);
 
         // Sem parede e dentro do alcance, acerta normalmente.
-        CombatUpdateResult clear = ExecuteFullSwing(executor, sword, new Vector2(288, 272), new Point(1, 0));
+        CombatUpdateResult clear = ExecuteFullSwing(executor, sword, new Vector2(1264, 1024), new Point(1, 0));
         Assert.True(clear.Hit);
         Assert.Equal(9, dummy.Health.CurrentHealth);
     }
@@ -148,31 +148,31 @@ public sealed class CombatIntegrationTests
     [Fact]
     public void PointerLocksDirectionAtStartWithoutExtendingReachAndFallsBackDeterministically()
     {
-        (_, _, DynamicObstacleGrid grid, TrainingDummy dummy) = LoadRoomCombatContext();
+        (_, _, DynamicObstacleGrid grid, TrainingDummy dummy) = LoadFarmCombatContext();
         ItemDefinition sword = FarmingTestData.Items().Get(FarmingItemIds.StarterSword);
         var executor = new CombatActionExecutor(dummy, grid);
 
         // Cursor distante à direita (x=1000) não teleporta nem amplia o alcance de 24 px.
-        CombatUpdateResult farCursor = ExecuteFullSwing(executor, sword, new Vector2(250, 272), new Point(0, 1),
-            new Vector2(1000, 280));
+        CombatUpdateResult farCursor = ExecuteFullSwing(executor, sword, new Vector2(1226, 1024), new Point(0, 1),
+            new Vector2(1976, 1032));
         Assert.False(farCursor.Hit);
         Assert.Equal(12, dummy.Health.CurrentHealth);
 
         // Cursor em diagonal exata (delta.X == delta.Y): desempate determinístico escolhe horizontal.
-        Assert.True(executor.TryBegin(sword, new Vector2(304, 272), PlayerSize, new Point(0, -1),
-            new Vector2(362, 330)));
+        Assert.True(executor.TryBegin(sword, new Vector2(1280, 1024), PlayerSize, new Point(0, -1),
+            new Vector2(1338, 1082)));
         Assert.Equal(new Point(1, 0), executor.Direction);
         executor.Cancel();
 
         // Cursor exatamente no centro do ator (delta nulo) usa facing atual.
-        Assert.True(executor.TryBegin(sword, new Vector2(304, 272), PlayerSize, new Point(0, -1),
-            new Vector2(312, 280)));
+        Assert.True(executor.TryBegin(sword, new Vector2(1280, 1024), PlayerSize, new Point(0, -1),
+            new Vector2(1288, 1032)));
         Assert.Equal(new Point(0, -1), executor.Direction);
         executor.Cancel();
 
         // Direção fica travada durante o golpe: outro TryBegin com nova direção falha até concluir.
-        Assert.True(executor.TryBegin(sword, new Vector2(304, 272), PlayerSize, new Point(1, 0), null));
-        Assert.False(executor.TryBegin(sword, new Vector2(304, 272), PlayerSize, new Point(-1, 0), null));
+        Assert.True(executor.TryBegin(sword, new Vector2(1280, 1024), PlayerSize, new Point(1, 0), null));
+        Assert.False(executor.TryBegin(sword, new Vector2(1280, 1024), PlayerSize, new Point(-1, 0), null));
         Assert.Equal(new Point(1, 0), executor.Direction);
         executor.Cancel();
     }
@@ -180,27 +180,27 @@ public sealed class CombatIntegrationTests
     [Fact]
     public void SelectionChangeAndAreaOrModalCancelPreventLeakedHitsAndEmptySwingConsumesCooldown()
     {
-        (_, _, DynamicObstacleGrid grid, TrainingDummy dummy) = LoadRoomCombatContext();
+        (_, _, DynamicObstacleGrid grid, TrainingDummy dummy) = LoadFarmCombatContext();
         ItemCatalog items = FarmingTestData.Items();
         ItemDefinition sword = items.Get(FarmingItemIds.StarterSword);
         ItemDefinition hoe = items.Get(FarmingItemIds.Hoe);
         var executor = new CombatActionExecutor(dummy, grid);
 
         // Golpe vazio longe do boneco consome toda a janela de 400 ms antes de aceitar novo golpe.
-        Assert.True(executor.TryBegin(sword, new Vector2(200, 200), PlayerSize, new Point(1, 0), null));
+        Assert.True(executor.TryBegin(sword, new Vector2(1176, 952), PlayerSize, new Point(1, 0), null));
         Assert.False(executor.Advance(TimeSpan.FromMilliseconds(200)).Completed);
-        Assert.False(executor.TryBegin(sword, new Vector2(200, 200), PlayerSize, new Point(1, 0), null));
+        Assert.False(executor.TryBegin(sword, new Vector2(1176, 952), PlayerSize, new Point(1, 0), null));
         Assert.True(executor.Advance(TimeSpan.FromMilliseconds(200)).Completed);
 
         // Trocar de item durante preparação cancela o golpe sem causar dano.
-        Assert.True(executor.TryBegin(sword, new Vector2(304, 272), PlayerSize, new Point(1, 0), null));
+        Assert.True(executor.TryBegin(sword, new Vector2(1280, 1024), PlayerSize, new Point(1, 0), null));
         Assert.True(executor.CancelIfSelectionChanged(hoe));
         Assert.False(executor.IsAttacking);
         Assert.False(executor.Advance(TimeSpan.FromMilliseconds(150)).Hit);
         Assert.Equal(12, dummy.Health.CurrentHealth);
 
         // Cancelamento explícito (troca de cena / F3 / F9 / sono) zera o golpe em curso.
-        Assert.True(executor.TryBegin(sword, new Vector2(304, 272), PlayerSize, new Point(1, 0), null));
+        Assert.True(executor.TryBegin(sword, new Vector2(1280, 1024), PlayerSize, new Point(1, 0), null));
         executor.Cancel();
         Assert.False(executor.IsAttacking);
         Assert.Null(executor.Hitbox);
@@ -221,7 +221,7 @@ public sealed class CombatIntegrationTests
         Assert.Equal(harness.Farming.Messages.ResourceWrongTool, wrongResource.Message);
         Assert.Equal(10, tree.RemainingHits);
 
-        FarmingActionResult wrongFarm = harness.Farming.UseTool("courtyard", 12, 20, FarmingItemIds.StarterSword);
+        FarmingActionResult wrongFarm = harness.Farming.UseTool("farm", 12, 20, FarmingItemIds.StarterSword);
         Assert.Equal(FarmingActionStatus.SelectTool, wrongFarm.Status);
 
         // Catálogo de recursos rejeita arma como toolItemId.
@@ -235,7 +235,7 @@ public sealed class CombatIntegrationTests
 
         // Ferramentas agrícolas e de recursos continuam independentes.
         Assert.Equal(FarmingActionStatus.Success,
-            harness.Farming.UseTool("courtyard", 12, 20, FarmingItemIds.Hoe).Status);
+            harness.Farming.UseTool("farm", 12, 20, FarmingItemIds.Hoe).Status);
         ResourceActionResult validAxe = harness.Execute(tree, FarmingItemIds.Axe);
         Assert.Equal(9, tree.RemainingHits);
         Assert.False(validAxe.StateChanged);
@@ -297,11 +297,7 @@ public sealed class CombatIntegrationTests
                 0,
                 DemoSaveData.SimulationRateNumerator,
                 DemoSaveData.SimulationRateDenominator);
-            MapAssets.NpcDefinition roomNpc = world.Maps[2].Npcs[0];
-            DemoSaveData baseline = world.CaptureBaseline(dayTwoClock) with
-            {
-                Npcs = [new DemoNpc.State(new EntityState(roomNpc.Id, roomNpc.Position.X, roomNpc.Position.Y), 0)],
-            };
+            DemoSaveData baseline = world.CaptureBaseline(dayTwoClock) with { Npcs = [] };
             string json = JsonSerializer.Serialize(baseline);
             Assert.DoesNotContain("trainingDummy", json, StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain("health", json, StringComparison.OrdinalIgnoreCase);
@@ -394,7 +390,7 @@ public sealed class CombatIntegrationTests
         }
 
         // Culling e câmera nos extremos de zoom (75% e 200%).
-        (_, _, _, TrainingDummy dummy) = LoadRoomCombatContext();
+        (_, _, _, TrainingDummy dummy) = LoadFarmCombatContext();
         var camera = new Camera2D();
         foreach (float zoom in new[] { 0.75f, 2.0f })
         {

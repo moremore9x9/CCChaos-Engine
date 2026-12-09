@@ -4,7 +4,7 @@
 
 O projeto é inspirado funcionalmente em Stardew Valley, mas **não é afiliado, endossado ou patrocinado pela ConcernedApe ou pelo Stardew Valley**. Todo o código, arte, áudio e texto originais do projeto são próprios; a única fonte incorporada é DejaVu Sans, sob sua licença.
 
-> **Estado:** desenvolvimento ativo, sem promessa de estabilidade de API ou de jogo final. O histórico local inclui as fases 0–24 e a tag `phase-24`; **nenhuma fase seguinte está autorizada**. Resultados automatizados não substituem o aceite manual do proprietário. Consulte o [checkpoint de prontidão](docs/GITHUB_READINESS.md) e o [progresso](docs/PROGRESS.md).
+> **Estado:** desenvolvimento ativo, sem promessa de estabilidade de API ou de jogo final. A Fase 25 entrega a versão de desenvolvimento **0.2.5** da Engine, a nova Fazenda e a casa como hub jogável. O trabalho está na árvore local, sem tag ou release da Fase 25; o aceite manual do proprietário ainda é necessário. Consulte o [progresso](docs/PROGRESS.md) e a [prontidão para GitHub](docs/GITHUB_READINESS.md).
 
 ## O que existe hoje
 
@@ -27,11 +27,12 @@ As regras de fazenda, inventário, calendário, agenda de NPCs, combate concreto
 
 - Título com **Novo**, **Carregar** e **Sair**, idioma PT-BR/English e créditos.
 - Catálogo local de até 96 perfis, mais um save legado, com criação, carregamento e arquivamento.
-- Quatro áreas: Fazenda, Pátio, Sala e Arena.
-- Dois cultivos, ferramentas, inventário real de 12 posições, árvores, pedras, coleta de recompensas e save.
-- Calendário de quatro estações, relógio 6h–2h, sono, colapso, clima e apresentação por estação.
-- Dois NPCs com diálogo e agenda entre áreas; gel verde com combate, guarda, dano e derrota.
-- Menu modal com dez abas. **Inventário, Mapa, Opções e Sair** têm fluxo funcional; **Social** lista os NPCs e a área atual, com amizade apenas ilustrativa; **Habilidades, Artesanato, Animais, Poderes e Coleções** são estruturas visuais sem sistemas de domínio correspondentes.
+- Duas áreas: Fazenda (100×75) e casa da fazenda (32×22), ligadas por portas bidirecionais. Pátio, Sala e Arena foram retirados do fluxo e do conteúdo publicado.
+- Fazenda original com casa no nordeste, lago principal no sudoeste, segundo lago menor, quatro clareiras agrícolas, **52 árvores** e **30 rochas** conversíveis, caminhos orgânicos e um vizinho com diálogo.
+- Dois cultivos, ferramentas, inventário real de 12 posições, baú persistente de **36 posições**, coleta de recompensas e save.
+- Calendário de quatro estações, relógio 6h–2h, cama na casa, sono, colapso, clima e apresentação por estação.
+- Um NPC residente com diálogo e rotina local; gel verde e combate real ficam disponíveis apenas numa sessão de treino isolada da Fazenda.
+- Menu modal com dez abas. **Inventário, Mapa, Opções e Sair** têm fluxo funcional; **Social** lista o NPC e a área atual, com amizade apenas ilustrativa; **Habilidades, Artesanato, Animais, Poderes e Coleções** são estruturas visuais sem sistemas de domínio correspondentes.
 - Preferências de áudio, escala de UI, zoom do mundo, apresentação, dicas, clarões e neve.
 - Sem co-op, multiplayer, gamepad, toque, crafting utilizável, economia ou suporte Android/macOS.
 
@@ -46,7 +47,7 @@ As regras de fazenda, inventário, calendário, agenda de NPCs, combate concreto
 ## Começar no Linux
 
 ```bash
-git clone <https://github.com/moremore9x9/ccchaos-engine> CCChaos
+git clone https://github.com/moremore9x9/ccchaos-engine CCChaos
 cd CCChaos
 
 dotnet tool restore
@@ -66,6 +67,22 @@ O lançador `./play` usa um catálogo temporário isolado por padrão:
 ./play --personal      # opt-in explícito ao catálogo pessoal
 ./play --help
 ```
+
+O treino de combate opcional usa a mesma Fazenda, sem tornar a Gosma permanente no jogo normal. Ele exige um save isolado e uma sessão gráfica:
+
+```bash
+./play --release -- --combat-demo --save-directory "$(mktemp -d /tmp/ccchaos-combat.XXXXXX)" --frames 1800
+```
+
+### Roteiro de aceite manual (save isolado)
+
+1. Abra `./play --release --save-directory "$(mktemp -d /tmp/ccchaos-aceite.XXXXXX)"`. No título, confira Novo jogo, Carregar, perfis e versão 0.2.5; crie um jogo e saia da casa imediatamente.
+2. Percorra a Fazenda: margem do lago, colisão de água/casa/copa (o tronco bloqueia, a copa apenas oculta), clareiras, câmera/zoom/resize. Corte uma árvore com machado (`UseTool`, LMB/C), quebre uma rocha com picareta, colete os drops e are/plante/regue/colha em uma clareira.
+3. Fale com o vizinho no canto noroeste (`CheckAction`, RMB/X), confira retrato/diálogo/Social, abra inventário e Mapa pelo `E`, e observe o relógio.
+4. Entre na casa. No baú, guarde, retire, divida, combine e troque itens; feche com inventário cheio e item no cursor. Use a cama (`CheckAction`), cancele uma vez e depois durma; acorde, saia e confira crescimento/chuva.
+5. Pressione F5, F9 e retorne ao título; abra o mesmo perfil em outro processo. Confira Fazenda, recursos, plantações, baú, HP e NPC. Repita colapso/resgate pelo modo de combate isolado abaixo e confirme que não há encontro nem itens diagnósticos no Novo jogo normal.
+
+Prévias do mapa e capturas reais estão em [`docs/art/25/`](docs/art/25/). A matriz de sistemas, testes e limites manuais está em [`docs/PROGRESS.md`](docs/PROGRESS.md#matriz-e1--sistemas-na-fazenda-e-na-casa).
 
 Use `--build` depois de alterar código ou dados. Sem ele, o script executa `dotnet run --no-build --no-restore`.
 
@@ -139,16 +156,16 @@ dotnet test --solution CCChaos.sln -c Debug --no-build
 dotnet test --solution CCChaos.sln -c Release --no-build
 ```
 
-Em 05/12/2026, a baseline local registrou **1.165 testes aprovados em Debug e 1.165 em Release**, 0 falhas e 0 skips, builds com 0 warnings/erros e três validações de conteúdo com 0 erros/0 avisos. Esses números descrevem a máquina de referência Linux e não provam execução Windows, áudio, input físico ou inspeção visual.
+A Fase 25 atualizou a suíte e o conteúdo; consulte o relatório final em [PROGRESS.md](docs/PROGRESS.md) para a contagem verificada. Os números descrevem a máquina de referência Linux e não provam execução Windows, áudio, input físico ou inspeção visual.
 
 O pipeline da Fase 23 gera arquivos autocontidos, manifestos e somas, sem upload automático:
 
 ```bash
-scripts/publish.sh --version 0.24.0-dev.3 --target both
-python3 scripts/release_package.py verify artifacts/release/0.24.0-dev.3/CCChaos-0.24.0-dev.3-linux-x64.tar.gz
+scripts/publish.sh --version 0.2.5 --target both
+python3 scripts/release_package.py verify artifacts/release/0.2.5/CCChaos-0.2.5-linux-x64.tar.gz
 ```
 
-Não há release publicado neste repositório. Os pacotes `0.24.0-dev.2` citados no histórico são artefatos locais, deliberadamente ignorados pelo Git. Consulte o [guia de publicação](docs/GAME_DEVELOPMENT_GUIDE.md#capítulo-20-fluxo-de-trabalho-prático-de-desenvolvimento) antes de gerar ou distribuir uma versão.
+Não há tag ou release publicado da Fase 25. Os pacotes antigos citados no histórico são artefatos locais, deliberadamente ignorados pelo Git. Consulte o [guia de publicação](docs/GAME_DEVELOPMENT_GUIDE.md#capítulo-20-fluxo-de-trabalho-prático-de-desenvolvimento) antes de gerar ou distribuir uma versão.
 
 ## Estrutura do repositório
 
@@ -157,7 +174,8 @@ CCChaos.sln
 global.json, Directory.Build.props, .editorconfig
 src/CCChaos.Engine/          biblioteca reutilizável
 src/CCChaos.Game/            executável DesktopGL, Content/ e Data/
-tests/CCChaos.Engine.Tests/  testes xUnit v3
+tests/CCChaos.Engine.Tests/  testes xUnit v3 do jogo e da Engine
+tests/CCChaos.Engine.Contracts.Tests/  contratos independentes da Engine
 scripts/                     publicação, verificação e geradores de arte
 docs/                        arquitetura, decisões, guia e histórico
 play                         lançador local com dados isolados

@@ -11,21 +11,21 @@ public sealed class TerrainSemanticsTests
     [Fact]
     public void ReadsAuthoredTerrainFromSharedMaps()
     {
-        (TileMap courtyard, TileMap room) = LoadMaps();
+        (TileMap farm, TileMap farmhouse) = LoadMaps();
 
-        TerrainCell grass = TerrainSemantics.GetCell(courtyard, 10, 20);
+        TerrainCell grass = TerrainSemantics.GetCell(farm, 10, 20);
         Assert.Equal("grass", grass.Id);
         Assert.True(grass.IsFarmable);
         Assert.True(grass.IsDiggable);
 
-        TerrainCell floor = TerrainSemantics.GetCell(room, 19, 11);
+        TerrainCell floor = TerrainSemantics.GetCell(farmhouse, 1, 1);
         Assert.Equal("woodFloor", floor.Id);
         Assert.False(floor.IsFarmable);
         Assert.False(floor.IsDiggable);
 
-        TerrainCell water = TerrainSemantics.GetCell(courtyard, 25, 13);
+        TerrainCell water = TerrainSemantics.GetCell(farm, 90, 50);
         Assert.Equal("water", water.Id);
-        Assert.True(water.Passable);
+        Assert.False(water.Passable);
         Assert.False(water.IsFarmable);
         Assert.False(water.IsDiggable);
     }
@@ -72,27 +72,19 @@ public sealed class TerrainSemanticsTests
     [Fact]
     public void FarmlandRegionRequiresFarmableTerrainAndKeepsDiggablePathsOut()
     {
-        (TileMap courtyard, _) = LoadMaps();
-        TileMap farm = TiledMapReader.Load(Path.Combine(
-            RepositoryRoot(), "src", "CCChaos.Game", "Data", "Maps", "Farm.tmj"));
+        (TileMap farm, _) = LoadMaps();
         FarmlandCatalog farmland = LoadFarmland();
-        FarmRegionDefinition region = Assert.Single(farmland.Regions, item => item.AreaId == "courtyard");
-        for (int y = region.TileY; y < region.TileY + region.Height; y++)
-            for (int x = region.TileX; x < region.TileX + region.Width; x++)
-                Assert.True(TerrainSemantics.IsFarmable(courtyard, x, y),
-                    $"O tile ({x}, {y}) da região autorada deveria ser farmável.");
-
-        foreach (FarmRegionDefinition farmRegion in farmland.Regions.Where(item => item.AreaId == "farm"))
+                foreach (FarmRegionDefinition farmRegion in farmland.Regions.Where(item => item.AreaId == "farm"))
             for (int y = farmRegion.TileY; y < farmRegion.TileY + farmRegion.Height; y++)
                 for (int x = farmRegion.TileX; x < farmRegion.TileX + farmRegion.Width; x++)
                     Assert.True(TerrainSemantics.IsFarmable(farm, x, y),
                         $"O tile ({x}, {y}) de '{farmRegion.Id}' deveria ser farmável.");
 
-        TerrainCell path = TerrainSemantics.GetCell(courtyard, 14, 18);
+        TerrainCell path = TerrainSemantics.GetCell(farm, 81, 12);
         Assert.False(path.IsFarmable);
         Assert.True(path.IsDiggable);
 
-        TerrainCell stone = TerrainSemantics.GetCell(courtyard, 19, 15);
+        TerrainCell stone = TerrainSemantics.GetCell(farm, 0, 0);
         Assert.False(stone.IsFarmable);
         Assert.False(stone.Passable);
     }
@@ -136,16 +128,16 @@ public sealed class TerrainSemanticsTests
 
     private static FarmlandCatalog LoadFarmland()
     {
-        string path = Path.Combine(RepositoryRoot(), "src", "CCChaos.Game", "Data", "farmland.json");
+        string path = Path.Combine(FarmingTestData.ProductionContentRoot(), "Data", "farmland.json");
         using FileStream stream = File.OpenRead(path);
         return FarmlandCatalog.ReadDocument(stream);
     }
 
-    private static (TileMap Courtyard, TileMap Room) LoadMaps()
+    private static (TileMap Farm, TileMap Farmhouse) LoadMaps()
     {
-        string root = Path.Combine(RepositoryRoot(), "src", "CCChaos.Game", "Data", "Maps");
-        return (TiledMapReader.Load(Path.Combine(root, "Courtyard.tmj")),
-            TiledMapReader.Load(Path.Combine(root, "Room.tmj")));
+        string root = Path.Combine(FarmingTestData.ProductionContentRoot(), "Data", "Maps");
+        return (TiledMapReader.Load(Path.Combine(root, "Farm.tmj")),
+            TiledMapReader.Load(Path.Combine(root, "Farmhouse.tmj")));
     }
 
     private static string RepositoryRoot()

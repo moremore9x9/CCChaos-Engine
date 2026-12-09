@@ -1,0 +1,223 @@
+{
+  "window": {
+    "width": 960,
+    "height": 540,
+    "title": "CCChaos Demo",
+    "fullscreen": false,
+    "vSync": true,
+    "resizable": true
+  },
+  "rendering": {
+    "internalWidth": 480,
+    "internalHeight": 270,
+    "scalingMode": "integer"
+  },
+  "tileSize": 16,
+  "worldZoomPercent": 100,
+  "uiScalePercent": 100,
+  "cameraSpeed": 60,
+  "diagnosticsVisible": true,
+  "logDiagnostics": true,
+  "text": {
+    "heading": "CCChaos Engine - Fidelity 5.0",
+    "instructions": "WASD: mover | Shift: correr | Clique esq./C: usar | Clique dir./X: interagir\n1-0/-/= ou roda: hotbar | E/Esc: menu | P: colocar | Del: remover | F1: inspecionar\nF2: escala | F3: área | F4: câmera | F5/F9: salvar/carregar | F12: diagnósticos | F10: sair",
+    "warmingUp": "Inicializando diagnósticos...",
+    "diagnosticsFormat": "FPS: {0:F1} | UPS: {1:F1}\nIntervalo entre frames: {2:F2} ms\nCPU update: {3:F3} ms | draw: {4:F3} ms\nAlocações update/draw no intervalo: {5}/{6} bytes\nGC no intervalo (gen 0/1/2): {7}/{8}/{9}\nCâmera: {10:0}, {11:0} ({17}) | Escala: {12}\nCena: {13} | Cenas/texturas: {14}/{15} | Entidades: {18} | Trocas: {16}",
+    "integerScaleLabel": "inteira",
+    "fitScaleLabel": "ajustada",
+    "followCameraLabel": "seguindo",
+    "freeCameraLabel": "livre",
+    "sceneNames": [
+      "Fazenda",
+      "Pátio",
+      "Sala de teste",
+      "Arena de treino"
+    ],
+    "seasonNames": [
+      "Primavera",
+      "Verão",
+      "Outono",
+      "Inverno"
+    ],
+    "dateFormat": "{0} {1}, Ano {2}",
+    "calendarFormat": "{0} | {1}",
+    "interactionHint": "X/clique direito: interagir com NPC, placa ou cama.",
+    "noInteractionHint": "Aproxime-se de um NPC, placa ou da cama para interagir (X ou clique direito).",
+    "targetInspectionFormat": "Alvo inspecionado: tile ({0}, {1}) | entidade: {2} | objeto: {3}",
+    "placedObjectIdentityFormat": "{0} [{1}]",
+    "noTargetLabel": "nenhum",
+    "dialogueAdvanceHint": "E/Enter/Espaço ou clique: avançar | Esc: fechar",
+    "dialogueCloseHint": "E/Enter/Espaço ou clique: encerrar | Esc: fechar",
+    "dialoguePageFormat": "{0}/{1}",
+    "dialogueReleaseHint": "Solte as teclas e botões para retomar o jogo.",
+    "audioFormat": "F6/F7: música {0:P0} / efeitos {1:P0} | F8: {2}",
+    "audioActive": "ativo",
+    "audioMuted": "mudo",
+    "audioUnavailable": "sem áudio",
+    "saveSucceeded": "Jogo salvo. F9: restaurar o estado salvo.",
+    "saveFailed": "Não foi possível salvar. Consulte o log.",
+    "loadSucceeded": "Jogo carregado. Estado da área restaurado.",
+    "saveMissing": "Nenhum jogo salvo. F5: salvar.",
+    "saveInvalid": "Save inválido. A sessão continua preservada.",
+    "saveUnsupported": "Versão do save incompatível. Arquivo preservado.",
+    "saveReadFailed": "Não foi possível ler o save. Consulte o log.",
+    "simulationBoundaryReached": "Uma hora simulada passou.",
+    "temporalMarkerPending": "Pátio: marcador aguarda duas horas simuladas.",
+    "temporalMarkerReached": "Pátio: marcador temporal avançou.",
+    "temporalMarkerNotification": "O marcador temporal do Pátio avançou.",
+    "farmingDayNotification": "Novo dia {0}. Os cultivos regados avançaram.",
+    "sleepHint": "X/clique direito: dormir.",
+    "sleepPromptTitle": "Dormir até amanhã?",
+    "sleepPromptHint": "X/Enter: confirmar | Esc: cancelar",
+    "uiScaleLabel": "Escala da interface",
+    "diagnosticsToggleOn": "Diagnósticos e dicas: ON",
+    "diagnosticsToggleOff": "Diagnósticos e dicas: OFF",
+    "sleepSucceeded": "Você dormiu. Um novo dia começou às 6h.",
+    "collapseSucceeded": "Você desmaiou às 2h e acordou em casa."
+  },
+  "playerSpeed": 90,
+  "runSpeedMultiplier": 1.5,
+  "bindings": {
+    "moveLeft": [
+      "a",
+      "left"
+    ],
+    "moveRight": [
+      "d",
+      "right"
+    ],
+    "moveUp": [
+      "w",
+      "up"
+    ],
+    "moveDown": [
+      "s",
+      "down"
+    ],
+    "sprint": [
+      "leftShift"
+    ],
+    "exit": [
+      "f10"
+    ],
+    "toggleScaling": [
+      "f2"
+    ],
+    "toggleDiagnostics": [
+      "f12"
+    ],
+    "toggleCamera": [
+      "f4"
+    ],
+    "switchScene": [
+      "f3"
+    ],
+    "checkAction": [
+      "x"
+    ],
+    "advanceDialogue": [
+      "e",
+      "enter",
+      "space"
+    ],
+    "cancelDialogue": [
+      "escape"
+    ],
+    "placeObject": [
+      "p"
+    ],
+    "removeObject": [
+      "delete"
+    ],
+    "saveGame": [
+      "f5"
+    ],
+    "loadGame": [
+      "f9"
+    ],
+    "cycleMusicVolume": [
+      "f6"
+    ],
+    "cycleEffectsVolume": [
+      "f7"
+    ],
+    "toggleMute": [
+      "f8"
+    ],
+    "inspectTarget": [
+      "f1"
+    ],
+    "hotbarPrevious": [
+      "oemMinus"
+    ],
+    "hotbarNext": [
+      "oemPlus"
+    ],
+    "hotbarSlot1": [
+      "d1",
+      "numPad1"
+    ],
+    "hotbarSlot2": [
+      "d2",
+      "numPad2"
+    ],
+    "hotbarSlot3": [
+      "d3",
+      "numPad3"
+    ],
+    "hotbarSlot4": [
+      "d4",
+      "numPad4"
+    ],
+    "hotbarSlot5": [
+      "d5",
+      "numPad5"
+    ],
+    "hotbarSlot6": [
+      "d6",
+      "numPad6"
+    ],
+    "hotbarSlot7": [
+      "d7",
+      "numPad7"
+    ],
+    "hotbarSlot8": [
+      "d8",
+      "numPad8"
+    ],
+    "hotbarSlot9": [
+      "d9",
+      "numPad9"
+    ],
+    "hotbarSlot10": [
+      "d0",
+      "numPad0"
+    ],
+    "toggleMenu": [
+      "e",
+      "escape"
+    ],
+    "useTool": [
+      "c"
+    ]
+  },
+  "mouseBindings": {
+    "useTool": "left",
+    "checkAction": "right",
+    "inspectTarget": "middle"
+  },
+  "mapFiles": [
+    "Maps/Farm.tmj",
+    "Maps/Courtyard.tmj",
+    "Maps/Room.tmj",
+    "Maps/Arena.tmj"
+  ],
+  "initialSpawn": "start",
+  "interactionRange": 24,
+  "interactionResponseSeconds": 3,
+  "audio": {
+    "musicVolume": 0.1,
+    "effectsVolume": 0.35,
+    "muted": false
+  }
+}

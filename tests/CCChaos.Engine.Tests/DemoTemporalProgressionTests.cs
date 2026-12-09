@@ -12,7 +12,7 @@ public sealed class DemoTemporalProgressionTests
     {
         var world = new WorldState();
         AreaWorldState courtyard = world.GetOrCreate(DemoTemporalProgression.MarkerAreaId);
-        AreaWorldState room = world.GetOrCreate("room");
+        AreaWorldState room = world.GetOrCreate("farmhouse");
         long boundary = DemoTemporalProgression.MarkerBoundaryTicks;
 
         Assert.False(DemoTemporalProgression.Reconcile(courtyard, boundary - 1));
@@ -66,7 +66,7 @@ public sealed class DemoTemporalProgressionTests
     [Fact]
     public void AreaWorldRestoreRejectsInvalidSnapshotWithoutReplacingCurrentState()
     {
-        var area = new AreaWorldState("courtyard");
+        var area = new AreaWorldState("farm");
         Assert.True(area.TryAdd("tree", new Point(2, 2), out PlacedObjectState? existing));
         area.RecordTemporalProgress(10);
         var duplicate = new PlacedObjectState

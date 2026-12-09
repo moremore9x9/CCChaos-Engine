@@ -933,3 +933,12 @@ O título tem Novo, Carregar e Sair por decisão do proprietário. Idioma e cré
 O cursor mantém um candidato dos 12 slots reais enquanto segura uma pilha. O inventário publica o conjunto somente com cursor vazio ou descarte confirmado. A revisão protege o commit e a limpeza abandona o candidato. O slot atualmente selecionado continua sendo o índice real da hotbar. O schema de save permanece igual.
 
 Preferências do menu são um campo opcional em `title-options.json`. O catálogo antigo com apenas idioma continua válido. Ajustes em execução interativa publicam o arquivo antes de aplicar o novo valor. Áudio no save permanece compatível e serve como fallback para catálogos sem ajuste de som próprio. Voltar ao título usa a transição da Fase 22 e não grava o mundo.
+
+## D087 — Hub Farm/Farmhouse, contêineres reutilizáveis e revisão de conteúdo
+
+A Fase 25 substitui o hub de demonstração por uma Fazenda e uma casa originais, retira Courtyard, Room e Arena do fluxo normal e mantém o combate existente apenas como treino opt-in na clareira da Fazenda. A decisão separa mecanismos reutilizáveis de políticas do jogo.
+
+- **Engine.** `Containers` define pilha, contêiner, transferência e cursor sem conhecer itens, baús ou UI do jogo. `AreaGraph` registra áreas e links por IDs opacos, valida destinos e alcançabilidade; nenhum ID `farm`, `farmhouse`, `courtyard`, `room` ou `arena` é hardcoded na Engine. O projeto independente `CCChaos.Engine.Contracts.Tests` prova dois contêineres de capacidades diferentes e três áreas neutras sem referenciar o Game.
+- **Game.** A política de stack vem do `ItemCatalog`; o baú tem 36 slots e a mochila 12. A sessão do baú publica a mochila por revisão e mantém um cursor único. A casa contém cama, baú, previsão e porta; o NPC local usa agenda e o combate só aparece na sessão diagnóstica.
+- **Persistência.** `contentRevision=phase25-1` distingue a geometria nova de saves legados. Save sem revisão é migrado de forma conservadora, com cópia `.phase25-recovery` antes da primeira escrita; revisão desconhecida ou baú obrigatório ausente no formato atual é rejeitado. O envelope e o limite de 1 MiB permanecem.
+- **Distribuição.** A versão de desenvolvimento da Engine passa a 0.2.5, centralizada em `Directory.Build.props`. Não há tag, release ou publicação remota nesta decisão; o pipeline local continua sendo o da Fase 23.
