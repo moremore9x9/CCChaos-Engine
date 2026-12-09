@@ -9,6 +9,7 @@ from argparse import ArgumentParser
 from pathlib import Path
 
 from PIL import Image
+from art_policy import require_owner_art_authorization
 
 ROOT = Path(__file__).resolve().parents[2]
 FARMING_ATLAS = ROOT / "src" / "CCChaos.Game" / "Content" / "Farming.png"
@@ -318,6 +319,7 @@ def generate_combat_atlas() -> None:
 
 
 def main() -> None:
+    require_owner_art_authorization("generate_combat_art.py")
     parser = ArgumentParser()
     parser.add_argument("--regenerate-sword", action="store_true",
                         help="Também regenera o frame 28 a partir da arte da espada.")

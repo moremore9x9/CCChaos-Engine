@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 from random import Random
 from PIL import Image, ImageDraw
+from art_policy import require_owner_art_authorization
 
 GAME = Path(__file__).resolve().parents[2] / "src/CCChaos.Game"
 ROOT = GAME / "Content/Textures"
@@ -154,5 +155,6 @@ def atlas():
 
 
 if __name__ == "__main__":
+    require_owner_art_authorization("generate_title_art.py")
     landscape()
     atlas()

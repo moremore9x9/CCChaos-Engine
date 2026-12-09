@@ -13,6 +13,7 @@ import re
 from pathlib import Path
 
 from PIL import Image
+from art_policy import require_owner_art_authorization
 
 ROOT = Path(__file__).resolve().parents[2]
 GAME = ROOT / "src" / "CCChaos.Game"
@@ -904,6 +905,7 @@ def write_manifest(lake: set[tuple[int, int]], obstacle_count: int, resource_cou
     (PREVIEW / "farm-map-manifest.md").write_text("\n".join(lines), encoding="utf-8")
 
 def main() -> None:
+    require_owner_art_authorization("generate_farm_map.py")
     grid, lake, details, obstacles = build_layout()
     footprints = resource_cells()
     assert_connectivity(grid, (5, 9), obstacles | footprints)

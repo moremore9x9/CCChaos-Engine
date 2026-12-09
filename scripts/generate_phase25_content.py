@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
-"""Gera os mapas e assets autorais da Fase 25 do CCChaos.
+"""Ferramenta histórica de regeneração dos mapas da Fase 25.
 
-O script é determinístico e não usa material de Stardew Valley. Ele desenha os atlas
-pixel-art proceduralmente e compõe o mapa Tiled a partir da mesma paleta.
+A geração artística foi desativada: os atlas finais pertencem ao proprietário e
+não podem ser redesenhados por script. Este arquivo preserva apenas a composição
+técnica dos mapas Tiled, e exige ``--regenerate-world`` para sobrescrever mapas.
 """
 from __future__ import annotations
 
 import json
 import math
 import random
+import sys
 from pathlib import Path
 
 from PIL import Image, ImageDraw
@@ -906,10 +908,20 @@ def update_props_json():
 
 
 def main():
-    make_farm_terrain()
-    make_farm_props()
-    make_farmhouse_terrain()
-    make_props()
+    if "--regenerate-world" not in sys.argv:
+        print(
+            "Regeneração de mundo bloqueada. Os mapas e atlas autorados não são "
+            "sobrescritos sem pedido explícito.\n"
+            "Uso técnico consciente: python scripts/generate_phase25_content.py "
+            "--regenerate-world\n"
+            "A geração de arte permanece removida por política de autoria.",
+            file=sys.stderr,
+        )
+        raise SystemExit(2)
+
+    # A arte final é do proprietário. Este script não desenha nem sobrescreve
+    # nenhum PNG; apenas recompõe mapas e metadados técnicos a partir dos atlas
+    # existentes.
     update_props_json()
     W, H, trees, rocks, regions = make_farm_map()
     hw, hh = make_house_map()

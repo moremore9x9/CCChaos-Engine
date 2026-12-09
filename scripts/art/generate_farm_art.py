@@ -11,6 +11,7 @@ import math
 from pathlib import Path
 
 from PIL import Image, ImageDraw
+from art_policy import require_owner_art_authorization
 
 ROOT = Path(__file__).resolve().parents[2]
 CONTENT = ROOT / "src" / "CCChaos.Game" / "Content" / "Textures"
@@ -1034,6 +1035,7 @@ def write_manifest(terrain: Image.Image, props: Image.Image) -> None:
 
 
 def main() -> None:
+    require_owner_art_authorization("generate_farm_art.py")
     CONTENT.mkdir(parents=True, exist_ok=True)
     PREVIEW.mkdir(parents=True, exist_ok=True)
 

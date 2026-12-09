@@ -1444,6 +1444,17 @@ O caminho de conteúdo da demo é `AppContext.BaseDirectory/Content`, definido e
 4. Passe referências emprestadas às cenas; nunca chame `Dispose` em textura/fonte/som emprestado.
 5. Se a cena criar um recurso próprio (render target, textura procedural), libere-o em `Dispose` e torne a operação idempotente.
 
+### 12.4 Arte, sprites e variantes sazonais
+A gramática visual e os contratos de atlas estão em `docs/ART_DIRECTION.md`. **A arte final é criada pessoalmente pelo proprietário**; agentes não geram, redesenham, recoloram, reamostram nem regeneram automaticamente os PNGs. A política completa e a auditoria dos scripts históricos estão em `docs/ART_PRODUCTION.md`. Os geradores de desenho estão bloqueados por `scripts/art/art_policy.py`, e a regeneração de mapas não toca nos atlas.
+
+- **Personagem:** `Player.png` e `Neighbor.png` usam 54×72, células 16×16, margem 1 e espaçamento 2; os clipes de `player-animation.json`/`neighbor-animation.json` precisam manter as mesmas oito entradas. `PlayerAssets.Load` aceita o caminho do JSON, e `NpcRoster` recebe o atlas do vizinho separadamente.
+- **Ferramentas:** `ToolPoses.png` é 128×480, com direção na coluna (baixo, cima, esquerda, direita) e ferramenta/fase na linha. O corpo deve ser o mesmo protagonista; não altere o timing de ataque ao redesenhar.
+- **Mundo:** `FarmTerrain*.png` e `FarmhouseTerrain.png` são folhas 8×8 de 16×16; cada ID local é `(i%8, i//8)`. `FarmProps*.png` é 16×8; árvores ocupam 3×4 e pedras 2×2. Não mude a semântica de solo, água, parede ou colisão.
+- **Estações:** para mapas outdoor, `MapAssets` monta quatro renderers e escolhe `RendererForSeason`. `FarmTerrainSeason1–3` e `FarmPropsSeason1–3` devem ser variações visuais reais; primavera é o atlas base. Pedra/cerca podem compartilhar.
+- **Props/UI:** recortes de `Props.png` vêm de `props.json`; `PlayerMenu` usa `(i%12*16, i/12*16)`; `TitleAtlas`/`TitleLandscape` têm dimensões e recortes fixos. Mudança de recorte exige atualizar JSON/TMJ/MGCB/validador/testes juntos.
+- **Validação:** **não execute** os geradores de arte. Rode `dotnet test` (inclui `ArtAssetTests`), `./play --validate-content src/CCChaos.Game` e `git diff --check`. Para integrar um novo arquivo do proprietário, siga `docs/ART_PRODUCTION.md`; previews são derivados apenas por leitura dos pixels existentes. Capturas runtime são evidência separada e não substituem inspeção estética do proprietário.
+- **Captura runtime:** use `--frames`, `--save-directory` isolado e `--capture <pasta>`; para enquadrar, `--preview-area`, `--preview-position x,y`, `--preview-hour 6–25`, `--preview-weather` e `--preview-season`; `--preview-dialogue`/`--preview-chest` abrem interações reais para inspeção. O HUD de diagnóstico é ocultado automaticamente. As imagens da Fase 26 e suas configurações estão em `docs/art/26/runtime/`.
+
 ---
 
 ## Capítulo 13: Interface de Usuário e Diálogos

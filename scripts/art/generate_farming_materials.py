@@ -10,6 +10,7 @@ geradores de arte do projeto.
 from pathlib import Path
 
 from PIL import Image
+from art_policy import require_owner_art_authorization
 
 ROOT = Path(__file__).resolve().parents[2]
 ATLAS = ROOT / "src" / "CCChaos.Game" / "Content" / "Farming.png"
@@ -81,6 +82,7 @@ def draw_frame(image: Image.Image, frame: int, rows: list[str], palette: dict[st
 
 
 def main() -> None:
+    require_owner_art_authorization("generate_farming_materials.py")
     image = Image.open(ATLAS).convert("RGBA")
     if image.size != (128, 64):
         raise ValueError(f"O atlas de farming deve medir 128x64, não {image.size}.")

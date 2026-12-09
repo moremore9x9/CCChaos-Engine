@@ -36,6 +36,11 @@ public sealed class ContentValidatorTests
         CopyDirectory(Path.Combine(CurrentContentRoot(), "Content", "Audio"), Path.Combine(root, "Content", "Audio"));
         File.Copy(Path.Combine(CurrentContentRoot(), "Content", "Farming.png"),
             Path.Combine(root, "Content", "Farming.png"));
+        File.Copy(Path.Combine(CurrentContentRoot(), "Data", "neighbor-animation.json"),
+            Path.Combine(root, "Data", "neighbor-animation.json"));
+        Directory.CreateDirectory(Path.Combine(root, "Content", "Textures"));
+        File.Copy(Path.Combine(CurrentContentRoot(), "Content", "Textures", "Neighbor.png"),
+            Path.Combine(root, "Content", "Textures", "Neighbor.png"));
         return root;
     }
 

@@ -7,6 +7,7 @@ import struct
 import wave
 
 from PIL import Image, ImageDraw
+from art_policy import require_owner_art_authorization
 
 CONTENT = Path(__file__).resolve().parents[2] / "src/CCChaos.Game/Content"
 TEXTURES = CONTENT / "Textures"
@@ -121,6 +122,7 @@ def ambience():
 
 
 if __name__ == "__main__":
+    require_owner_art_authorization("generate_atmosphere_art.py")
     seasonal()
     effects()
     ambience()

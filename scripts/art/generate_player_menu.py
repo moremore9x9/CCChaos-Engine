@@ -2,6 +2,8 @@
 from pathlib import Path
 from random import Random
 from PIL import Image, ImageDraw
+from art_policy import require_owner_art_authorization
+require_owner_art_authorization("generate_player_menu.py")
 
 root = Path(__file__).resolve().parents[2] / "src/CCChaos.Game/Content/Textures"
 atlas = Image.new("RGBA", (192, 160))
