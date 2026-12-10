@@ -965,3 +965,35 @@ e opt-in com descarte limpo. Capturas e input físico do painel, perfis comparat
 aberto/fechado, P95 e runtime Windows permanecem NOT VERIFIED. Rewind é bloqueado
 durante IA/transientes não representáveis. Esta decisão não registra aceite humano,
 commit, tag ou release.
+
+## D089 — Developer Tools padrão no launcher de repositório
+
+Por solicitação do proprietário, `./play` e `./play --release` iniciam Developer
+Tools habilitado em um sandbox temporário novo por execução. `--no-dev-tools`
+preserva uma execução sem o painel. `--personal` desliga o padrão para proteger o
+catálogo pessoal; se o painel for pedido explicitamente junto, a CLI rejeita a
+combinação. Execução direta do Game e pacotes publicados continuam opt-in pela
+flag `--dev-tools`. Não há mudança de versão, save schema ou gameplay.
+
+## D090 — Alterações do Developer Tools sobrevivem ao fechamento do painel
+
+Fechar a janela modal não reverte previews nem overlays: eles permanecem na sessão
+até que seus controles explícitos os limpem/alternem, ou até uma nova sessão. Isso
+separa o fechamento de UI do lifecycle do estado de showcase. Overrides de clima
+atuais e de previsão são domínio do Game, mantidos no `ValleyWeather` e salvos pelo
+fluxo normal selecionado; fechar o painel não dispara gravação. O contrato climático
+v2 registra se hoje/amanhã foram substituídos e se efeitos do dia atual foram
+processados, mantendo leitura do Weather v1 anterior. Um override de hoje não
+aplica efeitos retroativos ao solo; um override de previsão só entra em vigor pelo
+`DayTransitionRunner`. O desfazer de clima é isolado e limitado à sessão/perfil,
+evitando restaurar outros sistemas por acidente. A Engine não muda porque a pausa,
+UI modal, renderização e áudio existentes já atendem; política e estado continuam
+no Game.
+
+**Verificação desta implementação:** compatibilidade de leitura do Weather v1,
+round-trip JSON do override atual, aceitação de solo seco para chuva de hoje não
+simulada e aplicação da chuva escolhida no pipeline canônico do próximo dia são
+cobertos por `AtmosphereTests`. A suíte passou em Debug
+e Release: 1.202 testes, zero falhas e skips em cada configuração. Interação
+visual/input continua pendente de smoke manual; não há aceite do proprietário nesta
+decisão.

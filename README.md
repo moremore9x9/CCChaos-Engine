@@ -4,7 +4,7 @@
 
 O projeto é inspirado funcionalmente em Stardew Valley, mas **não é afiliado, endossado ou patrocinado pela ConcernedApe ou pelo Stardew Valley**. Todo o código, arte, áudio e texto originais do projeto são próprios; a única fonte incorporada é DejaVu Sans, sob sua licença.
 
-> **Estado:** desenvolvimento ativo, sem promessa de estabilidade de API ou de jogo final. A versão continua **0.2.5**. A Fase 25 é a baseline marcada; a Fase 27 acrescenta na árvore local um Developer Sandbox opt-in, ainda aguardando roteiro visual/input e revisão do proprietário. Pacotes públicos e execução normal não habilitam o painel por padrão. Consulte o [progresso](docs/PROGRESS.md) e a [prontidão para GitHub](docs/GITHUB_READINESS.md).
+> **Estado:** desenvolvimento ativo, sem promessa de estabilidade de API ou de jogo final. A versão continua **0.2.5**. A Fase 25 é a baseline marcada; o Developer Sandbox da Fase 27 aguarda roteiro visual/input e revisão do proprietário. O launcher de repositório `./play` habilita o painel por padrão em um sandbox temporário novo; execução direta do Game e pacotes públicos continuam desabilitados sem `--dev-tools`. Consulte o [progresso](docs/PROGRESS.md) e a [prontidão para GitHub](docs/GITHUB_READINESS.md).
 
 ## O que existe hoje
 
@@ -32,7 +32,7 @@ As regras de fazenda, inventário, calendário, agenda de NPCs, combate concreto
 - Dois cultivos, ferramentas, inventário real de 12 posições, baú persistente de **36 posições**, coleta de recompensas e save.
 - Calendário de quatro estações, relógio 6h–2h, cama na casa, sono, colapso, clima e apresentação por estação.
 - Um NPC residente com diálogo e rotina local; gel verde e combate real ficam disponíveis apenas numa sessão de treino isolada da Fazenda.
-- Painel Developer Tools experimental, opt-in por `--dev-tools`, com páginas de sessão, tempo, clima, fazenda, jogador, NPCs, mundo, combate e métricas da Engine.
+- Painel Developer Tools experimental, habilitado por padrão pelo launcher `./play` (desative com `--no-dev-tools`), com páginas de sessão, tempo, clima, fazenda, jogador, NPCs, mundo, combate e métricas da Engine.
 - Menu modal com dez abas. **Inventário, Mapa, Opções e Sair** têm fluxo funcional; **Social** lista o NPC e a área atual, com amizade apenas ilustrativa; **Habilidades, Artesanato, Animais, Poderes e Coleções** são estruturas visuais sem sistemas de domínio correspondentes.
 - Preferências de áudio, escala de UI, zoom do mundo, apresentação, dicas, clarões e neve.
 - Sem co-op, multiplayer, gamepad, toque, crafting utilizável, economia ou suporte Android/macOS.
@@ -55,19 +55,19 @@ dotnet tool restore
 dotnet restore CCChaos.sln
 dotnet build CCChaos.sln -c Debug --no-restore -m:1
 dotnet test --solution CCChaos.sln -c Debug --no-build
-dotnet run --project src/CCChaos.Game --no-build
+./play
 ```
 
 O lançador `./play` usa um catálogo temporário isolado por padrão:
 
 ```bash
-./play                 # usa o build Debug existente
+./play                 # Debug, painel I habilitado em sandbox novo
+./play --no-dev-tools  # execução normal sem o painel
 ./play --build         # compila Debug e executa; exige restore prévio
-./play --release       # usa Release; combine com --build na primeira vez
-./play --dev-tools     # habilita o painel I em sandbox temporário
-./play --release --dev-tools # demonstração Release com opt-in explícito
+./play --release       # Release, painel I habilitado em sandbox novo
+./play --release --no-dev-tools
 ./play -- --frames 180
-./play --personal      # opt-in explícito ao catálogo pessoal
+./play --personal      # catálogo pessoal; painel desligado por padrão
 ./play --help
 ```
 
@@ -130,7 +130,7 @@ O primeiro comando valida a árvore de origem; o segundo valida a saída compila
 | Interagir, guardar, confirmar | clique direito ou `X` |
 | Avançar diálogo | `E`, `Enter` ou `Espaço` |
 | Abrir/fechar menu | `E` ou `Esc` |
-| Developer Tools (opt-in de desenvolvimento) | `I`; `Esc` fecha o painel |
+| Developer Tools (launcher de desenvolvimento) | `I`; `Esc` fecha o painel |
 | Selecionar hotbar | `1`–`0`, teclado numérico, `-`/`+` ou roda do mouse |
 | Salvar / carregar | `F5` / `F9` |
 | Inspecionar alvo | `F1` ou clique do meio |
@@ -140,15 +140,17 @@ O primeiro comando valida a árvore de origem; o segundo valida a saída compila
 
 No título e nos menus, use setas ou `Tab`/`Shift+Tab`, `Enter`/`Espaço` para confirmar e `Esc` para voltar. O menu do jogador pausa o gameplay enquanto está aberto.
 
-`I` é um atalho específico da CCChaos, não um binding padrão de Stardew Valley. Só é lido quando `--dev-tools` foi passado e há uma sessão jogável elegível; o painel pausa o relógio e consome o input do mundo.
+`I` é um atalho específico da CCChaos, não um binding padrão de Stardew Valley. `./play` passa `--dev-tools` por padrão; use `--no-dev-tools` para desativá-lo. A execução direta do Game precisa da flag `--dev-tools`. A tecla só funciona numa sessão jogável elegível; o painel pausa o relógio e consome o input do mundo.
+
+Fechar Developer Tools não desfaz alterações: previews e overlays ficam ativos na sessão até limpar ou alternar seus controles. Overrides aplicados ao clima permanecem no mundo; use Salvar sandbox/F5 ou o save normal ao dormir para gravar alterações de domínio. O fechamento do painel não salva automaticamente.
 
 ## Dados, saves e perfis
 
-- `./play` usa `${TMPDIR:-/tmp}/ccchaos-play-<UID>` e não toca no catálogo pessoal sem `--personal`.
+- `./play` cria um sandbox de Developer Tools novo por execução em `${TMPDIR:-/tmp}`. `--no-dev-tools` usa o catálogo temporário normal; nenhum dos dois toca no catálogo pessoal.
 - Execuções diretas de desenvolvimento usam um catálogo temporário próprio; `--personal` opta pelo catálogo em `LocalApplicationData/CCChaos/Demo`.
 - Builds publicados usam `$XDG_DATA_HOME/CCChaos/Demo` (fallback `~/.local/share/CCChaos/Demo`) no Linux e `%LOCALAPPDATA%\CCChaos\Demo` no Windows.
 - `--save-root DIR` seleciona um catálogo; `--save-directory DIR` seleciona `DIR/save.json`.
-- `--dev-tools` seleciona um sandbox temporário vazio por execução. Não combine com `--personal`; um `--save-root` explícito deve ser dedicado a desenvolvimento. Na tela de título, crie/carregue um perfil dentro desse sandbox.
+- O launcher habilita Developer Tools por padrão e seleciona um sandbox temporário vazio por execução. `--personal` desliga o painel por padrão; se `--dev-tools` for pedido junto, o Game recusa a combinação. Um `--save-root` explícito deve ser dedicado a desenvolvimento. Na tela de título, crie/carregue um perfil dentro desse sandbox.
 - O save de mundo é JSON versionado, com limite de 1 MiB e publicação atômica. F5/F9 são explícitos; o jogo também grava ao dormir ou colapsar, não a cada frame.
 - Preferências do título ficam em `title-options.json`, separadas do save, com limite de 4 KiB.
 - Nunca use um save pessoal em testes, issues ou contribuições.

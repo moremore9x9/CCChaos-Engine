@@ -52,7 +52,7 @@ internal sealed class DemoScene : IScene
     private readonly Texture2D _combatTexture;
     private readonly TrainingDummy? _trainingDummy;
     private readonly GreenGel[] _enemies;
-    private readonly ValleyWeather _weather;
+    private ValleyWeather _weather;
     private readonly int _season;
     private TileMapRenderer _mapRenderer;
     private readonly Texture2D _effectsAtlas;
@@ -79,6 +79,15 @@ internal sealed class DemoScene : IScene
     public int FarmingEffects { get; private set; }
     public int Season => _season;
     public WeatherKind OutdoorWeather => Climate == AreaClimate.Outdoor ? _weather.Today : WeatherKind.Sunny;
+
+    public void SetWeather(ValleyWeather weather)
+    {
+        ArgumentNullException.ThrowIfNull(weather);
+        if (weather.Day != _weather.Day)
+            throw new InvalidOperationException("O clima da cena precisa corresponder ao dia atual.");
+        _weather = weather;
+    }
+
     private readonly ArenaEnemyCollision? _enemyCollision;
     private readonly bool _diagnosticCombat;
     public ArenaVisit? Visit { get; }

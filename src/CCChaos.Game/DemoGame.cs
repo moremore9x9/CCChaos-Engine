@@ -1128,6 +1128,7 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
                 _developerStatus = "Transição canônica concluída; snapshot anterior disponível para rewind.";
                 _developerOverrideUnsimulated = false;
             }
+            if (transitioned) _developerWeatherCheckpoint = null;
             return transitioned;
         }
         finally
@@ -1336,6 +1337,7 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
             _developerSessionId = Guid.NewGuid();
             _developerSnapshots.Clear();
             _developerCheckpoint = null;
+            _developerWeatherCheckpoint = null;
             _developerDirty = false;
             _developerOverrideUnsimulated = false;
             _developerStatus = "Save carregado; histórico de rewind limpo.";

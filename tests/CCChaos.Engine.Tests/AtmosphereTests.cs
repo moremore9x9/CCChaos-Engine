@@ -1,3 +1,5 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using CCChaos.Engine.Persistence;
 using CCChaos.Engine.Rendering;
 using CCChaos.Engine.Simulation;
@@ -95,19 +97,49 @@ public sealed class AtmosphereTests
     }
 
     [Fact]
+    public void CurrentWeatherOverrideRoundTripsWithoutApplyingRainToExistingSoil()
+    {
+        var world = new DayTransitionTestWorld();
+        Assert.True(world.Farming.UseTool("farm", 9, 24, FarmingItemIds.Hoe).Succeeded);
+        ValleyWeather baseline = ValleyWeather.Create(901, 2);
+        JsonObject versionOneJson = JsonSerializer.SerializeToNode(baseline)!.AsObject();
+        versionOneJson[nameof(ValleyWeather.Version)] = ValleyWeather.PreviousVersion;
+        versionOneJson.Remove(nameof(ValleyWeather.TodayOverridden));
+        versionOneJson.Remove(nameof(ValleyWeather.TomorrowOverridden));
+        versionOneJson.Remove(nameof(ValleyWeather.TodayEffectsApplied));
+        ValleyWeather versionOne = JsonSerializer.Deserialize<ValleyWeather>(versionOneJson)!;
+        versionOne.Validate(2);
+        Assert.True(versionOne.TodayEffectsApplied);
+
+        ValleyWeather overridden = baseline.OverrideToday(WeatherKind.Rain);
+        Assert.Equal(ValleyWeather.CurrentVersion, overridden.Version);
+        overridden.Validate(2);
+        overridden.ValidateSoil(world.Farming.State.CaptureState(), world.Maps);
+        Assert.False(world.Farming.State.GetTile("farm", 9, 24).IsWatered);
+
+        ValleyWeather restored = JsonSerializer.Deserialize<ValleyWeather>(
+            JsonSerializer.Serialize(overridden))!;
+        Assert.Equal(overridden, restored);
+        Assert.True(restored.TodayOverridden);
+        Assert.False(restored.TodayEffectsApplied);
+    }
+
+    [Fact]
     public void DawnRainWatersBothOutdoorAreasAfterGrowthAndRetryPublishesOnce()
     {
         var world = new DayTransitionTestWorld();
         var farm = FarmingSession.CreateStarting(world.Farming.Items, world.Farming.Crops,
-            world.Farmland, world.Farming.Messages, lastProcessedDay: 1);
+            world.Farmland, world.Farming.Messages, lastProcessedDay: 3);
         Assert.True(farm.UseTool("farm", 12, 20, FarmingItemIds.Hoe).Succeeded);
         Assert.True(farm.Plant("farm", 12, 20, FarmingItemIds.CropASeed).Succeeded);
         Assert.True(farm.UseTool("farm", 9, 24, FarmingItemIds.Hoe).Succeeded);
-        long ticks = GameCalendar.DayLengthTicks + 8 * TimeSpan.TicksPerHour;
+        long ticks = GameCalendar.DayLengthTicks * 3 + 8 * TimeSpan.TicksPerHour;
         var time = new SimulationClockState(ticks, 0, DemoSaveData.SimulationRateNumerator, DemoSaveData.SimulationRateDenominator);
-        ValleyWeather today = ValleyWeather.Create(901, 1);
+        ValleyWeather today = ValleyWeather.Create(901, 3);
         Assert.Equal(WeatherKind.Sunny, today.Today);
-        Assert.Equal(WeatherKind.Rain, today.Tomorrow);
+        Assert.Equal(WeatherKind.Sunny, today.Tomorrow);
+        today = today.OverrideTomorrow(WeatherKind.Rain);
+        Assert.True(today.TomorrowOverridden);
         DayTransitionContext context = world.Context(time) with { Farming = farm, Weather = today, PlayerHealth = 40 };
         int published = 0, disposed = 0;
         bool Run(bool allow)
@@ -119,6 +151,8 @@ public sealed class AtmosphereTests
                 candidate =>
                 {
                     Assert.Equal(WeatherKind.Rain, candidate.Weather!.Today);
+                    Assert.True(candidate.Weather.TodayOverridden);
+                    Assert.True(candidate.Weather.TodayEffectsApplied);
                     Assert.Equal(100, candidate.SavedPlayerHealth);
                     return new SaveWriteResult(allow, allow ? null : "falha de teste");
                 },
@@ -129,7 +163,7 @@ public sealed class AtmosphereTests
                     Assert.True(watered.IsWatered);
                     Assert.Equal(0, watered.Crop!.DaysInPhase);
                     Assert.True(prepared.Farming.State.GetTile("farm", 9, 24).IsWatered);
-                    Assert.Equal(2, prepared.Farming.LastProcessedDay);
+                    Assert.Equal(4, prepared.Farming.LastProcessedDay);
                 }, _ => disposed++, err => throw new InvalidOperationException(err), _ => { });
         }
         Assert.False(Run(false));
@@ -137,7 +171,7 @@ public sealed class AtmosphereTests
         Assert.Equal(1, disposed);
         Assert.False(farm.State.GetTile("farm", 12, 20).IsWatered);
         Assert.False(farm.State.GetTile("farm", 9, 24).IsWatered);
-        Assert.Equal(1, farm.LastProcessedDay);
+        Assert.Equal(3, farm.LastProcessedDay);
         Assert.True(Run(true));
         Assert.Equal(1, published);
     }

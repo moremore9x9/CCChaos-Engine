@@ -6,7 +6,44 @@ Implementação local sobre a baseline real `HEAD 755b9e6`, branch `main`, tag l
 mais recente `phase-25`; a baseline histórica informada (`7b778e7`) não corresponde
 ao HEAD atual. A árvore estava limpa no início da Fase 27. A versão continua
 **0.2.5**. SDK efetivo: .NET 10.0.403 / runtime 10.0.14; MonoGame DesktopGL 3.8.6.
-O trabalho está na árvore, sem stage, commit, tag ou push. A Fase 28 não foi iniciada.
+O código da fase foi commitado em `3332950` (`feat: add phase 27 developer sandbox`),
+sem tag ou push. A Fase 28 não foi iniciada. O ajuste atual do launcher padrão está
+implementado na árvore local, ainda sem commit adicional.
+
+### Ajuste pós-commit — Developer Tools por padrão no launcher
+
+Por solicitação do proprietário, `./play` e `./play --release` agora passam
+`--dev-tools` por padrão e criam sandbox temporário novo por execução. Use
+`--no-dev-tools` para desativar no launcher. `--personal` desativa o padrão para
+proteger saves pessoais; solicitar `--dev-tools` junto a `--personal` continua
+sendo recusado. Chamadas diretas ao `CCChaos.Game` e pacotes publicados continuam
+com a ferramenta desligada sem `--dev-tools`. Este ajuste é de lançamento e não
+altera a versão 0.2.5 nem os resultados de verificação registrados abaixo.
+
+### Ajuste solicitado — alterações continuam após fechar o painel
+
+O fechamento da janela não limpa previews de estação, horário ou clima, nem o
+overlay de colisão; eles permanecem ativos na sessão até o respectivo botão limpar
+ou alternar, ou até trocar/reiniciar a sessão. Aplicar o clima selecionado agora
+altera o `ValleyWeather` autoritativo para hoje ou amanhã, atualiza a cena e os
+canais de áudio, e permanece depois de fechar o painel. O botão de desfazer restaura
+somente o clima anterior, com identidade de sessão/perfil. Override de hoje não
+irriga retroativamente; override de amanhã só produz consequências no
+`DayTransitionRunner`. O formato Weather v2 aceita saves v1 anteriores e grava os
+marcadores necessários de override/efeitos. As mudanças ficam dirty e são gravadas
+pelo botão Salvar sandbox ou pelo fluxo normal de sono/colapso, nunca automaticamente
+ao fechar o painel.
+
+**Verificação do ajuste:** builds Debug/Release passaram sem warnings/erros;
+`dotnet test --solution CCChaos.sln --no-restore` passou em ambas: 1.202 testes,
+0 falhas e 0 skips em cada configuração. Isso inclui round-trip do override
+climático, leitura do Weather v1, chuva de hoje sem irrigação retroativa e previsão
+chuvosa consumida pelo runner diário canônico. `./play --frames 180` abriu a Fazenda
+com Developer Tools habilitado em sandbox temporário e encerrou normalmente: 231 updates/180 frames,
+recursos de cena/iluminação 0 no descarte. O primeiro draw levou ~8,5 s; frames
+seguintes ficaram entre 57,8 e 60,4 FPS, sem usar a janela inicial como benchmark.
+O smoke não enviou `I` nem cliques; abrir o painel e selecionar/aplicar/fechar e
+observar a tela continuam pendentes de verificação visual/input.
 
 ### Ownership e capacidades conferidas (Gate A)
 
@@ -14,7 +51,7 @@ O trabalho está na árvore, sem stage, commit, tag ou push. A Fase 28 não foi 
 |---|---|---|
 | Tempo/calendário | Disponível: `SimulationClock` é único, taxa 600/7, 06:00–26:00; `GameCalendar` representa 4×28 dias e formata 24:00–26:00. Dia da semana não é fornecido. | Engine mantém relógio/scheduler; Game mantém data, sono e política. O painel pausa o relógio existente. |
 | Agenda/scheduler e fim do dia | Disponível: `SimulationScheduler`, `NpcScheduleRunner`, `DayTransitionRunner.TryRun`; sono e colapso usam a transação canônica. | Game. O step +10 min despacha relógio/scheduler/agendas e reconcilia; avanço de dia processa uma transição por chamada. |
-| Clima | Disponível: `ValleyWeather` e previsão determinística para `Sunny`, `Rain`, `Wind`, `Storm`, `Snow`. | Game. Preview muda apenas iluminação; override de clima do domínio e previsão não são oferecidos. Chuva molha solo somente no ponto canônico existente. |
+| Clima | Disponível: `ValleyWeather`, previsão e overrides de hoje/amanhã para `Sunny`, `Rain`, `Wind`, `Storm`, `Snow`. | Game. Preview visual persiste até ser limpo; override atual é não simulado, override de previsão é consumido na transição canônica. Chuva não retroage. |
 | Mundo/áreas | Disponível: `WorldState`, `AreaWorldState`, `AreaGraph`; áreas reais confirmadas `farm` e `farmhouse`. | Dados e destinos no Game; Engine fornece grafo/cenas. Warp usa spawn declarado e cena candidata. |
 | Agricultura/recursos | Disponível: `FarmingSession`, `FarmingState`, `ResourceSession`, obstáculos e drops. | Game. Painel lê contagem, tile/cultivo/umidade e, quando selecionado, ID/estágio/HP/colisão do recurso; crescimento/destruição só pelos caminhos de gameplay/transição existentes. Sem comando instantâneo. |
 | Inventário/hotbar/baú | Disponível: 12 slots, seleção real e baú persistente de 36 slots; `ChestStore.Count`. | Regras no Game, contêiner/transferência na Engine. Painel lê slots/seleção e move a hotbar; grant, transferência ou reset de recurso não foram adicionados. |
@@ -30,22 +67,24 @@ O trabalho está na árvore, sem stage, commit, tag ou push. A Fase 28 não foi 
 | Gate | Resultado | Evidência/limite |
 |---|---|---|
 | A — auditoria | PASS documental | Contratos, owners, `I` livre e referência Stardew/CJB confrontados com código/HEAD. |
-| B — painel/flag/sandbox | PARTIAL | Implementação, CLI e smoke opt-in confirmados; abrir/fechar com tecla, foco/modal e save isolado em interação não capturados. |
+| B — painel/flag/sandbox | PARTIAL | Painel habilitado por padrão no `./play`, `--no-dev-tools` para desligar e sandbox novo por execução; abrir/fechar com tecla, foco/modal e save isolado em interação não capturados. |
 | C — calendário/tempo | PARTIAL | Controles usam calendar/clock reais e testes de estado passam; rollover/step/override pelo painel sem input automatizado. |
-| D — clima | PARTIAL | Enum e forecast reais conferidos; preview usa luz, sem precipitação/áudio; efeito visual e não mutação não capturados. Override de domínio explicitamente indisponível. |
+| D — clima | PARTIAL | Enum e forecast reais; preview visual separado; override persistido de hoje/amanhã e desfazer por checkpoint climático. Testes cobrem round-trip, solo sem efeito retroativo e aplicação de chuva de previsão na transição canônica. Interação em runtime ainda sem captura. |
 | E — avanço/rewind | PARTIAL, condicionado | Dia usa transação canônica; snapshots/hash/candidatos e teto 7 implementados; sem ciclo runtime completo comparado. Combate transitório bloqueia captura completa. |
-| F — showcase | PARTIAL | Nove páginas consultam dados reais e expõem cura/hotbar/warp/overlay; grants, teleporte NPC, override clima, reset recurso, ações de combate e overlays ausentes ficam indisponíveis. |
+| F — showcase | PARTIAL | Nove páginas consultam dados reais e expõem cura/hotbar/warp/overlay e override climático; grants, teleporte NPC, reset de recurso, ações de combate e outros overlays ausentes ficam indisponíveis. |
 | G — Engine/testes/desempenho | PARTIAL | Engine-only contracts, builds/testes/content e smokes PASS. Overhead aberto/fechado, P95, foco, ciclos de UI e runtime Windows não verificados. |
 | H — docs/capturas | PARTIAL | README, progresso, arquitetura, guia, decisão e AGENTS atualizados. Capturas reais abaixo NOT VERIFIED; roteiro manual incluso. |
 
-- `I` abre/fecha o painel apenas com `--dev-tools`, sessão jogável, janela ativa,
-  sem outro modal, transição, derrota ou captura de texto. Sem a flag, o caminho de
-  leitura da tecla não é executado. `Esc`, Tab/Shift+Tab, setas, Enter/Espaço,
+- `I` abre/fecha o painel quando o host habilita `--dev-tools` (o launcher `./play`
+  faz isso por padrão), em sessão jogável, janela ativa e sem outro modal, transição,
+  derrota ou captura de texto. `--no-dev-tools` deixa a tecla sem consumo no launcher.
+  `Esc`, Tab/Shift+Tab, setas, Enter/Espaço,
   clique e roda ficam consumidos pelo modal. HUD e preview não recebem input do mundo.
 - O mundo para pela pausa do `SimulationClock` existente e retoma no update normal,
-  sem compensar tempo real. Preview sazonal, horário e clima são visuais e limpos ao
-  fechar. Preview de clima afeta paleta/luz; precipitação e áudio de preview não são
-  implementados. Clima atual e previsão aparecem separados.
+  sem compensar tempo real. Preview sazonal, horário, clima e overlay permanecem
+  ativos ao fechar, até limpar/toggle ou trocar a sessão. Preview de clima afeta
+  paleta/luz; precipitação e áudio de preview não são implementados. Clima atual e
+  previsão aparecem separados.
 - Tempo oferece step processado de 10 minutos; data/hora diretas são `OVERRIDE —
   NOT SIMULATED`, validadas e com checkpoint reversível. Avançar 1 ou 3 dias chama
   `TryStartDayTransition`/`DayTransitionRunner`; dias múltiplos são individuais,
@@ -87,6 +126,10 @@ O trabalho está na árvore, sem stage, commit, tag ou push. A Fase 28 não foi 
   texturas, entidades, luzes e canais descartados (`0`). A medição inicial sofreu
   uma janela de primeiro draw de ~10,8 s; janelas seguintes ficaram perto de 54–60
   FPS. Não usar esse primeiro intervalo como benchmark.
+- Após o ajuste do launcher, `./play --frames 600` imprimiu a confirmação de
+  Developer Tools ativo e o caminho do sandbox novo, e iniciou na Fazenda. A janela
+  perdeu foco, caiu para ~1 FPS e foi interrompida; isso confirma o encaminhamento
+  da flag, mas não conta como smoke completo nem valida a tecla `I`.
 - `NOT VERIFIED` — não há captura válida do painel em runtime nem prova de input
   físico, foco, scroll, click-through, pause/reopen ou interação de cada página. As
   dez capturas solicitadas (Overview, calendário, preview sazonal/climático,
@@ -112,14 +155,16 @@ O trabalho está na árvore, sem stage, commit, tag ou push. A Fase 28 não foi 
 
 ### Roteiro manual recomendado e próximo passo permitido
 
-1. Execute `./play --dev-tools` (Debug) ou `./play --release --dev-tools`; confira
+1. Execute `./play` (Debug) ou `./play --release`; confira
    no log que a raiz é temporária. Crie um perfil sandbox novo e abra a sessão.
 2. Pressione `I`; com o painel aberto, aguarde e confirme relógio/NPC parados. Teste
    clique fora, roda, Tab/Shift+Tab, setas, Enter e `Esc`; confirme que nenhuma ação
    alcança o mapa e que `E`/hotbar voltam ao funcionar após fechar.
 3. Navegue pelas nove páginas, confira clima/forecast e estado real de tile/NPC/HP.
-   Teste previews sazonais, horário e clima; feche e confirme retorno visual sem
-   alteração do domínio.
+   Teste previews sazonais, horário e clima; feche e confirme que seguem visíveis
+   sem alterar o domínio, depois reabra e limpe-os pelos controles. Aplique clima a
+   hoje/amanhã, feche o painel e confirme que o estado segue ativo; salve e recarregue
+   somente no perfil sandbox.
 4. Use `+10 min`, data/hora override, checkpoint, cura e hotbar; confira o rótulo
    dirty. Salve pelo botão sandbox e confirme que não houve escrita no catálogo
    pessoal.
@@ -131,9 +176,9 @@ O trabalho está na árvore, sem stage, commit, tag ou push. A Fase 28 não foi 
    telas reais em resolução/escala registradas. Inspeção visual e aceite pertencem
    ao proprietário.
 
-Fase 27 fica encerrada como entrega técnica **com capturas/input físico e perfil
-  comparativo NOT VERIFIED**, aguardando roteiro/aceite do proprietário. Próximo
-  passo permitido: revisão manual da Fase 27; não iniciar Fase 28.
+**Fase 27 permanece aberta**, conforme orientação do proprietário. Capturas/input
+  físico e perfil comparativo seguem NOT VERIFIED; continuar corrigindo e verificando
+  os gaps desta fase. Não iniciar a Fase 28.
 
 ## Restauração visual para a Fase 25 (10/12/2026)
 

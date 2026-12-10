@@ -12,7 +12,8 @@ internal enum AreaClimate { Indoor, Outdoor, Protected }
 /// <summary>Snapshot canônico com sequência estável e exceção explícita para o dia de migração.</summary>
 internal sealed record ValleyWeather
 {
-    public const int CurrentVersion = 1;
+    public const int PreviousVersion = 1;
+    public const int CurrentVersion = 2;
     private const uint LegacySeed = 0x556AEDC1;
     public required int Version { get; init; }
     public required uint Seed { get; init; }
@@ -20,6 +21,11 @@ internal sealed record ValleyWeather
     public required WeatherKind Today { get; init; }
     public required WeatherKind Tomorrow { get; init; }
     public bool LegacyToday { get; init; }
+    /// <summary>Indica que o valor foi escolhido pelo Developer Tools, não pelo forecast determinístico.</summary>
+    public bool TodayOverridden { get; init; }
+    public bool TomorrowOverridden { get; init; }
+    /// <summary>Falso somente para um override do clima de hoje, cujos efeitos não são retroativos.</summary>
+    public bool TodayEffectsApplied { get; init; } = true;
     [JsonIgnore] public bool IsRainy => Today is WeatherKind.Rain or WeatherKind.Storm;
 
     public static ValleyWeather Create(uint seed, long day = 0) => new()
@@ -34,14 +40,39 @@ internal sealed record ValleyWeather
     public ValleyWeather NextDay(long nextDay)
     {
         if (nextDay != Day + 1) throw new InvalidDataException("O clima precisa avançar um dia por vez.");
-        return Create(Seed, nextDay) with { Today = Tomorrow };
+        return Create(Seed, nextDay) with
+        {
+            Today = Tomorrow,
+            TodayOverridden = TomorrowOverridden,
+            TodayEffectsApplied = true,
+        };
     }
+
+    public ValleyWeather OverrideToday(WeatherKind weather) => this with
+    {
+        Version = CurrentVersion,
+        Today = weather,
+        LegacyToday = false,
+        TodayOverridden = true,
+        TodayEffectsApplied = false,
+    };
+
+    public ValleyWeather OverrideTomorrow(WeatherKind weather) => this with
+    {
+        Version = CurrentVersion,
+        Tomorrow = weather,
+        TomorrowOverridden = true,
+    };
 
     public void Validate(long day)
     {
-        if (Version != CurrentVersion || Day != day || Day < 0 || Seed == 0
-            || Tomorrow != Forecast(Seed, Day + 1)
-            || (LegacyToday ? Seed != LegacySeed || Today != WeatherKind.Sunny : Today != Forecast(Seed, Day)))
+        if (Version is not (PreviousVersion or CurrentVersion) || Day != day || Day < 0 || Seed == 0
+            || (Version == PreviousVersion && (TodayOverridden || TomorrowOverridden || !TodayEffectsApplied))
+            || !Enum.IsDefined(Today) || !Enum.IsDefined(Tomorrow)
+            || (!TomorrowOverridden && Tomorrow != Forecast(Seed, Day + 1))
+            || (LegacyToday && (TodayOverridden || Seed != LegacySeed || Today != WeatherKind.Sunny))
+            || (!LegacyToday && !TodayOverridden && Today != Forecast(Seed, Day))
+            || (!TodayEffectsApplied && !TodayOverridden))
             throw new InvalidDataException("O dia, seed ou previsão do clima salvo é incoerente.");
     }
 
@@ -89,7 +120,7 @@ internal sealed record ValleyWeather
         if (farming is null) return;
         if (farming.LastProcessedDay != Day)
             throw new InvalidDataException("O solo e o clima precisam estar no mesmo dia.");
-        if (!IsRainy) return;
+        if (!IsRainy || (TodayOverridden && !TodayEffectsApplied)) return;
         FarmAreaSaveData[] areas = farming.Areas ?? [];
         if (areas.Length > FarmingSaveLimits.MaximumAreas)
             throw new InvalidDataException("O save chuvoso excede o limite de áreas agrícolas.");

@@ -35,7 +35,11 @@ internal sealed partial class DemoGame
         "Data +1 dia · override", "Data -1 dia · override", "Avançar 1 dia", "Avançar 3 dias",
         "Rewind último dia", "Cancelar avanço", "Restaurar checkpoint",
     ];
-    private static readonly string[] DeveloperWeatherButtons = ["Preview próximo clima", "Limpar previews visuais"];
+    private static readonly string[] DeveloperWeatherButtons =
+    [
+        "Preview próximo clima", "Aplicar preview hoje", "Aplicar preview amanhã",
+        "Limpar preview visual", "Desfazer override climático",
+    ];
     private static readonly string[] DeveloperFarmButtons =
         ["Preview próxima estação", "Limpar preview sazonal", "Preview próxima hora", "Limpar preview de hora"];
     private static readonly string[] DeveloperPlayerButtons = ["Restaurar HP máximo", "Slot anterior", "Próximo slot"];
@@ -46,6 +50,7 @@ internal sealed partial class DemoGame
     private readonly DeveloperSnapshotHistory _developerSnapshots = new();
     private Guid _developerSessionId = Guid.NewGuid();
     private DeveloperSnapshot? _developerCheckpoint;
+    private DeveloperWeatherCheckpoint? _developerWeatherCheckpoint;
     private KeyboardState _developerKeys;
     private Point? _developerPointer;
     private bool _developerWaitForPointerRelease;
@@ -58,12 +63,18 @@ internal sealed partial class DemoGame
     private string _developerStatus = "Pronto; alterações no sandbox ainda não gravadas.";
 
     private string DeveloperProfileIdentity => _selectedSlot?.Id ?? Path.GetFullPath(_saveStore.FilePath);
+    private bool CanUndoDeveloperWeatherOverride => _developerWeatherCheckpoint is { } checkpoint
+        && checkpoint.SessionId == _developerSessionId
+        && string.Equals(checkpoint.ProfileIdentity, DeveloperProfileIdentity, StringComparison.Ordinal);
+
+    private sealed record DeveloperWeatherCheckpoint(ValleyWeather Weather, Guid SessionId, string ProfileIdentity);
 
     private void ResetDeveloperSession()
     {
         _developerPanel.Close();
         _developerSnapshots.Clear();
         _developerCheckpoint = null;
+        _developerWeatherCheckpoint = null;
         _developerSessionId = Guid.NewGuid();
         _developerDirty = false;
         _developerOverrideUnsimulated = false;
@@ -86,6 +97,82 @@ internal sealed partial class DemoGame
     {
         scene?.SetSeasonPreview(_developerSeasonPreview);
         scene?.SetCollisionOverlay(_developerCollisionOverlay);
+    }
+
+    private void ApplyDeveloperWeatherOverride(bool tomorrow)
+    {
+        if (_developerWeatherPreview is not WeatherKind selected
+            || _scenes.Current is not DemoScene scene)
+        {
+            _developerStatus = "Selecione um clima no preview antes de aplicar.";
+            return;
+        }
+
+        ValleyWeather previous = _weather;
+        long day = GameCalendar.DayIndex(_simulationClock.WorldTicks);
+        ValleyWeather candidate = tomorrow
+            ? previous.OverrideTomorrow(selected)
+            : previous.OverrideToday(selected);
+        try
+        {
+            candidate.Validate(day);
+            candidate.ValidateSoil(_farming!.State.CaptureState(), MapDefinitions());
+        }
+        catch (Exception exception) when (exception is ArgumentException or InvalidDataException or InvalidOperationException)
+        {
+            _developerStatus = $"Override climático recusado; estado preservado: {exception.Message}";
+            return;
+        }
+
+        _developerWeatherCheckpoint = new DeveloperWeatherCheckpoint(
+            previous, _developerSessionId, DeveloperProfileIdentity);
+        _weather = candidate;
+        scene.SetWeather(candidate);
+        _audio!.SetWeather(scene.OutdoorWeather);
+        _developerWeatherPreview = null;
+        _developerDirty = true;
+        _developerStatus = tomorrow
+            ? $"WEATHER OVERRIDE — previsão de amanhã definida para {ValleyWeather.Label(selected)}; os efeitos serão processados na virada canônica. Salve o sandbox para gravar em disco."
+            : $"WEATHER OVERRIDE — hoje definido para {ValleyWeather.Label(selected)}; sem efeitos retroativos. O clima permanece após fechar o painel; salve o sandbox para gravar em disco.";
+    }
+
+    private void UndoDeveloperWeatherOverride()
+    {
+        if (_developerWeatherCheckpoint is not DeveloperWeatherCheckpoint checkpoint)
+        {
+            _developerStatus = "Não há override climático nesta sessão para desfazer.";
+            return;
+        }
+        if (checkpoint.SessionId != _developerSessionId
+            || !string.Equals(checkpoint.ProfileIdentity, DeveloperProfileIdentity, StringComparison.Ordinal))
+        {
+            _developerWeatherCheckpoint = null;
+            _developerStatus = "Desfazer bloqueado: o override pertence a outra sessão ou perfil.";
+            return;
+        }
+
+        if (_scenes.Current is not DemoScene scene)
+        {
+            _developerStatus = "Desfazer bloqueado: não há cena jogável ativa.";
+            return;
+        }
+        try
+        {
+            checkpoint.Weather.Validate(GameCalendar.DayIndex(_simulationClock.WorldTicks));
+            checkpoint.Weather.ValidateSoil(_farming!.State.CaptureState(), MapDefinitions());
+        }
+        catch (Exception exception) when (exception is ArgumentException or InvalidDataException or InvalidOperationException)
+        {
+            _developerStatus = $"Desfazer bloqueado; clima atual preservado: {exception.Message}";
+            return;
+        }
+
+        _weather = checkpoint.Weather;
+        scene.SetWeather(_weather);
+        _audio!.SetWeather(scene.OutdoorWeather);
+        _developerWeatherCheckpoint = null;
+        _developerDirty = true;
+        _developerStatus = "Último override climático desfeito; o clima anterior foi restaurado na sessão. Salve o sandbox para gravar em disco.";
     }
 
     /// <summary>Intercepta input antes da simulação; sem a flag este caminho não consulta teclado.</summary>
@@ -126,7 +213,7 @@ internal sealed partial class DemoGame
             _input.SuppressUntilAllReleased();
             _gameplayInput.Update(modalActive: true, anyGameplayActionHeld: false);
             _simulationClock.Pause();
-            _developerStatus = "Mundo pausado. I/Esc fecha; nenhuma alteração é salva ao fechar.";
+            _developerStatus = "Mundo pausado. I/Esc fecha; overrides aplicados ficam na sessão e não são salvos automaticamente.";
             _developerKeys = keys;
             UpdateCount++;
             base.Update(gameTime);
@@ -194,10 +281,6 @@ internal sealed partial class DemoGame
     {
         _developerPanel.Close();
         _developerPanel.CancelAdvance();
-        _developerSeasonPreview = null;
-        _developerClockPreviewOffset = null;
-        _developerWeatherPreview = null;
-        _developerCollisionOverlay = false;
         ApplyDeveloperVisualState(_scenes.Current as DemoScene);
         _input.SuppressUntilAllReleased();
         _suppressInputUntilRelease = true;
@@ -206,8 +289,8 @@ internal sealed partial class DemoGame
         _developerPointer = null;
         _developerWaitForPointerRelease = true;
         _developerStatus = _developerDirty
-            ? "Painel fechado; mudanças no sandbox continuam sem salvar."
-            : "Painel fechado; o mundo retoma sem compensar o tempo pausado.";
+            ? "Painel fechado; mudanças e previews continuam na sessão, ainda sem salvar."
+            : "Painel fechado; previews permanecem e o mundo retoma sem compensar o tempo pausado.";
     }
 
     private static int DeveloperButtonCount(DeveloperPanelPage page) => page switch
@@ -300,13 +383,19 @@ internal sealed partial class DemoGame
                     _developerWeatherPreview = _developerWeatherPreview.HasValue
                         ? (WeatherKind)(((int)_developerWeatherPreview.Value + 1) % DeveloperWeatherLabels.Length)
                         : WeatherKind.Sunny;
-                    _developerStatus = $"Preview visual de iluminação: {ValleyWeather.Label(_developerWeatherPreview.Value)}; sem consequência de gameplay.";
+                    _developerStatus = $"Preview visual selecionado: {ValleyWeather.Label(_developerWeatherPreview.Value)}; ainda não aplicado ao clima do mundo.";
                 }
-                else
+                else if (index == 1)
+                {
+                    ApplyDeveloperWeatherOverride(tomorrow: false);
+                }
+                else if (index == 2) ApplyDeveloperWeatherOverride(tomorrow: true);
+                else if (index == 3)
                 {
                     _developerWeatherPreview = null;
-                    _developerStatus = "Preview climático removido; clima e previsão persistidos intactos.";
+                    _developerStatus = "Preview climático removido; clima aplicado permanece no mundo.";
                 }
+                else if (index == 4) UndoDeveloperWeatherOverride();
                 break;
             case DeveloperPanelPage.Farm:
                 if (index == 0)
@@ -548,6 +637,7 @@ internal sealed partial class DemoGame
             return;
         }
         _developerCheckpoint = checkpoint;
+        _developerWeatherCheckpoint = null;
         _developerSnapshots.Clear();
         _developerOverrideUnsimulated = true;
         _developerDirty = true;
@@ -614,6 +704,7 @@ internal sealed partial class DemoGame
                 throw new InvalidDataException("O hash canônico após restore diverge do snapshot.");
             _simulationClock.Pause();
             _developerDirty = true;
+            _developerWeatherCheckpoint = null;
             _developerStatus = "Snapshot restaurado e hash canônico validado.";
             return true;
         }
@@ -747,13 +838,16 @@ internal sealed partial class DemoGame
                 DrawDeveloperButtons(renderer, body, panel);
                 break;
             case DeveloperPanelPage.Weather:
-                DrawDeveloperLine(renderer, body, ref y, line, $"Persistido: {ValleyWeather.Label(_weather.Today)}");
                 DrawDeveloperLine(renderer, body, ref y, line,
-                    $"Previsão: {ValleyWeather.Label(_weather.Tomorrow)} · {DeveloperSeasonLabels[date.SeasonIndex]} · {scene?.Climate.ToString() ?? "—"}");
-                DrawDeveloperLine(renderer, body, ref y, line, $"Preview de luz: {(_developerWeatherPreview is WeatherKind value ? ValleyWeather.Label(value) : "desligado")}");
-                DrawDeveloperLine(renderer, body, ref y, line, "Suportados: sol, chuva, vento, tempestade, neve");
-                DrawDeveloperLine(renderer, body, ref y, line, "Partículas/áudio preview: não implementado");
-                DrawDeveloperLine(renderer, body, ref y, line, "Override de clima de domínio: não implementado");
+                    $"Hoje: {ValleyWeather.Label(_weather.Today)}{(_weather.TodayOverridden ? " · override" : "")}");
+                DrawDeveloperLine(renderer, body, ref y, line,
+                    $"Amanhã: {ValleyWeather.Label(_weather.Tomorrow)}{(_weather.TomorrowOverridden ? " · override" : "")} · {DeveloperSeasonLabels[date.SeasonIndex]}");
+                DrawDeveloperLine(renderer, body, ref y, line,
+                    $"Preview/seleção: {(_developerWeatherPreview is WeatherKind value ? ValleyWeather.Label(value) : "nenhum")}");
+                DrawDeveloperLine(renderer, body, ref y, line,
+                    $"Estado: {(_weather.TodayOverridden && !_weather.TodayEffectsApplied ? "WEATHER OVERRIDE — NOT SIMULATED" : _weather.TomorrowOverridden ? "previsão aguarda virada canônica" : "sem override de domínio")}");
+                DrawDeveloperLine(renderer, body, ref y, line, "Chuva aplicada só na virada canônica.");
+                DrawDeveloperLine(renderer, body, ref y, line, "Salvar sandbox grava; fechar mantém a sessão.");
                 DrawDeveloperButtons(renderer, body, panel);
                 break;
             case DeveloperPanelPage.Farm:
@@ -894,6 +988,8 @@ internal sealed partial class DemoGame
     private bool IsDeveloperButtonEnabled(int index) => _developerPanel.Page switch
     {
         DeveloperPanelPage.Overview when index == 0 => !_transitionInProgress,
+        DeveloperPanelPage.Weather when index is 1 or 2 => _developerWeatherPreview.HasValue,
+        DeveloperPanelPage.Weather when index == 4 => CanUndoDeveloperWeatherOverride,
         DeveloperPanelPage.Time when index is 6 or 7 => _scenes.Current is DemoScene scene && scene.CanCaptureDeveloperSnapshot,
         DeveloperPanelPage.Time when index is 8 => _developerSnapshots.Count > 0
             && _scenes.Current is DemoScene current && current.CanCaptureDeveloperSnapshot,
@@ -909,11 +1005,17 @@ internal sealed partial class DemoGame
         _ => true,
     };
 
-    private string DeveloperDisabledReason(int index) =>
-        (_developerPanel.Page == DeveloperPanelPage.Time && index is 6 or 7 or 8 or 10)
-        || (_developerPanel.Page == DeveloperPanelPage.Player && index == 0)
-            ? "Ação indisponível: restauração completa de combate não pode ser provada neste estado."
-            : "Ação indisponível no estado atual.";
+    private string DeveloperDisabledReason(int index)
+    {
+        if (_developerPanel.Page == DeveloperPanelPage.Weather && index is 1 or 2)
+            return "Selecione um clima no primeiro botão antes de aplicar.";
+        if (_developerPanel.Page == DeveloperPanelPage.Weather && index == 4)
+            return "Não há override climático reversível nesta sessão/perfil.";
+        if ((_developerPanel.Page == DeveloperPanelPage.Time && index is 6 or 7 or 8 or 10)
+            || (_developerPanel.Page == DeveloperPanelPage.Player && index == 0))
+            return "Ação indisponível: restauração completa de combate não pode ser provada neste estado.";
+        return "Ação indisponível no estado atual.";
+    }
 
     private string DeveloperPageTitle(DeveloperPanelPage page) => page switch
     {

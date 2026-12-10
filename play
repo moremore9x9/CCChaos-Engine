@@ -13,10 +13,13 @@ Opções do lançador:
   --release     usa a configuração Release (padrão: Debug)
   --personal    usa o diretório de save padrão do usuário (opt-in)
   --dev-tools   habilita o painel de desenvolvimento e um sandbox temporário isolado
+  --no-dev-tools desabilita o painel nesta execução
   --help, -h    mostra esta ajuda
 
 Requer .NET SDK 10 compatível com global.json no PATH (ou DOTNET_ROOT válido).
-Sem --personal, a raiz é isolada em /tmp/ccchaos-play-<UID> (ou sob TMPDIR).
+Por padrão, ./play habilita Developer Tools e cria um sandbox temporário novo
+por execução. --no-dev-tools usa o catálogo temporário normal; --personal também
+desliga o painel por segurança, salvo se --dev-tools for pedido explicitamente.
 A entrada normal mostra o título. Use --save-root para outro catálogo ou
 --save-directory para um único save.json. Os modos de diagnóstico continuam
 entrando diretamente no cenário de jogo.
@@ -25,9 +28,11 @@ desconhecida inicia os argumentos do jogo (ex.: ./play --frames 180).
 
 Exemplos:
   ./play
+  ./play --no-dev-tools
   ./play --build
   ./play --release --build
-  ./play -- --frames 180
+  ./play --personal      # catálogo pessoal; painel desligado
+  ./play -- --frames 180 # smoke padrão também usa sandbox temporário
   ./play -- --save-root /tmp/ccchaos-manual
   ./play -- --save-directory /tmp/ccchaos-slot
   ./play --validate-content src/CCChaos.Game
@@ -41,6 +46,8 @@ build=false
 release=false
 personal=false
 show_help=false
+developer_tools=true
+developer_tools_explicit=false
 game_args=()
 after_separator=false
 
@@ -56,7 +63,14 @@ while (($# > 0)); do
         --build) build=true ;;
         --release) release=true ;;
         --personal) personal=true ;;
-        --dev-tools) game_args+=("--dev-tools") ;;
+        --dev-tools)
+            developer_tools=true
+            developer_tools_explicit=true
+            ;;
+        --no-dev-tools)
+            developer_tools=false
+            developer_tools_explicit=true
+            ;;
         --help|-h) show_help=true ;;
         *)
             # A primeira opção não reconhecida inicia os argumentos do jogo.
@@ -125,7 +139,6 @@ validate_mode=false
 info_mode=false
 title_capture_mode=false
 combat_demo=false
-developer_tools=false
 if ((${#game_args[@]} > 0)); then
     case "${game_args[0]}" in
         --validate-content) validate_mode=true ;;
@@ -134,10 +147,35 @@ if ((${#game_args[@]} > 0)); then
     for arg in "${game_args[@]}"; do
         case "$arg" in
             --combat-demo) combat_demo=true ;;
-            --dev-tools) developer_tools=true ;;
+            --dev-tools)
+                developer_tools=true
+                developer_tools_explicit=true
+                ;;
             --player-menu-tour|--title-profile|--title-cycles|--title-reopen) title_capture_mode=true ;;
         esac
     done
+fi
+
+# O launcher interativo de desenvolvimento habilita o painel por padrão. Modos
+# informativos/automatizados não recebem a opção implicitamente. O catálogo pessoal
+# também fica sem o painel por padrão; a combinação explícita é rejeitada pelo Game.
+if $validate_mode || $info_mode || $title_capture_mode; then
+    developer_tools=false
+elif $personal && ! $developer_tools_explicit; then
+    developer_tools=false
+fi
+
+if $developer_tools; then
+    has_dev_tools_arg=false
+    for arg in "${game_args[@]}"; do
+        if [[ "$arg" == "--dev-tools" ]]; then
+            has_dev_tools_arg=true
+            break
+        fi
+    done
+    if ! $has_dev_tools_arg; then
+        game_args=("--dev-tools" "${game_args[@]}")
+    fi
 fi
 
 # Modos informativos e capturas explícitas não recebem armazenamento implícito.

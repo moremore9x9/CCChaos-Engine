@@ -960,16 +960,24 @@ O marcador `release.json` identifica o apphost distribuído. O host seleciona a 
 ### Fase 27 — Developer Sandbox & Runtime Control Panel
 
 `Presentation/UI/DeveloperTools/DeveloperPanelState` e `DemoGame.DeveloperTools`
-pertencem ao Game. O host habilita o painel somente com `--dev-tools`; `I` é
-contextual à sessão jogável e `Esc` fecha. A captura ocorre antes do Update de cena,
+pertencem ao Game. O host habilita o painel com `--dev-tools`; o launcher de
+repositório `./play` fornece a flag por padrão, e `--no-dev-tools` a desativa.
+Execução direta e pacotes continuam desligados sem flag. `I` é contextual à sessão
+jogável e `Esc` fecha. A captura ocorre antes do Update de cena,
 usa a barreira/modal existente e pausa o único `SimulationClock`. O ciclo normal
 retoma no update seguinte, sem relógio paralelo nem catch-up. O caminho fechado não
-cria controles/coleções por frame; a medição detalhada existe somente no opt-in.
+cria controles/coleções por frame; a medição detalhada só existe quando a flag está
+ativa. O launcher `./play` ativa a flag por padrão para desenvolvimento local.
 
-Preview sazonal, de horário e clima fica em estado transitório do painel; fecha e
-limpa a apresentação. `ValleyWeather.Ambient` consome a estação/clima de preview
-somente para luz/paleta, e o desenho atmosférico é suprimido durante o preview de
-clima. Não há efeito de irrigação, crescimento, NPC, áudio ou save nesse caminho.
+Preview sazonal, de horário, clima e overlay permanece na sessão ao fechar o painel;
+os comandos explícitos de limpar/toggle ou a troca de sessão o removem. `ValleyWeather.Ambient`
+consome estação/clima de preview somente para luz/paleta, e o desenho atmosférico é
+suprimido durante o preview de clima. Isso não causa irrigação, crescimento ou avanço
+de NPC. O contrato climático v2 lê saves Weather v1 e grava origem (`TodayOverridden` /
+`TomorrowOverridden`) e se os efeitos do dia atual já foram processados; hoje pode
+mudar sem molhar solo retroativamente, e a previsão escolhida só produz efeitos no
+`DayTransitionRunner`. A aplicação atualiza `DemoScene`/áudio sem reconstruir a
+cena. O override fica dirty e usa o save explícito/normal, não salva ao fechar.
 Override de data/hora reconstrói uma cena por `RestoreLoadedData`, marca
 `NOT SIMULATED`, guarda checkpoint e não percorre os dias intermediários. Step de
 dez minutos avança o clock existente em sete segundos e despacha os serviços atuais.
@@ -997,7 +1005,7 @@ conjunto que o snapshot pode restaurar.
 | Engine | KEEP | `SimulationClock`, scheduler, modal/input gate, `SceneManager`, `AreaGraph`, renderer e store permanecem as autoridades existentes. |
 | Engine | EXTEND | `FrameDiagnostics.CaptureTotals/SnapshotSince` expõe uma janela não consumidora; `GridPathFollower.CaptureState/RestoreState` representa rota/cursor com coordenadas primitivas. Nenhuma API recebe tipos do Game. |
 | Game | NEW | Painel/tab state, comandos, sandbox de UI, composição e hash dos snapshots de domínio. Usa calendário, clima, NPCs, farming, HP e save existentes. |
-| Host/CLI | EXTEND | `--dev-tools` opt-in cria root/perfil temporário, rejeita `--personal` e recusa caminhos pessoais/de distribuição. Release sem flag não consome `I`. |
+| Host/CLI | EXTEND | `./play` habilita `--dev-tools` por padrão e cria root/perfil temporário por execução; `--no-dev-tools` desativa. `--personal` desliga o padrão e uma combinação explícita é rejeitada. Execução direta/Release publicado sem flag não consome `I`. |
 
 As métricas exibem contadores reais de Update/Draw, médias cumulativas, alocações
 acumuladas e contagens disponíveis de entidades, luzes, partículas e canais. P95,

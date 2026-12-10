@@ -2583,24 +2583,27 @@ O roteiro `--player-menu-tour` exige catálogo isolado vazio. Ele usa o binding 
 
 ## Fase 27 — Developer Sandbox & Runtime Control Panel
 
-Em sessão de desenvolvimento, `./play --dev-tools` habilita o painel e cria um
-catálogo temporário. `./play --release --dev-tools` é o opt-in equivalente para
-demonstrar a configuração Release. O comportamento normal não habilita o painel e
-não lê `I`. Execução direta aceita `dotnet run --project src/CCChaos.Game --
---dev-tools`; `--personal` é incompatível. Um `--save-root` explícito serve para um
-sandbox de desenvolvimento escolhido pelo usuário.
+O launcher de repositório `./play` habilita o painel por padrão e cria um sandbox
+temporário novo por execução. `./play --release` faz o mesmo na configuração
+Release; `--no-dev-tools` desativa o painel. `--personal` desativa o padrão para
+proteger o catálogo pessoal; se combinado explicitamente com `--dev-tools`, a CLI
+recusa a execução. A execução direta aceita `dotnet run --project src/CCChaos.Game
+-- --dev-tools`; sem essa flag, ela mantém o painel desligado. Um `--save-root`
+explícito serve para um sandbox de desenvolvimento escolhido pelo usuário.
 
 `I` abre/fecha o painel apenas durante gameplay, fora de outro modal, transição,
-derrota e captura de texto. `Esc` fecha sem propagar para o menu abaixo. Tab/Shift+Tab
+derrota e captura de texto. `./play` habilita essa entrada por padrão; use
+`--no-dev-tools` para desativá-la. `Esc` fecha sem propagar para o menu abaixo. Tab/Shift+Tab
 trocam página; setas movem foco; Enter/Espaço ativam; mouse e roda ficam presos à
-camada modal. Abrir pausa o `SimulationClock` existente. Fechar limpa previews e
-overlays temporários; a simulação retoma pelo loop normal sem recuperar tempo real.
+camada modal. Abrir pausa o `SimulationClock` existente. Fechar mantém previews e
+overlays; use os comandos de limpar/toggle para removê-los. A simulação retoma pelo
+loop normal sem recuperar tempo real.
 
 | Página | O que consulta/permite | Limite explícito |
 |---|---|---|
 | Visão | Perfil, área, data/hora, clima, jogador, HP, rewind; salvar sandbox e warp às áreas reais | Salvar grava apenas o perfil selecionado; warp usa spawn autorado. |
 | Tempo | Ano/estação/dia/hora e ticks; preview de hora, ±10 min/±1 h, data ±1 dia, +10 min processado, avanço de 1/3 dias, rewind/checkpoint | Não há campo numérico para inserir horário exato; dia da semana não está disponível. Data/hora direta é `OVERRIDE — NOT SIMULATED`; step usa clock/scheduler/agenda existentes; dia usa o runner canônico. |
-| Clima | Condição atual, previsão e preview de luz | Apenas cinco valores reais: sol, chuva, vento, tempestade e neve. Sem override do domínio; preview não desenha precipitação nem altera solo/áudio. |
+| Clima | Condição atual, previsão, preview visual, aplicar clima de hoje/amanhã e desfazer o último override | Apenas cinco valores reais: sol, chuva, vento, tempestade e neve. Override de hoje não aplica consequências retroativas; previsão é processada na virada canônica. |
 | Fazenda | Contagem de tiles, recursos, baús, inventário, alvo de cultivo e ID/estágio/HP/colisão do recurso selecionado; previews de estação/hora | Sem crescimento instantâneo, grant, reset de recursos ou efeito climático manual. |
 | Jogador | Posição, HP, hotbar e item selecionado; cura de teste e mudança de slot | Cura usa `PlayerCombatState.RestoreFull`, cria checkpoint e requer estado capturável. |
 | NPCs | Roster, área, posição, compromisso ativo, status e planos de navegação BFS | Sem teleporte forçado, amizade, corações ou edição de agenda. Diálogo continua por `CheckAction` contextual. |
@@ -2608,9 +2611,20 @@ overlays temporários; a simulação retoma pelo loop normal sem recuperar tempo
 | Combate | Estado do treino, gel/HP/hits e boneco | Treino é opt-in por `--combat-demo`; a página não cria inimigo/recompensa. |
 | Engine | Acumuladores/médias Update/Draw, alocação acumulada, entidades/luzes/partículas/canais | P95 e GC por frame não são medidos; overlays de depth/nav/luz não existem nesta página. |
 
-**Semânticas e persistência.** Preview visual nunca grava. Override de data/hora
-reconstrói o estado em sessão e pode ajustar a seed climática para manter invariantes
-de solo; não processa dias intermediários. O checkpoint desfaz o override na sessão.
+**Semânticas e persistência.** Fechar o painel não limpa nenhuma alteração visual:
+previews de estação/hora/clima e overlay de colisão continuam ativos até seus
+controles explícitos de limpar/toggle ou até trocar a sessão. Previews visuais não
+alteram o domínio e não são gravados. Aplicar clima de hoje/amanhã altera
+`ValleyWeather` na sessão, atualiza a cena/áudio e permanece após fechar; o botão de
+desfazer restaura somente o clima anterior enquanto perfil/sessão forem os mesmos.
+Chuva aplicada a hoje não molha o solo retroativamente. Clima de amanhã fica como
+forecast override e suas consequências só são processadas pelo `DayTransitionRunner`.
+Alterações de domínio ficam dirty; use Salvar sandbox/F5 ou o save normal do sono
+para gravá-las, pois fechar o painel não grava automaticamente.
+
+Override de data/hora reconstrói o estado em sessão e pode ajustar a seed climática
+para manter invariantes de solo; não processa dias intermediários. O checkpoint
+desfaz esse override na sessão.
 `+10 min` avança o clock em 7 segundos de simulação e despacha os eventos reais.
 Avançar um dia é uma chamada ao `DayTransitionRunner` e grava o sandbox por sua
 transação normal. Avançar três dias são três transições independentes, canceláveis
