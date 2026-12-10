@@ -37,6 +37,7 @@ internal static class Program
             bool playerMenuTour = false;
             int? titleCycles = null;
             bool personal = false;
+            bool developerTools = false;
             bool combatDemo = false;
             bool titleReopen = false;
             bool titleAdvanceFixture = false;
@@ -66,6 +67,12 @@ internal static class Program
                 if (args[i] == "--personal" && !personal)
                 {
                     personal = true;
+                    i--;
+                    continue;
+                }
+                if (args[i] == "--dev-tools" && !developerTools)
+                {
+                    developerTools = true;
                     i--;
                     continue;
                 }
@@ -133,6 +140,39 @@ internal static class Program
                 }
             }
 
+            bool direct = frameLimit.HasValue || sceneCycles.HasValue || profileFrames.HasValue || combatDemo;
+            bool titleDiagnostic = titleProfile.HasValue || titleCycles.HasValue || titleReopen || playerMenuTour;
+            if (developerTools && personal)
+            {
+                Console.Error.WriteLine("--dev-tools não pode usar --personal; use o sandbox isolado ou um --save-root dedicado.");
+                return 2;
+            }
+            if (developerTools && saveRoot is not null
+                && (IsPersonalStorageRoot(saveRoot) || HasLinkAncestor(saveRoot)))
+            {
+                Console.Error.WriteLine("--dev-tools bloqueia a raiz pessoal/de distribuição e caminhos com symlink; escolha um --save-root de desenvolvimento direto.");
+                return 2;
+            }
+            if (developerTools && saveDirectory is not null
+                && (!IsUnderDirectory(Path.GetTempPath(), saveDirectory) || IsPersonalStorageRoot(saveDirectory)
+                    || HasLinkAncestor(saveDirectory)))
+            {
+                Console.Error.WriteLine("Com --dev-tools, --save-directory precisa estar em uma pasta temporária isolada e fora do armazenamento pessoal; use --save-root para um sandbox nomeado.");
+                return 2;
+            }
+            if (developerTools && saveDirectory is null && saveRoot is null)
+            {
+                string sandbox = CreateDeveloperSandboxPath();
+                if (direct) saveDirectory = sandbox;
+                else saveRoot = sandbox;
+            }
+            if (developerTools && saveDirectory is not null && Directory.Exists(saveDirectory)
+                && Directory.EnumerateFileSystemEntries(saveDirectory).Any())
+            {
+                Console.Error.WriteLine("O diretório explícito de --dev-tools precisa estar vazio; não será reutilizado um save existente.");
+                return 2;
+            }
+
             if (seasonPreview.HasValue && !profileAtmosphere)
             {
                 WriteUsage();
@@ -144,8 +184,6 @@ internal static class Program
                 return 2;
             }
 
-            bool direct = frameLimit.HasValue || sceneCycles.HasValue || profileFrames.HasValue || combatDemo;
-            bool titleDiagnostic = titleProfile.HasValue || titleCycles.HasValue || titleReopen || playerMenuTour;
             if ((saveDirectory is not null && saveRoot is not null)
                 || personal && (saveDirectory is not null || saveRoot is not null) || (direct && (saveRoot is not null || titleDiagnostic))
                 || (titleCaptureDirectory is not null && !titleDiagnostic)
@@ -190,9 +228,11 @@ internal static class Program
             LocalProfiles? profiles = direct ? null : new(storage.DirectoryPath, explicitSlot: saveDirectory is not null);
             TitleDiagnostics? titleRun = titleDiagnostic ? new(titleProfile, titleCycles,
                 storage.DirectoryPath, titleCaptureDirectory, titleReopen, titleAdvanceFixture, playerMenuTour) : null;
+            if (developerTools)
+                Console.WriteLine($"Developer Tools habilitado; sandbox isolado: {directory ?? "temporário"}.");
             using (var game = new DemoGame(configuration, frameLimit, sceneCycles, inputSource: profile,
                 storageLocation: storage, performanceRun: profile, profiles: profiles, titleDiagnostics: titleRun,
-                combatDemo: combatDemo))
+                combatDemo: combatDemo, developerToolsEnabled: developerTools))
             {
                 game.Run();
                 draws = game.DrawCount;
@@ -257,10 +297,48 @@ internal static class Program
 
     private static bool sceneCycleOverlap(string? directory) => false;
 
+    private static string CreateDeveloperSandboxPath()
+    {
+        string temporary = Path.GetTempPath();
+        if (IsPersonalStorageRoot(temporary)) temporary = Path.GetFullPath("/tmp");
+        string path = Path.Combine(temporary, $"ccchaos-devtools-{Environment.ProcessId}-{Guid.NewGuid():N}");
+        if (IsPersonalStorageRoot(path)) throw new IOException("Não há diretório temporário separado dos saves pessoais.");
+        return path;
+    }
+
+    private static bool IsPersonalStorageRoot(string path)
+    {
+        string full = Path.GetFullPath(path);
+        return IsSameOrInside(new DesktopStorageLocation().DirectoryPath, full)
+            || IsSameOrInside(DesktopStorageLocation.ForDistribution().DirectoryPath, full);
+    }
+
+    private static bool HasLinkAncestor(string path)
+    {
+        for (DirectoryInfo? directory = new(Path.GetFullPath(path)); directory is not null; directory = directory.Parent)
+        {
+            if (directory.Exists && (directory.Attributes & FileAttributes.ReparsePoint) != 0) return true;
+        }
+        return false;
+    }
+
+    private static bool IsUnderDirectory(string parent, string path) =>
+        IsSameOrInside(Path.GetFullPath(parent), Path.GetFullPath(path));
+
+    private static bool IsSameOrInside(string parent, string candidate)
+    {
+        string relative = Path.GetRelativePath(parent, candidate);
+        StringComparison comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        return string.Equals(relative, ".", comparison) || (!Path.IsPathRooted(relative)
+            && !string.Equals(relative, "..", comparison)
+            && !relative.StartsWith(".." + Path.DirectorySeparatorChar, comparison));
+    }
+
     private static void WriteUsage()
     {
         Console.Error.WriteLine("Uso: CCChaos.Game [--frames N | --scene-cycles N | --profile N | --profile-arena N | --profile-atmosphere N] [--preview-season 0–3] [--save-directory <diretório absoluto>]");
         Console.Error.WriteLine("     CCChaos.Game --combat-demo --save-directory <diretório absoluto isolado>");
+        Console.Error.WriteLine("     CCChaos.Game [--dev-tools] [--save-root <raiz sandbox>] (I abre o painel; sandbox temporário é padrão)");
         Console.Error.WriteLine("     CCChaos.Game [--save-root <raiz absoluta> | --save-directory <slot absoluto> | --personal]");
         Console.Error.WriteLine("     CCChaos.Game (--title-profile 1800–36000 | --title-cycles 100–1000) --save-root <raiz vazia> [--title-capture <pasta>]");
         Console.Error.WriteLine("     CCChaos.Game --title-reopen --save-root <raiz criada pelo roteiro de título> [--title-advance-fixture]");

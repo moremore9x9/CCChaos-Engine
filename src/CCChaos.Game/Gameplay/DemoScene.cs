@@ -54,7 +54,7 @@ internal sealed class DemoScene : IScene
     private readonly GreenGel[] _enemies;
     private readonly ValleyWeather _weather;
     private readonly int _season;
-    private readonly TileMapRenderer _mapRenderer;
+    private TileMapRenderer _mapRenderer;
     private readonly Texture2D _effectsAtlas;
     private readonly Texture2D _posesAtlas;
     private readonly SceneEffects _effects;
@@ -115,6 +115,7 @@ internal sealed class DemoScene : IScene
     private bool _entered;
     private bool _disposed;
     private bool _nearSleepPoint;
+    private bool _collisionOverlay;
 
     public Camera2D Camera { get; } = new();
     public bool FreeCamera { get; private set; }
@@ -124,6 +125,10 @@ internal sealed class DemoScene : IScene
     public TileTarget? SelectedTarget => _selectedTarget;
     public HealthState PlayerHealth => _playerCombat.Health;
     public bool HasCombatArea => Visit is not null;
+    public int? TrainingDummyHealth => _trainingDummy?.Health.CurrentHealth;
+    public int? TrainingDummyMaximumHealth => _trainingDummy?.Health.MaximumHealth;
+    public bool CanCaptureDeveloperSnapshot => _enemies.All(enemy => enemy.IsDefeated)
+        && (_trainingDummy is null || _trainingDummy.Health.CurrentHealth == TrainingDummy.MaximumHealth);
     public Vector2 PlayerCenter => _player.Entity.Position + _player.Entity.Size * 0.5f;
     public GreenGel? FirstEnemy => _enemies.Length > 0 ? _enemies[0] : null;
     public bool IsPlayerAttacking => _combat.IsAttacking;
@@ -136,6 +141,15 @@ internal sealed class DemoScene : IScene
     public int AcceptedContacts { get; private set; }
     public int EnemyDefeats { get; private set; }
     public int PickupsCollected { get; private set; }
+
+    public void SetSeasonPreview(int? season)
+    {
+        if (season is < 0 or >= GameCalendar.SeasonsPerYear)
+            throw new ArgumentOutOfRangeException(nameof(season));
+        _mapRenderer = _area.RendererForSeason(season ?? _season);
+    }
+
+    public void SetCollisionOverlay(bool enabled) => _collisionOverlay = enabled;
 
     public bool ShowPlayerHealth => _playerCombat.ShouldShowHealth(HasCombatArea);
     public bool IsPlayerGuarding => _playerCombat.IsGuarding;
@@ -883,14 +897,33 @@ internal sealed class DemoScene : IScene
         _renderer.BeginWorld(Camera, RenderLayer.Foreground);
         _mapRenderer.DrawLayer(_renderer, Camera, viewport, RenderLayer.Foreground);
         _renderer.DrawRectangle(new Rectangle(tileSize * 5 + 8, tileSize * 11, 1, tileSize * 3), Color.Yellow);
+        if (_collisionOverlay) DrawCollisionOverlay(tileSize, Camera.GetVisibleWorldBounds(viewport));
         _renderer.EndPass();
     }
 
-    public void DrawAfterLighting(SpriteFont font, float snowOpacity, Color ambient)
+    private void DrawCollisionOverlay(int tileSize, Rectangle visible)
+    {
+        int left = Math.Max(0, visible.Left / tileSize);
+        int top = Math.Max(0, visible.Top / tileSize);
+        int right = Math.Min(_area.Map.Width - 1, Math.Max(0, visible.Right / tileSize));
+        int bottom = Math.Min(_area.Map.Height - 1, Math.Max(0, visible.Bottom / tileSize));
+        Color tint = new(204, 56, 48, 105);
+        for (int y = top; y <= bottom; y++)
+        {
+            for (int x = left; x <= right; x++)
+            {
+                if (_collisionGrid.IsSolid(x, y))
+                    _renderer.DrawRectangle(new Rectangle(x * tileSize, y * tileSize, tileSize, tileSize), tint);
+            }
+        }
+    }
+
+    public void DrawAfterLighting(SpriteFont font, float snowOpacity, Color ambient, bool drawAtmosphere = true)
     {
         Rectangle view = Camera.GetVisibleWorldBounds(_viewSize);
         _renderer.BeginOverlay();
-        _effects.DrawAir(_renderer, _effectsAtlas, _viewSize, snowOpacity, Color.Lerp(ambient, Color.White, .54f));
+        if (drawAtmosphere)
+            _effects.DrawAir(_renderer, _effectsAtlas, _viewSize, snowOpacity, Color.Lerp(ambient, Color.White, .54f));
         _renderer.EndPass();
         _renderer.BeginOverlay(Camera);
         DrawTrainingDummyHealthBar(view);

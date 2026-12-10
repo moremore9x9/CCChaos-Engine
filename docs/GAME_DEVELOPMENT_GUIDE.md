@@ -2580,3 +2580,55 @@ As dez abas têm IDs em `PlayerMenuPage`. A geometria passa por `PlayerMenuLayou
 Use `title-text.json` com as mesmas chaves em PT-BR e EN, e acrescente os recortes originais com `scripts/art/generate_player_menu.py`. Posições dos marcos estão em `PlayerMenuMap`. As linhas vêm dos portais da definição do mapa e a validação exige um marco por área configurada. Alterações de conteúdo entram no publish por MSBuild/MGCB.
 
 O roteiro `--player-menu-tour` exige catálogo isolado vazio. Ele usa o binding de menu e a navegação Tab de produção, captura pelo renderer e exercita o retorno ao título e as cargas por perfil. O menu mantém um movimento de pilha em candidato até o cursor esvaziar. Use `InventoryEdit` para reutilizar o contrato de edição e reserve o store para estado publicado.
+
+## Fase 27 — Developer Sandbox & Runtime Control Panel
+
+Em sessão de desenvolvimento, `./play --dev-tools` habilita o painel e cria um
+catálogo temporário. `./play --release --dev-tools` é o opt-in equivalente para
+demonstrar a configuração Release. O comportamento normal não habilita o painel e
+não lê `I`. Execução direta aceita `dotnet run --project src/CCChaos.Game --
+--dev-tools`; `--personal` é incompatível. Um `--save-root` explícito serve para um
+sandbox de desenvolvimento escolhido pelo usuário.
+
+`I` abre/fecha o painel apenas durante gameplay, fora de outro modal, transição,
+derrota e captura de texto. `Esc` fecha sem propagar para o menu abaixo. Tab/Shift+Tab
+trocam página; setas movem foco; Enter/Espaço ativam; mouse e roda ficam presos à
+camada modal. Abrir pausa o `SimulationClock` existente. Fechar limpa previews e
+overlays temporários; a simulação retoma pelo loop normal sem recuperar tempo real.
+
+| Página | O que consulta/permite | Limite explícito |
+|---|---|---|
+| Visão | Perfil, área, data/hora, clima, jogador, HP, rewind; salvar sandbox e warp às áreas reais | Salvar grava apenas o perfil selecionado; warp usa spawn autorado. |
+| Tempo | Ano/estação/dia/hora e ticks; preview de hora, ±10 min/±1 h, data ±1 dia, +10 min processado, avanço de 1/3 dias, rewind/checkpoint | Não há campo numérico para inserir horário exato; dia da semana não está disponível. Data/hora direta é `OVERRIDE — NOT SIMULATED`; step usa clock/scheduler/agenda existentes; dia usa o runner canônico. |
+| Clima | Condição atual, previsão e preview de luz | Apenas cinco valores reais: sol, chuva, vento, tempestade e neve. Sem override do domínio; preview não desenha precipitação nem altera solo/áudio. |
+| Fazenda | Contagem de tiles, recursos, baús, inventário, alvo de cultivo e ID/estágio/HP/colisão do recurso selecionado; previews de estação/hora | Sem crescimento instantâneo, grant, reset de recursos ou efeito climático manual. |
+| Jogador | Posição, HP, hotbar e item selecionado; cura de teste e mudança de slot | Cura usa `PlayerCombatState.RestoreFull`, cria checkpoint e requer estado capturável. |
+| NPCs | Roster, área, posição, compromisso ativo, status e planos de navegação BFS | Sem teleporte forçado, amizade, corações ou edição de agenda. Diálogo continua por `CheckAction` contextual. |
+| Mundo | Área, dimensões, spawns reais, posição e overlay de colisão; warp Fazenda/Casa | Sem destinos futuros, overlay depth/nav/footprint ou teleporte para coordenada arbitrária. |
+| Combate | Estado do treino, gel/HP/hits e boneco | Treino é opt-in por `--combat-demo`; a página não cria inimigo/recompensa. |
+| Engine | Acumuladores/médias Update/Draw, alocação acumulada, entidades/luzes/partículas/canais | P95 e GC por frame não são medidos; overlays de depth/nav/luz não existem nesta página. |
+
+**Semânticas e persistência.** Preview visual nunca grava. Override de data/hora
+reconstrói o estado em sessão e pode ajustar a seed climática para manter invariantes
+de solo; não processa dias intermediários. O checkpoint desfaz o override na sessão.
+`+10 min` avança o clock em 7 segundos de simulação e despacha os eventos reais.
+Avançar um dia é uma chamada ao `DayTransitionRunner` e grava o sandbox por sua
+transação normal. Avançar três dias são três transições independentes, canceláveis
+entre elas. Rewind consome o snapshot anterior de RAM, compara o hash SHA-256 e
+descarta a linha futura; não reverte o arquivo já gravado. F5/sono gravam somente
+no armazenamento escolhido para a execução. F9/troca de sessão limpa o histórico.
+
+Snapshots cobrem `DemoSaveData`, clock/remainder, estado transitório de roster/NPC
+(agenda, cursor BFS, rota/facing/resposta), hotbar, zoom e flags de sessão. Limite:
+sete por sessão/perfil. Ataque, guarda, recuo, invulnerabilidade/flash, inimigo/IA
+ativa ou boneco danificado bloqueiam captura/rewind; animação, partículas, áudio em
+reprodução e notificações visuais não são persistidos. Não aceitar uma restauração
+parcial como rewind completo.
+
+Stardew Valley 1.6 orienta o vocabulário de estações, calendário e clima. O painel
+mantém a janela 06:00–26:00 e os quatro períodos de 28 dias do Game, e não acrescenta
+Green Rain, clima de festival ou efeitos ausentes. Fontes consultadas: [Day Cycle](https://stardewvalleywiki.com/Day_Cycle), [Seasons](https://stardewvalleywiki.com/Seasons), [Weather](https://stardewvalleywiki.com/Weather), [Controls](https://stardewvalleywiki.com/Controls) e [CJB Cheats Menu docs](https://github.com/CJBok/SDV-Mods/tree/master/CJBCheatsMenu/docs).
+
+Capturas reais com foco/input e perfil comparativo do painel estão NOT VERIFIED;
+consulte o roteiro reproduzível e a lista de capturas pendentes em
+[`PROGRESS.md`](PROGRESS.md#fase-27--developer-sandbox--runtime-control-panel).

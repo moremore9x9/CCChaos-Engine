@@ -956,3 +956,51 @@ O marcador `release.json` identifica o apphost distribuído. O host seleciona a 
 `Engine.UI.ScrollWindow` controla o intervalo visível de listas. `Engine.UI.MenuFocus` cancela captura em mudança de contexto. A injeção opcional de amostras em `KeyboardInputSource` mantém bindings e bordas de produção durante o roteiro do menu. Nenhum tipo da Engine depende de dados da demo.
 
 `Farming.InventoryEdit` guarda somente o candidato enquanto há item no cursor. A autoridade normal continua em `Inventory`. Observar ou salvar o inventário durante a edição ainda vê todos os itens originais. Os caminhos de saída e reload abandonam candidatos. A preferência de UI usa o store limitado do catálogo local. F5, F9 e sono mantêm o formato de mundo anterior.
+
+### Fase 27 — Developer Sandbox & Runtime Control Panel
+
+`Presentation/UI/DeveloperTools/DeveloperPanelState` e `DemoGame.DeveloperTools`
+pertencem ao Game. O host habilita o painel somente com `--dev-tools`; `I` é
+contextual à sessão jogável e `Esc` fecha. A captura ocorre antes do Update de cena,
+usa a barreira/modal existente e pausa o único `SimulationClock`. O ciclo normal
+retoma no update seguinte, sem relógio paralelo nem catch-up. O caminho fechado não
+cria controles/coleções por frame; a medição detalhada existe somente no opt-in.
+
+Preview sazonal, de horário e clima fica em estado transitório do painel; fecha e
+limpa a apresentação. `ValleyWeather.Ambient` consome a estação/clima de preview
+somente para luz/paleta, e o desenho atmosférico é suprimido durante o preview de
+clima. Não há efeito de irrigação, crescimento, NPC, áudio ou save nesse caminho.
+Override de data/hora reconstrói uma cena por `RestoreLoadedData`, marca
+`NOT SIMULATED`, guarda checkpoint e não percorre os dias intermediários. Step de
+dez minutos avança o clock existente em sete segundos e despacha os serviços atuais.
+Avanço de dia chama `TryStartDayTransition`/`DayTransitionRunner` e sua transação
+normal de save/publicação.
+
+`DeveloperSnapshot` é composto no Game com o `DemoSaveData` integral, clock/remainder,
+roster transitório de NPC, hotbar, zoom e flags de sessão. O runtime de NPC armazena
+agenda/cursor, navegação BFS serializável, rota de portal, facing e resposta. O hash
+SHA-256 do JSON canônico amarra versão, sessão, perfil e payload. A restauração
+reutiliza validação, construção e `PrepareSceneActivation` de `RestoreLoadedData`;
+estado de NPC é validado no roster/cena candidata antes da publicação, e o hash é
+comparado depois. A janela em memória guarda no máximo sete estados anteriores por
+sessão/perfil. Futuros são descartados após rewind; a escrita sandbox em disco não é
+desfeita por rewind.
+
+Combate com animação/timers/IA ativa ou boneco de treino danificado bloqueia snapshot,
+avanço e rewind porque esses estados não pertencem integralmente ao save. Animação,
+partículas, áudio em reprodução e notificações são estado visual transitório excluído.
+Essa restrição aparece no painel e no roteiro; não se afirma rewind completo fora do
+conjunto que o snapshot pode restaurar.
+
+| Dono | KEEP / EXTEND / NEW | Contrato |
+|---|---|---|
+| Engine | KEEP | `SimulationClock`, scheduler, modal/input gate, `SceneManager`, `AreaGraph`, renderer e store permanecem as autoridades existentes. |
+| Engine | EXTEND | `FrameDiagnostics.CaptureTotals/SnapshotSince` expõe uma janela não consumidora; `GridPathFollower.CaptureState/RestoreState` representa rota/cursor com coordenadas primitivas. Nenhuma API recebe tipos do Game. |
+| Game | NEW | Painel/tab state, comandos, sandbox de UI, composição e hash dos snapshots de domínio. Usa calendário, clima, NPCs, farming, HP e save existentes. |
+| Host/CLI | EXTEND | `--dev-tools` opt-in cria root/perfil temporário, rejeita `--personal` e recusa caminhos pessoais/de distribuição. Release sem flag não consome `I`. |
+
+As métricas exibem contadores reais de Update/Draw, médias cumulativas, alocações
+acumuladas e contagens disponíveis de entidades, luzes, partículas e canais. P95,
+GC por frame e overlays de depth/navegação/footprint/luzes seguem indisponíveis; não
+são inferidos a partir de dados inexistentes. O Game não implementa grants,
+teleporte de NPC, amizade, override de clima de domínio ou reset de recursos nessa UI.

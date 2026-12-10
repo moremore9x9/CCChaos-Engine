@@ -1,9 +1,60 @@
 using System.Text.Json;
 using CCChaos.Engine.Containers;
+using CCChaos.Engine.Diagnostics;
+using CCChaos.Engine.Navigation;
+using Microsoft.Xna.Framework;
 using CCChaos.Engine.World;
 using Xunit;
 
 namespace CCChaos.Engine.Contracts.Tests;
+
+public sealed class FrameDiagnosticsContractTests
+{
+    [Fact]
+    public void NonConsumingWindowLeavesCumulativeSamplesAvailable()
+    {
+        var diagnostics = new FrameDiagnostics();
+        diagnostics.RecordUpdate(TimeSpan.FromMilliseconds(2), 12);
+        DiagnosticsTotals start = diagnostics.CaptureTotals();
+        diagnostics.RecordUpdate(TimeSpan.FromMilliseconds(4), 20);
+        diagnostics.RecordDraw(TimeSpan.FromMilliseconds(5), 30);
+
+        DiagnosticsSnapshot window = diagnostics.SnapshotSince(start, TimeSpan.FromSeconds(2));
+
+        Assert.Equal(1, window.UpdateCount);
+        Assert.Equal(1, window.DrawCount);
+        Assert.Equal(4, window.UpdateMilliseconds);
+        Assert.Equal(30, window.DrawAllocatedBytes);
+        Assert.Equal(2, diagnostics.TakeSnapshot(TimeSpan.FromSeconds(2)).UpdateCount);
+    }
+}
+
+public sealed class GridPathFollowerSnapshotContractTests
+{
+    [Fact]
+    public void RestoredFollowerResumesAtCapturedWaypointCursor()
+    {
+        var follower = new GridPathFollower([new Point(0, 0), new Point(1, 0), new Point(2, 0)], new Point(16, 16));
+        GridPathFollowResult first = follower.Advance(Vector2.Zero, 20);
+        GridPathFollowerState state = follower.CaptureState();
+        GridPathFollowerState serialized = JsonSerializer.Deserialize<GridPathFollowerState>(
+            JsonSerializer.Serialize(state))!;
+
+        GridPathFollower restored = GridPathFollower.RestoreState(serialized);
+        GridPathFollowResult next = restored.Advance(first.Position, 12);
+
+        Assert.Equal(new Vector2(32, 0), next.Position);
+        Assert.True(restored.IsComplete);
+        Assert.Equal(0, restored.RemainingWaypoints);
+    }
+
+    [Fact]
+    public void RestoreRejectsInvalidCursorWithoutProducingAFollower()
+    {
+        var state = new GridPathFollowerState(16, 16, [new GridPathPoint(0, 0)], 2);
+        Assert.Throws<ArgumentOutOfRangeException>(() => GridPathFollower.RestoreState(state));
+    }
+}
 
 public sealed class ContainerContractTests
 {

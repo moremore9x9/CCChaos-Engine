@@ -12,6 +12,7 @@ Opções do lançador:
   --build       compila a solução na configuração escolhida antes de executar
   --release     usa a configuração Release (padrão: Debug)
   --personal    usa o diretório de save padrão do usuário (opt-in)
+  --dev-tools   habilita o painel de desenvolvimento e um sandbox temporário isolado
   --help, -h    mostra esta ajuda
 
 Requer .NET SDK 10 compatível com global.json no PATH (ou DOTNET_ROOT válido).
@@ -55,6 +56,7 @@ while (($# > 0)); do
         --build) build=true ;;
         --release) release=true ;;
         --personal) personal=true ;;
+        --dev-tools) game_args+=("--dev-tools") ;;
         --help|-h) show_help=true ;;
         *)
             # A primeira opção não reconhecida inicia os argumentos do jogo.
@@ -123,6 +125,7 @@ validate_mode=false
 info_mode=false
 title_capture_mode=false
 combat_demo=false
+developer_tools=false
 if ((${#game_args[@]} > 0)); then
     case "${game_args[0]}" in
         --validate-content) validate_mode=true ;;
@@ -131,6 +134,7 @@ if ((${#game_args[@]} > 0)); then
     for arg in "${game_args[@]}"; do
         case "$arg" in
             --combat-demo) combat_demo=true ;;
+            --dev-tools) developer_tools=true ;;
             --player-menu-tour|--title-profile|--title-cycles|--title-reopen) title_capture_mode=true ;;
         esac
     done
@@ -140,7 +144,9 @@ fi
 # O treino de combate exige um --save-directory isolado; criar um por execução
 # evita reutilizar perfis do diretório interativo padrão.
 if ! $personal && ! $explicit_save && ! $validate_mode && ! $info_mode && ! $title_capture_mode; then
-    if $combat_demo; then
+    if $developer_tools; then
+        save_dir="$(mktemp -d "${TMPDIR:-/tmp}/ccchaos-devtools-${UID}.XXXXXX")"
+    elif $combat_demo; then
         save_dir="$(mktemp -d "${TMPDIR:-/tmp}/ccchaos-combat-${UID}.XXXXXX")"
     else
         save_dir="${TMPDIR:-/tmp}/ccchaos-play-${UID}"

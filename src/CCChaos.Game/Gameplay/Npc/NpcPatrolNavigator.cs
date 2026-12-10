@@ -15,6 +15,19 @@ internal readonly record struct NpcPatrolAdvance(
     bool ReachedWaypoint,
     bool Completed);
 
+internal sealed record NpcPatrolRuntimeState(
+    int Version,
+    GridPathFollowerState? Follower,
+    float AlignmentTargetX,
+    float AlignmentTargetY,
+    int Mode,
+    bool TowardEnd,
+    bool ReplanPending,
+    NpcPointState? DirectDestination,
+    bool Arrived,
+    GridPathStatus? LastPathStatus,
+    int PlanCount);
+
 /// <summary>
 /// Conduz um NPC de 1×1 tile entre dois extremos de patrulha usando BFS e seguimento em grade.
 /// A colisão é sempre consultada na fonte recebida; nenhum mapa de colisão paralelo é mantido.
@@ -63,6 +76,37 @@ internal sealed class NpcPatrolNavigator
     public Point? NextWaypoint => _follower?.CurrentWaypoint;
 
     public int RemainingWaypoints => _follower?.RemainingWaypoints ?? 0;
+
+    public NpcPatrolRuntimeState CaptureRuntimeState() => new(1, _follower?.CaptureState(),
+        _alignmentTarget.X, _alignmentTarget.Y, (int)_mode, _towardEnd, _replanPending,
+        _directDestination is Point destination ? NpcPointState.From(destination) : null,
+        _arrived, LastPathStatus, PlanCount);
+
+    public void RestoreRuntimeState(NpcPatrolRuntimeState state)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        if (state.Version != 1 || !Enum.IsDefined((Mode)state.Mode)
+            || !float.IsFinite(state.AlignmentTargetX) || !float.IsFinite(state.AlignmentTargetY)
+            || state.PlanCount < 0 || state.LastPathStatus is GridPathStatus status && !Enum.IsDefined(status))
+            throw new InvalidDataException("Snapshot de navegação do NPC inválido.");
+        if (state.Follower is not null
+            && (state.Follower.TileWidth != _tileSize.X || state.Follower.TileHeight != _tileSize.Y))
+            throw new InvalidDataException("Snapshot de navegação usa uma grade incompatível.");
+        GridPathFollower? follower = state.Follower is null ? null : GridPathFollower.RestoreState(state.Follower);
+        Mode mode = (Mode)state.Mode;
+        if (mode == Mode.Following && follower is null)
+            throw new InvalidDataException("Modo e seguidor da rota do NPC são incoerentes.");
+
+        _follower = follower;
+        _alignmentTarget = new Vector2(state.AlignmentTargetX, state.AlignmentTargetY);
+        _mode = mode;
+        _towardEnd = state.TowardEnd;
+        _replanPending = state.ReplanPending;
+        _directDestination = state.DirectDestination?.ToPoint();
+        _arrived = state.Arrived;
+        LastPathStatus = state.LastPathStatus;
+        PlanCount = state.PlanCount;
+    }
 
     /// <summary>
     /// Cria um navegador ancorado no ponto autorado de patrulha. A origem e a distância

@@ -1,5 +1,140 @@
 # Progresso
 
+## Fase 27 — Developer Sandbox & Runtime Control Panel (10/12/2026)
+
+Implementação local sobre a baseline real `HEAD 755b9e6`, branch `main`, tag local
+mais recente `phase-25`; a baseline histórica informada (`7b778e7`) não corresponde
+ao HEAD atual. A árvore estava limpa no início da Fase 27. A versão continua
+**0.2.5**. SDK efetivo: .NET 10.0.403 / runtime 10.0.14; MonoGame DesktopGL 3.8.6.
+O trabalho está na árvore, sem stage, commit, tag ou push. A Fase 28 não foi iniciada.
+
+### Ownership e capacidades conferidas (Gate A)
+
+| Sistema | Estado/API real | Dono e segurança no painel |
+|---|---|---|
+| Tempo/calendário | Disponível: `SimulationClock` é único, taxa 600/7, 06:00–26:00; `GameCalendar` representa 4×28 dias e formata 24:00–26:00. Dia da semana não é fornecido. | Engine mantém relógio/scheduler; Game mantém data, sono e política. O painel pausa o relógio existente. |
+| Agenda/scheduler e fim do dia | Disponível: `SimulationScheduler`, `NpcScheduleRunner`, `DayTransitionRunner.TryRun`; sono e colapso usam a transação canônica. | Game. O step +10 min despacha relógio/scheduler/agendas e reconcilia; avanço de dia processa uma transição por chamada. |
+| Clima | Disponível: `ValleyWeather` e previsão determinística para `Sunny`, `Rain`, `Wind`, `Storm`, `Snow`. | Game. Preview muda apenas iluminação; override de clima do domínio e previsão não são oferecidos. Chuva molha solo somente no ponto canônico existente. |
+| Mundo/áreas | Disponível: `WorldState`, `AreaWorldState`, `AreaGraph`; áreas reais confirmadas `farm` e `farmhouse`. | Dados e destinos no Game; Engine fornece grafo/cenas. Warp usa spawn declarado e cena candidata. |
+| Agricultura/recursos | Disponível: `FarmingSession`, `FarmingState`, `ResourceSession`, obstáculos e drops. | Game. Painel lê contagem, tile/cultivo/umidade e, quando selecionado, ID/estágio/HP/colisão do recurso; crescimento/destruição só pelos caminhos de gameplay/transição existentes. Sem comando instantâneo. |
+| Inventário/hotbar/baú | Disponível: 12 slots, seleção real e baú persistente de 36 slots; `ChestStore.Count`. | Regras no Game, contêiner/transferência na Engine. Painel lê slots/seleção e move a hotbar; grant, transferência ou reset de recurso não foram adicionados. |
+| Jogador/HP | Disponível: posição, perfil e `PlayerCombatState.RestoreFull`. | Game. A cura de teste é opt-in, sandbox-only, cria checkpoint e fica dirty; bloqueada se combate não puder ser capturado integralmente. |
+| NPC/agenda/navegação | Disponível: roster atual, diálogo, `NpcScheduleRunner`, BFS e `NpcPatrolNavigator`. | Game para NPC e agendas; Engine para follower BFS. Painel lista área, posição, compromisso e estado do path; sem teleporte/edição social. |
+| Combate | Parcial: treino com gel/espada e boneco existem, mas só com `--combat-demo`; IA/timers do inimigo não são totalmente persistidos. | Game. Página é diagnóstica; snapshots/transições bloqueiam IA ativa, ação/timers transitórios ou boneco ferido. Nenhum inimigo permanente foi criado. |
+| Luzes/partículas/render | Parcial: `Light2D`, `ParticlePool`, renderer/depth e colisão existem. | Engine mantém mecanismos; Game compõe clima e efeitos. O painel mede contadores disponíveis e oferece só overlay de colisão; depth/nav/footprints/luz não têm overlay aqui. |
+| Áudio/métricas | Parcial: contagem de canais próprios, luzes e partículas está exposta; `FrameDiagnostics` tem acumuladores e snapshot não consumidor. | Engine para medições genéricas. Média/acumuladores são reais; P95/GC por frame não são medidos e aparecem explicitamente assim. |
+| Saves/perfis | Disponível: `SaveStore`, catálogo local e transação de publicação existentes. | Host seleciona sandbox temporário por `--dev-tools`; o Game grava apenas o slot escolhido. Rewind é memória; avançar dia grava pelo runner no sandbox. |
+
+### Implementação e semânticas (Gates B–G)
+
+| Gate | Resultado | Evidência/limite |
+|---|---|---|
+| A — auditoria | PASS documental | Contratos, owners, `I` livre e referência Stardew/CJB confrontados com código/HEAD. |
+| B — painel/flag/sandbox | PARTIAL | Implementação, CLI e smoke opt-in confirmados; abrir/fechar com tecla, foco/modal e save isolado em interação não capturados. |
+| C — calendário/tempo | PARTIAL | Controles usam calendar/clock reais e testes de estado passam; rollover/step/override pelo painel sem input automatizado. |
+| D — clima | PARTIAL | Enum e forecast reais conferidos; preview usa luz, sem precipitação/áudio; efeito visual e não mutação não capturados. Override de domínio explicitamente indisponível. |
+| E — avanço/rewind | PARTIAL, condicionado | Dia usa transação canônica; snapshots/hash/candidatos e teto 7 implementados; sem ciclo runtime completo comparado. Combate transitório bloqueia captura completa. |
+| F — showcase | PARTIAL | Nove páginas consultam dados reais e expõem cura/hotbar/warp/overlay; grants, teleporte NPC, override clima, reset recurso, ações de combate e overlays ausentes ficam indisponíveis. |
+| G — Engine/testes/desempenho | PARTIAL | Engine-only contracts, builds/testes/content e smokes PASS. Overhead aberto/fechado, P95, foco, ciclos de UI e runtime Windows não verificados. |
+| H — docs/capturas | PARTIAL | README, progresso, arquitetura, guia, decisão e AGENTS atualizados. Capturas reais abaixo NOT VERIFIED; roteiro manual incluso. |
+
+- `I` abre/fecha o painel apenas com `--dev-tools`, sessão jogável, janela ativa,
+  sem outro modal, transição, derrota ou captura de texto. Sem a flag, o caminho de
+  leitura da tecla não é executado. `Esc`, Tab/Shift+Tab, setas, Enter/Espaço,
+  clique e roda ficam consumidos pelo modal. HUD e preview não recebem input do mundo.
+- O mundo para pela pausa do `SimulationClock` existente e retoma no update normal,
+  sem compensar tempo real. Preview sazonal, horário e clima são visuais e limpos ao
+  fechar. Preview de clima afeta paleta/luz; precipitação e áudio de preview não são
+  implementados. Clima atual e previsão aparecem separados.
+- Tempo oferece step processado de 10 minutos; data/hora diretas são `OVERRIDE —
+  NOT SIMULATED`, validadas e com checkpoint reversível. Avançar 1 ou 3 dias chama
+  `TryStartDayTransition`/`DayTransitionRunner`; dias múltiplos são individuais,
+  canceláveis entre fronteiras atômicas. `Winter 28 → Spring 1` permanece no
+  calendário autoritativo. Não existe botão de override persistente de clima.
+- Rewind guarda até sete snapshots em memória, por sessão/perfil, antes de toda
+  transição canônica quando Developer Tools está habilitado. O estado combina o
+  `DemoSaveData` validado, runtime de NPC (rota/cursor BFS, agenda, facing, rota de
+  viagem e resposta), clock/remainder, hotbar, zoom e flags de sessão. O snapshot
+  clona referências mutáveis na entrada e saída. SHA-256 do
+  payload JSON é comparado depois da restauração; o futuro é descartado após rewind.
+  Navegação/agenda dos NPCs é validada no roster/cena candidata antes de publicá-la.
+  Histórico limpa ao trocar sessão/save. Save em disco não é revertido pelo rewind.
+- Limites exatos: snapshots bloqueiam ataque/guarda/recuo/invulnerabilidade/flash
+  ativos, inimigo/IA viva e boneco de treino com HP alterado. Animações, partículas,
+  reprodução de áudio e notificações visuais não são domínio persistente. Em estado
+  de combate instável não se afirma rewind completo; o painel explica o bloqueio.
+- Páginas existentes: Visão, Tempo, Clima, Fazenda, Jogador, NPCs, Mundo, Combate e
+  Engine. Inventário/HP/seleção, calendário, farming, recursos, NPC, combate, luzes,
+  partículas, áudio e áreas apresentam somente dados reais. Não implementados no
+  painel: override de clima, grant/remoção de itens, reset de recursos, teleporte de
+  NPC, edição de amizade, overlays depth/nav/footprint/luz e ação de combate.
+- **KEEP:** `SimulationClock`, scheduler, modal/barreira de gameplay, `SceneManager`,
+  `DayTransitionRunner`, `AreaGraph`, store, renderer e sistemas Game existentes.
+  **EXTEND:** Engine recebe `FrameDiagnostics.CaptureTotals/SnapshotSince` e
+  `GridPathFollower.CaptureState/RestoreState`, abstrações neutras reutilizáveis.
+  **NEW:** somente UI/snapshot/comandos em `CCChaos.Game`; Engine não referencia
+  Game. Não foi criado framework de plugins/mods.
+
+### Verificação e capturas (Gates G–H)
+
+- Builds Debug/Release: 0 warnings/0 errors. Testes Debug/Release: **1.201 aprovados,
+  0 falhas e 0 skips**. Validação de conteúdo na origem e saída compilada: 0 erros,
+  0 avisos. São 7 testes além da baseline histórica de 1.194: estado modal/lotes,
+  snapshots imutáveis/histórico, roster serializável, janela de diagnóstico e estado
+  do follower Engine-only.
+- Smokes Debug reais do renderer, cada um com save temporário isolado: normal
+  `180 draws / 243 updates`, Developer Tools `180 / 190`; ambos encerraram com cenas,
+  texturas, entidades, luzes e canais descartados (`0`). A medição inicial sofreu
+  uma janela de primeiro draw de ~10,8 s; janelas seguintes ficaram perto de 54–60
+  FPS. Não usar esse primeiro intervalo como benchmark.
+- `NOT VERIFIED` — não há captura válida do painel em runtime nem prova de input
+  físico, foco, scroll, click-through, pause/reopen ou interação de cada página. As
+  dez capturas solicitadas (Overview, calendário, preview sazonal/climático,
+  override, avanço, rewind, Engine, overlays, NPC/farm/recursos/combate) permanecem
+  NOT VERIFIED. O smoke abriu o renderer e o opt-in, mas não teve automação de
+  teclado/ponteiro para produzir esses estados. Nenhuma imagem foi gerada ou alterada.
+- Lista da captura H.1, todas `NOT VERIFIED`: (1) Overview/Fazenda; (2) Time &
+  Calendar; (3) preview sazonal; (4) chuva/neve; (5) override marcado; (6) dia
+  processado; (7) rewind após hash; (8) Engine; (9) overlay colisão/depth/nav (só
+  colisão foi codificado); (10) páginas com estado de NPC/farming/recursos/combate.
+  O painel não oferece ainda os overlays depth/nav; a captura 9 não poderá mostrar
+  esses dois sem implementação futura autorizada.
+- Não foi medido perfil Release comparativo com painel aberto/fechado, janela de
+  P95/FPS do painel, nem ciclo repetido de UI. Os contadores mostram média/acúmulo,
+  sem afirmar overhead zero. Windows não foi executado.
+- Referência consultada para taxonomia/calendário/tempo e organização de menu:
+  [Day Cycle](https://stardewvalleywiki.com/Day_Cycle),
+  [Seasons](https://stardewvalleywiki.com/Seasons),
+  [Weather](https://stardewvalleywiki.com/Weather),
+  [Controls](https://stardewvalleywiki.com/Controls) e
+  [CJB Cheats Menu docs](https://github.com/CJBok/SDV-Mods/tree/master/CJBCheatsMenu/docs).
+  Contratos Stardew 1.6 orientam vocabulário, não inventam clima/efeitos ausentes.
+
+### Roteiro manual recomendado e próximo passo permitido
+
+1. Execute `./play --dev-tools` (Debug) ou `./play --release --dev-tools`; confira
+   no log que a raiz é temporária. Crie um perfil sandbox novo e abra a sessão.
+2. Pressione `I`; com o painel aberto, aguarde e confirme relógio/NPC parados. Teste
+   clique fora, roda, Tab/Shift+Tab, setas, Enter e `Esc`; confirme que nenhuma ação
+   alcança o mapa e que `E`/hotbar voltam ao funcionar após fechar.
+3. Navegue pelas nove páginas, confira clima/forecast e estado real de tile/NPC/HP.
+   Teste previews sazonais, horário e clima; feche e confirme retorno visual sem
+   alteração do domínio.
+4. Use `+10 min`, data/hora override, checkpoint, cura e hotbar; confira o rótulo
+   dirty. Salve pelo botão sandbox e confirme que não houve escrita no catálogo
+   pessoal.
+5. Avance dias, incluindo fronteira de estação/ano, confirme o pipeline, use rewind
+   e compare calendário, clima, cultivos, recursos, baús, jogador e NPC. Confirme
+   limite de sete, ramo novo após rewind e estado do save em disco separado.
+6. Repita com `--combat-demo`: IA/timers ativos devem informar bloqueio até estado
+   restituível; confirme que o painel não oferece rewind parcial. Capture as dez
+   telas reais em resolução/escala registradas. Inspeção visual e aceite pertencem
+   ao proprietário.
+
+Fase 27 fica encerrada como entrega técnica **com capturas/input físico e perfil
+  comparativo NOT VERIFIED**, aguardando roteiro/aceite do proprietário. Próximo
+  passo permitido: revisão manual da Fase 27; não iniciar Fase 28.
+
 ## Restauração visual para a Fase 25 (10/12/2026)
 
 Por decisão do proprietário, a reforma visual da Fase 26 foi revertida. Código,

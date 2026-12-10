@@ -71,6 +71,33 @@ internal sealed class NpcRoster
         return states;
     }
 
+    public NpcRuntimeState[] CaptureRuntimeStates()
+    {
+        var states = new NpcRuntimeState[_actors.Length];
+        for (int index = 0; index < _actors.Length; index++)
+            states[index] = _actors[index].CaptureRuntimeState();
+        return states;
+    }
+
+    public void RestoreRuntimeStates(NpcRuntimeState[] states)
+    {
+        ArgumentNullException.ThrowIfNull(states);
+        if (states.Length != _actors.Length)
+            throw new InvalidDataException("O snapshot de runtime não contém o roster completo de NPCs.");
+        var byId = new Dictionary<string, NpcRuntimeState>(StringComparer.Ordinal);
+        foreach (NpcRuntimeState state in states)
+        {
+            if (state is null || !byId.TryAdd(state.NpcId, state))
+                throw new InvalidDataException("O snapshot de runtime contém NPC nulo ou duplicado.");
+        }
+        foreach (DemoNpc actor in _actors)
+        {
+            if (!byId.TryGetValue(actor.Id, out NpcRuntimeState? state))
+                throw new InvalidDataException($"Snapshot de runtime não contém o NPC '{actor.Id}'.");
+            actor.RestoreRuntimeState(state, _areas);
+        }
+    }
+
     /// <summary>
     /// Restaura os atores do save. Estados ausentes (saves anteriores ao roster) voltam à
     /// posição autorada e são reconciliados com a agenda do dia; estados presentes preservam

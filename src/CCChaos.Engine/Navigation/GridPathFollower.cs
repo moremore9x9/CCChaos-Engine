@@ -14,6 +14,12 @@ public readonly record struct GridPathFollowResult(
     bool ReachedWaypoint,
     bool Completed);
 
+/// <summary>Coordenada inteira independente da representação gráfica do framework.</summary>
+public readonly record struct GridPathPoint(int X, int Y);
+
+/// <summary>Estado de seguimento sem referências a mapas ou recursos de runtime.</summary>
+public sealed record GridPathFollowerState(int TileWidth, int TileHeight, GridPathPoint[] Waypoints, int NextIndex);
+
 /// <summary>
 /// Consome waypoints em sequência, movendo somente em um eixo por segmento e sem diagonais.
 /// As posições são cantos superiores esquerdos de uma pegada de 1×1 tile; cada waypoint é
@@ -55,6 +61,32 @@ public sealed class GridPathFollower
                     "Os waypoints devem ser ortogonalmente adjacentes, sem diagonais ou saltos.",
                     nameof(waypoints));
         }
+    }
+
+    /// <summary>Captura waypoints e cursor em uma cópia independente.</summary>
+    public GridPathFollowerState CaptureState()
+    {
+        var waypoints = new GridPathPoint[_waypoints.Length];
+        for (int index = 0; index < waypoints.Length; index++)
+            waypoints[index] = new GridPathPoint(_waypoints[index].X, _waypoints[index].Y);
+        return new GridPathFollowerState(_tileSize.X, _tileSize.Y, waypoints, _nextIndex);
+    }
+
+    /// <summary>Reconstrói um seguidor após validar integralmente a rota e seu cursor.</summary>
+    public static GridPathFollower RestoreState(GridPathFollowerState state)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        ArgumentNullException.ThrowIfNull(state.Waypoints);
+        if (state.TileWidth <= 0 || state.TileHeight <= 0)
+            throw new ArgumentOutOfRangeException(nameof(state), "O tamanho de tile salvo deve ser positivo.");
+        var waypoints = new Point[state.Waypoints.Length];
+        for (int index = 0; index < waypoints.Length; index++)
+            waypoints[index] = new Point(state.Waypoints[index].X, state.Waypoints[index].Y);
+        var restored = new GridPathFollower(waypoints, new Point(state.TileWidth, state.TileHeight));
+        if (state.NextIndex < 0 || state.NextIndex > state.Waypoints.Length)
+            throw new ArgumentOutOfRangeException(nameof(state), "O cursor da rota está fora dos waypoints.");
+        restored._nextIndex = state.NextIndex;
+        return restored;
     }
 
     /// <summary>

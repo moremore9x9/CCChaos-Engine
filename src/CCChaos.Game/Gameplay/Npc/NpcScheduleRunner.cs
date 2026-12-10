@@ -2,6 +2,8 @@ using CCChaos.Game.Calendar;
 
 namespace CCChaos.Game;
 
+internal sealed record NpcScheduleRuntimeState(int Version, long DayIndex, int AppliedIndex, int FiredCount);
+
 /// <summary>
 /// Cursor de agenda de um NPC. Mantém o dia selecionado e a última partida aplicada;
 /// um update grande devolve todas as entradas vencidas na ordem, sem perder eventos.
@@ -25,6 +27,35 @@ internal sealed class NpcScheduleRunner
     public NpcScheduleEntry? CurrentEntry => _appliedIndex >= 0
         ? _selection.Day.Entries[_appliedIndex]
         : null;
+
+    public NpcScheduleRuntimeState CaptureRuntimeState() =>
+        new(1, _dayIndex, _appliedIndex, _firedCount);
+
+    public void RestoreRuntimeState(NpcScheduleRuntimeState state)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        if (state.Version != 1 || state.DayIndex < -1 || state.AppliedIndex < -1
+            || state.FiredCount < 0 || state.FiredCount != state.AppliedIndex + 1)
+            throw new InvalidDataException("Snapshot do cursor de agenda inválido.");
+        if (state.DayIndex == -1)
+        {
+            if (state.AppliedIndex != -1 || state.FiredCount != 0)
+                throw new InvalidDataException("Cursor de agenda sem um dia selecionado.");
+            _dayIndex = -1;
+            _selection = default;
+            _appliedIndex = -1;
+            _firedCount = 0;
+            return;
+        }
+
+        NpcScheduleSelection selection = _catalog.Get(_npcId).Select(GameDate.FromDayIndex(state.DayIndex));
+        if (state.AppliedIndex >= selection.Day.Entries.Count)
+            throw new InvalidDataException("Cursor de agenda excede os compromissos do dia.");
+        _dayIndex = state.DayIndex;
+        _selection = selection;
+        _appliedIndex = state.AppliedIndex;
+        _firedCount = state.FiredCount;
+    }
 
     public NpcScheduleRunner(string npcId, NpcScheduleCatalog catalog)
     {

@@ -107,7 +107,8 @@ internal sealed record ValleyWeather
         }
     }
 
-    public static Color Ambient(AreaClimate area, long worldTicks, WeatherKind weather, out float lights)
+    public static Color Ambient(AreaClimate area, long worldTicks, WeatherKind weather, out float lights,
+        int? seasonOverride = null)
     {
         if (area != AreaClimate.Outdoor)
         {
@@ -115,7 +116,9 @@ internal sealed record ValleyWeather
             return area == AreaClimate.Indoor ? new Color(217, 198, 186) : new Color(192, 205, 231);
         }
         float hour = 6 + (float)(GameCalendar.TicksIntoDay(worldTicks) / (double)TimeSpan.TicksPerHour);
-        int season = GameDate.FromDayIndex(GameCalendar.DayIndex(worldTicks)).SeasonIndex;
+        int season = seasonOverride ?? GameDate.FromDayIndex(GameCalendar.DayIndex(worldTicks)).SeasonIndex;
+        if (season is < 0 or >= GameCalendar.SeasonsPerYear)
+            throw new ArgumentOutOfRangeException(nameof(seasonOverride));
         float night = season switch { 2 => 19, 3 => 18, _ => 20 };
         Color daylight = new(255, 251, 235);
         Color dusk = new(225, 165, 143);

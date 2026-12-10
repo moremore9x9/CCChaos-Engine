@@ -4,7 +4,7 @@
 
 O projeto é inspirado funcionalmente em Stardew Valley, mas **não é afiliado, endossado ou patrocinado pela ConcernedApe ou pelo Stardew Valley**. Todo o código, arte, áudio e texto originais do projeto são próprios; a única fonte incorporada é DejaVu Sans, sob sua licença.
 
-> **Estado:** desenvolvimento ativo, sem promessa de estabilidade de API ou de jogo final. A Fase 25, commitada em `7b778e7` e marcada `phase-25`, entrega a versão de desenvolvimento **0.2.5** da Engine, a nova Fazenda e a casa como hub jogável. O runtime foi restaurado aos assets da Fase 25 em commit local, sem nova tag ou release; a inspeção manual dessa restauração continua pendente. Consulte o [progresso](docs/PROGRESS.md) e a [prontidão para GitHub](docs/GITHUB_READINESS.md).
+> **Estado:** desenvolvimento ativo, sem promessa de estabilidade de API ou de jogo final. A versão continua **0.2.5**. A Fase 25 é a baseline marcada; a Fase 27 acrescenta na árvore local um Developer Sandbox opt-in, ainda aguardando roteiro visual/input e revisão do proprietário. Pacotes públicos e execução normal não habilitam o painel por padrão. Consulte o [progresso](docs/PROGRESS.md) e a [prontidão para GitHub](docs/GITHUB_READINESS.md).
 
 ## O que existe hoje
 
@@ -32,6 +32,7 @@ As regras de fazenda, inventário, calendário, agenda de NPCs, combate concreto
 - Dois cultivos, ferramentas, inventário real de 12 posições, baú persistente de **36 posições**, coleta de recompensas e save.
 - Calendário de quatro estações, relógio 6h–2h, cama na casa, sono, colapso, clima e apresentação por estação.
 - Um NPC residente com diálogo e rotina local; gel verde e combate real ficam disponíveis apenas numa sessão de treino isolada da Fazenda.
+- Painel Developer Tools experimental, opt-in por `--dev-tools`, com páginas de sessão, tempo, clima, fazenda, jogador, NPCs, mundo, combate e métricas da Engine.
 - Menu modal com dez abas. **Inventário, Mapa, Opções e Sair** têm fluxo funcional; **Social** lista o NPC e a área atual, com amizade apenas ilustrativa; **Habilidades, Artesanato, Animais, Poderes e Coleções** são estruturas visuais sem sistemas de domínio correspondentes.
 - Preferências de áudio, escala de UI, zoom do mundo, apresentação, dicas, clarões e neve.
 - Sem co-op, multiplayer, gamepad, toque, crafting utilizável, economia ou suporte Android/macOS.
@@ -63,6 +64,8 @@ O lançador `./play` usa um catálogo temporário isolado por padrão:
 ./play                 # usa o build Debug existente
 ./play --build         # compila Debug e executa; exige restore prévio
 ./play --release       # usa Release; combine com --build na primeira vez
+./play --dev-tools     # habilita o painel I em sandbox temporário
+./play --release --dev-tools # demonstração Release com opt-in explícito
 ./play -- --frames 180
 ./play --personal      # opt-in explícito ao catálogo pessoal
 ./play --help
@@ -127,6 +130,7 @@ O primeiro comando valida a árvore de origem; o segundo valida a saída compila
 | Interagir, guardar, confirmar | clique direito ou `X` |
 | Avançar diálogo | `E`, `Enter` ou `Espaço` |
 | Abrir/fechar menu | `E` ou `Esc` |
+| Developer Tools (opt-in de desenvolvimento) | `I`; `Esc` fecha o painel |
 | Selecionar hotbar | `1`–`0`, teclado numérico, `-`/`+` ou roda do mouse |
 | Salvar / carregar | `F5` / `F9` |
 | Inspecionar alvo | `F1` ou clique do meio |
@@ -136,12 +140,15 @@ O primeiro comando valida a árvore de origem; o segundo valida a saída compila
 
 No título e nos menus, use setas ou `Tab`/`Shift+Tab`, `Enter`/`Espaço` para confirmar e `Esc` para voltar. O menu do jogador pausa o gameplay enquanto está aberto.
 
+`I` é um atalho específico da CCChaos, não um binding padrão de Stardew Valley. Só é lido quando `--dev-tools` foi passado e há uma sessão jogável elegível; o painel pausa o relógio e consome o input do mundo.
+
 ## Dados, saves e perfis
 
 - `./play` usa `${TMPDIR:-/tmp}/ccchaos-play-<UID>` e não toca no catálogo pessoal sem `--personal`.
 - Execuções diretas de desenvolvimento usam um catálogo temporário próprio; `--personal` opta pelo catálogo em `LocalApplicationData/CCChaos/Demo`.
 - Builds publicados usam `$XDG_DATA_HOME/CCChaos/Demo` (fallback `~/.local/share/CCChaos/Demo`) no Linux e `%LOCALAPPDATA%\CCChaos\Demo` no Windows.
 - `--save-root DIR` seleciona um catálogo; `--save-directory DIR` seleciona `DIR/save.json`.
+- `--dev-tools` seleciona um sandbox temporário vazio por execução. Não combine com `--personal`; um `--save-root` explícito deve ser dedicado a desenvolvimento. Na tela de título, crie/carregue um perfil dentro desse sandbox.
 - O save de mundo é JSON versionado, com limite de 1 MiB e publicação atômica. F5/F9 são explícitos; o jogo também grava ao dormir ou colapsar, não a cada frame.
 - Preferências do título ficam em `title-options.json`, separadas do save, com limite de 4 KiB.
 - Nunca use um save pessoal em testes, issues ou contribuições.

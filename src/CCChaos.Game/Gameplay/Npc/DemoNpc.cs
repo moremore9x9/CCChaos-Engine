@@ -5,6 +5,34 @@ using Microsoft.Xna.Framework;
 
 namespace CCChaos.Game;
 
+internal readonly record struct NpcPointState(int X, int Y)
+{
+    public static NpcPointState From(Point point) => new(point.X, point.Y);
+    public Point ToPoint() => new(X, Y);
+}
+
+internal sealed record NpcTravelRouteRuntimeState(
+    string TransitionName,
+    string TargetAreaId,
+    string TargetSpawn,
+    NpcPointState PortalTile,
+    float SpawnX,
+    float SpawnY);
+
+internal sealed record NpcRuntimeState(
+    int Version,
+    string NpcId,
+    string AreaId,
+    NpcPointState Facing,
+    long ResponseRemainingTicks,
+    NpcPatrolRuntimeState Navigation,
+    NpcScheduleRuntimeState? Schedule,
+    NpcTravelRouteRuntimeState? TravelRoute,
+    NpcPointState? TravelTarget,
+    NpcPointState? PendingDestination,
+    NpcPointState? DestinationFacing,
+    bool DestinationFacingApplied);
+
 /// <summary>
 /// Ator lógico de NPC pertencente ao processo, independente da cena ativa. A posição, a área
 /// corrente e o cursor de agenda sobrevivem a transições; a navegação é transitória e recebe
@@ -37,6 +65,8 @@ internal sealed class DemoNpc
     public MapAssets.Definition HomeArea => _homeArea;
     public MapAssets.NpcDefinition Definition => _definition;
     public NpcScheduleRunner? Schedule => _schedule;
+    public CCChaos.Engine.Navigation.GridPathStatus? NavigationStatus => _navigation.LastPathStatus;
+    public int NavigationPlans => _navigation.PlanCount;
     public Vector2 Position => Character.Entity.Position;
     public Point CurrentTile => ToTile(Character.Entity.Position);
 
@@ -265,6 +295,65 @@ internal sealed class DemoNpc
         };
     }
 
+    public NpcRuntimeState CaptureRuntimeState() => new(1, Id, _areaId,
+        NpcPointState.From(Character.FacingDirection), _responseRemaining.Ticks, _navigation.CaptureRuntimeState(),
+        _schedule?.CaptureRuntimeState(), _travelRoute is NpcTravelRoute route
+            ? new NpcTravelRouteRuntimeState(route.Transition.Region.Name, route.TargetAreaId,
+                route.Transition.TargetSpawn, NpcPointState.From(route.PortalTile), route.SpawnPosition.X, route.SpawnPosition.Y)
+            : null,
+        _travelTarget is Point travelTarget ? NpcPointState.From(travelTarget) : null,
+        _pendingDestination is Point pending ? NpcPointState.From(pending) : null,
+        _destinationFacing is Point facing ? NpcPointState.From(facing) : null,
+        _destinationFacingApplied);
+
+    public void RestoreRuntimeState(NpcRuntimeState state,
+        IReadOnlyDictionary<string, MapAssets.Definition> areas)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        ArgumentNullException.ThrowIfNull(areas);
+        if (state.Version != 1 || state.NpcId != Id || state.AreaId != _areaId
+            || state.ResponseRemainingTicks < 0 || state.ResponseRemainingTicks > _responseDuration.Ticks
+            || !IsFacing(state.Facing.ToPoint())
+            || (state.DestinationFacing is NpcPointState facing && !IsFacing(facing.ToPoint()))
+            || (_schedule is null) != (state.Schedule is null)
+            || (state.TravelRoute is not null) != (state.TravelTarget is not null))
+            throw new InvalidDataException($"Snapshot de runtime do NPC '{Id}' inválido.");
+
+        NpcTravelRoute? route = null;
+        if (state.TravelRoute is NpcTravelRouteRuntimeState travel)
+        {
+            if (!float.IsFinite(travel.SpawnX) || !float.IsFinite(travel.SpawnY)
+                || !areas.TryGetValue(travel.TargetAreaId, out MapAssets.Definition? targetArea)
+                || !targetArea.Spawns.TryGetValue(travel.TargetSpawn, out Vector2 spawn)
+                || spawn != new Vector2(travel.SpawnX, travel.SpawnY)
+                || !areas.TryGetValue(_areaId, out MapAssets.Definition? sourceArea))
+                throw new InvalidDataException($"Rota transitória inválida para o NPC '{Id}'.");
+
+            bool found = false;
+            foreach (MapAssets.Transition transition in sourceArea.Transitions)
+            {
+                if (transition.Region.Name != travel.TransitionName
+                    || transition.TargetMap != travel.TargetAreaId
+                    || transition.TargetSpawn != travel.TargetSpawn) continue;
+                route = new NpcTravelRoute(transition, travel.PortalTile.ToPoint(), spawn);
+                found = true;
+                break;
+            }
+            if (!found) throw new InvalidDataException($"Portal da rota do NPC '{Id}' não existe mais.");
+        }
+
+        _navigation.RestoreRuntimeState(state.Navigation);
+        if (_schedule is not null) _schedule.RestoreRuntimeState(state.Schedule!);
+        Character.Face(state.Facing.ToPoint());
+        _responseRemaining = TimeSpan.FromTicks(state.ResponseRemainingTicks);
+        _travelRoute = route;
+        _travelTarget = state.TravelTarget?.ToPoint();
+        _pendingDestination = state.PendingDestination?.ToPoint();
+        _destinationFacing = state.DestinationFacing?.ToPoint();
+        _destinationFacingApplied = state.DestinationFacingApplied;
+        SetTarget(false);
+    }
+
     public void RestoreState(State state, string savedAreaId,
         IReadOnlyDictionary<string, MapAssets.Definition> areas)
     {
@@ -356,6 +445,9 @@ internal sealed class DemoNpc
     private Point ToTile(Vector2 position) => new(
         (int)MathF.Floor(position.X / _tileSize.X),
         (int)MathF.Floor(position.Y / _tileSize.Y));
+
+    private static bool IsFacing(Point direction) => direction is { X: 0, Y: -1 or 1 }
+        or { X: -1 or 1, Y: 0 };
 
     internal sealed record State(EntityState Entity, int InteractionCount)
     {

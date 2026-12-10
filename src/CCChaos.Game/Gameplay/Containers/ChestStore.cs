@@ -48,6 +48,7 @@ internal sealed record ChestCollectionSaveData
 internal sealed class ChestStore
 {
     public const int SlotCount = 36;
+    public int Count => _chests.Count;
     private readonly Dictionary<string, ItemContainer> _chests = new(StringComparer.Ordinal);
     private readonly ItemCatalog _catalog;
     private readonly ItemCatalogContainerPolicy _policy;

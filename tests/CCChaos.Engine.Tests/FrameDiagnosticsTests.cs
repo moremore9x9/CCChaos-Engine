@@ -63,4 +63,5 @@ public sealed class FrameDiagnosticsTests
 
         Assert.Equal(default, diagnostics.TakeSnapshot(TimeSpan.FromSeconds(1)));
     }
+
 }

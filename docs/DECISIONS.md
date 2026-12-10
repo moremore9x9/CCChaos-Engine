@@ -942,3 +942,26 @@ A Fase 25 substitui o hub de demonstração por uma Fazenda e uma casa originais
 - **Game.** A política de stack vem do `ItemCatalog`; o baú tem 36 slots e a mochila 12. A sessão do baú publica a mochila por revisão e mantém um cursor único. A casa contém cama, baú, previsão e porta; o NPC local usa agenda e o combate só aparece na sessão diagnóstica.
 - **Persistência.** `contentRevision=phase25-1` distingue a geometria nova de saves legados. Save sem revisão é migrado de forma conservadora, com cópia `.phase25-recovery` antes da primeira escrita; revisão desconhecida ou baú obrigatório ausente no formato atual é rejeitado. O envelope e o limite de 1 MiB permanecem.
 - **Distribuição.** A versão de desenvolvimento da Engine passa a 0.2.5, centralizada em `Directory.Build.props`. Não há tag, release ou publicação remota nesta decisão; o pipeline local continua sendo o da Fase 23.
+
+## D088 — Extensões neutras da Engine e Sandbox de Desenvolvedor da Fase 27
+
+O painel é política e apresentação do Game, ativada explicitamente pelo host. `I`
+abre apenas numa sessão jogável; a pausa usa o modal e o `SimulationClock` existentes.
+Preview visual, override de data/hora, step processado e transição diária são
+operações distintas. Dia usa o `DayTransitionRunner` canônico. O rewind tem snapshots
+em memória limitados a sete, identidade de sessão/perfil e hash JSON SHA-256; o Game
+compõe dados persistentes e runtime de NPC, valida o roster/cena candidata antes da
+publicação e bloqueia estados de combate que não pode restaurar integralmente.
+
+A Engine recebe somente capacidades reutilizáveis: snapshot não consumidor de
+`FrameDiagnostics` e captura/restauração serializável de `GridPathFollower` usando
+coordenadas primitivas. Não conhece calendário, clima, NPC, fazenda, mapa ou save do
+CCChaos.Game. O CLI cria sandbox isolado com `--dev-tools`, preserva o fluxo normal
+Release sem flag e não oferece mods, scripting nem carregamento de código externo.
+
+**Evidência e limites:** versão 0.2.5 preservada; builds Debug/Release sem avisos;
+1.201 testes em cada configuração; validação de conteúdo 0/0; smoke gráfico normal
+e opt-in com descarte limpo. Capturas e input físico do painel, perfis comparativos
+aberto/fechado, P95 e runtime Windows permanecem NOT VERIFIED. Rewind é bloqueado
+durante IA/transientes não representáveis. Esta decisão não registra aceite humano,
+commit, tag ou release.
