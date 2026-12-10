@@ -1,28 +1,15 @@
 # Progresso
 
-## Fase 26 — Reforma visual pixel-art original (09/12/2026)
+## Restauração visual para a Fase 25 (10/12/2026)
 
-A Fase 26 foi autorizada como um lote único de auditoria, redesenho original e integração visual dos sistemas já existentes, sem nova mecânica, sem alterar a geometria da Fazenda e sem mudar a versão **0.2.5**. O trabalho permanece **não commitado, não tagueado e não publicado**; não há aceite estético presumido.
-
-> **Política posterior (09/12/2026):** a autoria de toda arte final passou a ser exclusiva do proprietário. Agentes não geram nem modificam pixels. Os geradores históricos foram bloqueados e `docs/ART_PRODUCTION.md` registra a auditoria; os assets da Fase 26 permanecem apenas como arquivos existentes até substituição/autorização do proprietário.
-
-- **Auditoria:** os 22 PNGs fornecidos foram inventariados com dimensões, contratos, consumidores, âncoras e uso. `Terrain*.png` é legado de fixtures; todos os demais atlas são runtime. O NPC `farm.neighbor` reutilizava `Player.png` com tint; agora tem `Neighbor.png` próprio.
-- **Direção de arte:** `docs/ART_DIRECTION.md` fixa perspectiva 16×16, luz superior/esquerda, rampas materiais, alfa binário, contratos de atlas, regras sazonais e procedimento de nova arte. `AGENTS.md` ganhou a seção 12 com as restrições de produção visual.
-- **Atlas redesenhados:** `FarmTerrain*`, `FarmProps*`, `FarmhouseTerrain`, `Props`, `Player`, `Neighbor`, `ToolPoses`, `Farming`, `Combat`, `Atmosphere`, `PlayerMenu`, `TitleAtlas`, `TitleLandscape` e `Terrain*` (legado). Todos mantêm dimensões e recortes de gameplay; a casa, a cama, o baú, os portais, os footprints e a ordem de profundidade não se moveram.
-- **Estações reais:** `FarmPropsSeason1/2/3` deixaram de ser cópias visuais; primavera, verão, outono e inverno têm folhagem, neve, flores e detalhes próprios. A grama sazonal não usa um tint global e o atlas base continua sendo primavera.
-- **Terreno:** corrigido um erro de coordenadas do gerador que colocava tiles fora da folha 128×128; água, margem, caminho, pedra e clareiras agora ocupam os índices semânticos corretos. O mapeamento de solo da Fazenda foi harmonizado sem alterar relevo, colisão, regiões agrícolas ou IDs.
-- **Personagens e efeitos:** Player mantém cabelo castanho, camisa verde e calça azul, com quatro direções e passos; ToolPoses usa o mesmo protagonista e ferramentas conectadas; o vizinho tem chapéu de palha, cabelo grisalho e cardigã. Combat mantém os seis quadros de gel e os arcos direcionais; Atmosphere mantém os nove slots de partículas/previsão.
-- **Integração:** `Neighbor.png` entrou no MGCB, `Data/neighbor-animation.json`, `PlayerAssets.Load` com caminho explícito, `NpcRoster`/`DemoGame` e `ContentValidator`. O gerador `scripts/art/generate_phase26_art.py` produziu os atlas daquele lote, mas foi **bloqueado** pela política posterior de autoria; `generate_phase25_content.py` não o chama mais e não grava PNGs.
-- **Evidência automatizada:** build Debug 0 avisos/0 erros; **1.224 testes aprovados, 0 falhas/0 skips** (1.194 anteriores + 30 de integridade de arte). `ArtAssetTests` verifica dimensões, alfa binário, estações distintas, identidade Player/ToolPoses, Neighbor próprio, JSON de animação e registro no MGCB. A validação de conteúdo na origem retornou 0/0.
-- **Capturas runtime:** `docs/art/26/runtime/` reúne 16 imagens reais em 480×270, com HUD de diagnóstico oculto: quatro estações, noite, chuva, margem do lago, exterior da casa, interior/cama, baú de 36 slots, NPC com diálogo, treino de combate, título e abas Inventário/Mapa/Social. Título, menus e modal são provas de runtime distintas dos previews de atlas; configurações e limites estão no README da pasta.
-- **Limites:** a aprovação estética é do proprietário. Não foram capturados em movimento cada fase de cultivo, cada ferramenta, a caminhada nas quatro direções, o impacto do golpe ou a sequência visual de sono; esses comportamentos permanecem **NOT VERIFIED** visualmente, embora tenham prova automatizada. Windows nativo, áudio, input físico e Android permanecem **NOT VERIFIED**/fora do escopo.
-
-### Evidência final da Fase 26 (09/12/2026)
-
-- **Build e testes:** Debug e Release com 0 avisos/0 erros; **1.224 testes aprovados, 0 falhas, 0 skips em cada configuração**. `./play --validate-content src/CCChaos.Game`, `./play --validate-content` e `./play --release --validate-content` retornaram 0/0. `git diff --check` limpo após corrigir a linha final do MGCB.
-- **Smoke:** `--frames 180` em save isolado encerrou com 184 updates/180 frames e cena/textura/entidade/iluminação em 0 ao descartar.
-- **Perfil Release da Fazenda:** 1.804 updates/1.800 draws, sem updates inativos; janelas estáveis com P95 de 16,888–17,044 ms e máximo de 21,903 ms; 0 B alocados em Update/Draw; pico de 11 partículas no deslocamento; 25.235.728 B gerenciados e 137.822.208 B de working set ao final. O custo de draw ficou na mesma ordem da Fase 25.
-- **Pacotes 0.2.5:** reconstruídos com a arte final em `artifacts/release/0.2.5/`; o pacote anterior foi preservado em `artifacts/release/0.2.5-fase25/`. Linux `38.306.604` bytes, SHA-256 `0f789a2b202d1f497a32ab9f2901c13761963e3a51986abbc47b35690063d04d`; Windows `38.386.396` bytes, SHA-256 `8f002b2b56c5558cac346c0655c21643f3e9fa52e22f136b8086b56342e54cfe`. Ambos foram verificados estruturalmente e contêm `Neighbor`/`FarmhouseTerrain`; não contêm mapas aposentados. O Linux extraído, executado de `/tmp`, validou conteúdo 0/0 e desenhou 90 frames com descarte limpo. **Windows nativo não foi executado.**
+Por decisão do proprietário, a reforma visual da Fase 26 foi revertida. Código,
+mapas, atlas e metadados de runtime voltaram ao estado de `7b778e7` (Fase 25,
+versão **0.2.5**); a documentação de fase também foi restaurada. A política
+permanente de autoria exclusiva do proprietário foi mantida em `AGENTS.md`,
+`docs/ART_DIRECTION.md`, `docs/ART_PRODUCTION.md` e nos bloqueios dos scripts.
+Nenhuma arte nova foi gerada nesta restauração. Os arquivos não rastreados do
+proprietário foram preservados e incluídos neste commit local, que não cria nova
+tag nem release. A inspeção manual da restauração continua pendente.
 
 ## Fase 25 — Fazenda Standard original e hub Farm/Farmhouse (05/12/2026)
 

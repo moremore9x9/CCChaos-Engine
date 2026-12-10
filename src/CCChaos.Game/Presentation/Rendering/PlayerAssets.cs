@@ -23,9 +23,9 @@ internal sealed class PlayerAssets
         _clips = clips;
     }
 
-    public static PlayerAssets Load(ContentManager content, string definitionPath = "Data/player-animation.json")
+    public static PlayerAssets Load(ContentManager content)
     {
-        string path = Path.Combine(AppContext.BaseDirectory, definitionPath);
+        string path = Path.Combine(AppContext.BaseDirectory, "Data", "player-animation.json");
         try
         {
             using FileStream stream = File.OpenRead(path);

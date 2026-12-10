@@ -1,9 +1,7 @@
 using System.Reflection;
 using System.Globalization;
 using System.Text.Json;
-using CCChaos.Game.Calendar;
 using CCChaos.Game.ContentValidation;
-using Microsoft.Xna.Framework;
 
 namespace CCChaos.Game;
 
@@ -40,18 +38,11 @@ internal static class Program
             int? titleCycles = null;
             bool personal = false;
             bool combatDemo = false;
-            bool previewChest = false;
-            string? previewDialogue = null;
             bool titleReopen = false;
             bool titleAdvanceFixture = false;
             bool profileArena = false;
             bool profileAtmosphere = false;
             int? seasonPreview = null;
-            int? previewHour = null;
-            string? previewArea = null;
-            Vector2? previewPosition = null;
-            string? previewWeather = null;
-            string? captureDirectory = null;
             for (int i = 0; i < args.Length; i += 2)
             {
                 if (args[i] == "--player-menu-tour" && !playerMenuTour)
@@ -82,17 +73,6 @@ internal static class Program
                 {
                     combatDemo = true;
                     i--;
-                    continue;
-                }
-                if (args[i] == "--preview-chest" && !previewChest)
-                {
-                    previewChest = true;
-                    i--;
-                    continue;
-                }
-                if (i + 1 < args.Length && args[i] == "--preview-dialogue" && previewDialogue is null)
-                {
-                    previewDialogue = args[i + 1];
                     continue;
                 }
                 if (i + 1 < args.Length && args[i] == "--save-directory" && saveDirectory is null
@@ -128,39 +108,6 @@ internal static class Program
                         continue;
                     }
                 }
-                if (i + 1 < args.Length && args[i] == "--capture" && captureDirectory is null
-                    && Path.IsPathFullyQualified(args[i + 1]))
-                {
-                    captureDirectory = args[i + 1];
-                    continue;
-                }
-                if (i + 1 < args.Length && args[i] == "--preview-area" && previewArea is null)
-                {
-                    previewArea = args[i + 1];
-                    continue;
-                }
-                if (i + 1 < args.Length && args[i] == "--preview-weather" && previewWeather is null
-                    && args[i + 1] is "sunny" or "rain" or "wind" or "storm" or "snow")
-                {
-                    previewWeather = args[i + 1];
-                    continue;
-                }
-                if (i + 1 < args.Length && args[i] == "--preview-position" && previewPosition is null)
-                {
-                    string[] parts = args[i + 1].Split(',');
-                    if (parts.Length == 2 && int.TryParse(parts[0], out int px) && int.TryParse(parts[1], out int py))
-                    {
-                        previewPosition = new Vector2(px * 16 + 8, py * 16 + 8);
-                        continue;
-                    }
-                }
-                if (i + 1 < args.Length && args[i] == "--preview-hour" && previewHour is null
-                    && int.TryParse(args[i + 1], NumberStyles.None, CultureInfo.InvariantCulture, out int hour)
-                    && hour is >= 6 and <= 25)
-                {
-                    previewHour = hour;
-                    continue;
-                }
                 if (i + 1 < args.Length && args[i] == "--preview-season" && seasonPreview is null
                     && int.TryParse(args[i + 1], NumberStyles.None, CultureInfo.InvariantCulture, out int season)
                     && season is >= 0 and <= 3)
@@ -186,24 +133,7 @@ internal static class Program
                 }
             }
 
-            if (seasonPreview.HasValue && !profileAtmosphere && !frameLimit.HasValue)
-            {
-                WriteUsage();
-                return 2;
-            }
-            if ((previewHour.HasValue || previewArea is not null || previewPosition.HasValue || previewWeather is not null)
-                && (!frameLimit.HasValue || saveDirectory is null))
-            {
-                WriteUsage();
-                return 2;
-            }
-            if ((previewChest || previewDialogue is not null)
-                && (!frameLimit.HasValue || saveDirectory is null || captureDirectory is null))
-            {
-                WriteUsage();
-                return 2;
-            }
-            if (captureDirectory is not null && (!frameLimit.HasValue || saveDirectory is null))
+            if (seasonPreview.HasValue && !profileAtmosphere)
             {
                 WriteUsage();
                 return 2;
@@ -231,15 +161,6 @@ internal static class Program
                 return 2;
             }
 
-            WeatherKind? preview = previewWeather switch
-            {
-                "rain" => WeatherKind.Rain,
-                "wind" => WeatherKind.Wind,
-                "storm" => WeatherKind.Storm,
-                "snow" => WeatherKind.Snow,
-                "sunny" => WeatherKind.Sunny,
-                _ => null,
-            };
             DemoConfiguration configuration;
             try
             {
@@ -271,9 +192,7 @@ internal static class Program
                 storage.DirectoryPath, titleCaptureDirectory, titleReopen, titleAdvanceFixture, playerMenuTour) : null;
             using (var game = new DemoGame(configuration, frameLimit, sceneCycles, inputSource: profile,
                 storageLocation: storage, performanceRun: profile, profiles: profiles, titleDiagnostics: titleRun,
-                combatDemo: combatDemo, previewSeason: seasonPreview, previewHour: previewHour,
-                previewArea: previewArea, previewPosition: previewPosition, previewWeather: preview,
-                captureDirectory: captureDirectory, previewChest: previewChest, previewDialogue: previewDialogue))
+                combatDemo: combatDemo))
             {
                 game.Run();
                 draws = game.DrawCount;
@@ -340,8 +259,7 @@ internal static class Program
 
     private static void WriteUsage()
     {
-        Console.Error.WriteLine("Uso: CCChaos.Game [--frames N | --scene-cycles N | --profile N | --profile-arena N | --profile-atmosphere N] [--save-directory <diretório absoluto>]");
-        Console.Error.WriteLine("     Captura diagnóstica: --frames N --capture <pasta absoluta> [--preview-area <id>] [--preview-season 0–3] [--preview-weather sunny|rain|wind|storm|snow] [--preview-hour 6–25] [--preview-position <x,y>]");
+        Console.Error.WriteLine("Uso: CCChaos.Game [--frames N | --scene-cycles N | --profile N | --profile-arena N | --profile-atmosphere N] [--preview-season 0–3] [--save-directory <diretório absoluto>]");
         Console.Error.WriteLine("     CCChaos.Game --combat-demo --save-directory <diretório absoluto isolado>");
         Console.Error.WriteLine("     CCChaos.Game [--save-root <raiz absoluta> | --save-directory <slot absoluto> | --personal]");
         Console.Error.WriteLine("     CCChaos.Game (--title-profile 1800–36000 | --title-cycles 100–1000) --save-root <raiz vazia> [--title-capture <pasta>]");

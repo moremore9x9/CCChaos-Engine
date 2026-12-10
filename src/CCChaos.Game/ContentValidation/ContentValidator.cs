@@ -32,8 +32,7 @@ internal static class ContentValidator
             "os dois idiomas do título devem declarar as mesmas chaves e formatos.", TitleText.Read);
         DemoConfiguration? configuration = ValidateSettings(report, dataDirectory);
         PropReadResult? props = ValidateProps(report, dataDirectory);
-        PlayerReadResult? player = ValidatePlayerAnimation(report, dataDirectory, "player-animation.json");
-        PlayerReadResult? neighbor = ValidatePlayerAnimation(report, dataDirectory, "neighbor-animation.json");
+        PlayerReadResult? player = ValidatePlayerAnimation(report, dataDirectory);
         HashSet<string>? dialogueIds = ValidateDialogue(report, dataDirectory);
         FarmingReadResult? farming = ValidateFarming(report, dataDirectory);
         ResourceCatalog? resources = ReadJsonFile(report, dataDirectory, "resources.json",
@@ -46,7 +45,7 @@ internal static class ContentValidator
             "cada NPC autorado deve ter um default e as partidas devem avançar em blocos de 10 minutos entre 06:00 e 26:00.",
             NpcScheduleCatalog.ReadDocument);
         List<MapDocument> maps = configuration is null ? [] : ValidateMaps(report, dataDirectory, configuration);
-        ValidateAssetReferences(report, root, props, player, neighbor, maps, farming);
+        ValidateAssetReferences(report, root, props, player, maps, farming);
         if (Directory.Exists(Path.Combine(root, "Content"))) ValidateWeatherAudio(report, root);
 
         if (configuration is not null && props is not null && player is not null)
@@ -71,9 +70,8 @@ internal static class ContentValidator
                 return new PropReadResult(definition, definitions);
             });
 
-    private static PlayerReadResult? ValidatePlayerAnimation(ContentValidationReport report, string dataDirectory,
-        string fileName) =>
-        ReadJsonFile(report, dataDirectory, fileName,
+    private static PlayerReadResult? ValidatePlayerAnimation(ContentValidationReport report, string dataDirectory) =>
+        ReadJsonFile(report, dataDirectory, "player-animation.json",
             "os quadros, a duração e os clipes obrigatórios devem respeitar o contrato da animação.",
             stream =>
             {
@@ -227,8 +225,7 @@ internal static class ContentValidator
     }
 
     private static void ValidateAssetReferences(ContentValidationReport report, string contentRoot,
-        PropReadResult? props, PlayerReadResult? player, PlayerReadResult? neighbor, List<MapDocument> maps,
-        FarmingReadResult? farming)
+        PropReadResult? props, PlayerReadResult? player, List<MapDocument> maps, FarmingReadResult? farming)
     {
         var references = new List<AssetReference>();
         if (props is not null)
@@ -237,9 +234,6 @@ internal static class ContentValidator
         if (player is not null)
             references.Add(new AssetReference("Data/player-animation.json", "textureAsset", player.Definition.TextureAsset,
                 AssetUsage.PlayerTexture, null));
-        if (neighbor is not null)
-            references.Add(new AssetReference("Data/neighbor-animation.json", "textureAsset",
-                neighbor.Definition.TextureAsset, AssetUsage.NpcTexture, null));
         if (farming is not null)
             references.Add(new AssetReference("Data/items.json", "textureAsset", farming.Items.TextureAsset,
                 AssetUsage.FarmingAtlas, null));
@@ -287,12 +281,11 @@ internal static class ContentValidator
         }
 
         foreach (AssetReference reference in references)
-            ValidateAssetReference(report, contentDirectory, reference, props, player, neighbor, farming);
+            ValidateAssetReference(report, contentDirectory, reference, props, player, farming);
     }
 
     private static void ValidateAssetReference(ContentValidationReport report, string contentDirectory,
-        AssetReference reference, PropReadResult? props, PlayerReadResult? player, PlayerReadResult? neighbor,
-        FarmingReadResult? farming)
+        AssetReference reference, PropReadResult? props, PlayerReadResult? player, FarmingReadResult? farming)
     {
         if (!TryResolvePath(contentDirectory, reference.Asset, out _))
         {
@@ -334,10 +327,7 @@ internal static class ContentValidator
         switch (reference.Usage)
         {
             case AssetUsage.PlayerTexture when player is not null:
-                ValidatePlayerTexture(report, player.Definition, textureSize, "Data/player-animation.json");
-                break;
-            case AssetUsage.NpcTexture when neighbor is not null:
-                ValidatePlayerTexture(report, neighbor.Definition, textureSize, "Data/neighbor-animation.json");
+                ValidatePlayerTexture(report, player.Definition, textureSize);
                 break;
             case AssetUsage.PropTexture when props is not null:
                 ValidatePropTexture(report, props.Definition, textureSize);
@@ -385,7 +375,7 @@ internal static class ContentValidator
     }
 
     private static void ValidatePlayerTexture(ContentValidationReport report, PlayerAssets.Definition definition,
-        Point textureSize, string sourcePath = "Data/player-animation.json")
+        Point textureSize)
     {
         try
         {
@@ -395,7 +385,7 @@ internal static class ContentValidator
         }
         catch (Exception exception) when (exception is ArgumentException or JsonException)
         {
-            report.Error(sourcePath, null, "textureAsset", exception.Message,
+            report.Error("Data/player-animation.json", null, "textureAsset", exception.Message,
                 "a textura real deve conter todos os quadros declarados e células completas.");
         }
     }
@@ -778,7 +768,6 @@ internal static class ContentValidator
     private enum AssetUsage
     {
         PlayerTexture,
-        NpcTexture,
         PropTexture,
         MapTileset,
         FarmingAtlas,

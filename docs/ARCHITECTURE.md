@@ -1,16 +1,15 @@
 # Arquitetura
 
-## Snapshot atual (09/12/2026)
+## Snapshot atual (10/12/2026)
 
 Este documento descreve a arquitetura implementada e preserva o histórico de decisões de cada fase. O snapshot abaixo orienta a leitura; os capítulos seguintes detalham contratos e a evolução.
 
-- **Estado local da Fase 26:** desenvolvimento **0.2.5**, sem commit/tag/release da fase; o HEAD de referência é `7b778e7` e o trabalho visual está na árvore local.
+- **Estado local:** o runtime usa os assets da Fase 25, commitada em `7b778e7` e marcada `phase-25`. Este commit local restaura a apresentação da Fase 25 sobre `bf9223c`; não cria tag ou release novos.
 - **Produtos:** `CCChaos.Engine` é a biblioteca de mecanismos reutilizáveis; `CCChaos.Game` é o jogo DesktopGL que a exercita. Os dois evoluem juntos.
 - **Runtime:** .NET 10 (`net10.0`) e MonoGame DesktopGL 3.8.6. A Engine referencia o pacote MonoGame para compilação; o Game seleciona e inicializa o backend.
 - **Dependências:** `Game → Engine`, `Tests → Engine` e `Tests → Game`; `CCChaos.Engine.Contracts.Tests → Engine` somente. A Engine **não referencia** o Game. Testes usam xUnit v3/Microsoft Testing Platform e são executáveis, não pacotes redistribuíveis.
-- **Estado automatizado:** **1.224 testes** aprovados em Debug (1.194 anteriores + 30 provas de arte), 0 falhas/0 skips; build 0 warnings/0 erros; validação de conteúdo 0/0 na origem. A evidência visual está em `docs/art/26/` e a matriz de sistemas em `PROGRESS.md`.
-- **Escopo atual:** fases 0–26 têm implementação e registros; a Fase 25 reconstruiu o hub e a Engine 0.2.5, e a Fase 26 redesenhou a arte original sem nova mecânica. Co-op/multiplayer foi removido; Android/macOS estão fora do escopo. Windows x64 foi cross-published, mas não executado.
-- **Arte:** `Content/Textures` e `Content/Farming.png` são propriedade do jogo e carregados pelo `ContentManager`. `PlayerAssets` aceita o JSON de animação; o NPC usa `Neighbor.png`; mapas outdoor montam quatro renderers sazonais. A gramática e os contratos estão em `ART_DIRECTION.md`; a Engine não conhece atlas, personagens ou catálogo de itens.
+- **Estado automatizado:** **1.194 testes** aprovados em Debug e Release, 0 falhas/0 skips; builds 0 warnings/0 erros; validação de conteúdo 0/0 na origem, Debug e Release. A evidência visual está em `docs/art/25/` e a matriz de sistemas em `PROGRESS.md`.
+- **Escopo atual:** fases 0–24 têm implementação e registros; a Fase 25 foi autorizada como reconstrução do hub e evolução da Engine para 0.2.5. Co-op/multiplayer foi removido; Android/macOS estão fora do escopo. Windows x64 foi cross-published, mas não executado.
 - **Publicação:** o pipeline local self-contained da Fase 23 gera arquivos e somas, sem upload. Não há release publicado nem licença principal aprovada.
 
 ### Mapa de dependências e inicialização
@@ -31,8 +30,6 @@ Program → DemoGame (MonoGame Game)
 O `Game` possui o `GraphicsDevice`, o `ContentManager`, o renderer e o gerenciador de cenas; cenas e sistemas do jogo recebem essas dependências explicitamente. Estado transitório de sessão (posição, animação, entrada, menu aberto) é separado do estado persistente (`WorldState`, farming, recursos, inventário, baú, relógio, NPCs e perfil), validado antes de trocar a sessão e serializado em JSON versionado. O título e o jogo compartilham o catálogo local, mas mantêm fluxos de atualização e desenho distintos.
 
 ### Fase 25: hub Farm/Farmhouse, contêineres e revisão de conteúdo
-
-A Fase 26 acrescentou arte original e `Neighbor.png` sem alterar ownership de renderização: o Game continua dono dos assets e a Engine apenas desenha retângulos/ordena profundidade. As seções históricas abaixo preservam contratos antigos e não descrevem a geometria atual quando citam Pátio, Sala ou Arena.
 
 - **Mapas de produção:** apenas `Farm` (100×75, outdoor) e `Farmhouse` (32×22, indoor). `Courtyard`, `Room` e `Arena` não são registrados; fixtures genéricas de teste não pertencem ao conteúdo publicado.
 - **Engine / contêineres:** `ItemStack`, `ItemContainer`, `ContainerTransfer`, `ContainerCursor` e `IContainerPolicy` são genéricos, sem catálogo ou regra de farming. O Game injeta a política do `ItemCatalog`; o baú usa 36 slots e a mochila continua com 12.

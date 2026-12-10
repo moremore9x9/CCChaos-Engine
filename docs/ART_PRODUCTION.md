@@ -59,7 +59,7 @@ Ao reportar uma arte faltante, informar:
 
 ## Estado dos assets atuais
 
-Os PNGs da reforma visual da Fase 26 permanecem na árvore de trabalho como
-assets existentes e funcionalmente validados. Eles não são regenerados por esta
-política. O proprietário decide quais serão substituídos por sua arte autoral e
-solicita a integração de cada novo arquivo explicitamente.
+O runtime foi restaurado aos atlas da Fase 25 por decisão do proprietário. A
+reforma visual da Fase 26 foi removida do jogo; seus artefatos não são fonte de
+arte. O proprietário adicionará as novas artes pessoalmente e solicitará a
+integração de cada arquivo explicitamente.

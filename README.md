@@ -4,7 +4,7 @@
 
 O projeto é inspirado funcionalmente em Stardew Valley, mas **não é afiliado, endossado ou patrocinado pela ConcernedApe ou pelo Stardew Valley**. Todo o código, arte, áudio e texto originais do projeto são próprios; a única fonte incorporada é DejaVu Sans, sob sua licença.
 
-> **Estado:** desenvolvimento ativo, sem promessa de estabilidade de API ou de jogo final. As Fases 25 e 26 entregam a versão de desenvolvimento **0.2.5** da Engine, a nova Fazenda e a casa como hub jogável, agora com atlas pixel-art originais e direção visual documentada. A reforma visual da Fase 26 está na árvore local, sem commit, tag ou release; o aceite manual e estético do proprietário ainda é necessário. Consulte o [progresso](docs/PROGRESS.md) e a [prontidão para GitHub](docs/GITHUB_READINESS.md).
+> **Estado:** desenvolvimento ativo, sem promessa de estabilidade de API ou de jogo final. A Fase 25, commitada em `7b778e7` e marcada `phase-25`, entrega a versão de desenvolvimento **0.2.5** da Engine, a nova Fazenda e a casa como hub jogável. O runtime foi restaurado aos assets da Fase 25 em commit local, sem nova tag ou release; a inspeção manual dessa restauração continua pendente. Consulte o [progresso](docs/PROGRESS.md) e a [prontidão para GitHub](docs/GITHUB_READINESS.md).
 
 ## O que existe hoje
 
@@ -82,18 +82,7 @@ O treino de combate opcional usa a mesma Fazenda, sem tornar a Gosma permanente 
 4. Entre na casa. No baú, guarde, retire, divida, combine e troque itens; feche com inventário cheio e item no cursor. Use a cama (`CheckAction`), cancele uma vez e depois durma; acorde, saia e confira crescimento/chuva.
 5. Pressione F5, F9 e retorne ao título; abra o mesmo perfil em outro processo. Confira Fazenda, recursos, plantações, baú, HP e NPC. Repita colapso/resgate pelo modo de combate isolado abaixo e confirme que não há encontro nem itens diagnósticos no Novo jogo normal.
 
-Prévias técnicas, atlas e **capturas runtime** da Fase 26 estão em [`docs/art/26/`](docs/art/26/) e [`docs/art/26/runtime/`](docs/art/26/runtime/); a gramática visual é [`docs/ART_DIRECTION.md`](docs/ART_DIRECTION.md) e a política de autoria/importação é [`docs/ART_PRODUCTION.md`](docs/ART_PRODUCTION.md). A matriz de sistemas, testes e limites manuais está em [`docs/PROGRESS.md`](docs/PROGRESS.md#fase-26--reforma-visual-pixel-art-original-09122026).
-
-As capturas runtime usam o renderer real, HUD de diagnóstico oculto e save isolado. Exemplo reproduzível:
-
-```bash
-SDL_VIDEODRIVER=offscreen ./play -- --frames 90 \
-  --save-directory "$(mktemp -d /tmp/ccchaos-art.XXXXXX)" \
-  --capture "$(mktemp -d /tmp/ccchaos-shots.XXXXXX)" \
-  --preview-season 1 --preview-weather sunny --preview-hour 10 --preview-position 40,30
-```
-
-`--preview-area`, `--preview-position`, `--preview-hour` (6–25), `--preview-weather` e `--preview-season` só são aceitos com `--frames`, save isolado e, para captura, `--capture`. `--preview-dialogue` e `--preview-chest` exigem o mesmo modo e servem apenas à inspeção visual.
+Prévias do mapa e capturas reais estão em [`docs/art/25/`](docs/art/25/). A matriz de sistemas, testes e limites manuais está em [`docs/PROGRESS.md`](docs/PROGRESS.md#matriz-e1--sistemas-na-fazenda-e-na-casa).
 
 Use `--build` depois de alterar código ou dados. Sem ele, o script executa `dotnet run --no-build --no-restore`.
 
@@ -187,7 +176,7 @@ src/CCChaos.Engine/          biblioteca reutilizável
 src/CCChaos.Game/            executável DesktopGL, Content/ e Data/
 tests/CCChaos.Engine.Tests/  testes xUnit v3 do jogo e da Engine
 tests/CCChaos.Engine.Contracts.Tests/  contratos independentes da Engine
-scripts/                     publicação, verificação e ferramentas técnicas de arte
+scripts/                     publicação, verificação e geradores de arte
 docs/                        arquitetura, decisões, guia e histórico
 play                         lançador local com dados isolados
 ```
@@ -198,9 +187,7 @@ play                         lançador local com dados isolados
 |---|---|
 | [Arquitetura](docs/ARCHITECTURE.md) | ownership Engine/Game, módulos, ciclo de vida e contratos |
 | [Guia de desenvolvimento](docs/GAME_DEVELOPMENT_GUIDE.md) | uso da Engine, mapas, conteúdo, testes e fluxo prático |
-| [Direção de arte](docs/ART_DIRECTION.md) | escala, paletas, materiais, atlas e regras para nova arte |
-| [Produção de arte](docs/ART_PRODUCTION.md) | autoria do proprietário, auditoria dos scripts, importação e validação |
-| [Decisões](docs/DECISIONS.md) | registro `D001`–`D088` de contratos e mudanças arquiteturais |
+| [Decisões](docs/DECISIONS.md) | registro `D001`–`D086` de contratos e mudanças arquiteturais |
 | [Progresso](docs/PROGRESS.md) | relatórios datados, evidências e limites de cada fase |
 | [Prontidão para GitHub](docs/GITHUB_READINESS.md) | auditoria local de publicação, riscos e decisões pendentes |
 | [Contribuição](CONTRIBUTING.md) | preparação, testes e critérios de mudança |

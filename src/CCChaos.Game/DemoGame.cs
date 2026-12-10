@@ -43,15 +43,6 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
     private readonly DemoUiState _uiState;
     private readonly SceneStressCheck? _sceneCheck;
     private readonly DemoPerformanceRun? _performanceRun;
-    private readonly int? _previewSeason;
-    private readonly int? _previewHour;
-    private readonly string? _previewArea;
-    private readonly Vector2? _previewPosition;
-    private readonly WeatherKind? _previewWeather;
-    private readonly string? _captureDirectory;
-    private readonly bool _previewChest;
-    private readonly string? _previewDialogue;
-    private bool _captureWritten;
     private bool _combatDemo;
     private bool _legacyMigrationBackupPending;
     private JsonSaveStore<DemoSaveData> _saveStore;
@@ -69,7 +60,6 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
     private bool _suppressInputUntilRelease;
     private SpriteFont? _font;
     private PlayerAssets? _playerAssets;
-    private PlayerAssets? _neighborAssets;
     private PropAssets? _propAssets;
     private FarmingAssets? _farmingAssets;
     private Texture2D? _combatTexture;
@@ -156,20 +146,9 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
 
     public DemoGame(DemoConfiguration configuration, int? frameLimit, int? sceneCycles, IInputSource<DemoAction>? inputSource = null,
         IStorageLocation? storageLocation = null, DemoPerformanceRun? performanceRun = null,
-        LocalProfiles? profiles = null, TitleDiagnostics? titleDiagnostics = null, bool combatDemo = false,
-        int? previewSeason = null, int? previewHour = null, string? previewArea = null,
-        Vector2? previewPosition = null, WeatherKind? previewWeather = null, string? captureDirectory = null,
-        bool previewChest = false, string? previewDialogue = null)
+        LocalProfiles? profiles = null, TitleDiagnostics? titleDiagnostics = null, bool combatDemo = false)
     {
         _configuration = configuration;
-        _previewSeason = previewSeason;
-        _previewHour = previewHour;
-        _previewArea = previewArea;
-        _previewPosition = previewPosition;
-        _previewWeather = previewWeather;
-        _captureDirectory = captureDirectory;
-        _previewChest = previewChest;
-        _previewDialogue = previewDialogue;
         _combatDemo = combatDemo;
         _profiles = profiles;
         _titleDiagnostics = titleDiagnostics;
@@ -189,8 +168,7 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
         _input = new ActionInput<DemoAction>(inputSource ?? physicalInput);
         if (sceneCycles.HasValue) _sceneCheck = new SceneStressCheck(sceneCycles.Value);
         bool scriptedMode = frameLimit.HasValue || sceneCycles.HasValue || performanceRun is not null;
-        _diagnosticsVisible = captureDirectory is null && ResolveDiagnosticsVisible(scriptedMode);
-
+        _diagnosticsVisible = ResolveDiagnosticsVisible(scriptedMode);
         // Game possui o manager registrado em seus serviços e o descarta ao encerrar.
         _graphics = new GraphicsDeviceManager(this)
         {
@@ -224,7 +202,6 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
     {
         _font = Content.Load<SpriteFont>("Fonts/Diagnostics");
         _playerAssets = PlayerAssets.Load(Content);
-        _neighborAssets = PlayerAssets.Load(Content, "Data/neighbor-animation.json");
         LoadPlayerMenu();
         _renderer = new SpriteRenderer(GraphicsDevice, _configuration.Rendering, enableLighting: _profiles is null);
         if (_profiles is not null) OpenInitialTitle();
@@ -232,24 +209,8 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
         {
             LoadWorldContent();
             StartWorld(createNew: _combatDemo);
-            if (_captureDirectory is not null && (_previewChest || _previewDialogue is not null))
-                ApplyPreviewInteraction();
         }
         base.LoadContent();
-    }
-
-    private void ApplyPreviewInteraction()
-    {
-        if (_previewDialogue is not null)
-        {
-            if (!TryOpenDialogue(_previewDialogue))
-                throw new InvalidDataException($"Não foi possível abrir o diálogo de preview '{_previewDialogue}'.");
-            return;
-        }
-        MapAssets map = _maps[_sceneIndex];
-        MapAssets.PropPlacement prop = map.Props.FirstOrDefault(candidate => candidate.ContainerId is not null)
-            ?? throw new InvalidDataException("O preview de baú exige um prop com ContainerId na área atual.");
-        if (!TryOpenChest(prop)) throw new InvalidDataException("Não foi possível abrir o baú de preview.");
     }
 
     private void LoadWorldContent()
@@ -358,39 +319,16 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
         }
         ValleyWeather? fixture = _performanceRun?.Atmosphere?.Fixture;
         if (_sceneCheck is not null) fixture = ValleyWeather.Create(seed: 1, day: 2);
-        if (_previewSeason is int previewSeason)
-        {
-            WeatherKind target = _previewWeather ?? WeatherKind.Sunny;
-            long day = target == WeatherKind.Rain ? 2 : previewSeason * 28L + 3;
-            uint seed = 0x26A57;
-            int attempts = 0;
-            while (ValleyWeather.Forecast(seed, day) != target && attempts++ < 100_000) seed++;
-            fixture = ValleyWeather.Create(seed, day);
-        }
         if (fixture is not null)
         {
             _weather = fixture;
-            int hour = _previewHour ?? 16;
-            long fixtureTicks = _weather.Day * GameCalendar.DayLengthTicks
-                + (hour - 6) * TimeSpan.TicksPerHour;
+            long fixtureTicks = _weather.Day * GameCalendar.DayLengthTicks + 16 * TimeSpan.TicksPerHour;
             _simulationClock.RestoreState(_simulationClock.CaptureState() with { WorldTicks = fixtureTicks });
             _farming.AdvanceToDay(_weather.Day);
         }
-        else if (_previewHour is int previewHour)
-        {
-            long ticks = _weather.Day * GameCalendar.DayLengthTicks
-                + (previewHour - 6) * TimeSpan.TicksPerHour;
-            _simulationClock.RestoreState(_simulationClock.CaptureState() with { WorldTicks = ticks });
-        }
-        if (_previewArea is not null)
-        {
-            int index = Array.FindIndex(_maps, map => string.Equals(map.Id, _previewArea, StringComparison.Ordinal));
-            if (index < 0) throw new InvalidDataException($"A área de preview '{_previewArea}' não está registrada.");
-            _sceneIndex = index;
-        }
         _npcRoster = new NpcRoster(MapDefinitions(), _schedules!, _playerAssets!,
             _configuration.InteractionRange, TimeSpan.FromSeconds(_configuration.InteractionResponseSeconds),
-            _simulationClock.WorldTicks, _neighborAssets);
+            _simulationClock.WorldTicks);
         _audio = DemoAudio.Load(Content, _profiles is null ? _configuration.Audio : _menuAudioSettings);
         Console.WriteLine($"Recursos próprios de iluminação: {_renderer!.OwnedLightingResources}.");
         RefreshAudioText();
@@ -411,9 +349,9 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
         {
             DemoScene scene = CreateScene(
                 spawn: _combatDemo ? "training" : null,
-                initialPosition: _previewPosition ?? (_combatDemo || _performanceRun?.UsesArena == true
+                initialPosition: _combatDemo || _performanceRun?.UsesArena == true
                     ? new Vector2(84 * 16, 66 * 16)
-                    : _performanceRun?.Atmosphere is null ? null : AtmospherePerformanceScenario.StartingPosition));
+                    : _performanceRun?.Atmosphere is null ? null : AtmospherePerformanceScenario.StartingPosition);
             if (_profiles is null) PublishScene(scene, _sceneIndex, suppressInput: false);
             else
             {
@@ -776,7 +714,7 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
             renderer.BeginUi(_uiState.UiScale.Scale);
             DemoHudLayout hud = _uiState.HudLayout;
             bool diagnosticsVisible = _uiState.ShowDiagnosticsAndHints && _diagnosticsVisible;
-            if (_uiState.ShowDiagnosticsAndHints && _captureDirectory is null && !_uiState.IsMenuOpen)
+            if (_uiState.ShowDiagnosticsAndHints && !_uiState.IsMenuOpen)
             {
                 renderer.DrawRectangle(hud.GetHeaderBounds(diagnosticsVisible), new Color(0, 0, 0, 210));
                 DrawHudText(renderer, _configuration.Text.Heading, hud.GetHeaderTextPosition(DemoHudLayout.HeaderTitleOffsetY), Color.White);
@@ -802,7 +740,7 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
                 }
             }
 
-            if (!_uiState.IsMenuOpen && _captureDirectory is null) DrawCalendarText(renderer, hud);
+            if (!_uiState.IsMenuOpen) DrawCalendarText(renderer, hud);
 
             DemoScene? scene = _scenes.Current as DemoScene;
             bool dialogueOpen = _dialogue!.IsOpen;
@@ -813,7 +751,7 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
             {
                 bool combatNotice = _playerCombat.Health.IsDefeated || (_showCombatNotice && _notificationRemaining > TimeSpan.Zero);
                 string? actionFeedback = scene.EssentialFeedback;
-                if (_captureDirectory is null && !_uiState.IsMenuOpen && !_uiState.IsSleepPromptOpen
+                if (!_uiState.IsMenuOpen && !_uiState.IsSleepPromptOpen
                     && (_uiState.ShowDiagnosticsAndHints || combatNotice || actionFeedback is not null))
                 {
                     renderer.DrawRectangle(hud.HintStripBounds, new Color(0, 0, 0, 210));
@@ -822,20 +760,19 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
                         : actionFeedback ?? (_notificationRemaining > TimeSpan.Zero ? _notification! : scene.StatusText);
                     DrawHintText(renderer, hud, status);
                 }
-                if (!_uiState.IsMenuOpen && _captureDirectory is null)
+                if (!_uiState.IsMenuOpen)
                 {
                     DemoHotbarView.Draw(renderer, _font!, _uiState, _farmingAssets!.Texture);
                     DemoTooltipView.Draw(renderer, _font!, _uiState, showHealth ? healthBounds : null);
                 }
                 DemoSleepPromptView.Draw(renderer, _font!, _uiState, _configuration.Text);
             }
-            if (showHealth && !_uiState.IsMenuOpen && _captureDirectory is null) DrawPlayerHealth(renderer, healthBounds, scene!);
+            if (showHealth && !_uiState.IsMenuOpen) DrawPlayerHealth(renderer, healthBounds, scene!);
             _dialogue.Draw(renderer);
             if (_uiState.IsMenuOpen) DrawPlayerMenu(renderer);
             if (_chestSession is not null) DrawChest(renderer);
             renderer.EndPass();
             _titleDiagnostics?.PlayerMenu?.Capture(renderer);
-            CaptureArtFrame(renderer);
             renderer.EndFrame();
         }
 
@@ -862,24 +799,6 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
     /// HP essencial do jogador, independente de diagnósticos/dicas. A região fica acima da hotbar
     /// e só é desenhada quando a área é de combate ou a vida está incompleta.
     /// </summary>
-    private void CaptureArtFrame(SpriteRenderer renderer)
-    {
-        int captureFrame = _combatDemo ? 75 : 30;
-        if (_captureDirectory is null || _captureWritten || DrawCount < captureFrame) return;
-        Directory.CreateDirectory(_captureDirectory);
-        string areaId = _previewArea ?? (_sceneIndex >= 0 && _sceneIndex < _maps.Length ? _maps[_sceneIndex].Id : "scene");
-        string name = $"runtime-{areaId}"
-            + (_previewSeason is int season ? $"-s{season}" : string.Empty)
-            + (_previewHour is int hour ? $"-h{hour}" : string.Empty)
-            + (_previewWeather is WeatherKind weather ? $"-{weather.ToString().ToLowerInvariant()}" : string.Empty)
-            + (_previewPosition is Vector2 position ? $"-p{(int)(position.X / 16)}-{(int)(position.Y / 16)}" : string.Empty)
-            + ".png";
-        using var stream = new FileStream(Path.Combine(_captureDirectory, name), FileMode.Create);
-        renderer.CaptureFrame(stream);
-        _captureWritten = true;
-        Exit();
-    }
-
     private void DrawPlayerHealth(SpriteRenderer renderer, Rectangle bounds, DemoScene scene)
     {
         int health = Math.Clamp(scene.PlayerHealth.CurrentHealth, 0, PlayerCombatState.MaximumHealth);
@@ -1126,7 +1045,7 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
                 {
                     candidateRoster = new NpcRoster(MapDefinitions(), _schedules!, _playerAssets!,
                         _configuration.InteractionRange,
-                        TimeSpan.FromSeconds(_configuration.InteractionResponseSeconds), wakeTicks, _neighborAssets);
+                        TimeSpan.FromSeconds(_configuration.InteractionResponseSeconds), wakeTicks);
                     return candidateRoster.CaptureStates(wakeMap.Id);
                 },
                 (plan, sleepIndex, candidate, candidateFarming) => CreateScene(
@@ -1181,8 +1100,7 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
                     throw new InvalidDataException("A Fazenda precisa do spawn seguro 'start'.");
                 string source = _maps[_sceneIndex].Id;
                 roster = new NpcRoster(MapDefinitions(), _schedules!, _playerAssets!,
-                    _configuration.InteractionRange, TimeSpan.FromSeconds(_configuration.InteractionResponseSeconds),
-                    neighborAssets: _neighborAssets);
+                    _configuration.InteractionRange, TimeSpan.FromSeconds(_configuration.InteractionResponseSeconds));
                 roster.RestoreStates(_npcRoster!.CaptureStates(source), source, _simulationClock.WorldTicks);
                 return CreateScene("start", sceneIndex: farmIndex, roster: roster);
             },
@@ -1308,8 +1226,7 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
                     restoredFarming = RestoreFarming(data);
                     restoredRoster = new NpcRoster(MapDefinitions(), _schedules!, _playerAssets!,
                         _configuration.InteractionRange,
-                        TimeSpan.FromSeconds(_configuration.InteractionResponseSeconds),
-                        neighborAssets: _neighborAssets);
+                        TimeSpan.FromSeconds(_configuration.InteractionResponseSeconds));
                     restoredRoster.RestoreStates(data.Npcs, data.AreaId, data.WorldTime.WorldTicks);
                 }
                 nextScene = CreateScene(state: data, worldState: restoredState.World, sceneIndex: index,

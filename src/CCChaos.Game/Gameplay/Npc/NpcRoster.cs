@@ -13,8 +13,7 @@ internal sealed class NpcRoster
     internal IReadOnlyDictionary<string, MapAssets.Definition> Areas => _areas;
 
     public NpcRoster(IReadOnlyList<MapAssets.Definition> maps, NpcScheduleCatalog schedules, PlayerAssets assets,
-        float interactionRange, TimeSpan responseDuration, long? resetWorldTicks = null,
-        PlayerAssets? neighborAssets = null)
+        float interactionRange, TimeSpan responseDuration, long? resetWorldTicks = null)
     {
         ArgumentNullException.ThrowIfNull(maps);
         ArgumentNullException.ThrowIfNull(schedules);
@@ -34,9 +33,7 @@ internal sealed class NpcRoster
                 NpcScheduleRunner? runner = schedules.TryGet(definition.Id, out _)
                     ? new NpcScheduleRunner(definition.Id, schedules)
                     : null;
-                PlayerAssets actorAssets = definition.Id == "farm.neighbor" && neighborAssets is not null
-                    ? neighborAssets : assets;
-                actors.Add(new DemoNpc(map, definition, actorAssets, interactionRange, responseDuration,
+                actors.Add(new DemoNpc(map, definition, assets, interactionRange, responseDuration,
                     map.Map, runner));
             }
         }

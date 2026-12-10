@@ -1,10 +1,11 @@
 # Direção de arte — CCChaos
 
-Este documento fixa a gramática visual da Fase 26 e as regras para acrescentar
-arte sem quebrar os contratos do runtime. As referências de gênero (Stardew
-Valley, Harvest Moon: Friends of Mineral Town e Harvest Moon DS) orientam
-acabamento, densidade rural e legibilidade, não copiam sprites, mapas ou
-composições.
+Este documento fixa a gramática visual desejada e as regras para integrar as
+artes criadas pelo proprietário sem quebrar os contratos do runtime. O estado
+atual do jogo usa os atlas da Fase 25; nenhum agente gera ou altera pixels. As
+referências de gênero (Stardew Valley, Harvest Moon: Friends of Mineral Town e
+Harvest Moon DS) orientam acabamento, densidade rural e legibilidade, não copiam
+sprites, mapas ou composições.
 
 ## Autoria e política permanente
 
@@ -40,17 +41,10 @@ composições.
 - Luz principal no **topo/esquerda**, sombras deslocadas para azul/roxo.
 - Contorno seletivo por família (`ink`, `ink_soft`, `outline_blue`), nunca
   preto puro universal em todos os materiais.
-- Rampas mestras em `scripts/art/generate_phase26_art.py`:
-  - pele `#EFB580 → #FFD09C / #C48058`
-  - cabelo `#693F26 → #945C34 / #442A1F`
-  - camisa `#3F804A → #5BA35C / #2A5B3A`
-  - calça `#344F80 → #496CA1 / #22355E`
-  - madeira `#8B5B36 → #B57D4B / #5E3A27`
-  - pedra `#777771 → #9E9D94 / #525251`
-  - água `#1F4E6C / #2A6F8B → #4B9AAE / #9BE0DF`
-  - areia `#CCB57E → #E6D09B / #A38B5E`
-- Grama, terra e caminho têm rampas sazonais próprias (primavera, verão,
-  outono, inverno); a variação sazonal não é um tint global.
+- As cores finais, rampas e motivos são decisão do proprietário. As referências
+  de gênero não autorizam copiar paletas reconhecíveis.
+- Grama, terra e caminho podem ter rampas sazonais próprias; a variação sazonal
+  não deve ser apenas um tint global.
 - Sombras de contato são opacas ou pontilhadas; transparência parcial não é
   usada como substituto de recorte em sprites.
 
@@ -86,7 +80,7 @@ composições.
 | `FarmhouseTerrain.png` | 128×128 | 8×8; piso/rug/parede/janela/sólido |
 | `FarmProps*.png` | 256×128 | 16×8; árvores 3×4, pedras 2×2, arbustos |
 | `Props.png` | 256×160 | recortes de `props.json` (casa, cama, baú etc.) |
-| `Player.png` / `Neighbor.png` | 54×72 | 3×4, 16×16, margem 1, espaçamento 2 |
+| `Player.png` | 54×72 | 3×4, 16×16, margem 1, espaçamento 2; NPC usa o mesmo contrato quando receber atlas próprio |
 | `ToolPoses.png` | 128×480 | 4 direções × 5 ferramentas × 3 fases |
 | `Combat.png` | 160×96 | dummy, arcos e 6 quadros de gel |
 | `Atmosphere.png` | 144×16 | 9 partículas/placa de previsão |
@@ -99,14 +93,15 @@ Quadros de `Combat`, `ToolPoses`, `Farming` e `props.json` são contratos de
 gameplay: mudanças de recorte exigem migração de metadados, Tiled, MGCB,
 validador e testes na mesma entrega.
 
-## Procedimento para nova arte
+## Procedimento para nova arte do proprietário
 
-1. Desenhe no gerador determinístico ou em fonte editável equivalente, com
-   paleta documentada acima; não use material proprietário.
-2. Preserve dimensões, índices, âncoras, footprints e semântica de colisão.
-3. Rode `python3 scripts/art/generate_phase26_art.py`; ele também reaplica a
-   arte após uma regeneração de geometria da Fase 25.
-4. Rode `dotnet test` (inclui `ArtAssetTests`), `./play --validate-content` e
-   inspecione o contact sheet em `docs/art/26/previews/`.
-5. Registre capturas runtime reais e limitações; aprovação estética pertence ao
-   proprietário, não a métricas automáticas.
+1. O proprietário entrega o PNG e informa autoria/licença e o contrato desejado.
+2. O agente valida dimensões, células, margem, espaçamento, alfa, âncoras e
+   footprints contra o contrato real em `docs/ART_PRODUCTION.md`.
+3. O arquivo é colocado no caminho de runtime e declarado no `Content.mgcb` se
+   for um asset novo. Nenhum pixel é redesenhado, recolorido ou reamostrado.
+4. Recortes, frames, animações e metadados são atualizados em JSON/TMJ/código,
+   com testes de conteúdo e de integridade.
+5. Previews usam vizinho mais próximo e apenas leem o arquivo final.
+6. Rode o build para recompilar o XNB, valide o conteúdo e registre capturas
+   runtime reais. A aprovação estética pertence ao proprietário.
