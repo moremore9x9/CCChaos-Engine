@@ -33,6 +33,7 @@ public sealed class AtmosphereTests
         pool.Clear();
         Assert.Equal(0, pool.Count);
         Assert.Throws<ArgumentOutOfRangeException>(() => pool.Emit(particle with { Spin = float.NaN }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => pool.Emit(particle with { DepthY = float.NaN }));
         float remainder = 0;
         Assert.Equal(10, ParticlePool.CountDue(ref remainder, TimeSpan.FromDays(1), 100, 10));
         Assert.Equal(0, ParticlePool.CountDue(ref remainder, TimeSpan.Zero, 100, 10));
@@ -51,10 +52,146 @@ public sealed class AtmosphereTests
         second.Pickup(origin, 1);
         Assert.Equal(first.WorldParticles.ToArray(), second.WorldParticles.ToArray());
         Particle[] paused = first.WorldParticles.ToArray();
-        first.Update(TimeSpan.Zero, WeatherKind.Rain, 0, view.Size, view);
+        first.Update(TimeSpan.Zero, WeatherKind.Rain, 0, view, 1f);
         Assert.Equal(paused, first.WorldParticles.ToArray());
-        first.Update(TimeSpan.FromSeconds(1), WeatherKind.Sunny, 0, view.Size, view);
+        first.Update(TimeSpan.FromSeconds(1), WeatherKind.Sunny, 0, view, 1f);
         Assert.Empty(first.WorldParticles.ToArray());
+    }
+
+    [Fact]
+    public void FootstepsUseTheirOwnPoolWithAFixedGroundDepthAnchor()
+    {
+        var effects = new SceneEffects(64, 16, ["0", "1", "2"], ["0", "1"], stepCapacity: 8);
+        var feet = new Vector2(120.5f, 96.25f);
+        effects.Walk(feet - new Vector2(20, 0), feet, wet: false);
+
+        // A poeira não entra no pool de efeitos de ação, que é desenhado depois do mundo.
+        Assert.Empty(effects.WorldParticles.ToArray());
+        Particle[] steps = effects.StepParticles.ToArray();
+        Assert.Equal(3, steps.Length);
+        Assert.All(steps, particle =>
+        {
+            Assert.Equal(feet, particle.Position);
+            Assert.Equal(ParticleSpace.World, particle.Space);
+            Assert.Equal(feet.Y, particle.DepthY);
+            Assert.Equal((int)EffectFrame.Dust, particle.Frame);
+        });
+
+        // O corpo usa o fundo (pés + 1) como chave; a poeira fica atrás mesmo subindo.
+        var playerKey = new DepthSortKey(feet.Y + 1, "player", sequence: 1);
+        Assert.True(SceneEffects.FootstepSortKey(steps[0], 0).CompareTo(playerKey) < 0);
+
+        effects.Update(TimeSpan.FromSeconds(.1), WeatherKind.Sunny, 0, new Rectangle(0, 0, 480, 270), 1f);
+        Particle[] risen = effects.StepParticles.ToArray();
+        Assert.NotEmpty(risen);
+        Assert.All(risen, particle => Assert.Equal(feet.Y, particle.DepthY));
+        Assert.Contains(risen, particle => particle.Position.Y < feet.Y);
+
+        effects.Clear();
+        Assert.Empty(effects.StepParticles.ToArray());
+        Assert.Empty(effects.WorldParticles.ToArray());
+        Assert.Equal(0, effects.Count);
+    }
+
+    [Fact]
+    public void FootstepEffectUsesDropWhenWetAndStaysBoundedByItsPool()
+    {
+        var effects = new SceneEffects(64, 16, ["0", "1", "2"], ["0", "1"], stepCapacity: 4);
+        effects.Walk(new Vector2(40, 80), new Vector2(60, 80), wet: true);
+        Assert.All(effects.StepParticles.ToArray(), particle =>
+            Assert.Equal((int)EffectFrame.Drop, particle.Frame));
+
+        for (int i = 0; i < 8; i++)
+            effects.Walk(new Vector2(60 + i * 13, 80), new Vector2(60 + (i + 1) * 13, 80), wet: false);
+
+        Assert.Equal(4, effects.StepParticles.Length);
+        Assert.True(effects.Dropped > 0);
+    }
+
+    [Fact]
+    public void WeatherParticlesStayInWorldCoordinatesWhenTheCameraRegionMoves()
+    {
+        var effects = new SceneEffects(64, 256, ["0", "1", "2"], ["0", "1"]);
+        var firstView = new Rectangle(100, 200, 480, 270);
+        var movedView = new Rectangle(260, 200, 480, 270);
+        TimeSpan step = TimeSpan.FromSeconds(1d / 60);
+
+        for (int i = 0; i < 12; i++) effects.Update(step, WeatherKind.Rain, 0, firstView, 1f);
+
+        Particle[] beforeCameraMove = effects.AirParticles.ToArray();
+        Assert.NotEmpty(beforeCameraMove);
+        Assert.All(beforeCameraMove, particle => Assert.Equal(ParticleSpace.World, particle.Space));
+
+        // Mover a câmera muda a região de novas emissões, mas não reposiciona o que já voava.
+        effects.Update(TimeSpan.Zero, WeatherKind.Rain, 0, movedView, 1f);
+
+        Assert.Equal(beforeCameraMove, effects.AirParticles.ToArray());
+    }
+
+    [Fact]
+    public void WeatherFieldKeepsViewportCoverageAcrossWorldZoomLevels()
+    {
+        var normal = new SceneEffects(64, 256, ["0", "1", "2"], ["0", "1"]);
+        var zoomed = new SceneEffects(64, 256, ["0", "1", "2"], ["0", "1"]);
+        var normalView = new Rectangle(100, 200, 480, 270);
+        var zoomedView = new Rectangle(100, 200, 240, 135);
+        var normalCamera = new Camera2D { Position = new Vector2(100, 200), Zoom = 1f };
+        var zoomedCamera = new Camera2D { Position = new Vector2(100, 200), Zoom = 2f };
+        TimeSpan step = TimeSpan.FromSeconds(.1);
+
+        for (int i = 0; i < 3; i++)
+        {
+            normal.Update(step, WeatherKind.Rain, 0, normalView, normalCamera.Zoom);
+            zoomed.Update(step, WeatherKind.Rain, 0, zoomedView, zoomedCamera.Zoom);
+        }
+
+        Particle[] normalParticles = normal.AirParticles.ToArray();
+        Particle[] zoomedParticles = zoomed.AirParticles.ToArray();
+        Assert.Equal(normalParticles.Length, zoomedParticles.Length);
+        Assert.NotEmpty(normalParticles);
+        for (int i = 0; i < normalParticles.Length; i++)
+        {
+            Assert.Equal(ParticleSpace.World, normalParticles[i].Space);
+            Assert.Equal(ParticleSpace.World, zoomedParticles[i].Space);
+            Vector2 normalPosition = normalCamera.WorldToInternal(normalParticles[i].Position);
+            Vector2 zoomedPosition = zoomedCamera.WorldToInternal(zoomedParticles[i].Position);
+            Vector2 normalVelocity = normalParticles[i].Velocity * normalCamera.Zoom;
+            Vector2 zoomedVelocity = zoomedParticles[i].Velocity * zoomedCamera.Zoom;
+            Assert.Equal(normalPosition.X, zoomedPosition.X, 3);
+            Assert.Equal(normalPosition.Y, zoomedPosition.Y, 3);
+            Assert.Equal(normalVelocity.X, zoomedVelocity.X, 3);
+            Assert.Equal(normalVelocity.Y, zoomedVelocity.Y, 3);
+        }
+    }
+
+    [Fact]
+    public void ChangingToSunnyOrIndoorWeatherClearsThePreviousAtmosphere()
+    {
+        var effects = new SceneEffects(64, 256, ["0", "1", "2"], ["0", "1"]);
+        var view = new Rectangle(0, 0, 480, 270);
+        for (int i = 0; i < 12; i++)
+            effects.Update(TimeSpan.FromSeconds(1d / 60), WeatherKind.Snow, 3, view, 1f);
+        Assert.NotEmpty(effects.AirParticles.ToArray());
+
+        // Sunny também representa uma área interna/protegida para o emissor da cena.
+        effects.Update(TimeSpan.Zero, WeatherKind.Sunny, 3, view, 1f);
+
+        Assert.Empty(effects.AirParticles.ToArray());
+    }
+
+    [Fact]
+    public void SwitchingBetweenPrecipitationKindsDoesNotMixBothPools()
+    {
+        var effects = new SceneEffects(64, 256, ["0", "1", "2"], ["0", "1"]);
+        var view = new Rectangle(0, 0, 480, 270);
+        for (int i = 0; i < 24; i++)
+            effects.Update(TimeSpan.FromSeconds(1d / 60), WeatherKind.Rain, 0, view, 1f);
+        Assert.NotEmpty(effects.AirParticles.ToArray());
+
+        effects.Update(TimeSpan.Zero, WeatherKind.Snow, 3, view, 1f);
+
+        // Nada da chuva anterior sobrevive à troca de clima; a neve recomeça do zero.
+        Assert.Empty(effects.AirParticles.ToArray());
     }
 
     [Theory]

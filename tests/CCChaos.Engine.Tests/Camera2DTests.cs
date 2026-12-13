@@ -80,10 +80,11 @@ public sealed class Camera2DTests
 
     [Theory]
     [InlineData(1f, 100f, 50f, 100, 50, 480, 270)]
-    [InlineData(1.25f, 100f, 50f, 100, 50, 384, 216)]
+    [InlineData(1.25f, 100f, 50f, 100, 50, 384, 217)]
     [InlineData(2f, 100f, 50f, 100, 50, 240, 135)]
-    [InlineData(1.05f, 100f, 50f, 100, 50, 458, 258)]
+    [InlineData(1.05f, 100f, 50f, 100, 49, 458, 258)]
     [InlineData(1f, 100.6f, 50.6f, 101, 51, 480, 270)]
+    [InlineData(1.25f, 100.6f, 50.6f, 100, 50, 385, 217)]
     public void VisibleWorldBoundsCoverTheEffectiveAreaConservatively(float zoom, float x, float y,
         int left, int top, int width, int height)
     {

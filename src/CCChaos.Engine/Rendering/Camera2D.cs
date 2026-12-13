@@ -4,7 +4,8 @@ namespace CCChaos.Engine.Rendering;
 
 /// <summary>
 /// Position é o canto superior esquerdo da visão, em pixels do mundo.
-/// A posição contínua é preservada; desenho e conversões usam o mesmo arredondamento.
+/// A posição contínua é preservada; o ponto de origem desenhado é alinhado ao pixel interno
+/// depois do zoom, e desenho/conversões usam exatamente a mesma origem.
 /// Zoom amplia somente o mundo: a área visível é a viewport interna dividida por ele.
 /// </summary>
 public sealed class Camera2D
@@ -41,9 +42,12 @@ public sealed class Camera2D
         }
     }
 
-    public Vector2 DrawPosition => new(
-        MathF.Round(_position.X, MidpointRounding.AwayFromZero),
-        MathF.Round(_position.Y, MidpointRounding.AwayFromZero));
+    private Vector2 DrawOriginPixels => new(
+        SnapInternal(_position.X * _zoom),
+        SnapInternal(_position.Y * _zoom));
+
+    /// <summary>Origem mundial correspondente a um pixel inteiro da viewport após o zoom.</summary>
+    public Vector2 DrawPosition => DrawOriginPixels / _zoom;
 
     /// <summary>Tamanho da região do mundo coberta pela viewport interna no zoom atual.</summary>
     public Vector2 GetVisibleWorldSize(Point internalSize)
@@ -86,23 +90,45 @@ public sealed class Camera2D
 
         Vector2 visible = GetVisibleWorldSize(internalSize);
         _position = new Vector2(
-            ClampAxis(_position.X, worldSize.X, visible.X),
-            ClampAxis(_position.Y, worldSize.Y, visible.Y));
+            ClampAxis(_position.X, worldSize.X, visible.X, _zoom),
+            ClampAxis(_position.Y, worldSize.Y, visible.Y, _zoom));
     }
 
     public Matrix GetViewMatrix()
     {
-        Vector2 drawPosition = DrawPosition;
-        return Matrix.CreateTranslation(-drawPosition.X, -drawPosition.Y, 0) * Matrix.CreateScale(_zoom);
+        Vector2 originPixels = DrawOriginPixels;
+        return Matrix.CreateScale(_zoom) * Matrix.CreateTranslation(-originPixels.X, -originPixels.Y, 0);
     }
 
-    public Vector2 WorldToInternal(Vector2 worldPosition) => (worldPosition - DrawPosition) * _zoom;
+    public Vector2 WorldToInternal(Vector2 worldPosition) => worldPosition * _zoom - DrawOriginPixels;
 
-    public Vector2 InternalToWorld(Vector2 internalPosition) => internalPosition / _zoom + DrawPosition;
+    public Vector2 InternalToWorld(Vector2 internalPosition) =>
+        (internalPosition + DrawOriginPixels) / _zoom;
 
-    private static float ClampAxis(float position, float worldSize, float visibleSize)
+    /// <summary>
+    /// Devolve a posição mundial cuja projeção cai exatamente em um pixel interno inteiro.
+    /// É usada por sprites móveis para quantizar somente depois da câmera, sem alterar a
+    /// posição autoritativa de física/colisão nem introduzir uma segunda transformação.
+    /// </summary>
+    public Vector2 SnapWorldPosition(Vector2 worldPosition)
+    {
+        if (!float.IsFinite(worldPosition.X) || !float.IsFinite(worldPosition.Y))
+            throw new ArgumentOutOfRangeException(nameof(worldPosition), "A posição mundial deve ser finita.");
+
+        Vector2 projected = WorldToInternal(worldPosition);
+        return InternalToWorld(new Vector2(SnapInternal(projected.X), SnapInternal(projected.Y)));
+    }
+
+    private static float ClampAxis(float position, float worldSize, float visibleSize, float zoom)
     {
         if (worldSize <= visibleSize) return (worldSize - visibleSize) * 0.5f;
-        return Math.Clamp(position, 0, worldSize - visibleSize);
+        float maximum = worldSize - visibleSize;
+        float clamped = Math.Clamp(position, 0, maximum);
+        if (SnapInternal(clamped * zoom) / zoom > maximum)
+            return MathF.Floor(maximum * zoom) / zoom;
+        return clamped;
     }
+
+    private static float SnapInternal(float position) =>
+        MathF.Round(position, MidpointRounding.AwayFromZero);
 }

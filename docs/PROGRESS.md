@@ -1,5 +1,142 @@
 # Progresso
 
+## Estabilização visual da Fase 27 — passos e jitter sob zoom (13/12/2026)
+
+Este lote continua a estabilização da Fase 27. No início, a árvore tinha as oito
+modificações do lote anterior (`Camera2D`, `DemoScene`, `SceneEffects`, dois testes,
+três documentos) e dois arquivos não rastreados preservados: o roadmap do proprietário
+e `tests/CCChaos.Engine.Contracts.Tests/CameraPixelAlignmentTests.cs`. Baseline
+histórica do lote anterior: 1.234 testes em Debug e Release. Branch `main`, `HEAD
+5685fd3`, versão 0.2.5, SDK 10.0.403/runtime 10.0.14 e MonoGame DesktopGL 3.8.6.
+Nenhum asset, save pessoal ou operação de Git foi alterado.
+
+**Bug A — poeira dos passos sobre a frente do personagem.** O personagem caminhando
+para baixo emitia poeira no ponto dos pés, mas `SceneEffects.Walk` a colocava no pool
+mundial genérico e `DrawWorld` desenhava esse pool depois de todo o merge ordenado.
+Assim, a poeira aparecia por cima de qualquer corpo, com a frente virada para a câmera.
+A correção separa um pool `_steps` (capacidade 64) com a mesma `ParticlePool`, adiciona
+`Particle.DepthY` como âncora fixa dos pés no instante da emissão e insere cada passo no
+`_drawOrder` do `DemoScene` como um `DrawItem`. A chave é `DepthY` (pés), portanto o
+passo é desenhado antes do jogador, cuja chave é `Entity.Position.Y + Size.Y`; objetos
+com pés mais baixos continuam na frente. `DrawFootstep` reutiliza o visual anterior,
+projeta pela câmera uma única vez e arredonda após o zoom. `DrawWorld` não desenha mais
+passos, e o pool continua a ser limpo em `Clear`/troca de cena.
+
+**Bug B — tremulação do jogador no zoom mínimo/máximo com a câmera seguindo.** A causa
+não era a origem da câmera (já alinhada após o zoom), mas o sprite do jogador:
+`DemoCharacter.Draw` arredondava `Entity.Position` em pixels do mundo *antes* de a
+câmera projetar e quantizar a origem. Em zooms fracionários, dois arredondamentos em
+pontos diferentes faziam o jogador alternar ou recuar um pixel em relação ao cenário
+enquanto a câmera rolava. A posição autoritativa de física/collision permanece
+contínua. A Engine ganhou `Camera2D.SnapWorldPosition`, que projeta, arredonda para o
+pixel interno e volta ao mundo; `DemoCharacter` e inimigos móveis usam esse ponto de
+desenho, e a matriz/`WorldToInternal`/culling continuam compartilhando a mesma origem.
+Não há segunda câmera, offset fixo, redução de opacidade ou mudança de velocidade.
+
+**Ownership:** Engine **EXTEND** em `Camera2D` (`SnapWorldPosition`) e em
+`ParticlePool`/`Particle` (`DepthY` e `Capacity`); Game **EXTEND** em `SceneEffects`
+(pool de passos, emissão, desenho e chave), `DemoCharacter` (snap de apresentação),
+`DemoScene` (merge de profundidade) e no desenho de inimigos. `SpriteRenderer`,
+resolução interna, `PointClamp`, UI scale, clima mundial, física, colisão e targeting
+foram mantidos (KEEP). Nenhuma dependência Engine → Game foi criada.
+
+**Verificação deste lote:** builds Debug/Release sem avisos/erros; testes totais
+**1.245/1.245** em Debug e **1.245/1.245** em Release, 0 falhas/0 skips. O projeto
+Engine-only cobre 75/100/125/200% para o snap e para o jogador seguido, além de câmera
+fixa sem retrocesso; os testes de atmosfera cobrem o pool de passos, âncora fixa,
+remoção do pool mundial, molhado e limite de capacidade. `--validate-content` Release:
+0 erros/0 avisos. Smoke `--frames 180` isolado: 60 FPS/UPS, 186 updates/180 frames,
+descarte limpo. `--profile-atmosphere 1800`: chuva, 2 transições, `restored=true`, pico
+de 272 partículas, 0 descartes, descarte limpo; `farmStable` teve um pico de 1 s no
+aquecimento (FPS 57,7), mediana de 16,67 ms e draw médio de 0,92 ms. `--scene-cycles
+100`: 100 transições (50 Fazenda/50 Casa), 1 redimensionamento, 2 trocas de escala,
+zero chuva na casa, 21 reproduções na Fazenda, heap estável (~23,3–23,7 MiB) e descarte
+limpo; o terminal registrou o throttling histórico de 1 FPS durante a prova.
+Perfis sintéticos adicionais a 75% e 200% de zoom, com UI 150%, passaram 201 amostras
+de caminhada a ~60 FPS, pico de 11 partículas e 0 descartes.
+
+**Validação visual (parcial).** Capturas reais da janela via Xlib/Pillow no Xwayland,
+com `SDL_VIDEODRIVER=x11` e `vblank_mode=0`, usando uma cópia temporária do código para
+um roteiro sintético que caminha para baixo/cima (o repositório não foi alterado para
+isso). A 100%, 75% e 200% de zoom, o retângulo do tronco ficou fixo em,
+respectivamente, `(515,510)-(526,517)`, `(513,506)-(520,511)` e
+`(525,526)-(548,533)` durante dezenas de frames, enquanto o cenário rolava; a poeira
+apareceu abaixo dos pés e não sobre o tronco nas subidas/descidas observadas. A 150% de
+UI, o texto permaneceu legível em 48 frames. O teste interativo por XTEST não recebe
+foco do Mutter/Xwayland; as capturas são de roteiro sintético, não de jogo manual. A
+matriz de inspeção visual (movimento contínuo, todas as direções, resize, clima e
+interior) permanece `PARTIAL / OWNER REVIEW REQUIRED`.
+
+Nenhum defeito fora dos dois alvos foi incluído. Próximo passo permitido: revisão
+visual do proprietário; a Fase 27 permanece aberta e a Fase 28 não foi iniciada.
+
+## Estabilização visual da Fase 27 — câmera pixel-aligned e clima (12/12/2026)
+
+Este lote permanece dentro da Fase 27. Baseline: `main`, `HEAD 5685fd3`, versão
+0.2.5, .NET SDK 10.0.403/runtime 10.0.14 e MonoGame DesktopGL 3.8.6. O working
+tree inicial tinha somente o arquivo não rastreado
+`docs/CCChaos_Roadmap_Longo_Prazo_Fases_27-51.md`; ele foi preservado. A baseline
+passou 1.202 testes em Debug e Release, sem falhas ou skips.
+
+**Bug A — nitidez e movimento da câmera.** A resolução lógica continua fixa em
+480×270; `SpriteRenderer` usa um único `RenderTarget2D` nesse tamanho e `PointClamp`
+na composição final. O zoom 75–200% entra uma vez na matriz de `Camera2D`; a UI
+75–150% fica no passe separado. A causa confirmada no código era arredondar a
+origem da câmera em pixels do mundo antes do zoom: por exemplo, um passo mundial
+com zoom de 125% movia a origem 1,25 pixels internos e mudava a fase de amostragem.
+`Camera2D` agora alinha a origem depois do zoom (`round(Position × Zoom)`), e usa
+esse mesmo valor na matriz, conversões, targeting e culling; o clamp evita avançar
+a origem além da borda do mapa. UI scale, opções salvas e valores de zoom não foram
+alterados. Ampliação fracionária ainda reparte texels em larguras internas diferentes;
+`Fit` também pode dar larguras físicas diferentes. Ambos usam nearest-neighbor sem
+blur; o modo `Integer` continua sendo a escolha para blocos físicos uniformes.
+
+**Bug B — precipitação aparentemente presa ao jogador.** `SceneEffects` criava chuva
+e neve em coordenadas internas e `DrawAir` usava overlay sem câmera. Como o jogador
+fica centralizado, o cenário se movia por trás de partículas fixas à tela. A causa
+confirma a observação visual do proprietário. O pool climático agora armazena
+posições e trajetórias em coordenadas do mundo; cada atualização emite sobre a área
+mundial visível, converte velocidade/distribuição pelo zoom e não altera partículas
+existentes ao mudar a câmera. `DrawAir` projeta cada posição uma vez pela câmera e
+alinha o draw à viewport. Uma mudança para sol (incluindo áreas internas/protegidas)
+ou para outro tipo de clima limpa o pool antigo; partículas de ação continuam no
+pool mundial existente. A margem de culling do `DrawAir` considera a metade do frame
+escalada pelo zoom (`ceil(8 × Zoom) + 4`) para não remover gotas/flocos que ainda
+tocam a borda visível. Nenhuma regra de agricultura/clima ou arte mudou.
+
+**Ownership:** `Camera2D` foi estendida na Engine por ser transformação genérica; o
+projeto `CCChaos.Engine.Contracts.Tests` referencia somente a Engine. Composição,
+distribuição e limpeza de clima foram estendidas no Game (`SceneEffects`/`DemoScene`).
+`SpriteRenderer`, resolução interna, viewport, escala UI, preferências e `ParticlePool`
+foram mantidos; não há dependência Engine → Game.
+
+**Verificação deste lote:** baseline Debug/Release: 1.202/1.202 aprovados. Após as
+correções, Debug e Release passaram 1.234/1.234 testes, 0 falhas/0 skips; o projeto
+Engine-only cobre 27 casos de zoom e clamp, e o novo caso garante que trocar o tipo
+de precipitação não mistura os dois pools. A validação de conteúdo Release terminou
+com 0 erros/0 avisos. O smoke final `--frames 180` (save isolado) encerrou com código
+0, 60 FPS/UPS, 186 updates/180 frames e descarte limpo (cenas/texturas/entidades/luz
+= 0). O roteiro `--profile-atmosphere 1800` no código final confirmou chuva, queda,
+agricultura, 2 trocas de cena e restauração (`restored=true`), pico de 272 partículas,
+0 descartes e save de 7.224 bytes; `farmStable` mediu 60 FPS, draw médio de 0,91 ms e
+0 bytes alocados no draw. `--scene-cycles 100` concluiu 100 transições (50 Fazenda/50
+Casa), com uma cena/textura ativa, 1 redimensionamento, 2 trocas de escala, zero chuva
+na casa, 34 reproduções de chuva na Fazenda e heap estável (~23,9 MiB), encerrando com
+código 0. Uma primeira repetição do perfil em janela desfocada rodou a 1 FPS,
+atravessou a virada das 2h e falhou o invariante do próprio roteiro (3 transições,
+`restored=false`); repetida com `SDL_VIDEO_MINIMIZE_ON_FOCUS_LOSS=0` e
+`vblank_mode=0`, passou como acima. O proprietário confirmou a persistência visual do
+sintoma antes da correção. Minha captura X11 tentou ocorrer com o jogo aberto, mas
+retornou a tela preta e o runtime reportou falha Mesa/Dri3 (`crocus`); portanto não é
+evidência visual pós-correção. A matriz manual de UI 75/100/150%, zoom 75/100/200%,
+combinações, resize, chuva/neve, movimento de câmera e entrada/saída da casa segue
+`PARTIAL / OWNER REVIEW REQUIRED`.
+
+Nenhum asset, save pessoal ou histórico/índice Git foi alterado. Nenhum defeito
+adicional fora dos dois alvos foi incluído. Próximo passo permitido: revisão visual
+do proprietário nos cenários da matriz acima; a Fase 27 permanece aberta e a Fase 28
+não foi iniciada.
+
 ## Fase 27 — Developer Sandbox & Runtime Control Panel (10/12/2026)
 
 Implementação local sobre a baseline real `HEAD 755b9e6`, branch `main`, tag local

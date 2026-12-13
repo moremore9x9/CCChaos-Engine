@@ -652,11 +652,13 @@ A engine oferece dois modos formais de projeção:
 1. **`ScalingMode.Integer` (Recomendado para Pixel Art Estrito):**
    - Calcula o maior fator multiplicador inteiro ($1\times, 2\times, 3\times, 4\times, \dots$) que cabe completamente dentro do backbuffer.
    - Centraliza o retângulo resultante na janela, preenchendo as bordas restantes com barras pretas perfeitas (*pillarboxing* ou *letterboxing*).
-   - Garante que cada pixel virtual seja desenhado por blocos físicos idênticos (ex: blocos de $2\times 2$ ou $3\times 3$ pixels), eliminando distorções de escala ou cintilações (*shimmering*).
+   - Garante que cada pixel interno seja desenhado por blocos físicos idênticos (ex: blocos de $2\times 2$ ou $3\times 3$ pixels). Isso não torna zooms fracionários do mundo em ampliações inteiras; nesses zooms, a amostragem continua nítida, mas um texel pode ocupar quantidades diferentes de pixels internos.
 2. **`ScalingMode.Fit`:**
    - Dimensiona a imagem para ocupar a maior área possível da tela preservando a razão de aspecto (*aspect ratio*).
    - Arredonda a dimensão dependente para baixo até o pixel físico mais próximo.
-   - Pode gerar pixels de larguras ou alturas ligeiramente desiguais quando a razão de aspecto da janela não for múltiplo exato da resolução interna.
+   - Usa `PointClamp`, sem suavização, mas pode gerar pixels de larguras ou alturas ligeiramente desiguais quando a razão de aspecto da janela não for múltiplo exato da resolução interna.
+
+Os dois modos redimensionam somente o `RenderTarget2D` final. `UI scale` atua no passe da interface e `world zoom` atua na câmera; um não altera o outro. Não existe ampliação fracionária que simultaneamente preencha qualquer janela, mantenha todos os pixels de largura uniforme e evite recorte. Use `Integer` para uniformidade e barras, ou `Fit` para uma imagem maior com larguras físicas variáveis, sem blur.
 
 ### 6.4 `PresentationLayout` e Mapeamento de Coordenadas
 A estrutura `PresentationLayout` calcula a geometria de apresentação sobre o backbuffer:
@@ -668,11 +670,12 @@ A estrutura `PresentationLayout` calcula a geometria de apresentação sobre o b
 ### 6.5 Câmera 2D (`Camera2D`)
 A classe `CCChaos.Engine.Rendering.Camera2D` gerencia o ponto de visão do jogador no espaço do mundo:
 - `Position`: Vetor de ponto flutuante contínuo representando o canto superior esquerdo da visualização. Permite integração física suave e sem perdas de precisão subpixel.
-- `DrawPosition`: Vetor arredondado para inteiros via `MathF.Round(coord, MidpointRounding.AwayFromZero)`. Utilizado exclusivamente no momento do desenho e nas conversões de coordenadas.
+- `DrawPosition`: Origem mundial cuja projeção cai em um pixel interno inteiro; é `round(Position × Zoom) / Zoom`. Utilizada exclusivamente no desenho e nas conversões de coordenadas.
   > [!TIP]
-  > O arredondamento inteiro no momento do desenho é crucial em jogos de pixel art: impede que sprites sofram oscilações visuais de um pixel (*subpixel jitter*) ao caminhar pelo cenário.
-- `GetViewMatrix()`: Produz a matriz `Matrix.CreateTranslation(-DrawPosition.X, -DrawPosition.Y, 0)`.
-- `WorldToInternal(Vector2 worldPosition)` e `InternalToWorld(Vector2 internalPosition)`: Conversões diretas e eficientes entre os espaços de coordenadas.
+  > A quantização ocorre depois do zoom, não em pixels do mundo antes dele. Isso impede que a origem mude a fase de amostragem durante o movimento em zooms fracionários.
+- `GetViewMatrix()`: Produz `Matrix.CreateScale(Zoom) * Matrix.CreateTranslation(-origemEmPixelsInternos)`.
+- `WorldToInternal(Vector2 worldPosition)` e `InternalToWorld(Vector2 internalPosition)`: Conversões diretas usando a mesma origem da matriz.
+- `SnapWorldPosition(Vector2 worldPosition)`: Projeta a posição, arredonda para o pixel interno e devolve a posição mundial correspondente. Use-a no desenho de sprites móveis (jogador, NPCs, inimigos) para alinhar o sprite sem alterar a posição autoritativa de física/colisão. Não crie uma segunda câmera nem arredonde `Entity.Position` em pixels do mundo.
 
 ### 6.6 Camadas de Renderização (`RenderLayer`)
 O enum `RenderLayer` estabelece a ordem determinística de composição do mundo:
@@ -750,15 +753,20 @@ for (int i = 0; i < _drawCount; i++)
 
 Camadas autoradas também podem participar da ordenação. A convenção opcional `depthMode: "feet"` transforma uma camada original em um `MapAssets.DepthElement`: a camada inteira recebe um `FeetY` na base da linha mais baixa e um `Id` estável (`depth:<nome>`), e suas células são desenhadas juntas por `TileMapRenderer.DrawTileCell`. Assim, uma copa/parede não é intercalada com o mesmo ator. `TileMapRenderer.DrawLayer` pula a camada para não desenhá-la duas vezes. O culling usa o retângulo visual completo, não apenas a linha de apoio. Detalhes de autoria em 16.11.
 
-A versão real da demo está em `DemoScene.Draw`: `_staticDrawOrder` contém jogador, props autorados, objetos persistidos e elementos de profundidade; `_drawOrder` é preenchido por cópia a cada frame e recebe somente NPCs ativos. Cada item recalcula sua `DepthSortKey` com `FeetY`, `Id` e `Sequence`, e a fatia é ordenada com `Array.Sort(_drawOrder, 0, _drawCount)`. O `Sequence` é o índice atual no buffer e serve apenas como desempate estável.
+A versão real da demo está em `DemoScene.Draw`: `_staticDrawOrder` contém jogador, props autorados, objetos persistidos e elementos de profundidade; `_drawOrder` é preenchido por cópia a cada frame e recebe NPCs ativos, árvores em queda e partículas de passo ativas. Cada item recalcula sua `DepthSortKey` com `FeetY`, `Id` e `Sequence`, e a fatia é ordenada com `Array.Sort(_drawOrder, 0, _drawCount)`. O `Sequence` é o índice atual no buffer e serve apenas como desempate estável.
+
+Partículas de passo não podem ser desenhadas depois de todo o mundo: esse padrão faz a poeira cobrir o corpo do jogador quando ele caminha para baixo. `SceneEffects` mantém um pool próprio `_steps` e cada partícula carrega `Particle.DepthY`, fixado nos pés no instante da emissão. O `DemoScene` cria um `DrawItem` para cada passo e usa essa âncora como chave de profundidade; a poeira sobe visualmente, mas não muda de camada. A âncora do jogador é `Entity.Position.Y + Size.Y`, um pixel abaixo dos pés usados pela poeira, então o passo é desenhado antes do personagem; objetos com pés mais baixos continuam na frente. `DrawFootstep` projeta a partícula pela câmera e alinha após o zoom, como os demais sprites móveis.
 
 ### 6.8 Prevenção Contra Sangramento de Pixels (Pixel Bleeding)
 O sangramento de pixels ocorre quando bordas de sprites vizinhos em um atlas gráfico vazam durante a renderização. A demo combina três proteções:
 1. **`SamplerState.PointClamp`:** amostragem nearest-neighbor estrita que trava as coordenadas de textura nas bordas da célula. É aplicada pelo `SpriteRenderer` nos passes de mundo e UI.
-2. **Posições Inteiras no Draw:** a câmera arredonda sua posição para pixels inteiros antes de desenhar; a demo também arredonda a posição visual dos props. Isso evita interpolações de subpixel.
+2. **Alinhamento da câmera e sprites móveis após zoom:** a posição contínua é preservada, mas a origem desenhada é arredondada em pixels internos depois da escala de zoom. Matriz, conversão world/internal, targeting e culling usam a mesma origem. Props alinham suas posições visuais no mundo; jogador, NPCs e inimigos usam `Camera2D.SnapWorldPosition` no desenho para quantizar somente depois da projeção. Isso reduz a mudança da fase de amostragem durante o movimento em zooms fracionários e evita dois arredondamentos independentes.
 3. **Margens e Espaçamento no Atlas:** os dados de `Player.png` e dos tilesets declaram margem de 1 pixel e espaçamento de 2 pixels; o README registra que cada célula tem 1 pixel de extrusão por borda. O pipeline MGCB mantém o tamanho, usa `Color` premultiplicado e não gera mipmaps.
 
 O `SpriteRenderer` não altera automaticamente os assets: margens, espaçamento e extrusão são responsabilidade do conteúdo. Se você usar um atlas sem margem, o `PointClamp` ainda evita filtragem linear, mas não corrige coordenadas de recorte erradas.
+
+### 6.9 Precipitação e câmera
+Na demo, chuva, neve e partículas sazonais são simuladas em coordenadas de mundo dentro do pool da `SceneEffects`. Novas partículas são emitidas sobre a região mundial visível; gotas e flocos existentes mantêm posição e trajetória enquanto a câmera se move. `DrawAir` usa `Camera2D.WorldToInternal` uma vez e desenha no passe de overlay sem outra matriz de câmera. O zoom converte a distribuição e a velocidade para manter cobertura e velocidade aparente estáveis; a escala da UI não participa. Uma troca de clima limpa o pool atmosférico anterior. Áreas internas fornecem `Sunny` ao emissor e não mantêm chuva/neve residual. Poeira e respingos de passos são efeitos locais do Game, não pertencem ao pool atmosférico e entram no merge de profundidade descrito em 6.7.
 
 ---
 

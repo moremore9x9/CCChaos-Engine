@@ -378,7 +378,8 @@ internal sealed class DemoScene : IScene
         if (!_entered) throw new InvalidOperationException("A cena precisa estar ativa para atualizar.");
         if (elapsed == TimeSpan.Zero || _playerCombat.Health.IsDefeated) return;
         _feedbackRemaining = elapsed >= _feedbackRemaining ? TimeSpan.Zero : _feedbackRemaining - elapsed;
-        _effects.Update(elapsed, OutdoorWeather, _season, _viewSize, Camera.GetVisibleWorldBounds(_viewSize), _supportsFootstep);
+        _effects.Update(elapsed, OutdoorWeather, _season, Camera.GetVisibleWorldBounds(_viewSize), Camera.Zoom,
+            _supportsFootstep);
         UpdateTrees((float)elapsed.TotalSeconds);
         SyncNpcActivation(updateResources: true);
         // Uma alteração de estado de recurso atualiza a colisão antes de mover atores.
@@ -843,7 +844,8 @@ internal sealed class DemoScene : IScene
         }
         _staticDrawCount = staticIndex;
 
-        int workingCapacity = _staticDrawCount + _npcs.Length + _enemies.Length + _falling.Length;
+        int workingCapacity = _staticDrawCount + _npcs.Length + _enemies.Length + _falling.Length
+            + _effects.StepCapacity;
         if (workingCapacity > _drawOrder.Length)
             Array.Resize(ref _drawOrder, Math.Max(_drawOrder.Length * 2, workingCapacity));
     }
@@ -880,6 +882,8 @@ internal sealed class DemoScene : IScene
             }
         }
         for (int i = 0; i < _fallingCount; i++) _drawOrder[_drawCount++] = new DrawItem(_falling[i]);
+        ReadOnlySpan<Particle> steps = _effects.StepParticles;
+        for (int i = 0; i < steps.Length; i++) _drawOrder[_drawCount++] = new DrawItem(steps[i]);
         for (int i = 0; i < _drawCount; i++) _drawOrder[i].RefreshKey(i);
         Array.Sort(_drawOrder, 0, _drawCount);
         Rectangle worldView = Camera.GetVisibleWorldBounds(viewport);
@@ -891,12 +895,12 @@ internal sealed class DemoScene : IScene
             bool drawProp = farmIndex >= _farmDrawCount
                 || (propIndex < _drawCount
                     && _drawOrder[propIndex].CompareTo(_farmDrawOrder[farmIndex]) <= 0);
-            if (drawProp) _drawOrder[propIndex++].Draw(_renderer, _propAssets.Texture, _farmingPlantTexture,
-                _combatTexture, _farmingTexture, _mapRenderer, worldView, _player, _posesAtlas, _playerPose,
-                _shakingTree, _shakeRemaining);
-            else _farmDrawOrder[farmIndex++].Draw(_renderer, _propAssets.Texture, _farmingPlantTexture,
-                _combatTexture, _farmingTexture, _mapRenderer, worldView, _player, _posesAtlas, _playerPose,
-                _shakingTree, _shakeRemaining);
+            if (drawProp) _drawOrder[propIndex++].Draw(_renderer, Camera, _effectsAtlas, _propAssets.Texture,
+                _farmingPlantTexture, _combatTexture, _farmingTexture, _mapRenderer, worldView, _player,
+                _posesAtlas, _playerPose, _shakingTree, _shakeRemaining);
+            else _farmDrawOrder[farmIndex++].Draw(_renderer, Camera, _effectsAtlas, _propAssets.Texture,
+                _farmingPlantTexture, _combatTexture, _farmingTexture, _mapRenderer, worldView, _player,
+                _posesAtlas, _playerPose, _shakingTree, _shakeRemaining);
         }
         _effects.DrawWorld(_renderer, _effectsAtlas, worldView);
         if (_area.Data.ForecastPoint is Vector2 forecast)
@@ -932,7 +936,8 @@ internal sealed class DemoScene : IScene
         Rectangle view = Camera.GetVisibleWorldBounds(_viewSize);
         _renderer.BeginOverlay();
         if (drawAtmosphere)
-            _effects.DrawAir(_renderer, _effectsAtlas, _viewSize, snowOpacity, Color.Lerp(ambient, Color.White, .54f));
+            _effects.DrawAir(_renderer, _effectsAtlas, Camera, new Rectangle(Point.Zero, _viewSize),
+                snowOpacity, Color.Lerp(ambient, Color.White, .54f));
         _renderer.EndPass();
         _renderer.BeginOverlay(Camera);
         DrawTrainingDummyHealthBar(view);
@@ -1312,6 +1317,7 @@ internal sealed class DemoScene : IScene
         public readonly FallingTree? Fall;
         public readonly MapAssets.PropPlacement? Prop;
         public readonly MapAssets.DepthElement? Depth;
+        public readonly Particle? Step;
         public readonly FarmSlot Farm;
         public readonly int FarmFrame;
         public readonly bool IsFarm;
@@ -1402,8 +1408,18 @@ internal sealed class DemoScene : IScene
             MinimumRow = 0;
         }
 
+        public DrawItem(in Particle step)
+        {
+            Step = step;
+        }
+
         public void RefreshKey(int sequence)
         {
+            if (Step is Particle step)
+            {
+                Key = SceneEffects.FootstepSortKey(step, sequence);
+                return;
+            }
             if (Fall is FallingTree fall)
             {
                 Key = new DepthSortKey(fall.Pivot.Y, fall.Depth.Id, partIndex: 1, sequence: sequence);
@@ -1455,10 +1471,16 @@ internal sealed class DemoScene : IScene
 
         public readonly int CompareTo(DrawItem other) => DepthSort.Compare(Key, other.Key);
 
-        public readonly void Draw(SpriteRenderer renderer, Texture2D propTexture, Texture2D farmTexture,
-            Texture2D combatTexture, Texture2D itemTexture, TileMapRenderer mapRenderer, Rectangle worldView,
-            DemoCharacter player, Texture2D poses, Rectangle? pose, MapAssets.DepthElement? shaking, float shakeRemaining)
+        public readonly void Draw(SpriteRenderer renderer, Camera2D camera, Texture2D effectsTexture,
+            Texture2D propTexture, Texture2D farmTexture, Texture2D combatTexture, Texture2D itemTexture,
+            TileMapRenderer mapRenderer, Rectangle worldView, DemoCharacter player, Texture2D poses,
+            Rectangle? pose, MapAssets.DepthElement? shaking, float shakeRemaining)
         {
+            if (Step is Particle step)
+            {
+                SceneEffects.DrawFootstep(renderer, effectsTexture, step, camera, worldView);
+                return;
+            }
             if (Fall is FallingTree fall)
             {
                 float progress = fall.Age / .54f;
@@ -1519,9 +1541,7 @@ internal sealed class DemoScene : IScene
                 if (!visual.Intersects(worldView)) return;
                 Rectangle source = CombatAtlas.GetGelRect(enemy.State);
                 Color tint = enemy.IsFlashing ? new Color(255, 150, 135, 255) : Color.White;
-                Vector2 drawPosition = enemy.Position + enemy.VisualOffset;
-                drawPosition = new Vector2(MathF.Round(drawPosition.X, MidpointRounding.AwayFromZero),
-                    MathF.Round(drawPosition.Y, MidpointRounding.AwayFromZero));
+                Vector2 drawPosition = camera.SnapWorldPosition(enemy.Position + enemy.VisualOffset);
                 renderer.DrawSprite(combatTexture, drawPosition, tint, source);
                 return;
             }
@@ -1549,8 +1569,8 @@ internal sealed class DemoScene : IScene
             if (Character is not null)
             {
                 if (ReferenceEquals(Character, player) && pose is Rectangle action)
-                    Character.Draw(renderer, poses, action);
-                else Character.Draw(renderer);
+                    Character.Draw(renderer, camera, poses, action);
+                else Character.Draw(renderer, camera);
                 return;
             }
 

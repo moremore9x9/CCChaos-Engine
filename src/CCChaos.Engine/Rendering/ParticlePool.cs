@@ -17,6 +17,12 @@ public struct Particle
     public int Frame;
     public ParticleSpace Space;
 
+    /// <summary>
+    /// Âncora vertical fixa no mundo usada pela composição de profundidade. Diferente de
+    /// <see cref="Position"/>, não acompanha a subida/queda visual da partícula.
+    /// </summary>
+    public float DepthY;
+
     public readonly float Opacity => Math.Clamp(1 - Age / Lifetime, 0, 1);
 }
 
@@ -26,6 +32,7 @@ public sealed class ParticlePool
     private readonly Particle[] _particles;
     public int Count { get; private set; }
     public int Peak { get; private set; }
+    public int Capacity => _particles.Length;
     public long Dropped { get; private set; }
     public ReadOnlySpan<Particle> Active => _particles.AsSpan(0, Count);
 
@@ -40,6 +47,7 @@ public sealed class ParticlePool
         if (particle.Lifetime is <= 0 or > 120 || !float.IsFinite(particle.Lifetime)
             || !Finite(particle.Position) || !Finite(particle.Velocity) || !Finite(particle.Acceleration)
             || !float.IsFinite(particle.Rotation) || !float.IsFinite(particle.Spin) || particle.Frame < 0
+            || !float.IsFinite(particle.DepthY)
             || particle.Space is not (ParticleSpace.World or ParticleSpace.Internal))
             throw new ArgumentOutOfRangeException(nameof(particle));
         if (Count == _particles.Length)

@@ -91,11 +91,12 @@ internal sealed class DemoCharacter
         FacingDirection = direction;
     }
 
-    public void Draw(SpriteRenderer renderer, Texture2D? poseTexture = null, Rectangle? pose = null)
+    public void Draw(SpriteRenderer renderer, Camera2D camera, Texture2D? poseTexture = null, Rectangle? pose = null)
     {
         if (!Entity.IsActive) return;
-        var position = new Vector2(MathF.Round(Entity.Position.X, MidpointRounding.AwayFromZero),
-            MathF.Round(Entity.Position.Y, MidpointRounding.AwayFromZero));
+        // A posição autoritativa permanece contínua. A quantização ocorre só aqui, depois da
+        // projeção da câmera, para não combinar dois arredondamentos em zooms fracionários.
+        Vector2 position = camera.SnapWorldPosition(Entity.Position);
         if (poseTexture is not null && pose.HasValue)
             renderer.DrawSprite(poseTexture, position - new Vector2(8), Tint, pose);
         else renderer.DrawSprite(_assets.Texture, position, Tint, _assets.Sheet.GetFrameRectangle(_animation.FrameIndex));

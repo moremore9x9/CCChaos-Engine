@@ -43,6 +43,7 @@ internal sealed class SceneEffects
     private uint _rng = 0x127CB31D;
     private float _weatherEmission;
     private float _splashes;
+    private WeatherKind? _lastWeather;
     private float _stepDistance;
     private readonly FloatingText[] _text = new FloatingText[16];
     private int _textCount;
@@ -50,17 +51,23 @@ internal sealed class SceneEffects
     private readonly string[] _pickup;
     private readonly ParticlePool _world;
     private readonly ParticlePool _air;
+    private readonly ParticlePool _steps;
 
-    public int Count => _world.Count + _air.Count;
+    public int Count => _world.Count + _air.Count + _steps.Count;
     internal ReadOnlySpan<Particle> WorldParticles => _world.Active;
+    internal ReadOnlySpan<Particle> AirParticles => _air.Active;
+    internal ReadOnlySpan<Particle> StepParticles => _steps.Active;
+    internal int StepCapacity => _steps.Capacity;
     public int Peak { get; private set; }
-    public long Dropped => _world.Dropped + _air.Dropped;
+    public long Dropped => _world.Dropped + _air.Dropped + _steps.Dropped;
     public int Events { get; private set; }
 
-    public SceneEffects(int worldCapacity, int atmosphereCapacity, string[] damageText, string[] pickupText)
+    public SceneEffects(int worldCapacity, int atmosphereCapacity, string[] damageText, string[] pickupText,
+        int stepCapacity = 64)
     {
         _world = new ParticlePool(worldCapacity);
         _air = new ParticlePool(atmosphereCapacity);
+        _steps = new ParticlePool(stepCapacity);
         _damage = damageText;
         _pickup = pickupText;
     }
@@ -69,9 +76,11 @@ internal sealed class SceneEffects
     {
         _world.Clear();
         _air.Clear();
+        _steps.Clear();
         _textCount = 0;
         _tool = null;
         _weatherEmission = _splashes = _stepDistance = 0;
+        _lastWeather = null;
     }
 
     public void CancelPose() => _tool = null;
@@ -147,14 +156,40 @@ internal sealed class SceneEffects
         _stepDistance += distance;
         if (_stepDistance < 13) return;
         _stepDistance %= 13;
-        Burst(current, wet ? EffectFrame.Drop : EffectFrame.Dust,
-            wet ? new Color(138, 184, 223) : new Color(165, 133, 98), 3, Vector2.Zero);
+
+        // Os passos têm pool próprio para entrarem no depth sort do mundo. A âncora é fixada
+        // nos pés no momento da emissão; a subida visual não altera a profundidade.
+        for (int i = 0; i < 3; i++)
+            _steps.Emit(new Particle
+            {
+                Position = current, Velocity = new Vector2((Next() - .5f) * 64, -Next() * 50),
+                Acceleration = new Vector2(0, 107), Lifetime = .25f + Next() * .25f,
+                Rotation = Next(), Spin = (Next() - .5f) * 7,
+                Frame = (int)(wet ? EffectFrame.Drop : EffectFrame.Dust),
+                Color = wet ? new Color(138, 184, 223) : new Color(165, 133, 98),
+                DepthY = current.Y,
+            });
+        Peak = Math.Max(Peak, Count);
     }
 
-    public void Update(TimeSpan elapsed, WeatherKind weather, int season, Point viewport, Rectangle worldView, Func<Vector2, bool>? canSplash = null)
+    public void Update(TimeSpan elapsed, WeatherKind weather, int season, Rectangle worldView, float worldZoom,
+        Func<Vector2, bool>? canSplash = null)
     {
+        if (!float.IsFinite(worldZoom) || worldZoom <= 0f)
+            throw new ArgumentOutOfRangeException(nameof(worldZoom));
+
+        if (_lastWeather != weather)
+        {
+            // Uma troca de clima não mistura gotas/flocos antigos com o novo fenômeno nem os
+            // deixa visíveis ao entrar em uma área que não recebe precipitação.
+            _air.Clear();
+            _weatherEmission = 0;
+            _lastWeather = weather;
+        }
+
         _world.Update(elapsed);
         _air.Update(elapsed);
+        _steps.Update(elapsed);
         _pose.Update(elapsed);
         float dt = (float)elapsed.TotalSeconds;
         int alive = 0;
@@ -169,21 +204,23 @@ internal sealed class SceneEffects
             bool rain = weather is WeatherKind.Rain or WeatherKind.Storm;
             float rate = weather switch { WeatherKind.Storm => 148, WeatherKind.Rain => 105, WeatherKind.Snow => 39, _ => 28 };
             int count = ParticlePool.CountDue(ref _weatherEmission, elapsed, rate, 20);
+            float worldPerInternalPixel = 1f / worldZoom;
             for (int i = 0; i < count; i++)
             {
                 EffectFrame frame = rain ? EffectFrame.Rain : weather == WeatherKind.Snow
                     ? EffectFrame.Snow : season == 2 ? EffectFrame.Leaf : EffectFrame.Spark;
                 Color color = rain ? new Color(140, 180, 218) : weather == WeatherKind.Snow
                     ? Color.AliceBlue : season == 2 ? Color.SandyBrown : Color.Khaki;
-                var position = new Vector2(Next() * (viewport.X + 64) - 32, -Next() * 38 - 4);
+                var position = new Vector2(worldView.X + Next() * worldView.Width,
+                    worldView.Y - (Next() * 38 + 4) * worldPerInternalPixel);
                 _air.Emit(new Particle
                 {
                     Position = position,
-                    Velocity = rain ? new Vector2(-65, 230 + Next() * 65)
-                        : new Vector2((Next() - .3f) * 54, 58 + Next() * 46),
+                    Velocity = (rain ? new Vector2(-65, 230 + Next() * 65)
+                        : new Vector2((Next() - .3f) * 54, 58 + Next() * 46)) * worldPerInternalPixel,
                     Lifetime = rain ? 1.2f : 3.2f,
                     Rotation = rain ? 0 : Next(), Spin = rain ? 0 : Next() * 2,
-                    Frame = (int)frame, Color = color, Space = ParticleSpace.Internal,
+                    Frame = (int)frame, Color = color, Space = ParticleSpace.World,
                 });
             }
             if (rain)
@@ -201,10 +238,52 @@ internal sealed class SceneEffects
     }
 
     public void DrawWorld(SpriteRenderer renderer, Texture2D atlas, Rectangle view) =>
-        Draw(renderer, atlas, WorldParticles, view, 1, false, Color.White);
+        Draw(renderer, atlas, WorldParticles, view, 1, Color.White);
 
-    public void DrawAir(SpriteRenderer renderer, Texture2D atlas, Point size, float snowOpacity, Color tint) =>
-        Draw(renderer, atlas, _air.Active, new Rectangle(Point.Zero, size), snowOpacity, true, tint);
+    /// <summary>
+    /// Desenha uma partícula de passo dentro do merge de profundidade do mundo. A posição
+    /// projetada é quantizada uma única vez, depois da câmera, para não oscilar sob zoom fracionário.
+    /// </summary>
+    internal static void DrawFootstep(SpriteRenderer renderer, Texture2D atlas, in Particle particle,
+        Camera2D camera, Rectangle view)
+    {
+        if (particle.Position.X < view.Left - 12 || particle.Position.X > view.Right + 12
+            || particle.Position.Y < view.Top - 12 || particle.Position.Y > view.Bottom + 12) return;
+        EffectFrame frame = (EffectFrame)particle.Frame;
+        renderer.DrawTransformedSprite(atlas, camera.SnapWorldPosition(particle.Position),
+            EffectArt.ParticleFrame(frame), particle.Color * particle.Opacity, particle.Rotation,
+            new Vector2(8), new Vector2(.50f));
+    }
+
+    internal static DepthSortKey FootstepSortKey(in Particle particle, int sequence) =>
+        new(particle.DepthY, "effect.footstep", sequence: sequence);
+
+    /// <summary>
+    /// As partículas climáticas vivem no mundo. Esta composição projeta cada posição uma única
+    /// vez para a viewport e alinha o ponto de desenho ao pixel interno, sem prender o pool ao
+    /// jogador nem aplicar uma segunda matriz de câmera.
+    /// </summary>
+    public void DrawAir(SpriteRenderer renderer, Texture2D atlas, Camera2D camera, Rectangle viewport,
+        float snowOpacity, Color tint)
+    {
+        // O quadro tem 16 px e é ampliado pelo zoom; a margem acompanha essa extensão para
+        // não remover um floco/gota que ainda toca a borda visível em zooms altos.
+        int margin = (int)MathF.Ceiling(8f * camera.Zoom) + 4;
+        foreach (ref readonly Particle particle in _air.Active)
+        {
+            Vector2 projected = camera.WorldToInternal(particle.Position);
+            int x = (int)MathF.Round(projected.X);
+            int y = (int)MathF.Round(projected.Y);
+            if (x < viewport.Left - margin || x > viewport.Right + margin
+                || y < viewport.Top - margin || y > viewport.Bottom + margin) continue;
+
+            EffectFrame frame = (EffectFrame)particle.Frame;
+            float opacity = frame == EffectFrame.Snow ? snowOpacity * .8f : frame == EffectFrame.Rain ? .62f : 1;
+            renderer.DrawTransformedSprite(atlas, new Vector2(x, y), EffectArt.ParticleFrame(frame),
+                Light2D.Compose(particle.Color, tint) * (particle.Opacity * opacity), particle.Rotation,
+                new Vector2(8), new Vector2(camera.Zoom));
+        }
+    }
 
     public void DrawLabels(SpriteRenderer renderer, SpriteFont font, Rectangle view)
     {
@@ -220,19 +299,18 @@ internal sealed class SceneEffects
     }
 
     private static void Draw(SpriteRenderer renderer, Texture2D atlas, ReadOnlySpan<Particle> particles,
-        Rectangle view, float snowOpacity, bool wrap, Color tint)
+        Rectangle view, float snowOpacity, Color tint)
     {
         foreach (ref readonly Particle particle in particles)
         {
             int x = (int)MathF.Round(particle.Position.X);
             int y = (int)MathF.Round(particle.Position.Y);
-            if (wrap) x = ((x + 8) % (view.Width + 16) + view.Width + 16) % (view.Width + 16) - 8;
             if (x < view.Left - 12 || x > view.Right + 12 || y < view.Top - 12 || y > view.Bottom + 12) continue;
             EffectFrame frame = (EffectFrame)particle.Frame;
             float opacity = frame == EffectFrame.Snow ? snowOpacity * .8f : frame == EffectFrame.Rain ? .62f : 1;
             renderer.DrawTransformedSprite(atlas, new Vector2(x, y), EffectArt.ParticleFrame(frame),
                 Light2D.Compose(particle.Color, tint) * (particle.Opacity * opacity), particle.Rotation, new Vector2(8),
-                new Vector2(wrap || frame == EffectFrame.Leaf ? 1 : .50f));
+                new Vector2(frame == EffectFrame.Leaf ? 1 : .50f));
         }
     }
 
