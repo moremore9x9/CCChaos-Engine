@@ -4,7 +4,7 @@
 
 O projeto é inspirado funcionalmente em Stardew Valley, mas **não é afiliado, endossado ou patrocinado pela ConcernedApe ou pelo Stardew Valley**. Todo o código, arte, áudio e texto originais do projeto são próprios; a única fonte incorporada é DejaVu Sans, sob sua licença.
 
-> **Estado:** desenvolvimento ativo, sem promessa de estabilidade de API ou de jogo final. A versão continua **0.2.5**. A Fase 25 é a baseline marcada; o Developer Sandbox da Fase 27 aguarda roteiro visual/input e revisão do proprietário. O launcher de repositório `./play` habilita o painel por padrão em um sandbox temporário novo; execução direta do Game e pacotes públicos continuam desabilitados sem `--dev-tools`. Consulte o [progresso](docs/PROGRESS.md) e a [prontidão para GitHub](docs/GITHUB_READINESS.md).
+> **Estado:** desenvolvimento ativo, sem promessa de estabilidade de API ou de jogo final. A versão atual é **0.2.7.2**. A Fase 25 é a baseline marcada; o Developer Sandbox da Fase 27 aguarda roteiro visual/input e revisão do proprietário. O launcher de repositório `./play` habilita o painel por padrão em um sandbox temporário novo; execução direta do Game e pacotes públicos continuam desabilitados sem `--dev-tools`. Consulte o [progresso](docs/PROGRESS.md) e a [prontidão para GitHub](docs/GITHUB_READINESS.md).
 
 ## O que existe hoje
 
@@ -79,7 +79,7 @@ O treino de combate opcional usa a mesma Fazenda, sem tornar a Gosma permanente 
 
 ### Roteiro de aceite manual (save isolado)
 
-1. Abra `./play --release --save-directory "$(mktemp -d /tmp/ccchaos-aceite.XXXXXX)"`. No título, confira Novo jogo, Carregar, perfis e versão 0.2.5; crie um jogo e saia da casa imediatamente.
+1. Abra `./play --release --save-directory "$(mktemp -d /tmp/ccchaos-aceite.XXXXXX)"`. No título, confira Novo jogo, Carregar, perfis e versão 0.2.7.2; crie um jogo e saia da casa imediatamente.
 2. Percorra a Fazenda: margem do lago, colisão de água/casa/copa (o tronco bloqueia, a copa apenas oculta), clareiras, câmera/zoom/resize. Corte uma árvore com machado (`UseTool`, LMB/C), quebre uma rocha com picareta, colete os drops e are/plante/regue/colha em uma clareira.
 3. Fale com o vizinho no canto noroeste (`CheckAction`, RMB/X), confira retrato/diálogo/Social, abra inventário e Mapa pelo `E`, e observe o relógio.
 4. Entre na casa. No baú, guarde, retire, divida, combine e troque itens; feche com inventário cheio e item no cursor. Use a cama (`CheckAction`), cancele uma vez e depois durma; acorde, saia e confira crescimento/chuva.
@@ -170,8 +170,8 @@ A Fase 25 atualizou a suíte e o conteúdo; consulte o relatório final em [PROG
 O pipeline da Fase 23 gera arquivos autocontidos, manifestos e somas, sem upload automático:
 
 ```bash
-scripts/publish.sh --version 0.2.5 --target both
-python3 scripts/release_package.py verify artifacts/release/0.2.5/CCChaos-0.2.5-linux-x64.tar.gz
+scripts/publish.sh --version 0.2.7.2 --target both
+python3 scripts/release_package.py verify artifacts/release/0.2.7.2/CCChaos-0.2.7.2-linux-x64.tar.gz
 ```
 
 Não há tag ou release publicado da Fase 25. Os pacotes antigos citados no histórico são artefatos locais, deliberadamente ignorados pelo Git. Consulte o [guia de publicação](docs/GAME_DEVELOPMENT_GUIDE.md#capítulo-20-fluxo-de-trabalho-prático-de-desenvolvimento) antes de gerar ou distribuir uma versão.

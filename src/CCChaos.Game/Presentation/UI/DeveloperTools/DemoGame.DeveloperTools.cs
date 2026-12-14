@@ -785,7 +785,7 @@ internal sealed partial class DemoGame
         Rectangle nav = DeveloperNavBounds();
         renderer.DrawRectangle(_uiState.LogicalBounds, Color.Black * .62f);
         MenuFrame(renderer, panel, Paper, false);
-        MenuText(renderer, $"DEVELOPER TOOLS  ·  0.2.5  ·  {DeveloperBuildLabel}", panel.X + 8, panel.Y + 5);
+        MenuText(renderer, $"DEVELOPER TOOLS  ·  0.2.7.2  ·  {DeveloperBuildLabel}", panel.X + 8, panel.Y + 5);
         MenuText(renderer, "sandbox", panel.Right - TextWidth("sandbox") - 22, panel.Y + 5, MutedInk);
         MenuFrame(renderer, new Rectangle(panel.Right - 17, panel.Y + 4, 12, 12), new Color(186, 99, 71), true);
         CenterMenuText(renderer, "X", new Rectangle(panel.Right - 17, panel.Y + 4, 12, 12), LightPaper);

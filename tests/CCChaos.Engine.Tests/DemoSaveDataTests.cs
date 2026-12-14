@@ -4,6 +4,7 @@ using CCChaos.Engine.Persistence;
 using CCChaos.Engine.Simulation;
 using CCChaos.Engine.World;
 using CCChaos.Game;
+using CCChaos.Game.Combat;
 using Xunit;
 
 namespace CCChaos.Engine.Tests;
@@ -28,6 +29,9 @@ public sealed class DemoSaveDataTests : IDisposable
             DemoSaveData.SimulationRateNumerator, DemoSaveData.SimulationRateDenominator), result.Value!.WorldTime);
         Assert.Empty(result.Value.Areas!);
         Assert.Null(result.Value.Farming);
+        Assert.Equal(270f, result.Value.SavedPlayerEnergy);
+        Assert.Equal(270f, result.Value.SavedPlayerMaximumEnergy);
+        Assert.False(result.Value.SavedPlayerExhausted);
         result.Value.ValidateTemporalState(new SimulationClock(
             DemoSaveData.SimulationRateNumerator, DemoSaveData.SimulationRateDenominator));
         (SimulationClock restoredClock, WorldState restoredWorld) = result.Value.CreateRestoredState(new SimulationClock(
@@ -227,6 +231,26 @@ public sealed class DemoSaveDataTests : IDisposable
 
         Assert.False(activeDocument.RootElement.TryGetProperty("areaId", out _));
         Assert.Equal("farmhouse", awayDocument.RootElement.GetProperty("areaId").GetString());
+    }
+
+    [Fact]
+    public void EnergyRoundTripsFractionalAndExhaustedState()
+    {
+        JsonSaveStore<DemoSaveData> store = Store();
+        var data = CreateData(
+            new SimulationClockState(3 * TimeSpan.TicksPerHour, 5,
+                DemoSaveData.SimulationRateNumerator, DemoSaveData.SimulationRateDenominator), []) with
+        {
+            Energy = EnergySaveData.Capture(123.5f, 270f, exhausted: true),
+        };
+
+        Assert.True(store.Save(data).Succeeded);
+        SaveLoadResult<DemoSaveData> loaded = Store().Load();
+
+        Assert.Equal(SaveLoadStatus.Loaded, loaded.Status);
+        Assert.Equal(123.5f, loaded.Value!.SavedPlayerEnergy);
+        Assert.Equal(270f, loaded.Value.SavedPlayerMaximumEnergy);
+        Assert.True(loaded.Value.SavedPlayerExhausted);
     }
 
     public void Dispose()

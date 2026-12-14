@@ -23,6 +23,9 @@ internal sealed record DayTransitionContext(
     SimulationClock ValidationClock,
     FarmlandCatalog Farmland,
     int PlayerHealth = PlayerCombatState.MaximumHealth,
+    float PlayerEnergy = PlayerEnergyState.StartingMaximumEnergy,
+    float PlayerMaximumEnergy = PlayerEnergyState.StartingMaximumEnergy,
+    bool PlayerExhausted = false,
     ValleyWeather? Weather = null,
     PlayerProfile? Profile = null,
     ChestCollectionSaveData? Chests = null);
@@ -50,7 +53,8 @@ internal static class DayTransitionRunner
         Action<DayTransitionPrepared<TScene>> publish,
         Action<TScene> dispose,
         Action<string> onInvalid,
-        Action<SaveWriteResult> onSaveFailed, Action<TScene>? prepareActivation = null) where TScene : class
+        Action<SaveWriteResult> onSaveFailed, Action<TScene>? prepareActivation = null,
+        bool energyCollapse = false) where TScene : class
     {
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(captureWakeNpcStates);
@@ -61,15 +65,23 @@ internal static class DayTransitionRunner
         ArgumentNullException.ThrowIfNull(onInvalid);
         ArgumentNullException.ThrowIfNull(onSaveFailed);
 
-        if (voluntarySleep ? !DayTransitionPlanner.CanSleep(worldTicks)
-            : !DayTransitionPlanner.RequiresCollapse(worldTicks))
+        if (voluntarySleep
+            ? !DayTransitionPlanner.CanSleep(worldTicks)
+            : !energyCollapse && !DayTransitionPlanner.RequiresCollapse(worldTicks))
         {
             return false;
         }
 
-        DayTransitionPlan plan = voluntarySleep
-            ? DayTransitionPlanner.PlanSleep(worldTicks)
-            : DayTransitionPlanner.PlanCollapse(worldTicks);
+        // O colapso por energia pode ser detectado no mesmo update em que o relógio cruza
+        // 26:00. Nesse instante o plano de energia não é mais elegível; o colapso por horário
+        // é o caminho canônico e evita um retry permanente de fade sem transição.
+        DayTransitionPlan plan;
+        if (voluntarySleep)
+            plan = DayTransitionPlanner.PlanSleep(worldTicks);
+        else if (energyCollapse && !DayTransitionPlanner.RequiresCollapse(worldTicks))
+            plan = DayTransitionPlanner.PlanEnergyCollapse(worldTicks);
+        else
+            plan = DayTransitionPlanner.PlanCollapse(worldTicks);
         int sleepIndex = -1;
         for (int i = 0; i < context.Maps.Count; i++)
         {
@@ -90,6 +102,8 @@ internal static class DayTransitionRunner
         try
         {
             int wakeHealth = PlayerCombatState.GetWakeHealth(context.PlayerHealth, voluntarySleep);
+            float wakeEnergy = PlayerEnergyState.CalculateWakeEnergy(context.PlayerEnergy,
+                context.PlayerMaximumEnergy, context.PlayerExhausted, worldTicks);
             candidateFarming = plan.PrepareFarming(context.Farming);
             ValleyWeather? wakeWeather = context.Weather?.NextDay(plan.FarmingDay);
             if (wakeWeather is { IsRainy: true }) candidateFarming.State.WaterOutdoorSoil(context.Maps);
@@ -101,6 +115,7 @@ internal static class DayTransitionRunner
                 DemoSaveData.CurrentCalendarVersion) with
             {
                 Combat = CombatSaveData.Capture(wakeHealth),
+                Energy = EnergySaveData.Capture(wakeEnergy, context.PlayerMaximumEnergy, exhausted: false),
                 ContentRevision = DemoSaveData.CurrentContentRevision,
                 Chests = context.Chests,
             };

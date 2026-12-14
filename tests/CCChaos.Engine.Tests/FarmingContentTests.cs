@@ -287,10 +287,10 @@ public sealed class FarmingContentTests
         Assert.Equal(4, catalog.Regions.Count);
         FarmRegionDefinition west = Assert.Single(catalog.Regions, region => region.Id == "farm.main");
         Assert.Equal("farm", west.AreaId);
-        Assert.Equal((9, 20, 22, 17, 374), (west.TileX, west.TileY, west.Width, west.Height, west.TileCount));
+        Assert.Equal((9, 20, 35, 27, 945), (west.TileX, west.TileY, west.Width, west.Height, west.TileCount));
 
         FarmRegionDefinition central = Assert.Single(catalog.Regions, region => region.Id == "farm.centralClearing");
-        Assert.Equal((34, 23, 14, 14, 196),
+        Assert.Equal((44, 20, 16, 27, 432),
             (central.TileX, central.TileY, central.Width, central.Height, central.TileCount));
 
         FarmRegionDefinition east = Assert.Single(catalog.Regions, region => region.Id == "farm.eastClearing");
@@ -303,8 +303,10 @@ public sealed class FarmingContentTests
         Assert.False(catalog.HasArea("farmhouse"));
         Assert.Same(west, catalog.FindRegion("farm", 12, 20));
         Assert.Same(west, catalog.FindRegion("farm", 30, 36));
-        Assert.Null(catalog.FindRegion("farm", 31, 36));
-        Assert.Same(central, catalog.FindRegion("farm", 34, 23));
+        Assert.Same(west, catalog.FindRegion("farm", 43, 46));
+        Assert.Same(central, catalog.FindRegion("farm", 44, 20));
+        Assert.Same(central, catalog.FindRegion("farm", 59, 46));
+        Assert.Null(catalog.FindRegion("farm", 60, 20));
         Assert.Same(east, catalog.FindRegion("farm", 76, 32));
         Assert.Same(south, catalog.FindRegion("farm", 57, 56));
         Assert.Null(catalog.FindRegion("farm", 8, 20));

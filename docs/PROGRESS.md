@@ -1,5 +1,233 @@
 # Progresso
 
+## Colapso de energia às 02:00 sem fade-loop (14/12/2026)
+
+O fade-out/fade-in repetido ao desmaiar acontecia quando a energia chegava a −15 no
+mesmo update em que o relógio cruzava 26:00. O `DemoGame` pedia o colapso por energia
+com a intenção `energyCollapse:true`; na tela preta, o `DayTransitionRunner` escolhia
+sempre `PlanEnergyCollapse`, que exige um dia jogável e lança depois das 02:00. A falha
+fazia fade-in, rearmava `_collapseBlocked` e repetia a mesma intenção para sempre, sem
+publicar a cena de despertar.
+
+O runner agora escolhe o plano canônico pelo horário: sono voluntário usa `PlanSleep`;
+colapso por energia antes de 26:00 usa `PlanEnergyCollapse`; colapso por energia em ou
+depois de 26:00 usa `PlanCollapse`. O restante da transação — candidato, validação,
+gravação, publicação, despertar às 06:00, energia calculada e exaustão limpa — não
+mudou. A correção é Game-only; a Engine não precisou de novo contrato.
+
+`EnergyCollapseAtTwoAmUsesTheTimeCollapseAndStillWakesNextMorning` cobre o limite exato
+com os mapas reais, energia −15, exaustão verdadeira e save de sucesso: a transação
+publica uma vez, avança exatamente um dia, acorda às 06:00 com a energia calculada e
+`isExhausted=false`.
+
+**Verificação:** Debug e Release com 0 avisos/0 erros; **1.297/1.297** testes em cada
+configuração, 0 falhas/skips; `--validate-content` 0 erros/0 avisos. A reprodução
+visual manual do colapso exatamente às 02:00 permanece `PARTIAL / OWNER REVIEW
+REQUIRED`; a evidência de runtime anterior mostra o fluxo canônico de colapso em dia
+jogável (preto e despertar ao lado da cama às 06:00).
+
+## Hitbox lateral de árvore e pedra (14/12/2026)
+
+A dificuldade de acertar árvore e pedra pelas laterais vinha de o alvo de ferramenta
+resolver um único tile e o recurso só aceitar a célula sólida. A árvore ocupa 3x4 com
+bloqueio no centro da base; a pedra 2x2 compacta tem bloqueio na base esquerda. Um golpe
+na célula imediatamente ao lado (ou uma linha acima/abaixo, no caso da pedra) não
+encontrava o recurso, embora o visual estivesse ali.
+
+`ResourceTargeting` (Game) mantém o alvo exato como prioridade e, quando ele não tem
+recurso, testa as duas células **perpendiculares** ao facing travado. A tolerância só
+vale para o `ToolItemId` correto do tipo, então machado não ganha a área da picareta e
+enxada não intercepta recursos. O eixo frontal continua com um tile: não foi aumentado
+o alcance seguro, e a colisão, o save, o loot e a apresentação não mudaram. A mudança é
+Game-specific; a Engine não precisou de novo contrato.
+
+`ResourceTargetingTests` cobre árvore abaixo-esquerda/abaixo-direita, ombro lateral,
+pedra acima/abaixo, ferramenta errada, facing diagonal, recurso removido, preservação
+do alcance frontal e mutação real pelo `ResourceActionExecutor` com limpeza apenas da
+célula sólida. Verificação: Debug e Release com 0 avisos/0 erros; **1.296/1.296**
+testes em cada configuração, 0 falhas/skips; `--validate-content` 0/0. A inspeção
+manual da sensação de alvo permanece `PARTIAL / OWNER REVIEW REQUIRED`.
+
+## Colapso, pedras comuns, toco e sono na cama (13/12/2026)
+
+Este lote fecha quatro itens da Fase 27 sem iniciar a Fase 28 e sem declarar aceite.
+A correção de colapso introduz um fade de apresentação reutilizável na Engine e mantém
+uma única transação de dia no Game.
+
+**Colapso.** A causa do congelamento percebido era a transição síncrona disparada no
+próprio update, sem estado visual de saída: a construção/validação/gravação do candidato
+bloqueava o loop e uma falha deixava o gameplay bloqueado em retry, sem tela preta. O
+`ScreenFade` público da Engine fornece `FadeOut` (420 ms), `Black` e `FadeIn` (320 ms),
+com um único `ReadyToTransition`. O `DemoGame` agenda a intenção (`voluntarySleep` ou
+`energyCollapse`), pausa o gameplay, desenha preto no passe de UI e só então chama o
+`DayTransitionRunner` canônico. Sucesso publica a cena de despertar sob o preto e faz
+fade-in; falha também faz fade-in e preserva o retry do colapso. O despertar usa o spawn
+`wake` da Fazenda/Casa, 06:00, `CalculateWakeEnergy` e limpeza de exaustão somente após
+a publicação. O fluxo foi exercitado em runtime com uma fixture isolada e um gatilho
+sintético temporário, removido do código final: a captura mostra a tela totalmente
+preta e, em seguida, o jogador ao lado da cama na Casa da Fazenda às 06:00, com
+`Energia 135/270` e exaustão limpa. A interação manual completa do colapso e do sono
+permanece `PARTIAL / OWNER REVIEW REQUIRED`; XTEST/Mutter não ativou o SDL de forma
+confiável.
+
+**Pedras comuns.** `ResourcePresentation` mantém a autoria 2x2, mas desenha as pedras
+com divisor inteiro 2: cada célula nativa vira um destino 8x8, formando um sprite 16x16
+apoiado na única célula de colisão inferior esquerda. `TileMapRenderer` ganhou
+`TileSize` e uma sobrecarga de desenho por destino; nenhum PNG/atlas foi editado. A
+colisão, o alvo, o ID persistente e o loot continuam os mesmos; o Y-sort usa a âncora
+inferior original. A captura `rock2-0006.png` mostra a pedra compacta acima do jogador.
+
+**Toco.** O recorte comparava a linha local do toco (3) com a linha absoluta da camada
+(31), então desenhava a árvore inteira. `RebuildStaticDrawItems` agora passa
+`TileY + VisibleMinimumRow` e o `DrawItem` compara linhas absolutas. A captura
+`stump4-0010.png` mostra somente a base do tronco, sem copa nem parte superior; a
+colisão e os 5 golpes restantes do toco não mudaram.
+
+**Cama.** `BedInteraction` encontra o prop estável `bed.farmhouse`, usa a footprint
+inflada pelo alcance e exige linha de visão; sem o prop, conserva o ponto de sono
+autoral como compatibilidade. O alvo da linha de visão é o ponto exterior mais próximo
+da footprint, nunca o centro da cama: o centro é sólido e fazia a checagem falhar
+sempre. `BedInteractionTests` cobre o grid real da Casa da Fazenda a partir de três
+lados. `CheckAction` abre o mesmo modal de confirmação, não inicia durante timeline de
+ferramenta, e cancelar não altera estado. Confirmar agenda o fade e a transição
+canônica de sono. A captura `bed2-0005.png` mostra a cama e o jogador no ponto seguro;
+a sequência interativa completa permanece `PARTIAL / OWNER REVIEW REQUIRED`.
+
+**Verificação:** Debug e Release com 0 avisos/0 erros; **1.290/1.290** testes em cada
+configuração, 0 falhas/skips; `--validate-content` 0/0. Capturas de runtime em
+`/tmp/opencode/ccchaos-phase27-visual/{rock2,stump4,bed2,collapse}`; o colapso teve
+tela preta e despertar às 06:00 ao lado da cama com 135/270, obtidos por gatilho
+sintético temporário removido do código final. O sono confirmado por input real e a
+cadência de golpes permanecem `PARTIAL / OWNER REVIEW REQUIRED`. Nenhum save pessoal,
+asset autoral ou operação Git mutativa foi tocado. A Fase 27 continua aberta.
+
+## Energia do jogador e cadência de ferramentas (13/12/2026)
+
+Este lote da estabilização da Fase 27 adiciona dois subsistemas independentes, ambos
+Game-owned e integrados pelo ciclo de ação: um recurso real de energia persistido e
+exibido no HUD, e uma linha de tempo de uso de ferramenta que impede golpes instantâneos
+ou múltiplas mutações por spam/hold. A referência funcional foi Stardew Valley PC 1.6,
+com adaptações registradas quando o CCChaos ainda não possui o sistema correspondente.
+Não foram adicionados skills/proficiências, alimentos, receitas, economia, vara de pesca,
+foice, upgrades ou capacidade de água do regador; não há assets novos.
+
+**Energia.** `PlayerEnergyState` começa em 270/270, mantém `CurrentEnergy` fracionário,
+`MaximumEnergy` explícito e `IsExhausted` persistente até o sono. O valor pode cruzar
+zero e chegar a −15 para o colapso canônico; a persistência rejeita energia ≤ −15, pois
+esse estado encerra o dia. Gastar uma ferramenta não bloqueia o uso por si só; restaurar
+acima de zero devolve o movimento, mas a exaustão continua e mantém as ferramentas mais
+lentas. O HUD desenha uma barra verde de 96×14 à esquerda da barra de vida, no passe de
+UI (screen-space), com amarelo abaixo de 20 e vermelho abaixo de 15; o tooltip reserva a
+união dos dois retângulos. A barra não usa a câmera e foi capturada em 100%, 75% e 150%
+de escala de UI e em 75%/200% de zoom do mundo.
+
+**Persistência e sono.** `EnergySaveData` v1 é opcional no envelope v1. Save legado sem
+o campo carrega 270/270/não exausto; campo presente e nulo, valores não finitos, máximo
+inválido, exaustão incoerente ou energia ≤ −15 são rejeitados antes da publicação. O
+`DayTransitionRunner` calcula a energia do novo dia pelo relógio canônico: até 00:00,
+recuperação integral; depois, passos de 10 minutos com as penalidades documentadas
+(25% às 01:00 e 50% às 02:00), somadas à penalidade de 50% por exaustão. Fora da exaustão,
+o valor atual nunca é reduzido pelo cálculo; o novo dia tem no mínimo 1. O candidato é
+validado e gravado antes de publicar a cena e a energia; falha de escrita/validação
+preserva o estado vivo. Energia ≤ −15 aciona a mesma transação canônica antes das 02:00,
+com flag de retry própria, sem duplicar HP, sono ou colapso por horário.
+
+**Cadência.** `ToolActionState` (Game) reutiliza o `AttackTimeline` genérico da Engine.
+Ferramentas pesadas levam 475 ms: machado/picareta/enxada para baixo usam
+230/40/205 ms (preparação/ativa/recuperação), e as demais direções 180/40/255 ms. O
+regador usa 675 ms (175/40/460) e sementes usam 300 ms (120/40/140). A exaustão multiplica
+preparação e recuperação por 1,5. O item, a direção e o tile são travados na aceitação;
+não há fila nem reinício, o movimento/animação ficam bloqueados durante a ação, e o
+impacto é emitido no máximo uma vez, mesmo com catch-up ou vários updates. O alvo é
+revalidado no impacto; cancelar antes dele não muta o mundo nem cobra energia, cancelar
+depois preserva a mutação já aplicada. Custos no impacto: machado/picareta 2 em sucesso e
+1 em falha resolvida; enxada 2; regador 2 somente em rega efetiva; sementes, espada e item
+vazio 0. A espada continua no caminho de combate existente.
+
+**Ownership:** Game **NEW/EXTEND** para energia, custos, HUD, sono/colapso, save e
+`ToolActionState`; Engine **KEEP** para `AttackTimeline`, `HealthState`, `SimulationClock`,
+câmera, renderer e store, pois os contratos existentes já atendiam. Nenhuma regra de
+Stardew, custo concreto ou política agrícola foi colocada na Engine.
+
+**Verificação:** builds Debug/Release com 0 avisos/0 erros; **1.274/1.274** testes em
+Debug e **1.274/1.274** em Release, 0 falhas/0 skips; `--validate-content` Release com
+0 erros/0 avisos. Smoke isolado de 180 frames (`239 updates/180 frames`) e perfil de
+atmosfera de 1.800 frames (`1.929 updates/1.800 frames`, clima Rain, `restored=true`,
+`peakParticles=165`, `droppedParticles=0`, save de 7.338 bytes) encerraram com código 0 e
+descarte limpo; o pico isolado de frame do perfil é o throttling já conhecido, não um
+benchmark. O perfil de cena de 100 ciclos também encerrou limpo. As capturas reais do HUD
+estão em `/tmp/opencode/ccchaos-energy-hud-capture2/energy-0010.png` (270/270),
+`/tmp/opencode/ccchaos-energy-low-capture/low-0010.png` (10/270),
+`/tmp/opencode/ccchaos-energy-zero-capture2/zero-0010.png` (0/270),
+`/tmp/opencode/ccchaos-energy-ui150-zoom75-capture/ui150z75-0000.png` e
+`/tmp/opencode/ccchaos-energy-ui75-zoom200-capture/ui75z200-0000.png`. A inspeção visual
+da cadência de golpes e a aceitação estética do HUD permanecem
+`PARTIAL / OWNER REVIEW REQUIRED`; não foram adicionados assets, saves pessoais ou
+operações Git. A Fase 27 continua aberta e a Fase 28 não foi iniciada.
+
+## Reorganização agrícola da Fazenda (13/12/2026)
+
+Este lote corretivo da Fase 27 atua somente na composição Game-owned da Fazenda; não
+é recolorização de arte e não cria sistemas de farming. A causa da leitura fragmentada
+do mapa e do menu Mapa era o gerador `scripts/generate_phase25_content.py`: as quatro
+regiões de farmland eram preenchidas com terra marrom (`dirt`) e o restante do terreno
+recebia manchas senoidais aleatórias de terra, além dos caminhos. O mapa do menu é
+derivado do TMJ real, portanto herdava exatamente essa fragmentação.
+
+A composição agora mantém uma **área agrícola contínua dominante** de grama farmável,
+delimitada por caminhos e recursos, com os quatro IDs de região preservados:
+`farm.main` em (9,20) 35×27, `farm.centralClearing` em (44,20) 16×27,
+`farm.southClearing` em (40,47) 18×10 e `farm.eastClearing` em (65,24) 12×9. Main e
+central são adjacentes e formam 51×27; south continua abaixo, e east permanece uma
+clareira secundária. O total do catálogo subiu de 858 para **1.665 células**, com
+componentes contíguos `[1.557, 108]`, maior componente de 1.557 e maior retângulo de
+51×27. A terra deixou de ser o preenchimento do campo: restaram somente caminhos
+intencionais (423 células, um único componente) e nenhuma mancha marrom aleatória.
+A rede de caminhos contorna o campo e liga casa, lago, clareira leste, treino e sul;
+a placa foi movida para (63,31), e recursos continuam nas margens em zonas explícitas.
+
+**Compatibilidade:** todas as 858 células de cultivo antigas continuam cobertas pelo
+novo catálogo (nenhuma célula perdida), preservando plantações de saves existentes;
+`farm.main` e `farm.centralClearing` são apenas IDs de autoria, não são persistidos.
+Os IDs fixos `farm.tree.west_a`, `farm.tree.west_b` e `farm.rock.west` e suas células
+foram mantidos; instâncias geradas podem mudar de célula, mas o save as reidrata pelo
+ID estável. `contentRevision=phase25-1` não foi alterado.
+
+**Ownership:** Game **EXTEND** no gerador, `Farm.tmj`, `farmland.json`, `resources.json`
+e testes de conteúdo; a Engine foi **KEEP**, pois reader Tiled, semântica de terreno,
+colisão, BFS e catálogo já atendiam. Nenhum asset/PNG, save pessoal ou contrato de
+Engine foi alterado.
+
+**Verificação:** gerador executado duas vezes com `--regenerate-world` e hashes
+idênticos para `Farm.tmj`, `farmland.json`, `resources.json` e `props.json`; builds
+Debug/Release 0 avisos/0 erros; **1.245/1.245** testes em Debug e **1.245/1.245** em
+Release, 0 falhas/0 skips; `--validate-content` Release 0 erros/0 avisos; smoke
+isolado `--frames 180` estável a 60 FPS/UPS com descarte limpo. A captura real do
+menu (`--player-menu-tour`, 34 PNGs internos 480×270) mostra a aba Mapa com campo verde
+contínuo, caminhos coerentes, lagos e casa, sem retângulos marrons fragmentados. Uma
+captura real do mundo confirma o campo no runtime, mas o cabeçalho/instruções de
+diagnóstico cobre a parte superior; a inspeção visual do mundo fica
+`PARTIAL / OWNER REVIEW REQUIRED`, sem declarar aceite estético. A Fase 27 permanece
+aberta; a Fase 28 não foi iniciada.
+
+## Identidade de versão 0.2.7.2 (13/12/2026)
+
+Por solicitação do proprietário, a identidade de desenvolvimento do projeto passou de
+`0.2.5` para `0.2.7.2` em `Directory.Build.props` (`Version`, `PackageVersion`,
+`AssemblyVersion`, `FileVersion` e `InformationalVersion`). O painel Developer Tools
+e os comandos/versão de aceite do README refletem a nova identidade. O pipeline local
+de publicação passou a aceitar versões com quatro componentes numéricos e usa o
+caminho absoluto do projeto, preservando a execução fora da raiz do repositório.
+Os registros históricos da Fase 25 continuam mencionando `0.2.5`, que é a versão
+daquele lote, e não foram reescritos.
+
+**Verificação:** build Debug 0 avisos/0 erros; build Release 0 avisos/0 erros;
+1.245/1.245 testes em Debug e 1.245/1.245 em Release; `--version` de desenvolvimento
+retornou `CCChaos.Game 0.2.7.2`; testes Python do pipeline de release 7/7. Nenhum
+save, schema, asset, conteúdo de arte ou regra de gameplay foi alterado. A Fase 27
+permanece aberta e aguardando revisão visual do proprietário; a Fase 28 não foi
+iniciada. As alterações desta identidade ainda não foram commitadas.
+
 ## Estabilização visual da Fase 27 — passos e jitter sob zoom (13/12/2026)
 
 Este lote continua a estabilização da Fase 27. No início, a árvore tinha as oito

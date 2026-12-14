@@ -442,7 +442,7 @@ def make_farm_map():
             for dy in (-1, 0, 1):
                 if (x + dx, y + dy) not in lake and (x + dx, y + dy) not in pond and 0 <= x + dx < W and 0 <= y + dy < H:
                     sand.add((x + dx, y + dy))
-    # Caminhos orgânicos.
+    # Malha de caminhos intencional: contorna o campo em vez de atravessá-lo.
     paths = set()
     def road(points, half=1):
         for i in range(len(points) - 1):
@@ -455,17 +455,25 @@ def make_farm_map():
                     for dy in range(-half, half + 1):
                         if abs(dx) + abs(dy) <= half + 1:
                             paths.add((x + dx, y + dy))
-    road([(82, 13), (82, 19), (69, 22), (49, 22), (29, 22), (14, 22), (14, 18)])
-    road([(82, 19), (92, 23), (92, 33)])
-    road([(49, 22), (49, 38), (39, 48), (31, 48)])
-    road([(49, 22), (70, 28), (82, 33), (93, 33)])
-    road([(31, 48), (20, 48), (12, 44)])
-    road([(49, 38), (60, 39), (67, 47)], half=0)
-    road([(69, 22), (69, 14), (80, 14)])
-    # Regiões farmáveis amplas.
+    # Acesso norte e ligação com a porta da casa; o campo começa em y=20.
+    road([(6, 18), (83, 18)], half=0)
+    road([(6, 19), (83, 19)], half=0)
+    road([(82, 12), (82, 18)], half=1)
+    # Borda leste do campo, ramal da clareira e acesso sul.
+    road([(60, 20), (60, 58)], half=0)
+    road([(61, 20), (61, 58)], half=0)
+    road([(62, 28), (64, 28)], half=0)
+    road([(62, 29), (64, 29)], half=0)
+    road([(40, 57), (80, 57)], half=0)
+    road([(40, 58), (80, 58)], half=0)
+    # Trilha da margem norte do lago e conector até o acesso sul.
+    road([(9, 47), (39, 47)], half=0)
+    road([(38, 47), (38, 57)], half=0)
+    road([(39, 47), (39, 57)], half=0)
+    # Campo principal contínuo, clareira leste e extensão sul.
     regions = [
-        ("farm.main", 9, 20, 22, 17),
-        ("farm.centralClearing", 34, 23, 14, 14),
+        ("farm.main", 9, 20, 35, 27),
+        ("farm.centralClearing", 44, 20, 16, 27),
         ("farm.eastClearing", 65, 24, 12, 9),
         ("farm.southClearing", 40, 47, 18, 10),
     ]
@@ -485,11 +493,11 @@ def make_farm_map():
             elif (tx, ty) in paths:
                 ground[i] = 13 + ((tx * 2 + ty) % 4)
             elif (tx, ty) in farm_cells:
-                ground[i] = 7 + ((tx + ty * 3) % 4) if (tx + ty) % 5 != 0 else 1 + (tx % 3)
+                # O campo é terreno cultivável verde; terra marrom fica reservada
+                # a caminhos intencionais e não a manchas aleatórias.
+                ground[i] = 1 + (tx * 7 + ty * 11) % 6
             else:
-                # Manchas de terra e caminhos antigos dão composição orgânica.
-                n = math.sin(tx * .31) * math.cos(ty * .27) + math.sin((tx + ty) * .13) * .6
-                ground[i] = 7 + ((tx + ty) % 3) if n > 1.05 else 1 + (tx * 7 + ty * 11) % 6
+                ground[i] = 1 + (tx * 7 + ty * 11) % 6
             if 0 <= tx < 3 or 0 <= ty < 2:
                 if (tx, ty) not in paths:
                     ground[i] = 33 + ((tx + ty) % 2)
@@ -501,11 +509,6 @@ def make_farm_map():
                 ground[ty * W + tx] = 1 + (tx * 7 + ty * 11) % 6
                 obstacles[ty * W + tx] = 0
                 details[ty * W + tx] = 0
-    # As clareiras cultiváveis vencem o desenho de caminhos: toda a região é farmável.
-    for ty in range(H):
-        for tx in range(W):
-            if (tx, ty) in farm_cells:
-                ground[ty * W + tx] = 7 + ((tx + ty * 3) % 4) if (tx + ty) % 5 != 0 else 1 + (tx % 3)
     # Detalhes e pedras estáticas no perímetro.
     rng = random.Random(SEED + 5)
     for ty in range(2, H - 2):
@@ -527,7 +530,7 @@ def make_farm_map():
                         ix = (tx + 1 + dx) + (ty + 1 + dy) * W
                         details[ix] = 65 + (13 + (dx + 1)) + (dy + 1) * 16 * 0
     # Remove detalhes acidentais sobre propriedades.
-    # Casa no nordeste. Footprint sólido 10×6, visual maior no atlas Props.
+    # Casa no nordeste. Footprint sólido 6×6, visual maior no atlas Props.
     house_x, house_y, house_w, house_h = 80, 6, 6, 6
     for ty in range(house_y, house_y + house_h):
         for tx in range(house_x, house_x + house_w):
@@ -554,10 +557,20 @@ def make_farm_map():
     npc_tile = (12, 18)
     house_door = (82, 12)
     sword_tile = (74, 17)
-    for tx, ty in [npc_tile, house_door, sword_tile, (82, 18), (52, 34), (81, 64)]:
+    sign_tile = (63, 31)
+    for tx, ty in [npc_tile, house_door, sword_tile, (82, 18), sign_tile, (81, 64)]:
         for dx in range(-2, 3):
             for dy in range(-2, 3):
                 blocked.add((tx + dx, ty + dy))
+    # Props externos e a casa precisam de folga visual para que copas e rochas
+    # não sejam geradas sobre telhado, rack, placa ou cercas.
+    for prop_x, prop_y, prop_w, prop_h in (
+        (80, 6, 6, 6), (74, 17, 2, 1), (sign_tile[0], sign_tile[1], 1, 1),
+        (96, 22, 1, 1), (97, 22, 1, 1),
+    ):
+        for ty in range(prop_y - 1, prop_y + prop_h + 1):
+            for tx in range(prop_x - 1, prop_x + prop_w + 1):
+                blocked.add((tx, ty))
 
     # Árvores 3×4, toco no centro da base. Duas instâncias históricas
     # mantêm IDs e células estáveis para os contratos de compatibilidade;
@@ -570,16 +583,25 @@ def make_farm_map():
         for dx in range(-1, 4):
             for dy in range(-1, 5):
                 blocked.add((tx + dx, ty + dy))
+    # Árvores apenas em faixas de margem deliberadas: norte, nordeste, leste,
+    # oeste, sul e sudeste. O miolo permanece aberto para o campo contínuo.
+    tree_zones = [
+        (4, 2, 70, 11),
+        (68, 2, 80, 17),
+        (86, 2, 96, 18),
+        (79, 20, 95, 43),
+        (3, 28, 8, 48),
+        (38, 59, 75, 72),
+        (90, 56, 96, 72),
+    ]
     tree_spots = []
     attempts = 0
-    while len(tree_spots) < 50 and attempts < 20000:
+    while len(tree_spots) < 50 and attempts < 30000:
         attempts += 1
-        tx = rng.randrange(2, W - 4)
-        ty = rng.randrange(2, H - 5)
+        zx0, zy0, zx1, zy1 = tree_zones[rng.randrange(len(tree_zones))]
+        tx = rng.randrange(zx0, zx1 - 2)
+        ty = rng.randrange(zy0, zy1 - 3)
         if any((tx + dx, ty + dy) in blocked for dx in range(3) for dy in range(4)):
-            continue
-        # Distribuição: mais densa nas bordas, menos no miolo.
-        if 14 < tx < 87 and 14 < ty < 58 and rng.random() < .55:
             continue
         if any(abs(tx - x) < 4 and abs(ty - y) < 5 for x, y, _, _ in tree_spots):
             continue
@@ -596,12 +618,23 @@ def make_farm_map():
         for dx in range(-1, 3):
             for dy in range(-1, 3):
                 blocked.add((tx + dx, ty + dy))
+    # Rochas seguem as mesmas margens, com um grupo extra na borda da clareira leste.
+    rock_zones = [
+        (4, 2, 70, 17),
+        (68, 2, 96, 17),
+        (79, 18, 95, 43),
+        (3, 28, 8, 48),
+        (38, 59, 75, 72),
+        (90, 56, 96, 72),
+        (62, 30, 79, 43),
+    ]
     rock_spots = []
     attempts = 0
-    while len(rock_spots) < 29 and attempts < 20000:
+    while len(rock_spots) < 29 and attempts < 30000:
         attempts += 1
-        tx = rng.randrange(3, W - 3)
-        ty = rng.randrange(3, H - 3)
+        zx0, zy0, zx1, zy1 = rock_zones[rng.randrange(len(rock_zones))]
+        tx = rng.randrange(zx0, zx1 - 1)
+        ty = rng.randrange(zy0, zy1 - 1)
         if any((tx + dx, ty + dy) in blocked for dx in range(2) for dy in range(2)):
             continue
         if any(abs(tx - x) < 3 and abs(ty - y) < 3 for x, y, _ in rock_spots):
@@ -738,7 +771,7 @@ def make_farm_map():
     location_objects.append(obj(oid, "toolRack", "prop", 74 * 16, 17 * 16, 32, 16,
         props=[prop("entityId", "rack.farm"), prop("propId", "rack"),
                prop("checkDialogueId", "farm.toolRack")])); oid += 1
-    location_objects.append(obj(oid, "farmSign", "prop", 52 * 16, 34 * 16, 16, 16,
+    location_objects.append(obj(oid, "farmSign", "prop", sign_tile[0] * 16, sign_tile[1] * 16, 16, 16,
         props=[prop("entityId", "sign.farm"), prop("propId", "sign"),
                prop("checkDialogueId", "farm.sign")])); oid += 1
     location_objects.append(obj(oid, "porchLight", "light", 82 * 16, 12 * 16, point=True,
@@ -749,7 +782,7 @@ def make_farm_map():
     location_objects.append(obj(oid, "trainingDummy", "trainingDummy", 81 * 16, 64 * 16, 16, 16,
         props=[prop("entityId", "training.farm")])); oid += 1
     # Footprints de props externos: o runtime exige solo sólido sob todo prop.
-    for tx, ty, tw, th in ((74, 17, 2, 1), (52, 34, 1, 1), (96, 22, 1, 1), (97, 22, 1, 1)):
+    for tx, ty, tw, th in ((74, 17, 2, 1), (sign_tile[0], sign_tile[1], 1, 1), (96, 22, 1, 1), (97, 22, 1, 1)):
         for yy in range(ty, ty + th):
             for xx in range(tx, tx + tw):
                 obstacles[yy * W + xx] = 65 + 127

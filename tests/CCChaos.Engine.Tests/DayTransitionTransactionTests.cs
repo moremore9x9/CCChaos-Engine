@@ -45,7 +45,8 @@ public sealed class DayTransitionTransactionTests
             string? invalid = null;
             SaveWriteResult? writeFailure = null;
 
-            bool first = DayTransitionRunner.TryRun(ticks, voluntarySleep, world.Context(time) with { PlayerHealth = 17 },
+            bool first = DayTransitionRunner.TryRun(ticks, voluntarySleep,
+                world.Context(time) with { PlayerHealth = 17, PlayerEnergy = 120f, PlayerExhausted = true },
                 AuthoredNpcStates, (_, _, _, _) => new WakeScene(),
                 _ => new SaveWriteResult(false, "falha simulada"),
                 value => { published++; prepared = value; },
@@ -66,7 +67,8 @@ public sealed class DayTransitionTransactionTests
             Assert.Equal(stone, world.Farming.Inventory.Count(FarmingItemIds.Stone));
 
             writeFailure = null;
-            bool retry = DayTransitionRunner.TryRun(ticks, voluntarySleep, world.Context(time) with { PlayerHealth = 17 },
+            bool retry = DayTransitionRunner.TryRun(ticks, voluntarySleep,
+                world.Context(time) with { PlayerHealth = 17, PlayerEnergy = 120f, PlayerExhausted = true },
                 AuthoredNpcStates, (_, _, _, _) => new WakeScene(), store.Save,
                 value => { published++; prepared = value; },
                 _ => disposed++, message => invalid = message, result => writeFailure = result);
@@ -78,6 +80,8 @@ public sealed class DayTransitionTransactionTests
             Assert.Null(writeFailure);
             DayTransitionPrepared<WakeScene> result = prepared!;
             Assert.Equal(voluntarySleep ? 100 : 50, result.Candidate.SavedPlayerHealth);
+            Assert.Equal(voluntarySleep ? 135f : 1f, result.Candidate.SavedPlayerEnergy, 3);
+            Assert.False(result.Candidate.SavedPlayerExhausted);
             Assert.Null(result.Candidate.Combat!.Arena);
             Assert.Equal(3, result.Plan.FarmingDay);
             Assert.Equal(3, result.Farming.LastProcessedDay);
@@ -100,6 +104,8 @@ public sealed class DayTransitionTransactionTests
             Assert.Equal(SaveLoadStatus.Loaded, loaded.Status);
             Assert.Equal(3, loaded.Value!.WorldTime.WorldTicks / GameCalendar.DayLengthTicks);
             Assert.Equal(voluntarySleep ? 100 : 50, loaded.Value.SavedPlayerHealth);
+            Assert.Equal(voluntarySleep ? 135f : 1f, loaded.Value.SavedPlayerEnergy, 3);
+            Assert.False(loaded.Value.SavedPlayerExhausted);
         }
         finally
         {
@@ -299,6 +305,70 @@ public sealed class DayTransitionTransactionTests
         public void Draw() { }
         public void Exit() => Exits++;
         public void Dispose() => Disposals++;
+    }
+
+    [Fact]
+    public void EnergyCollapseBeforeTwoAmUsesTheCanonicalTransitionAndClearsExhaustion()
+    {
+        var world = new DayTransitionTestWorld();
+        long ticks = 2 * GameCalendar.DayLengthTicks + 10 * TimeSpan.TicksPerHour;
+        var time = new SimulationClockState(ticks, 0,
+            DemoSaveData.SimulationRateNumerator, DemoSaveData.SimulationRateDenominator);
+        DayTransitionPrepared<WakeScene>? prepared = null;
+        int published = 0;
+
+        bool result = DayTransitionRunner.TryRun(ticks, voluntarySleep: false,
+            world.Context(time) with
+            {
+                PlayerEnergy = 200f,
+                PlayerMaximumEnergy = 270f,
+                PlayerExhausted = true,
+            },
+            AuthoredNpcStates, (_, _, _, _) => new WakeScene(),
+            _ => new SaveWriteResult(true),
+            value => { published++; prepared = value; }, _ => { }, _ => { }, _ => { },
+            prepareActivation: null, energyCollapse: true);
+
+        Assert.True(result);
+        Assert.Equal(1, published);
+        Assert.Equal(135f, prepared!.Candidate.SavedPlayerEnergy, 3);
+        Assert.False(prepared.Candidate.SavedPlayerExhausted);
+        Assert.Equal(3, prepared.Candidate.WorldTime.WorldTicks / GameCalendar.DayLengthTicks);
+    }
+
+    [Fact]
+    public void EnergyCollapseAtTwoAmUsesTheTimeCollapseAndStillWakesNextMorning()
+    {
+        var world = new DayTransitionTestWorld();
+        long ticks = 2 * GameCalendar.DayLengthTicks + GameCalendar.PlayableTicks;
+        var time = new SimulationClockState(ticks, 0,
+            DemoSaveData.SimulationRateNumerator, DemoSaveData.SimulationRateDenominator);
+        DayTransitionPrepared<WakeScene>? prepared = null;
+        int published = 0;
+        const float collapsedEnergy = -15f;
+
+        bool result = DayTransitionRunner.TryRun(ticks, voluntarySleep: false,
+            world.Context(time) with
+            {
+                PlayerEnergy = collapsedEnergy,
+                PlayerMaximumEnergy = 270f,
+                PlayerExhausted = true,
+            },
+            AuthoredNpcStates, (_, _, _, _) => new WakeScene(),
+            _ => new SaveWriteResult(true),
+            value => { published++; prepared = value; }, _ => { }, _ => { }, _ => { },
+            prepareActivation: null, energyCollapse: true);
+
+        Assert.True(result);
+        Assert.Equal(1, published);
+        Assert.Equal(3 * GameCalendar.DayLengthTicks, prepared!.Candidate.WorldTime.WorldTicks);
+        (int hour, int minute) = GameCalendar.DisplayTime(prepared.Candidate.WorldTime.WorldTicks);
+        Assert.Equal(6, hour);
+        Assert.Equal(0, minute);
+        Assert.Equal(PlayerEnergyState.CalculateWakeEnergy(collapsedEnergy, 270f, true, ticks),
+            prepared.Candidate.SavedPlayerEnergy, 3);
+        Assert.True(prepared.Candidate.SavedPlayerEnergy > 0);
+        Assert.False(prepared.Candidate.SavedPlayerExhausted);
     }
 
     /// <summary>Roster mínimo válido: cada NPC da área de despertar na posição autoral.</summary>

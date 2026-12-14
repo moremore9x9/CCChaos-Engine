@@ -33,6 +33,7 @@ internal sealed class DemoHudLayout
     public SlotGridLayout HotbarLayout { get; }
     public Rectangle HotbarBounds { get; }
     public Rectangle PlayerHealthBounds { get; }
+    public Rectangle PlayerEnergyBounds { get; }
     public IReadOnlyList<string> InstructionLines { get; }
     public int LineSpacing { get; }
 
@@ -69,6 +70,8 @@ internal sealed class DemoHudLayout
         int healthWidth = Math.Min(96, logicalSize.X / 3);
         PlayerHealthBounds = new Rectangle(logicalSize.X - EdgeMargin - healthWidth,
             hotbarBounds.Top - EdgeMargin - healthHeight, healthWidth, healthHeight);
+        PlayerEnergyBounds = new Rectangle(PlayerHealthBounds.X - 2 - healthWidth,
+            PlayerHealthBounds.Top, healthWidth, healthHeight);
         InstructionLines = instructionLines;
         LineSpacing = lineSpacing;
         HeaderAudioOffsetY = audioOffset;

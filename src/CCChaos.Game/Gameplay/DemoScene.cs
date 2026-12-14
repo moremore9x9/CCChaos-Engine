@@ -13,6 +13,7 @@ using CCChaos.Game.Combat;
 using CCChaos.Game.Calendar;
 using CCChaos.Game.Farming;
 using CCChaos.Game.Resources;
+using CCChaos.Game.Tools;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 
@@ -92,7 +93,9 @@ internal sealed class DemoScene : IScene
     private readonly bool _diagnosticCombat;
     public ArenaVisit? Visit { get; }
     private readonly PlayerCombatState _playerCombat;
+    private readonly PlayerEnergyState _playerEnergy;
     private readonly CombatActionExecutor _combat;
+    private readonly ToolActionState _toolAction = new();
     private readonly Func<string?> _getSelectedItemId;
     private bool _defeatPending;
     private readonly FarmSlot[] _farmSlots;
@@ -123,7 +126,7 @@ internal sealed class DemoScene : IScene
     private bool _markerInvalid;
     private bool _entered;
     private bool _disposed;
-    private bool _nearSleepPoint;
+    private bool _nearBed;
     private bool _collisionOverlay;
 
     public Camera2D Camera { get; } = new();
@@ -133,6 +136,7 @@ internal sealed class DemoScene : IScene
     public int EntityCount => _entities.Count;
     public TileTarget? SelectedTarget => _selectedTarget;
     public HealthState PlayerHealth => _playerCombat.Health;
+    public PlayerEnergyState PlayerEnergy => _playerEnergy;
     public bool HasCombatArea => Visit is not null;
     public int? TrainingDummyHealth => _trainingDummy?.Health.CurrentHealth;
     public int? TrainingDummyMaximumHealth => _trainingDummy?.Health.MaximumHealth;
@@ -175,7 +179,7 @@ internal sealed class DemoScene : IScene
             if (_respondingNpc is { ResponseVisible: true }) return _respondingNpc.ResponseText;
             if (_playerCombat.IsGuarding) return "Guarda frontal.";
             if (_interactionTarget is not null) return _configuration.Text.InteractionHint;
-            if (_nearSleepPoint) return _configuration.Text.SleepHint;
+            if (_nearBed) return _configuration.Text.SleepHint;
             if (string.Equals(_areaState.AreaId, DemoTemporalProgression.MarkerAreaId, StringComparison.Ordinal))
                 return DemoTemporalProgression.IsMarkerReached(_areaState)
                     ? _configuration.Text.TemporalMarkerReached
@@ -191,7 +195,7 @@ internal sealed class DemoScene : IScene
         MapAssets area, string spawn, Action<MapAssets.Transition> requestTransition, Func<string, bool> tryOpenDialogue,
         Func<bool> requestSleep, AreaWorldState areaState, Texture2D farmingTexture, Texture2D farmingPlantTexture,
         Texture2D combatTexture, EnemyCatalog enemyCatalog, PlayerCombatState playerCombat,
-        FarmingSession farming, ResourceSession worldResources,
+        PlayerEnergyState playerEnergy, FarmingSession farming, ResourceSession worldResources,
         Func<string?> getSelectedItemId, ValleyWeather weather, Texture2D effectsAtlas, Texture2D posesAtlas,
         string[] damageText, string[] pickupText, DemoSaveData? state = null, ArenaVisit? retainedVisit = null,
         Vector2? initialPosition = null, PlayerProfile? profile = null, bool diagnosticCombat = false,
@@ -228,6 +232,7 @@ internal sealed class DemoScene : IScene
         _farmingPlantTexture = farmingPlantTexture;
         _combatTexture = combatTexture;
         _playerCombat = playerCombat ?? throw new ArgumentNullException(nameof(playerCombat));
+        _playerEnergy = playerEnergy ?? throw new ArgumentNullException(nameof(playerEnergy));
         ArgumentNullException.ThrowIfNull(enemyCatalog);
         _farming = farming;
         _worldResources = worldResources;
@@ -298,6 +303,7 @@ internal sealed class DemoScene : IScene
             DemoSaveData.CurrentCalendarVersion) with
         {
             Combat = CombatSaveData.Capture(_playerCombat.Health.CurrentHealth, Visit),
+            Energy = EnergySaveData.Capture(_playerEnergy),
         };
     }
 
@@ -365,6 +371,7 @@ internal sealed class DemoScene : IScene
         _selectedTarget = null;
         _selectedTargetStatusText = null;
         _combat.Cancel();
+        _toolAction.Cancel();
         _effects.Clear();
         _fallingCount = 0;
         _shakingTree = null;
@@ -390,6 +397,9 @@ internal sealed class DemoScene : IScene
         _playerCombat.Update(elapsed);
         if (selectedItem is not { IsWeapon: true }) _playerCombat.CancelGuard();
         _combat.CancelIfSelectionChanged(selectedItem);
+        _toolAction.CancelIfSelectionChanged(selectedItem?.Id);
+        ToolActionAdvance toolAdvance = _toolAction.Advance(elapsed);
+        if (toolAdvance.Impact) ResolveToolImpact();
         CombatUpdateResult combatUpdate = _combat.Advance(elapsed);
         SwordHits += combatUpdate.HitCount;
         if (combatUpdate.Message is string combatMessage) ActionFeedback = combatMessage;
@@ -398,7 +408,8 @@ internal sealed class DemoScene : IScene
         if (_input.IsPressed(DemoAction.ToggleCamera)) FreeCamera = !FreeCamera;
         Vector2 direction = _input.GetMovement(DemoAction.MoveLeft, DemoAction.MoveRight, DemoAction.MoveUp, DemoAction.MoveDown);
         float moveSpeed = _configuration.PlayerSpeed
-            * (_input.IsHeld(DemoAction.Sprint) ? _configuration.RunSpeedMultiplier : 1f);
+            * (_input.IsHeld(DemoAction.Sprint) ? _configuration.RunSpeedMultiplier : 1f)
+            * _playerEnergy.MovementSpeedMultiplier;
         Point internalSize = GetInternalSize();
         if (FreeCamera)
         {
@@ -411,7 +422,7 @@ internal sealed class DemoScene : IScene
                 _player.Entity.Size, _collisionGrid, elapsed);
             FollowPlayer();
         }
-        else if (!_combat.IsAttacking && !_playerCombat.IsGuarding)
+        else if (!_combat.IsAttacking && !_playerCombat.IsGuarding && !_toolAction.IsActive)
         {
             Vector2 previous = _player.Entity.Position;
             _player.Move(_collisionGrid, direction * moveSpeed * (float)elapsed.TotalSeconds);
@@ -437,10 +448,12 @@ internal sealed class DemoScene : IScene
         if (_defeatPending) return;
 
         _player.UpdateAnimation(
-            FreeCamera || _combat.IsAttacking || _playerCombat.IsGuarding ? Vector2.Zero : direction,
-            !FreeCamera && !_combat.IsAttacking && !_playerCombat.IsGuarding && direction != Vector2.Zero,
+            FreeCamera || _combat.IsAttacking || _playerCombat.IsGuarding || _toolAction.IsActive
+                ? Vector2.Zero : direction,
+            !FreeCamera && !_combat.IsAttacking && !_playerCombat.IsGuarding && !_toolAction.IsActive
+                && direction != Vector2.Zero,
             elapsed);
-        _nearSleepPoint = !FreeCamera && IsNearSleepPoint();
+        _nearBed = !FreeCamera && IsNearSleepPoint();
         _farmTarget = null;
         Point windowSize = _getWindowSize();
         // Enquanto o draw não publicou o layout atual, nenhum clique usa uma transformação defasada.
@@ -484,7 +497,7 @@ internal sealed class DemoScene : IScene
                 }
                 else
                 {
-                    ExecuteToolAction(mouseUse ? cursorTarget : directionalTarget);
+                    StartToolAction(selectedItem, mouseUse ? cursorTarget : directionalTarget);
                 }
             }
 
@@ -535,6 +548,14 @@ internal sealed class DemoScene : IScene
     }
 
     /// <summary>Devolve true uma única vez após o jogador chegar a zero de HP nesta cena.</summary>
+    /// <summary>Cancela uma ação transitória sem aplicar impacto ou custo quando um modal assume o controle.</summary>
+    public void CancelToolAction()
+    {
+        _toolAction.Cancel();
+        _effects.CancelPose();
+        _playerPose = null;
+    }
+
     public bool ConsumeDefeat()
     {
         if (!_defeatPending) return false;
@@ -568,12 +589,14 @@ internal sealed class DemoScene : IScene
             if (contact.Accepted)
             {
                 AcceptedContacts++;
+                _toolAction.Cancel();
                 _effects.CancelPose();
                 _effects.Damage(playerCenter, contact.AppliedDamage, player: true, contact.Defeated);
             }
             if (contact.GuardBlocked)
             {
                 GuardBlocks++;
+                _toolAction.Cancel();
                 _effects.Guard(playerCenter);
             }
             if (contact.Accepted || contact.GuardBlocked) _combat.Cancel();
@@ -601,66 +624,110 @@ internal sealed class DemoScene : IScene
     }
 
     /// <summary>
-    /// Resolve a ação contextual de uso: recurso bloqueante recebe a ferramenta autorada;
-    /// caso contrário, ferramenta de farming prepara/rega e semente planta. Um item de outra
-    /// categoria mantém a mensagem de seleção sem mutar o mundo.
+    /// Aceita uma ação de ferramenta e trava item, direção e tile até o impacto. O input
+    /// durante a linha de tempo é ignorado; não há fila de golpes.
     /// </summary>
-    private void ExecuteToolAction(TileTarget? actionTarget)
+    private void StartToolAction(ItemDefinition? selectedItem, TileTarget? actionTarget)
     {
-        if (actionTarget is not TileTarget target)
+        if (_toolAction.IsActive) return;
+        if (selectedItem is null
+            || (selectedItem.Category != ItemCategory.Tool && selectedItem.Category != ItemCategory.Seed))
         {
             ActionFeedback = _farming.Messages.NotFarmland;
             return;
         }
 
-        Point tile = target.TilePosition;
-        if (_worldResources.TryGetAt(_area.Id, tile.X, tile.Y, out ResourceState? resource)
-            && resource is not null)
-        {
-            ExecuteResourceHit(resource);
+        Point facing = actionTarget is TileTarget target && target.WorldCenter != PlayerCenter
+            ? FacingTarget(target.WorldCenter)
+            : _player.FacingDirection;
+        if (!_toolAction.Begin(selectedItem.Id, facing, actionTarget?.TilePosition, _playerEnergy.IsExhausted))
             return;
-        }
 
-        if (!IsFarmingTarget(tile))
-        {
-            ActionFeedback = _farming.Messages.NotFarmland;
-            return;
-        }
+        _player.Face(facing);
+        _effects.CancelPose();
+        ActionFeedback = null;
+    }
 
-        if (target.Entity is not null || target.PlacedObject is not null)
-        {
-            ActionFeedback = _farming.Messages.Blocked;
-            return;
-        }
-
-        string? selectedItemId = _getSelectedItemId();
+    /// <summary>
+    /// Resolve uma única vez o impacto da ferramenta. O alvo é revalidado no tile travado,
+    /// mas a direção visual e o item aceitos permanecem os mesmos.
+    /// </summary>
+    private void ResolveToolImpact()
+    {
+        string? itemId = _toolAction.ItemId;
+        Point facing = _toolAction.Facing;
         ItemDefinition? item = null;
-        if (selectedItemId is not null) _farming.Items.TryGet(selectedItemId, out item);
-        FarmingActionResult result = item?.Category == ItemCategory.Seed
-            ? _farming.Plant(_area.Id, tile.X, tile.Y, selectedItemId)
-            : _farming.UseTool(_area.Id, tile.X, tile.Y, selectedItemId, OutdoorWeather is WeatherKind.Rain or WeatherKind.Storm);
-        _effects.Farming(result, selectedItemId, target.WorldCenter, FacingTarget(target.WorldCenter));
-        if (result.Succeeded) FarmingEffects++;
-        ActionFeedback = result.SecondaryMessage is null
-            ? result.Message
-            : $"{result.Message} {result.SecondaryMessage}";
+        if (itemId is not null) _farming.Items.TryGet(itemId, out item);
+
+        bool succeeded = false;
+        if (itemId is null || item is null)
+        {
+            ActionFeedback = _farming.Messages.SelectTool;
+        }
+        else
+        {
+            TileTarget? target = ResolveToolTarget(_toolAction.Tile);
+            if (target is not TileTarget actionTarget)
+            {
+                ActionFeedback = _farming.Messages.NotFarmland;
+            }
+            else
+            {
+                Point tile = actionTarget.TilePosition;
+                if (ResourceTargeting.TryGet(_worldResources, _area.Id, tile, facing, itemId,
+                        out ResourceState? resource)
+                    && resource is not null)
+                {
+                    succeeded = ExecuteResourceHit(resource, itemId, facing);
+                }
+                else if (!IsFarmingTarget(tile))
+                {
+                    ActionFeedback = _farming.Messages.NotFarmland;
+                }
+                else if (actionTarget.Entity is not null || actionTarget.PlacedObject is not null)
+                {
+                    ActionFeedback = _farming.Messages.Blocked;
+                }
+                else
+                {
+                    FarmingActionResult result = item.Category == ItemCategory.Seed
+                        ? _farming.Plant(_area.Id, tile.X, tile.Y, itemId)
+                        : _farming.UseTool(_area.Id, tile.X, tile.Y, itemId,
+                            OutdoorWeather is WeatherKind.Rain or WeatherKind.Storm);
+                    _effects.Farming(result, itemId, actionTarget.WorldCenter, facing, startPose: false);
+                    if (result.Succeeded) FarmingEffects++;
+                    succeeded = result.Succeeded;
+                    ActionFeedback = result.SecondaryMessage is null
+                        ? result.Message
+                        : $"{result.Message} {result.SecondaryMessage}";
+                }
+            }
+        }
+
+        float cost = ToolActionState.EnergyCost(itemId, succeeded);
+        if (cost > 0) _playerEnergy.Spend(cost);
+    }
+
+    private TileTarget? ResolveToolTarget(Point? tile)
+    {
+        if (tile is not Point point) return null;
+        return _targetResolver.GetWorldTarget(new Vector2((point.X + .5f) * _configuration.TileSize,
+            (point.Y + .5f) * _configuration.TileSize), _player.Entity);
     }
 
     /// <summary>
     /// Aplica o acerto na sessão de recursos e atualiza colisão, navegação e desenho somente
     /// quando o estágio realmente muda. Ferramenta errada e alvo já removido não mutam nada.
     /// </summary>
-    private void ExecuteResourceHit(ResourceState resource)
+    private bool ExecuteResourceHit(ResourceState resource, string? item, Point facing)
     {
-        string? item = _getSelectedItemId();
         ResourceActionResult result = _resourceActions.Execute(resource, item);
         ActionFeedback = result.Message;
         Rectangle footprint = resource.Instance.Visual.ToPixelBounds(_configuration.TileSize);
         Vector2 pivot = new(footprint.Center.X, footprint.Bottom - resource.Instance.Visual.StumpRows * _configuration.TileSize);
-        Point facing = FacingTarget(pivot);
         bool tree = resource.Type.HasStump;
-        bool falls = _effects.Resource(result, tree, item, pivot, facing);
-        if (!tree || !result.Accepted) return;
+        bool falls = _effects.Resource(result, tree, item, pivot, facing, startPose: false);
+        if (!tree || !result.Accepted) return result.Accepted;
         foreach (MapAssets.DepthElement depth in _area.DepthElements)
         {
             if (depth.Layer.Name != resource.Instance.Visual.LayerId) continue;
@@ -679,6 +746,7 @@ internal sealed class DemoScene : IScene
             }
             break;
         }
+        return result.Accepted;
     }
 
     /// <summary>
@@ -738,7 +806,8 @@ internal sealed class DemoScene : IScene
             && _tryOpenDialogue("weather.forecast")) return;
 
         // A proximidade da cama usa o mesmo CheckAction contextual, sem criar uma tecla de dormir.
-        if (_nearSleepPoint && _requestSleep()) return;
+        // Uma timeline de ferramenta ainda ativa não pode abrir o modal de sono.
+        if (!_toolAction.IsActive && _nearBed && _requestSleep()) return;
 
         // Teclado preserva a conversa com o NPC mais próximo mesmo sem mirar exatamente nele.
         if (!fromMouse && _interactionTarget is not null && _tryOpenDialogue(_interactionTarget.DialogueId))
@@ -835,7 +904,9 @@ internal sealed class DemoScene : IScene
             if (resourcesByLayer.TryGetValue(depth.Layer.Name, out ResourceState? resource))
             {
                 if (resource.VisibleMinimumRow is not int minimumRow) continue;
-                _staticDrawOrder[staticIndex++] = new DrawItem(depth, minimumRow);
+                _staticDrawOrder[staticIndex++] = new DrawItem(depth, resource.Instance.Visual,
+                    ResourcePresentation.AbsoluteMinimumRow(resource.Instance.Visual, minimumRow),
+                    ResourcePresentation.Divisor(resource));
             }
             else
             {
@@ -952,8 +1023,16 @@ internal sealed class DemoScene : IScene
     {
         if (_playerCombat.IsGuarding || _playerCombat.IsRecoiling || FreeCamera)
         {
+            _toolAction.Cancel();
             _effects.CancelPose();
             _playerPose = null;
+        }
+        else if (_toolAction.IsActive)
+        {
+            _effects.CancelPose();
+            _playerPose = EffectArt.ForItem(_toolAction.ItemId) is ToolPose pose
+                ? EffectArt.PoseFrame(pose, _toolAction.PosePhase, _toolAction.Facing)
+                : null;
         }
         else if (_combat.IsAttacking)
         {
@@ -1223,14 +1302,8 @@ internal sealed class DemoScene : IScene
         return true;
     }
 
-    private bool IsNearSleepPoint()
-    {
-        if (_area.SleepPoint is not Vector2 sleepPoint) return false;
-        Vector2 playerCenter = _player.Entity.Position + _player.Entity.Size * 0.5f;
-        Vector2 sleepCenter = sleepPoint + new Vector2(_configuration.TileSize * 0.5f);
-        float range = _configuration.InteractionRange;
-        return Vector2.DistanceSquared(playerCenter, sleepCenter) <= range * range;
-    }
+    private bool IsNearSleepPoint() => BedInteraction.CanInteract(_area.Data, PlayerCenter,
+        _player.Entity.Size, _configuration.TileSize, _configuration.InteractionRange, HasLineOfSight);
 
     private void InvalidateNpcNavigation()
     {
@@ -1322,6 +1395,8 @@ internal sealed class DemoScene : IScene
         public readonly int FarmFrame;
         public readonly bool IsFarm;
         public readonly int MinimumRow;
+        public readonly ResourceVisual? Visual;
+        public readonly int RenderDivisor;
 
         public DrawItem(DemoCharacter? character, MapAssets.PropPlacement? prop)
         {
@@ -1392,6 +1467,25 @@ internal sealed class DemoScene : IScene
             FarmFrame = -1;
             IsFarm = false;
             MinimumRow = minimumRow;
+            Visual = null;
+            RenderDivisor = 1;
+        }
+
+        /// <summary>Cópia de uma camada de recurso com recorte absoluto e escala compacta opcional.</summary>
+        public DrawItem(MapAssets.DepthElement depth, ResourceVisual visual, int minimumRow, int renderDivisor)
+        {
+            Key = default;
+            Character = null;
+            Dummy = null;
+            Enemy = null;
+            Prop = null;
+            Depth = depth;
+            Farm = default;
+            FarmFrame = -1;
+            IsFarm = false;
+            MinimumRow = minimumRow;
+            Visual = visual;
+            RenderDivisor = renderDivisor;
         }
 
         public DrawItem(FarmSlot farm, int frame)
@@ -1548,6 +1642,25 @@ internal sealed class DemoScene : IScene
 
             if (Depth is MapAssets.DepthElement depth)
             {
+                // Pedras comuns preservam o autorado 2x2, mas são apresentadas em escala inteira
+                // menor, apoiadas na única célula sólida. O atlas e a colisão não mudam.
+                if (Visual is ResourceVisual compact && RenderDivisor > 1)
+                {
+                    int tileSize = mapRenderer.TileSize.X;
+                    Rectangle compactBounds = ResourcePresentation.CompactBounds(compact, tileSize);
+                    if (!compactBounds.Intersects(worldView)) return;
+                    for (int i = 0; i < depth.Cells.Count; i++)
+                    {
+                        MapAssets.DepthCell cell = depth.Cells[i];
+                        if (cell.Row < MinimumRow) continue;
+                        Rectangle destination = ResourcePresentation.CellDestination(compact,
+                            cell.Column, cell.Row, tileSize, RenderDivisor);
+                        if (destination.Intersects(worldView))
+                            mapRenderer.DrawTileCell(renderer, depth.Layer, cell.Column, cell.Row, destination);
+                    }
+                    return;
+                }
+
                 // Culling pela área visual completa: a copa pode continuar visível com a
                 // base fora da viewport. Células fora da área não são enviadas ao batch.
                 if (!depth.IsVisible(worldView)) return;

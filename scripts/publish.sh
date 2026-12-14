@@ -8,7 +8,7 @@ target=both
 output=
 usage() {
     cat <<'TEXT'
-Uso: scripts/publish.sh [--version SEMVER] [--target linux|windows|both] [--output NOVO_DIRETÓRIO]
+Uso: scripts/publish.sh [--version VERSÃO] [--target linux|windows|both] [--output NOVO_DIRETÓRIO]
      scripts/publish.sh [NOVO_DIRETÓRIO]
 Padrões: versão efetiva de Directory.Build.props, ambos os alvos, artifacts/release/<versão>.
 Requer Bash, Python 3.11+, Git (para proveniência) e .NET SDK 10 compatível
@@ -46,7 +46,7 @@ else
     printf 'SDK .NET não encontrado. Instale o .NET 10 ou defina DOTNET_ROOT.\n' >&2
     exit 1
 fi
-project=src/CCChaos.Game/CCChaos.Game.csproj
+project="$repository_dir/src/CCChaos.Game/CCChaos.Game.csproj"
 effective_version="$("$dotnet" msbuild "$project" -nologo -getProperty:Version)"
 if [[ -z "$version" ]]; then
     version="$effective_version"

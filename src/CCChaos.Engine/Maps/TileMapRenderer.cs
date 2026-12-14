@@ -10,6 +10,9 @@ public sealed class TileMapRenderer
     private readonly TileMap _map;
     private readonly Texture2D[] _textures;
 
+    /// <summary>Tamanho nativo de uma célula do mapa; consumidores usam para alinhar desenhos.</summary>
+    public Point TileSize => _map.TileSize;
+
     /// <summary>Texturas seguem a ordem de TileMap.TileSets e devem corresponder às dimensões declaradas.</summary>
     public TileMapRenderer(TileMap map, IReadOnlyList<Texture2D> textures)
     {
@@ -80,6 +83,25 @@ public sealed class TileMapRenderer
         TileSet set = _map.TileSets[setIndex];
         renderer.DrawSprite(_textures[setIndex], new Vector2(column * _map.TileSize.X, row * _map.TileSize.Y),
             Color.White * layer.Opacity, set.Sheet.GetFrameRectangle((int)(gid - set.FirstGlobalId)));
+        return true;
+    }
+
+    /// <summary>
+    /// Desenha uma célula da camada em um destino arbitrário. O recorte de origem continua nativo;
+    /// o jogo usa a escala inteira para apresentar composições menores sem editar o atlas.
+    /// </summary>
+    public bool DrawTileCell(SpriteRenderer renderer, TileLayer layer, int column, int row, Rectangle destination)
+    {
+        ArgumentNullException.ThrowIfNull(renderer);
+        ArgumentNullException.ThrowIfNull(layer);
+        if (!Owns(layer)) throw new ArgumentException("A camada não pertence a este mapa.", nameof(layer));
+        if (!layer.Visible || layer.Opacity == 0) return false;
+        uint gid = layer.GetTile(column, row);
+        int setIndex = _map.GetTileSetIndex(gid);
+        if (setIndex < 0) return false;
+        TileSet set = _map.TileSets[setIndex];
+        renderer.DrawSprite(_textures[setIndex], destination, Color.White * layer.Opacity,
+            set.Sheet.GetFrameRectangle((int)(gid - set.FirstGlobalId)));
         return true;
     }
 

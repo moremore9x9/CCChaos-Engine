@@ -103,11 +103,12 @@ internal sealed class SceneEffects
         _pose.Play(ToolClip, restart: true);
     }
 
-    public void Farming(FarmingActionResult result, string? item, Vector2 at, Point facing, bool harvest = false)
+    public void Farming(FarmingActionResult result, string? item, Vector2 at, Point facing, bool harvest = false,
+        bool startPose = true)
     {
         if (!result.Succeeded) return;
         Events++;
-        Tool(item, facing);
+        if (startPose) Tool(item, facing);
         bool water = item == FarmingItemIds.WateringCan;
         EffectFrame frame = harvest ? EffectFrame.Spark : water ? EffectFrame.Drop
             : item == FarmingItemIds.Hoe ? EffectFrame.Dust : EffectFrame.Leaf;
@@ -116,11 +117,12 @@ internal sealed class SceneEffects
         Burst(at, frame, color, water ? 12 : 7, water ? facing.ToVector2() * 19 : Vector2.Zero);
     }
 
-    public bool Resource(ResourceActionResult result, bool tree, string? item, Vector2 at, Point facing)
+    public bool Resource(ResourceActionResult result, bool tree, string? item, Vector2 at, Point facing,
+        bool startPose = true)
     {
         if (!result.Accepted) return false;
         Events++;
-        Tool(item, facing);
+        if (startPose) Tool(item, facing);
         Burst(at, tree ? EffectFrame.Chip : EffectFrame.Stone,
             tree ? new Color(198, 144, 95) : new Color(187, 198, 206), result.StateChanged ? 18 : 8, Vector2.Zero);
         if (tree) Burst(at - new Vector2(0, 9), EffectFrame.Leaf, Color.LightGreen, result.StateChanged ? 12 : 4, Vector2.Zero);

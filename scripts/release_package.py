@@ -38,7 +38,7 @@ def require(condition, reason):
 
 
 def version_valid(version):
-    pattern = r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?"
+    pattern = r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*))?(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?"
     match = re.fullmatch(pattern, version)
     return len(version) <= 64 and match is not None and (
         not match[1] or not any(part.isdecimal() and len(part) > 1 and part[0] == "0" for part in match[1].split(".")))
@@ -89,7 +89,7 @@ def snapshot(root, dest):
 
 
 def destination(root, requested, version):
-    require(version_valid(version), "Use SemVer como 0.24.0-dev.3, sem metadados +build no nome do arquivo.")
+    require(version_valid(version), "Use uma versão numérica como 0.2.7.2 ou 0.24.0-dev.3, sem metadados +build no nome do arquivo.")
     root, requested = Path(root).resolve(), Path(requested).absolute()
     final = requested.resolve()
     require(not os.path.lexists(requested) and not final.exists(), "O destino já existe.")

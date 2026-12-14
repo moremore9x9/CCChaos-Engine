@@ -207,8 +207,9 @@ public sealed class FarmingIntegrationTests : IDisposable
 
         Assert.True(session.OverlapsFarmland(AreaId, 12, 20, 1, 1));
         Assert.True(session.OverlapsFarmland(AreaId, 16, 23, 2, 1));
+        Assert.True(session.OverlapsFarmland(AreaId, 31, 20, 1, 1));
         Assert.False(session.OverlapsFarmland(AreaId, 8, 20, 1, 1));
-        Assert.False(session.OverlapsFarmland(AreaId, 31, 20, 1, 1));
+        Assert.False(session.OverlapsFarmland(AreaId, 60, 20, 1, 1));
         Assert.False(session.OverlapsFarmland("farmhouse", 12, 20, 1, 1));
     }
 

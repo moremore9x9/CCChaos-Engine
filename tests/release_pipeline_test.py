@@ -16,7 +16,8 @@ from release_package import destination, snapshot, verify, version_valid
 class ReleasePipelineTests(unittest.TestCase):
     def test_development_version_and_invalid_paths(self):
         self.assertTrue(version_valid("0.23.0-dev.2"))
-        for invalid in ("../release", "01.23.0", "0.23", "0.23.0-dev.01", "0.23.0-dev/a", "0.23.0+label"):
+        self.assertTrue(version_valid("0.2.7.2"))
+        for invalid in ("../release", "01.23.0", "0.23", "0.23.0.01", "0.23.0-dev.01", "0.23.0-dev/a", "0.23.0+label"):
             self.assertFalse(version_valid(invalid))
 
     def test_conflicts_are_refused_without_touching_the_previous_output(self):

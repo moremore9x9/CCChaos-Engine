@@ -56,7 +56,7 @@ public sealed class FarmMapTests
         TileLayer details = Assert.Single(map.Layers, layer => layer.Name == "Details");
         Assert.Equal(RenderLayer.World, details.RenderLayer);
         Assert.False(details.IsDepthSorted);
-        Assert.Equal(284, CountTiles(details));
+        Assert.Equal(237, CountTiles(details));
 
         TileLayer obstacles = Assert.Single(map.Layers, layer => layer.Name == "Obstacles");
         Assert.Equal(RenderLayer.World, obstacles.RenderLayer);
@@ -107,8 +107,8 @@ public sealed class FarmMapTests
 
         (string Id, int X, int Y, int Width, int Height)[] clearings =
         [
-            ("farm.main", 9, 20, 22, 17),
-            ("farm.centralClearing", 34, 23, 14, 14),
+            ("farm.main", 9, 20, 35, 27),
+            ("farm.centralClearing", 44, 20, 16, 27),
             ("farm.eastClearing", 65, 24, 12, 9),
             ("farm.southClearing", 40, 47, 18, 10),
         ];

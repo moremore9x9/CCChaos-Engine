@@ -6,16 +6,16 @@
       "areaId": "farm",
       "tileX": 9,
       "tileY": 20,
-      "width": 22,
-      "height": 17
+      "width": 35,
+      "height": 27
     },
     {
       "id": "farm.centralClearing",
       "areaId": "farm",
-      "tileX": 34,
-      "tileY": 23,
-      "width": 14,
-      "height": 14
+      "tileX": 44,
+      "tileY": 20,
+      "width": 16,
+      "height": 27
     },
     {
       "id": "farm.eastClearing",

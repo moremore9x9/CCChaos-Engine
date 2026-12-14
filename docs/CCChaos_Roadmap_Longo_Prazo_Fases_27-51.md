@@ -1,0 +1,459 @@
+# CCChaos — Roadmap de longo prazo (Fases 27–51)
+
+**Objetivo:** evoluir o CCChaos de uma demonstração rural já jogável para uma simulação de vida rural completa, com profundidade e integração inspiradas principalmente em *Stardew Valley* e na tradição clássica de *Harvest Moon / Story of Seasons*.
+
+**Estado inicial:** Fase 27 — Painel de Desenvolvimento. A Fase 27 deve ser concluída e aceita antes da abertura da Fase 28. Este roadmap é uma proposta de sequência; não autoriza iniciar fases futuras automaticamente.
+
+**Referência de design:** Stardew Valley 1.6 como baseline funcional verificável. A atualização 1.7 está em desenvolvimento e não deve ser tratada como especificação até que seus recursos sejam oficialmente confirmados. Para a tradição Harvest Moon, considerar principalmente a série *Bokujō Monogatari*, que passou a ser publicada no Ocidente como *Story of Seasons*, e selecionar mecânicas relevantes dos jogos publicados pela Natsume sob a marca *Harvest Moon*.
+
+---
+
+## 1. Princípios permanentes
+
+1. **Inspirar-se em sistemas, não copiar conteúdo protegido.** Reproduzir objetivos de design, ciclos de jogo e relações entre mecânicas, mas criar personagens, mapas, diálogos, nomes, itens, missões, história, interface e arte originais.
+2. **Engine e Game evoluem em paralelo.** `CCChaos.Engine` contém infraestrutura genérica e reutilizável; `CCChaos.Game` contém regras, dados, conteúdo e identidade do jogo. Nunca colocar catálogos, regras de Stardew/Harvest Moon ou conceitos exclusivos do CCChaos dentro da Engine.
+3. **Auditoria de propriedade em toda fase.** Antes de alterar código, classificar componentes como KEEP / EXTEND / NEW e justificar o destino Engine ou Game. Não criar abstrações genéricas prematuramente.
+4. **Provar reutilização real.** Quando uma capacidade pertencer à Engine, demonstrá-la com testes de contrato ou projeto de teste que referencia somente `CCChaos.Engine`, sem depender de `CCChaos.Game`.
+5. **Não duplicar sistemas existentes.** Cada fase começa com auditoria do estado real do repositório, dados e testes. Estender o que já existe; retirar ou substituir somente com migração e cobertura adequadas.
+6. **Arte original é responsabilidade do proprietário.** Não gerar, redesenhar ou produzir arte por IA ou por desenho procedural. Não sobrescrever recursos criados manualmente. O agente pode cuidar de carregamento, atlas, metadados, importação, validação e ferramentas técnicas. Novos recursos artísticos aguardam os arquivos fornecidos pelo proprietário.
+7. **Persistência segura.** Testes de save/load usam perfis temporários, diretórios isolados e fixtures. Nunca modificar saves pessoais durante testes automatizados.
+8. **Sem operações Git não autorizadas.** Não fazer stage, commit, tag, push, reset, clean ou reescrita de histórico sem autorização explícita.
+9. **Validação honesta.** Separar PASS, PARTIAL, NOT VERIFIED e FAIL. Testes automatizados não substituem validação visual/manual do proprietário.
+10. **Sem multiplayer/co-op neste roadmap.** Não reintroduzir multiplayer sem decisão explícita futura.
+
+## 2. Visão geral dos marcos
+
+| Marco | Fases | Resultado esperado |
+|---|---:|---|
+| Ferramentas e agricultura avançada | 27–28 | Painel de desenvolvimento confiável e ciclo agrícola mais profundo. |
+| Economia e atividades centrais | 29–35 | Fazenda economicamente funcional, pesca, coleta, minas, progressão, culinária e produção artesanal. |
+| Vida comunitária e família | 36–38 | Missões, amizade, eventos pessoais, romance, casamento e família. |
+| Fazenda e criação animal | 39–41 | Construção, personalização, pecuária, reprodução, qualidade e competições. |
+| Cidade, coleções e mundo | 42–46 | Restauração da comunidade, museu, festivais, exploração, transporte e conteúdo avançado. |
+| Endgame e identidade do jogador | 47–50 | Maestria, perfeição, minijogos, equipamentos, personalização, pets e sistemas de informação. |
+| Integração global | 51 | Uma experiência coerente em vários anos, estações e ciclos de progressão. |
+
+---
+
+# 3. Fases propostas
+
+## Fase 27 — Painel de Desenvolvimento (fase atual)
+
+**Objetivo:** oferecer ferramentas internas para testar o mundo e acelerar validação sem transformar o painel em mecânica normal de progressão.
+
+**Escopo principal:**
+- Ativação por `I`, mantendo `E`/`Esc` para o menu normal.
+- Controle de clima, horário, estação e avanço de dias usando as autoridades reais da simulação.
+- Pré-visualização de clima separada da alteração efetiva do estado do mundo.
+- Avanço de dia pelo fluxo canônico de transição, sem simplesmente incrementar o número do dia.
+- Recuo temporal somente com snapshots completos, imutáveis e restaurados transacionalmente; limitar histórico e descartar corretamente ramos futuros após nova simulação.
+- Pausar a simulação normal enquanto o painel estiver aberto.
+- Perfil de teste isolado; bloquear gravações involuntárias em saves pessoais.
+- Desativado por padrão em builds de distribuição, com habilitação explícita de desenvolvimento.
+
+**Critério de aceite:** provar que avançar/recuar tempo não deixa mundo, cultivos, recursos, NPCs, inventário ou persistência em estados inconsistentes. Se o snapshot completo não for possível, não aceitar um recuo parcial como se fosse funcional.
+
+## Fase 28 — Fidelidade agrícola avançada
+
+**Objetivo:** aprofundar o sistema de cultivo existente sem reescrever o que já funciona.
+
+**Escopo principal:**
+- Qualidade de colheitas e fatores que a influenciam.
+- Fertilizantes e condicionadores de solo, com duração e regras sazonais claras.
+- Cultivos de múltiplas colheitas, treliças, culturas de várias estações e culturas especiais.
+- Árvores frutíferas, pomar, estufa e outras formas de cultivo protegido.
+- Espantalhos, aspersores e automação agrícola progressiva.
+- Cultivos gigantes ou variantes raras, se fizerem sentido para a identidade do CCChaos.
+- Calendário de plantio, estimativa de colheita e avisos de mudança de estação.
+- Avaliar práticas de cuidado do solo vistas em diferentes jogos Harvest Moon/Story of Seasons. Não introduzir desgaste punitivo ou rotação obrigatória sem demonstrar que acrescenta decisões interessantes, e não apenas tarefas repetitivas.
+
+**Critério de aceite:** culturas e fertilizantes funcionam em diferentes estações, saves e transições de dia; qualidade e preço têm fórmulas testadas; a interface explica regras importantes sem exigir consulta externa.
+
+## Fase 29 — Economia, remessas e comércio
+
+**Objetivo:** criar uma economia consistente para todas as atividades do jogo.
+
+**Escopo principal:**
+- Moeda, saldo, transações, histórico e validação contra valores negativos ou duplicação de itens/dinheiro.
+- Caixa de remessas, cálculo de pagamento e resumo de vendas no dia seguinte.
+- Preços por item, qualidade, categoria e modificadores de progressão.
+- Lojas com horários, dias de funcionamento, estoque, limites e disponibilidade sazonal.
+- Compra, venda direta, lojas especializadas, comerciantes itinerantes e desbloqueios comerciais.
+- Economia inicial equilibrada para que agricultura, pesca, coleta, mineração e produção artesanal sejam alternativas viáveis.
+- Melhorias de ferramentas e serviços pagos podem ser conectados aqui, mas seus requisitos de materiais devem respeitar a progressão de mineração.
+
+**Critério de aceite:** transações atômicas, sem duplicação ou perda de itens; regras de horário e estoque reproduzíveis; teste econômico de um ciclo de estação e de um ano.
+
+## Fase 30 — Pesca
+
+**Objetivo:** implementar pesca como atividade completa, com habilidade prática e variação ambiental.
+
+**Escopo principal:**
+- Minijogo de pesca com dificuldade e comportamento distintos por espécie.
+- Catálogo de peixes, lixo, algas, tesouros e espécies especiais.
+- Regras de estação, horário, clima, região, profundidade e condições da água.
+- Varas, iscas, boias, acessórios e progressão de equipamento.
+- Armadilhas/covos de caranguejo e coleta passiva.
+- Qualidade, tamanho, raridade, registro de captura e coleção.
+- Peixes lendários e desafios especiais, reservados para progressão adequada.
+- Integração futura com tanques de peixes e culinária.
+
+**Critério de aceite:** nenhuma captura depende de aleatoriedade impossível de reproduzir nos testes; dados de pesca são validados; cada região/estação oferece oportunidades próprias.
+
+## Fase 31 — Coleta silvestre e ecologia sazonal
+
+**Objetivo:** fazer a exploração cotidiana do mundo produzir recursos úteis e variar com o calendário.
+
+**Escopo principal:**
+- Frutas, flores, cogumelos, sementes selvagens, plantas sazonais e itens de praia.
+- Tabelas de surgimento por região, estação, clima e dia.
+- Regeneração de recursos, limites por área e prevenção de acumulação infinita.
+- Árvores, sementes, seiva, madeira, resina e produtos de coleta.
+- Itens raros e locais de coleta desbloqueados por progressão.
+- Integração com culinária, fabricação, missões, museu e habilidade de coleta.
+
+**Critério de aceite:** surgimento e reaparecimento consistentes após salvar/carregar; o jogador consegue entender onde e quando procurar itens sem depender de spoilers.
+
+## Fase 32 — Minas, geologia e aventura subterrânea
+
+**Objetivo:** transformar mineração em uma atividade de exploração com risco, recompensa e progressão.
+
+**Escopo principal:**
+- Andares/níveis, escadas, elevadores ou pontos de retorno e regras de avanço.
+- Pedras, minérios, gemas, geodos, depósitos especiais e recursos raros.
+- Distribuição de recursos e dificuldade por profundidade.
+- Perigos ambientais, obstáculos e encontros com monstros integrados ao combate já existente.
+- Equipamentos e melhorias de mineração; requisitos de minério e barras.
+- Recompensas, baús, metas de exploração e registros de progresso.
+- Áreas subterrâneas especiais, como cavernas de desafio, ficam para conteúdo avançado.
+
+**Critério de aceite:** a geração é determinística a partir da seed/estado definido; morte, saída, retorno e transição de andar preservam corretamente os estados previstos; não há duplicação de recompensas.
+
+## Fase 33 — Habilidades, experiência e profissões
+
+**Objetivo:** unificar a progressão das atividades em disciplinas legíveis e significativas.
+
+**Escopo principal:**
+- Cinco disciplinas centrais: Agricultura, Pesca, Coleta, Mineração e Combate.
+- Experiência concedida por ações válidas e não por exploits de interface.
+- Níveis, desbloqueios, receitas, bônus passivos e especializações.
+- Escolhas de profissão em marcos de progressão, com consequências claras e possibilidade de revisão apenas por um mecanismo intencional do jogo.
+- Proficiência de ferramentas, custos de energia e interação entre habilidades.
+- Tela de habilidades, histórico de ganhos e explicação dos bônus.
+- Preparar a arquitetura para Maestria, mas não implementar o endgame nesta fase.
+
+**Critério de aceite:** XP consistente em ações, salvamento e carregamento; bônus não são aplicados retroativamente de forma indevida; cada profissão altera uma estratégia real sem tornar as demais inúteis.
+
+## Fase 34 — Culinária, energia e efeitos de alimentos
+
+**Objetivo:** transformar ingredientes em uma camada importante de planejamento diário.
+
+**Escopo principal:**
+- Receitas, ingredientes, desbloqueios e caderno de receitas.
+- Cozinha e estações culinárias com requisitos de casa/instalação.
+- Recuperação de energia e vida, além de efeitos temporários de habilidades ou exploração.
+- Duração, acúmulo, substituição e expiração de efeitos.
+- Receitas obtidas por moradores, livros, televisão, eventos e progressão.
+- Qualidade e origem dos ingredientes podem influenciar o resultado quando isso for balanceável.
+
+**Critério de aceite:** efeitos são aplicados e removidos no momento correto; receitas não aceitam ingredientes inválidos; alimentos não criam ciclos econômicos ou de energia infinitos.
+
+## Fase 35 — Fabricação, máquinas e produtos artesanais
+
+**Objetivo:** construir cadeias produtivas que transformem matérias-primas em produtos de maior valor.
+
+**Escopo principal:**
+- Livro de receitas de fabricação e estações de trabalho.
+- Máquinas com entrada, saída, duração, combustível e estado persistente.
+- Conservas, bebidas, laticínios, tecidos, óleos, materiais refinados e outras famílias de produtos.
+- Filas de processamento, coleta de produtos e progresso durante a passagem do tempo.
+- Receitas desbloqueadas por habilidades, lojas, moradores e exploração.
+- Integração com inventário, economia, qualidade, energia e automação.
+
+**Critério de aceite:** processamento continua corretamente entre sessões; máquinas não duplicam entradas/saídas; cadeias de produção têm valor e custo de oportunidade equilibrados.
+
+## Fase 36 — Missões, pedidos e ordens especiais
+
+**Objetivo:** conectar atividades independentes em objetivos curtos, sazonais e de longo prazo.
+
+**Escopo principal:**
+- Diário de missões e quadro de pedidos.
+- Solicitações de moradores, entregas, coleta, pesca, mineração e fabricação.
+- Prazos, condições de aceite, falha, cancelamento e recompensas.
+- Ordens especiais de maior duração, com requisitos múltiplos e desbloqueios.
+- Correspondência e notificações de novas solicitações.
+- Objetivos narrativos de restauração e tarefas comunitárias.
+- Pequenos trabalhos temporários podem existir como atividades opcionais, inspirados em entradas da tradição Harvest Moon.
+
+**Critério de aceite:** missões persistem sem duplicar entregas; prazos respeitam o relógio canônico; objetivos falhos e concluídos têm estados explícitos e testados.
+
+## Fase 37 — Amizade, vida social e diálogos dinâmicos
+
+**Objetivo:** aprofundar o sistema social existente, sem presumir que a interface atual represente toda a simulação necessária.
+
+**Escopo principal:**
+- Pontos de amizade, níveis de relacionamento, limites e decaimento quando aplicável.
+- Presentes, gostos, desgostos, reações, aniversários e frequência de presentes.
+- Rotinas de NPCs e disponibilidade para conversa conforme dia, hora, clima e eventos.
+- Diálogos que reagem à estação, progresso do jogador, eventos, missões e relações.
+- Eventos de amizade e cenas pessoais com pré-requisitos claros.
+- Aba Social e consulta de informações relevantes.
+- Vínculos entre moradores, famílias, trabalho e eventos locais, inspirados na vida comunitária de Story of Seasons.
+
+**Critério de aceite:** NPCs não ficam presos em estados impossíveis; eventos não se repetem indevidamente; amizade muda com ações verificáveis e aparece corretamente na interface.
+
+## Fase 38 — Romance, casamento e família
+
+**Objetivo:** oferecer uma progressão afetiva de longo prazo, integrada à vida na fazenda e na cidade.
+
+**Escopo principal:**
+- Personagens elegíveis para romance, cortejo e pedido de namoro.
+- Eventos de relacionamento, compromisso, cerimônia e casamento.
+- Rotina e diálogos do cônjuge, convivência na casa e interações especiais.
+- Expansões de residência necessárias e espaço para família.
+- Filhos, fases de crescimento simplificadas e interações familiares com utilidade emocional, não apenas cosmética.
+- Regras de compatibilidade, estado civil, separação ou outras decisões somente se forem aprovadas para o tom do CCChaos.
+
+**Critério de aceite:** casamento e família persistem entre dias, estações e anos; NPCs mantêm rotinas válidas; eventos são únicos por perfil e não quebram saves antigos.
+
+## Fase 39 — Construções, expansão e personalização da fazenda
+
+**Objetivo:** transformar o terreno e a casa em espaços de planejamento e expressão do jogador.
+
+**Escopo principal:**
+- Construir, mover, melhorar e demolir estruturas com validação de espaço.
+- Celeiro, galinheiro, silo, galpão, estufa, tanques de peixes e instalações de produção.
+- Melhorias da casa, cozinha, quartos e capacidade de armazenamento.
+- Cercas, caminhos, decoração, mobiliário e organização interior/exterior.
+- Colocação, rotação quando aplicável, colisão, acesso, navegação e persistência.
+- Custos em dinheiro, materiais, tempo de construção e pré-requisitos.
+- Integração com o sistema de áreas/containers da Engine sem mover regras de construção do jogo para a Engine.
+
+**Critério de aceite:** não é possível sobrepor estruturas inválidas ou bloquear acessos essenciais; construções e interiores persistem; mover/remover estruturas trata conteúdo armazenado com segurança.
+
+## Fase 40 — Pecuária e criação de animais
+
+**Objetivo:** implementar cuidado cotidiano com animais como atividade equivalente em importância à agricultura.
+
+**Escopo principal:**
+- Animais de galinheiro e celeiro, instalações e capacidade.
+- Compra, nomeação, alimentação, pasto, feno, abrigo e comportamento sazonal.
+- Amizade, humor, cuidados diários e qualidade dos produtos.
+- Ovos, leite, lã, trufas e outros produtos por espécie.
+- Coleta manual e interação com ferramentas/instalações.
+- Produtos processados conectados à Fase 35.
+- Aba de animais e indicadores de cuidado.
+
+**Critério de aceite:** a simulação diária considera alimentação, humor, amizade, maturidade e condições ambientais; nenhum animal perde estado ou produz repetidamente por falha de salvamento.
+
+## Fase 41 — Reprodução, melhoramento e competições rurais
+
+**Objetivo:** acrescentar objetivos de longo prazo à pecuária, aproveitando elementos clássicos de Harvest Moon/Story of Seasons.
+
+**Escopo principal:**
+- Reprodução, gestação/incubação, nascimento e crescimento de filhotes, com limites e controle do jogador.
+- Linhagem ou melhoramento simples apenas quando produzir escolhas compreensíveis; evitar uma simulação genética desnecessariamente complexa.
+- Qualidade de produtos relacionada a cuidado, amizade, humor e progressão.
+- Feiras, exposições e competições de animais.
+- Automação gradual: alimentadores, coletores e equipamentos de cuidado, mantendo valor para a interação manual.
+- Recompensas, títulos e metas de criação.
+
+**Critério de aceite:** reprodução respeita capacidade e instalações; automação não anula toda a relação com os animais; competições usam atributos reais e resultados reproduzíveis.
+
+## Fase 42 — Restauração da cidade e rotas de desenvolvimento
+
+**Objetivo:** fazer a evolução da fazenda impactar a comunidade e criar escolhas de progressão.
+
+**Escopo principal:**
+- Rota de restauração comunitária inspirada nos pacotes do Centro Comunitário.
+- Rota comercial alternativa inspirada na lógica Joja, mas com narrativa, personagens e consequências próprias.
+- Projetos públicos: reparar pontes, transporte, edifícios, serviços e áreas comuns.
+- Pedidos coletivos, contribuições de materiais e marcos de progresso.
+- Mudanças visíveis e funcionais na cidade conforme as obras terminam.
+- Desbloqueios de lojas, NPCs, serviços, festivais e regiões.
+- Garantir que rotas alternativas sejam completas e não apenas uma versão inferior ou um atalho sem consequências.
+
+**Critério de aceite:** cada rota tem estados persistentes, conteúdo e recompensas próprios; os desbloqueios são refletidos no mundo e nos dados; não há softlock por escolha irreversível mal explicada.
+
+## Fase 43 — Museu, arqueologia, coleções e segredos
+
+**Objetivo:** dar valor à descoberta de itens raros e à exploração cuidadosa.
+
+**Escopo principal:**
+- Artefatos, minerais, geodos, pontos de escavação e achados especiais.
+- Doações ao museu, coleções, recompensas e histórico de descobertas.
+- Notas secretas, mapas do tesouro, pistas ambientais, enigmas e locais ocultos.
+- Registros de itens enviados, peixes, receitas, fabricação, monstros e descobertas.
+- Recompensas graduais por completar conjuntos, sem exigir que o jogador consulte guias externos.
+- Integração com pesca, coleta, minas, missões e regiões especiais.
+
+**Critério de aceite:** cada descoberta possui fonte, estado de coleta/doação e recompensa rastreáveis; pistas são solucionáveis no próprio jogo; coleções não contam duplicatas como novos itens.
+
+## Fase 44 — Festivais, feiras e calendário comunitário
+
+**Objetivo:** transformar as estações em acontecimentos sociais, não apenas mudanças de clima e cultivo.
+
+**Escopo principal:**
+- Festivais recorrentes distribuídos pelo calendário de quatro estações e 28 dias.
+- Feiras, competições agrícolas, culinárias, pesqueiras, equestres e de animais.
+- Minijogos específicos de festivais, lojas temporárias, trocas e recompensas.
+- Rotinas especiais dos NPCs, diálogos, convites e consequências de participação.
+- Eventos ambientais e celebrações menores.
+- Preparação, início, participação, encerramento e retorno ao fluxo normal do dia.
+
+**Critério de aceite:** eventos não conflitam com transições de dia, salvamento ou agenda de NPCs; cada festival pode ser repetido em anos seguintes sem duplicar recompensas únicas.
+
+## Fase 45 — Exploração, regiões desbloqueáveis e transporte
+
+**Objetivo:** expandir o mundo para além da fazenda e tornar os desbloqueios uma parte da progressão.
+
+**Escopo principal:**
+- Novas regiões com identidades, recursos, NPCs, atividades e regras ambientais próprias.
+- Áreas secretas, floresta especial, pedreira, esgotos, deserto e outras regiões equivalentes, com nomes e conteúdo originais.
+- Transporte desbloqueável: ônibus, carrinhos, barco, cavalo, pontos de viagem rápida ou alternativas próprias.
+- Custos, horários, requisitos, rotas e persistência.
+- Mapas e conexões tratados pela infraestrutura genérica da Engine; acesso e desbloqueio continuam sendo regras de Game.
+- Navegação de NPCs e transições entre regiões.
+
+**Critério de aceite:** toda região tem entrada/saída válida e retorno seguro; transporte respeita bloqueios e horários; saves antigos recebem migrações explícitas.
+
+## Fase 46 — Expansão de endgame e região especial
+
+**Objetivo:** criar um destino de longo prazo comparável, em função, à Ilha Gengibre de Stardew Valley.
+
+**Escopo principal:**
+- Região especial desbloqueada após marcos de cidade, transporte e exploração.
+- Nova fazenda ou espaço de cultivo com regras próprias, sem substituir a fazenda principal.
+- Dungeon/vulcão/caverna avançada, desafios, recursos raros e perigos.
+- Moeda ou recurso de progressão exclusivo, com fontes e usos claros.
+- Missões avançadas, personagens, coleções, segredos e melhorias de região.
+- Desafios rotativos ou especiais inspirados nas ordens do Sr. Qi, com objetivos originais.
+
+**Critério de aceite:** conteúdo avançado não invalida as atividades anteriores; recompensas são desejáveis sem quebrar a economia; região e desafios persistem corretamente.
+
+## Fase 47 — Maestria e Perfeição
+
+**Objetivo:** oferecer progressão após o jogador dominar as cinco habilidades e um objetivo de conclusão de longo prazo.
+
+**Escopo principal:**
+- Conversão de experiência excedente em progresso de Maestria.
+- Trilhas de Maestria ligadas às cinco habilidades.
+- Poderes, receitas, equipamentos e bônus especiais com escolhas relevantes.
+- Rastreador de conclusão: coleções, envios, relações, construções, exploração, desafios e metas principais.
+- Requisitos de Perfeição graduais e transparentes, com indicação do que falta.
+- Recompensas finais e conteúdo pós-conclusão.
+
+**Critério de aceite:** o rastreador deriva dos estados reais dos sistemas; não permite conclusão falsa; metas são alcançáveis em um save normal e não exigem ações impossíveis de recuperar.
+
+## Fase 48 — Minijogos, arcades e atividades recreativas
+
+**Objetivo:** adicionar atividades curtas que diversifiquem os dias e festivais.
+
+**Escopo principal:**
+- Máquinas de arcade e minijogos originais do CCChaos.
+- Desafios de habilidade, placares locais, recordes e recompensas cosméticas ou limitadas.
+- Atividades recreativas ligadas a festivais, cidade e regiões especiais.
+- Regras de pausa/retomada, controles, acessibilidade e persistência de recordes.
+- Não reproduzir literalmente minijogos protegidos de Stardew Valley; usar apenas o papel que desempenham no ritmo do jogo como referência.
+
+**Critério de aceite:** minijogos são opcionais, não dominam a economia e funcionam com controles e estados de pausa do jogo.
+
+## Fase 49 — Equipamentos, alfaiataria e personalização do jogador
+
+**Objetivo:** permitir escolhas funcionais e visuais para o personagem.
+
+**Escopo principal:**
+- Armas, botas, anéis, acessórios, amuletos ou itens especiais com efeitos definidos.
+- Equipamentos raros e melhorias vinculadas a mineração, combate e endgame.
+- Roupas, chapéus, acessórios, alfaiataria, tingimento e combinações visuais.
+- Inventário de aparência separado de atributos quando necessário.
+- Compatibilidade com saves, UI, efeitos temporários e regras de combate.
+- Novos sprites e retratos serão fornecidos pelo proprietário; agentes implementam apenas o pipeline técnico e os dados de integração.
+
+**Critério de aceite:** bônus de equipamento são combinados sem duplicação; trocar aparência não altera atributos indevidamente; itens equipados persistem e migram.
+
+## Fase 50 — Pets, correspondência e informações do mundo
+
+**Objetivo:** dar vida à casa e fornecer informações diegéticas sobre o mundo e a rotina.
+
+**Escopo principal:**
+- Adoção e cuidado de pets, amizade, interações e estados persistentes.
+- Televisão ou equivalente: previsão do tempo, sorte diária, receitas, dicas e programas especiais.
+- Correspondência: cartas, convites, recompensas, avisos e mensagens de NPCs.
+- Livros, publicações e vendedores de conhecimento com bônus ou informações.
+- Calendário, aniversários, eventos, horários de lojas e informações de progresso.
+- Integração com o sistema de notificação sem transformar a interface em uma lista excessiva de alertas.
+
+**Critério de aceite:** informações correspondem ao estado real do mundo; cartas e recompensas não se repetem; pets não são apenas objetos decorativos e têm cuidados simples e compreensíveis.
+
+## Fase 51 — Integração global, balanceamento e aceitação de ciclo completo
+
+**Objetivo:** verificar que todos os sistemas formam um jogo coerente, e não uma coleção de recursos isolados.
+
+**Escopo principal:**
+- Executar ciclos completos de primavera, verão, outono e inverno, incluindo passagem de ano e múltiplos anos.
+- Testar economia, agricultura, pesca, coleta, minas, produção, missões, relações, animais, cidade, exploração e endgame em conjunto.
+- Balancear fontes e sumidouros de dinheiro, energia, materiais e tempo.
+- Revisar progressão inicial, meio de jogo e endgame; evitar bloqueios e atividades obrigatórias excessivas.
+- Testar saves antigos, migrações, perfis isolados, backup e recuperação.
+- Revisar desempenho em fazenda, cidade, minas, festivais, grandes inventários e muitas máquinas/animais.
+- Fazer auditoria final de propriedade Engine/Game, conteúdo órfão, APIs duplicadas e dependências circulares.
+- Rodada de validação visual e de jogabilidade pelo proprietário, com capturas dos estados importantes.
+
+**Critério de aceite:** o jogo suporta um ciclo longo e coerente sem corrupção, softlocks ou exploits econômicos dominantes; os relatórios distinguem testes automatizados de validação manual; a Engine permanece utilizável sem depender do Game.
+
+---
+
+# 4. Dependências críticas
+
+- A Fase 28 deve aprofundar o cultivo atual antes de a economia depender de preços e qualidade avançados.
+- A Fase 29 estabelece transações e lojas para pesca, coleta, mineração e construção.
+- As Fases 30–32 criam atividades e fontes de recursos; a Fase 33 consolida XP e profissões depois que essas atividades existem.
+- As Fases 34–35 dependem de ingredientes, recursos e economia já disponíveis.
+- A Fase 36 conecta todos os sistemas de itens e atividades por missões.
+- As Fases 37–38 dependem de agenda, diálogo, amizade e persistência social confiáveis.
+- A Fase 39 precede a pecuária porque celeiros, galinheiros e instalações precisam existir antes dos animais.
+- A Fase 40 precede reprodução, competições e automação avançada da Fase 41.
+- A Fase 42 depende de economia, missões, recursos, NPCs e construção.
+- A Fase 43 precisa de itens vindos de pesca, coleta, mineração e exploração.
+- A Fase 44 depende do calendário, NPCs, amizade, animais e minijogos/eventos.
+- A Fase 45 desbloqueia a base geográfica e o transporte necessários ao endgame da Fase 46.
+- A Fase 47 só deve ser implementada depois das habilidades e de boa parte do conteúdo avançado.
+- A Fase 51 integra tudo; não deve ser usada para esconder problemas que deveriam ter sido corrigidos nas fases anteriores.
+
+# 5. Modelo de execução recomendado por fase
+
+Cada fase futura deve ser entregue como um prompt independente e autocontido, com escopo de arquivos restrito e estas etapas internas:
+
+1. Auditar o estado real do repositório e os documentos antes de alterar código.
+2. Mapear KEEP / EXTEND / NEW, incluindo a fronteira Engine/Game.
+3. Implementar infraestrutura genérica na Engine somente quando houver uso reutilizável demonstrável.
+4. Implementar regras, catálogos e conteúdo do jogo em Game/Data.
+5. Cobrir regras com testes unitários, integração, contratos Engine-only e cenários de persistência isolada.
+6. Executar Debug e Release, validação de conteúdo, smoke tests e testes de regressão relevantes.
+7. Atualizar documentação e relatórios com evidências, limitações e itens NOT VERIFIED.
+8. Solicitar validação visual/manual do proprietário nos pontos em que automação não comprova qualidade.
+9. Não iniciar a fase seguinte automaticamente e não executar operações Git sem autorização explícita.
+
+## 6. Referências de design para consulta contínua
+
+### Stardew Valley
+- [Getting Started — Stardew Valley Wiki](https://stardewvalleywiki.com/Getting_Started)
+- [Skills — Stardew Valley Wiki](https://stardewvalleywiki.com/Skills)
+- [Crops — Stardew Valley Wiki](https://stardewvalleywiki.com/Crops)
+- [Fertilizer — Stardew Valley Wiki](https://stardewvalleywiki.com/Fertilizer)
+- [Animals — Stardew Valley Wiki](https://stardewvalleywiki.com/Animals)
+- [Qi's Walnut Room / Perfection — Stardew Valley Wiki](https://stardewvalleywiki.com/Qi%27s_Walnut_Room)
+- [Official Stardew Valley 1.6 changelog](https://www.stardewvalley.net/stardew-valley-1-6-update-full-changelog/)
+- [Official Stardew Valley Steam announcements](https://store.steampowered.com/app/413150/allnews/)
+
+### Story of Seasons / Harvest Moon
+- [Story of Seasons: Friends of Mineral Town — Life on the Farm](https://www.storyofseasons.com/fomt/lifeonthefarm/)
+- [Marvelous Games — Friends of Mineral Town](https://marvelousgames.com/games/story-of-seasons-friends-of-mineral-town)
+- [Nintendo — Pioneers of Olive Town](https://www.nintendo.com/us/whatsnew/build-your-farm-from-the-ground-up-in-story-of-seasons-pioneers-of-olive-town/)
+- [Natsume — Harvest Moon: Tree of Tranquility](https://www.natsume.com/current_game/games/harvest_moon_tot/)
+- [Marvelous announcement establishing Story of Seasons as the overseas series title](https://corp.marv.jp/img/140606sos.pdf)
+
+---
+
+**Nota de escopo:** este é um planejamento de sistemas e dependências, não uma promessa de que todas as mecânicas serão cópias exatas de Stardew Valley ou de um único Harvest Moon. A seleção final deve preservar a identidade do CCChaos, evitar excesso de complexidade e privilegiar sistemas que criem decisões interessantes e interações entre si.

@@ -459,8 +459,8 @@ public sealed class ContentStructureTests
         Assert.Equal("farm.toolRack", rack.DialogueId);
         MapAssets.PropPlacement sign = Assert.Single(farm.Props, candidate => candidate.Id == "sign.farm");
         Assert.Equal("farm.sign", sign.DialogueId);
-        Assert.Equal(sign, farm.FindPropAt(new Point(52, 34)));
-        Assert.Null(farm.FindPropAt(new Point(52, 35)));
+        Assert.Equal(sign, farm.FindPropAt(new Point(63, 31)));
+        Assert.Null(farm.FindPropAt(new Point(52, 34)));
         Assert.Equal(houseProp, farm.FindPropAt(new Point(80, 6)));
         Assert.Null(farm.FindPropAt(new Point(86, 6)));
         Assert.True(farm.Map.IsSolid(80, 6));

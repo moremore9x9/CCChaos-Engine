@@ -81,7 +81,22 @@ internal sealed record DemoSaveData
         init => _combat = value ?? throw new JsonException("O estado de combate presente não pode ser nulo.");
     }
 
+    private readonly EnergySaveData? _energy;
+
+    /// <summary>A ausência é legado; energia explícita inválida impede a publicação do save.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public EnergySaveData? Energy
+    {
+        get => _energy;
+        init => _energy = value ?? throw new JsonException("O estado de energia presente não pode ser nulo.");
+    }
+
     internal int SavedPlayerHealth => Combat?.PlayerHealth ?? PlayerCombatState.MaximumHealth;
+
+    /// <summary>Save legado sem energia começa com 270/270 e sem exaustão.</summary>
+    internal float SavedPlayerEnergy => Energy?.Current ?? PlayerEnergyState.StartingMaximumEnergy;
+    internal float SavedPlayerMaximumEnergy => Energy?.Maximum ?? PlayerEnergyState.StartingMaximumEnergy;
+    internal bool SavedPlayerExhausted => Energy?.IsExhausted ?? false;
 
     /// <summary>
     /// Migra uma única vez o horário contínuo legado para a janela jogável, preservando o dia e o
@@ -253,6 +268,7 @@ internal sealed record DemoSaveData
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(AreaId);
         Combat?.Validate(AreaId);
+        Energy?.Validate();
         Profile?.Validate();
         ArgumentNullException.ThrowIfNull(maps);
         ArgumentNullException.ThrowIfNull(Player);

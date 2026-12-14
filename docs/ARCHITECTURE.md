@@ -824,7 +824,7 @@ O 18D fecha a Fase 18 sem ampliar o escopo de gameplay. Ele consolida dois seams
 
 ### Transação de sono e colapso
 
-`DayTransitionRunner` concentra a orquestração compartilhada chamada por `DemoGame` para sono voluntário e colapso automático. A ordem é: validar o planner, preparar farming/clock/NPCs, capturar recursos e inventário no `DemoSaveData` candidato, validar o candidato com o catálogo e o mundo restaurados, criar a cena de destino, gravar pelo `JsonSaveStore` e só então publicar. Falha de validação ou de escrita descarta a cena candidata, preserva o save válido e o estado vivo e não chama a publicação; a nova tentativa avança exatamente um dia. A política de quando o sono é voluntário ou colapso continua em `DemoGame`. F5 continua sendo um snapshot imediato: uma falha de escrita preserva o último arquivo válido, mas loot já obtido em memória pode não estar nesse arquivo.
+`DayTransitionRunner` concentra a orquestração compartilhada chamada por `DemoGame` para sono voluntário e colapso automático. A ordem é: validar o planner, preparar farming/clock/NPCs, capturar recursos e inventário no `DemoSaveData` candidato, validar o candidato com o catálogo e o mundo restaurados, criar a cena de destino, gravar pelo `JsonSaveStore` e só então publicar. A escolha do plano respeita o limite jogável: `PlanSleep` para sono voluntário, `PlanEnergyCollapse` para colapso por energia antes de 26:00 e `PlanCollapse` quando a energia colapsa em ou depois de 26:00. Assim, uma energia que zera no mesmo update da virada não entra em retry permanente de fade. Falha de validação ou de escrita descarta a cena candidata, preserva o save válido e o estado vivo e não chama a publicação; a nova tentativa avança exatamente um dia. A política de quando o sono é voluntário ou colapso continua em `DemoGame`. F5 continua sendo um snapshot imediato: uma falha de escrita preserva o último arquivo válido, mas loot já obtido em memória pode não estar nesse arquivo.
 
 ### Ownership
 
@@ -912,6 +912,138 @@ O golpe fatal de `CombatActionExecutor` registra uma recompensa por identidade/v
 `DayTransitionRunner` prepara HP, relógio, NPCs, farming, inventário, recursos e cena candidata, grava e publica conforme D078. A derrota usa preparação e ativação no `SceneManager` antes de restaurar 10 HP. Após uma falha há uma mensagem de resgate e um novo pedido por `CheckAction`. O update de resgate, um pedido de F9, uma transição de dia e uma mudança de área são caminhos exclusivos de publicação. O gameplay verifica o horário antes dos contatos da cena.
 
 **Engine KEEP** para `HealthState`, `AttackTimeline`, `HitQuery`, `RecoilMotion`, colisão, navegação, cenas, renderer e store. **Engine EXTEND** para proteção explícita limitada em `ImpactReceiver`. **Game NEW** para visita lógica e DTOs. **Game EXTEND** para execução de combate, coleta, autoria, inventário, save, transições e perfil da Arena. Consulte [D081](DECISIONS.md#d081--visita-à-arena-e-snapshot-de-combate).
+
+## Fase 27 — Colapso, pedras comuns, toco e cama
+
+Este lote da Fase 27 acrescenta um fade genérico na Engine e mantém as decisões de
+sono/colapso no Game. A Engine não conhece cama, energia, pedra ou toco.
+
+### Fade e transação
+
+`CCChaos.Engine.Rendering.ScreenFade` é uma máquina de estados pública e pura:
+`None → FadeOut (420 ms) → Black → FadeIn (320 ms) → None`, com `Opacity`,
+`BlocksGameplay` e `ReadyToTransition` consumido uma única vez. O `DemoGame` mantém a
+intenção pendente (`voluntarySleep`/`energyCollapse`), bloqueia gameplay e input
+enquanto o fade está ativo, desenha o preto no passe de UI e chama o único
+`DayTransitionRunner` quando a tela está preta. Sucesso e falha fazem fade-in; a falha
+de colapso preserva o retry. O runner continua sendo a autoridade transacional de
+relógio, calendário, clima, farming, recursos, NPCs, HP, energia e save.
+
+### Pedras e toco
+
+`ResourcePresentation` (Game) centraliza a apresentação: pedras 2x2 usam divisor 2 e
+são desenhadas em quatro destinos 8x8 sobre a célula de colisão inferior; a colisão, o
+alvo e a persistência continuam usando as `BlockingCells` autoradas. O
+`TileMapRenderer` ganhou `TileSize` e uma sobrecarga que desenha uma célula em um
+`Rectangle` de destino, mantendo o recorte nativo e PointClamp. Para o toco, a linha
+mínima é convertida para absoluta (`TileY + VisibleMinimumRow`) antes de comparar com
+`cell.Row`; a copa e as linhas superiores não são desenhadas.
+
+### Alvo de ferramenta
+
+`ResourceTargeting` (Game) resolve o recurso do golpe em duas etapas: primeiro a célula
+exata travada; se ela não contém recurso, as duas células perpendiculares ao facing
+cardinal travado. A tolerância só aceita o `ToolItemId` correto do tipo, de modo que
+machado e picareta não compartilham área e a enxada não intercepta recursos. O eixo
+frontal continua com um tile, preservando o alcance existente. `BlockingCells` segue
+sendo a autoridade de colisão, save e hidratação; a ampliação é apenas de alvo e não
+altera o visual, o loot ou a profundidade.
+
+### Cama
+
+`BedInteraction` (Game) localiza `bed.farmhouse`, testa a footprint inflada pelo
+alcance e exige linha de visão; o ponto de sono autoral permanece como fallback. A
+linha de visão mira o ponto exterior mais próximo da footprint, não o centro sólido da
+cama; mirar o centro fazia `CombatActionExecutor.HasLineOfSight` falhar em todos os
+lados. A cena usa o mesmo `CheckAction` e o mesmo modal de confirmação, bloqueia a
+interação durante timeline de ferramenta e delega a confirmação ao fade/runner. A
+posição de despertar é o spawn `wake` já autorado, não uma coordenada inventada.
+
+### Ownership
+
+| Responsabilidade | Dono | Classificação |
+|---|---|---|
+| Fade de tela e desenho de célula em destino | Engine (`ScreenFade`, `TileMapRenderer`) | EXTEND |
+| Colapso, sono, cama, pedra, toco, alvo lateral e apresentação | Game (`DemoGame`, `DemoScene`, `BedInteraction`, `ResourcePresentation`, `ResourceTargeting`) | NEW/EXTEND |
+| Transação de dia, energia, save, relógio, renderer e câmera | Game/Engine existentes | KEEP |
+
+**Verificação:** 1.296 testes Debug/Release, 0/0; conteúdo 0/0; capturas reais de
+pedra compacta, toco inferior, cama e colapso. O alvo lateral de árvore/pedra tem testes
+de mapa real e de mutação pelo executor; a sensação manual de alvo permanece
+`PARTIAL / OWNER REVIEW REQUIRED`. O colapso foi exercitado em runtime com
+fixture isolada e gatilho sintético temporário (removido do código final): a captura
+mostra a tela preta e o despertar na Casa da Fazenda às 06:00, ao lado da cama, com
+`135/270` e exaustão limpa. O sono confirmado por input real e a cadência de golpes
+permanecem `PARTIAL / OWNER REVIEW REQUIRED`.
+
+## Fase 27 — Energia do jogador e cadência de ferramentas
+
+A estabilização da Fase 27 acrescentou dois contratos Game-owned sem criar um segundo
+relógio, renderer, câmera ou sistema de ação. A referência é Stardew Valley 1.6; quando
+o CCChaos não possui o sistema correspondente, a política foi adaptada e limitada ao
+conteúdo existente.
+
+### Energia e persistência
+
+`PlayerEnergyState` mantém energia fracionária, máximo explícito, exaustão persistente
+e o limiar de colapso. O estado começa em 270/270; gastar pode levar o valor a negativo,
+e `≤ −15` solicita a transição canônica de fim de dia. Restaurar acima de zero recupera
+o movimento, mas não limpa a exaustão: ela só termina no sono, quando a recuperação
+noturna é calculada. A fórmula é pura e usa `GameCalendar.TicksIntoDay`: até 00:00 a
+energia volta ao máximo; depois, as penalidades por 10 minutos chegam a 25% às 01:00 e
+50% às 02:00; a exaustão soma 50%; fora da exaustão, o valor atual nunca é reduzido, e
+o novo dia tem no mínimo 1. `PlayerEnergyState` é compartilhado entre cenas, como
+`PlayerCombatState`, e a cena apenas o consulta para movimento e HUD.
+
+`EnergySaveData` v1 é um bloco opcional do envelope v1. A ausência preserva saves
+legados em 270/270/não exausto; bloco presente e nulo, valores não finitos, máximo
+inválido, exaustão incoerente e energia persistida `≤ −15` são rejeitados. O candidato
+de sono/colapso inclui o DTO, é validado e gravado antes da publicação; o `DemoGame`
+restaura o estado aprovado e só então publica a nova cena. A energia não é recuperada
+por update, pausa, menu, troca de área ou save intermediário.
+
+O HUD de energia é um retângulo de 96×14 imediatamente à esquerda do HUD de vida, no
+espaço lógico e no passe `BeginUi`. Não recebe câmera. A barra usa preenchimento verde,
+amarelo abaixo de 20 e vermelho abaixo de 15, com texto cacheado para o máximo 270 e
+formatação dinâmica para máximos diferentes. O tooltip reserva a união dos limites de
+vida e energia.
+
+### Cadência de uso de ferramenta
+
+`ToolActionState` (Game) encapsula o `AttackTimeline` público da Engine como uma ação
+aceita com item, direção e tile travados. Ferramentas pesadas têm 475 ms; o regador,
+675 ms; sementes, 300 ms. A exaustão multiplica preparação e recuperação por 1,5. O
+impacto é sinalizado uma única vez na janela ativa, inclusive sob catch-up; não há
+fila, reinício por hold ou repetição por mouse/teclado no mesmo update. O alvo é
+revalidado no impacto. Cancelar antes do impacto não muta o mundo nem cobra energia;
+cancelar depois preserva a mutação e o custo já aplicados. O movimento e a animação
+ficam bloqueados enquanto a linha de tempo está ativa. A espada continua usando o
+caminho de combate existente.
+
+O custo é debitado no impacto, depois do resultado real da ação: machado e picareta
+custam 2 em sucesso e 1 em falha resolvida; enxada custa 2; regador custa 2 somente
+quando a rega é efetiva; sementes, espada e item vazio custam 0. Não há skills no
+CCChaos, então os custos usam o nível 0 de referência; a política fica centralizada no
+Game para futura integração com proficiências. O perfil sintético que usa `UseTool`
+repetidamente foi adaptado à cadência e aos tempos de vida dos efeitos.
+
+### Ownership
+
+| Responsabilidade | Dono | Classificação | Justificativa |
+|---|---|---|---|
+| Energia, exaustão, custos, recuperação e colapso | Game (`PlayerEnergyState`, `DemoGame`, `DayTransitionRunner`) | NEW/EXTEND | política concreta do jogador sobre cena, relógio e transação existentes |
+| DTO e validação de energia | Game (`EnergySaveData`, `DemoSaveData`) | NEW/EXTEND | campo opcional aditivo no envelope v1 |
+| HUD de energia e geometria | Game (`DemoHudLayout`, `DemoGame`) | EXTEND | UI lógica e passe existentes; nenhuma câmera ou asset novo |
+| Cadência e impacto único | Game (`ToolActionState`, `DemoScene`) | NEW/EXTEND | ação concreta de ferramenta sobre a timeline genérica |
+| Linha de tempo genérica | Engine (`AttackTimeline`) | KEEP | contrato de preparação/ativa/recuperação já existente |
+| Relógio, renderer, câmera, store | Engine | KEEP | nenhuma API nova necessária |
+
+**Verificação:** builds Debug/Release 0 avisos/0 erros; 1.274/1.274 testes em cada
+configuração; `--validate-content` 0/0; smoke, perfil de atmosfera e ciclos de cena
+encerraram com código 0 e descarte limpo. Capturas reais do HUD em escala/zoom extremos
+foram obtidas pelo mecanismo X11 local; a cadência visual de golpes e a aceitação
+estética permanecem pendentes de revisão do proprietário. Nenhum asset, save pessoal ou
+operação Git foi alterado.
 
 ## Fase 20 — Atmosfera e apresentação
 

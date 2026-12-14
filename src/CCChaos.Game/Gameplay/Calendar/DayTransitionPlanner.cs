@@ -59,4 +59,12 @@ internal static class DayTransitionPlanner
             throw new ArgumentOutOfRangeException(nameof(worldTicks), "O colapso só é devido a partir de 26:00.");
         return DayTransitionPlan.Create(worldTicks);
     }
+
+    /// <summary>Colapso por exaustão pode encerrar o dia antes do limite de 26:00.</summary>
+    public static DayTransitionPlan PlanEnergyCollapse(long worldTicks)
+    {
+        if (!CanSleep(worldTicks))
+            throw new ArgumentOutOfRangeException(nameof(worldTicks), "O colapso por energia exige um dia jogável.");
+        return DayTransitionPlan.Create(worldTicks);
+    }
 }

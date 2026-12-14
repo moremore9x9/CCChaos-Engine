@@ -22,6 +22,8 @@ public sealed class DemoHudLayoutTests
         Assert.Equal(new Rectangle(93, 236, 294, 30), layout.HotbarBounds);
         Assert.Equal(new Rectangle(97, 240, 286, 22), layout.HotbarLayout.Bounds);
         Assert.Equal(266, layout.HotbarBounds.Bottom);
+        Assert.Equal(new Rectangle(380, 218, 96, 14), layout.PlayerHealthBounds);
+        Assert.Equal(new Rectangle(282, 218, 96, 14), layout.PlayerEnergyBounds);
     }
 
     [Fact]
@@ -33,17 +35,28 @@ public sealed class DemoHudLayoutTests
         Rectangle headerCompact = layout.GetHeaderBounds(diagnosticsVisible: false);
         Rectangle headerDiag = layout.GetHeaderBounds(diagnosticsVisible: true);
         Rectangle hotbar = layout.HotbarBounds;
+        Rectangle health = layout.PlayerHealthBounds;
+        Rectangle energy = layout.PlayerEnergyBounds;
 
         Assert.True(screen.Contains(strip));
         Assert.True(screen.Contains(headerCompact));
         Assert.True(screen.Contains(headerDiag));
         Assert.True(screen.Contains(hotbar));
+        Assert.True(screen.Contains(health));
+        Assert.True(screen.Contains(energy));
 
         Assert.False(strip.Intersects(headerCompact));
         Assert.False(strip.Intersects(headerDiag));
         Assert.False(strip.Intersects(hotbar));
         Assert.False(headerCompact.Intersects(hotbar));
         Assert.False(headerDiag.Intersects(hotbar));
+        Assert.False(health.Intersects(strip));
+        Assert.False(health.Intersects(headerDiag));
+        Assert.False(health.Intersects(hotbar));
+        Assert.False(energy.Intersects(strip));
+        Assert.False(energy.Intersects(headerDiag));
+        Assert.False(energy.Intersects(hotbar));
+        Assert.False(energy.Intersects(health));
     }
 
     [Fact]
@@ -95,8 +108,12 @@ public sealed class DemoHudLayoutTests
         Assert.True(layout.LogicalBounds.Contains(layout.GetHeaderBounds(diagnosticsVisible: false)));
         Assert.True(layout.LogicalBounds.Contains(layout.GetHeaderBounds(diagnosticsVisible: true)));
         Assert.True(layout.LogicalBounds.Contains(layout.HotbarBounds));
+        Assert.True(layout.LogicalBounds.Contains(layout.PlayerHealthBounds));
+        Assert.True(layout.LogicalBounds.Contains(layout.PlayerEnergyBounds));
         Assert.False(layout.HintStripBounds.Intersects(layout.HotbarBounds));
         Assert.False(layout.GetHeaderBounds(diagnosticsVisible: true).Intersects(layout.HotbarBounds));
+        Assert.False(layout.PlayerEnergyBounds.Intersects(layout.PlayerHealthBounds));
+        Assert.False(layout.PlayerEnergyBounds.Intersects(layout.HotbarBounds));
         Assert.True(layout.HotbarBounds.Bottom <= logicalSize.Y);
     }
 

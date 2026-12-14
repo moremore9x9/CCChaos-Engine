@@ -81,9 +81,11 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
     private ResourceSession? _worldResources;
     private EnemyCatalog? _enemyCatalog;
     private PlayerCombatState _playerCombat = null!;
+    private PlayerEnergyState _playerEnergy = null!;
     private bool _showCombatNotice;
     private ArenaVisit? _arenaVisit;
     private string[] _playerHealthTexts = [];
+    private string[] _playerEnergyTexts = [];
     private DemoDialogue? _dialogue;
     private DialogueCatalog? _dialogues;
     private NpcScheduleCatalog? _schedules;
@@ -98,6 +100,10 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
     private int _lastGen1;
     private int _lastGen2;
     private bool _collapseBlocked;
+    private bool _energyCollapsePending;
+    private readonly ScreenFade _dayFade = new();
+    private bool _pendingVoluntarySleep;
+    private bool _pendingEnergyCollapse;
     private bool _transitionInProgress;
     private TimeSpan _collapseRetryRemaining;
     private readonly StringBuilder _calendarText = new(96);
@@ -258,6 +264,10 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
         _playerHealthTexts = new string[PlayerCombatState.MaximumHealth + 1];
         for (int health = 0; health < _playerHealthTexts.Length; health++)
             _playerHealthTexts[health] = $"HP {health}/{PlayerCombatState.MaximumHealth}";
+        int maximumEnergy = (int)PlayerEnergyState.StartingMaximumEnergy;
+        _playerEnergyTexts = new string[maximumEnergy + 1];
+        for (int energy = 0; energy < _playerEnergyTexts.Length; energy++)
+            _playerEnergyTexts[energy] = $"Energia {energy}/{maximumEnergy}";
         ResourceCatalog resourceCatalog = ResourceCatalog.Load();
         IReadOnlyList<ResourceContentError> resourceErrors = ResourceValidator.Validate(resourceCatalog,
             MapDefinitions(), _farmingAssets!.Farmland, _playerAssets!.Sheet.FrameSize.ToVector2(),
@@ -293,9 +303,14 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
         InitializeWorldAreas(_worldState);
         _simulationClock = new SimulationClock(DemoSaveData.SimulationRateNumerator, DemoSaveData.SimulationRateDenominator);
         _playerCombat = new PlayerCombatState();
+        _playerEnergy = new PlayerEnergyState();
         _arenaVisit = null;
         _pendingAreaTransition = null;
         _collapseBlocked = false;
+        _energyCollapsePending = false;
+        _dayFade.Reset();
+        _pendingVoluntarySleep = false;
+        _pendingEnergyCollapse = false;
         _collapseRetryRemaining = TimeSpan.Zero;
         _notification = null;
         _showCombatNotice = false;
@@ -392,6 +407,7 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
             _suppressInputUntilRelease = false;
         }
         _input.Update();
+        UpdateDayTransitionFade(gameTime.ElapsedGameTime);
         if (_showTitle)
         {
             UpdateTitle(gameTime);
@@ -457,8 +473,10 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
             toggledMenu = true;
         }
         bool menuOpen = _uiState.IsMenuOpen;
-        bool modalActive = dialogueOpen || menuWasOpen || menuOpen || sleepPromptOpen || _collapseBlocked || _chestSession is not null
+        bool modalActive = dialogueOpen || menuWasOpen || menuOpen || sleepPromptOpen || _collapseBlocked
+            || _dayFade.BlocksGameplay || _chestSession is not null
             || _playerCombat.Health.IsDefeated || (!IsActive && _performanceRun is null && _sceneCheck is null && _titleDiagnostics is null);
+        if (modalActive && _scenes.Current is DemoScene modalScene) modalScene.CancelToolAction();
 
         Point cursor = default;
         bool pointerLayoutCurrent = IsPresentationLayoutCurrent();
@@ -512,7 +530,7 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
             }
             else if (_input.IsPressed(DemoAction.CheckAction) || _input.IsPressed(DemoAction.AdvanceDialogue))
             {
-                dayTransitionHandled = TryStartDayTransition(voluntarySleep: true);
+                dayTransitionHandled = RequestDayTransition(voluntarySleep: true, energyCollapse: false);
             }
         }
         else if (_collapseBlocked)
@@ -522,7 +540,8 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
                 : _collapseRetryRemaining - gameTime.ElapsedGameTime;
             if (_collapseRetryRemaining == TimeSpan.Zero)
             {
-                dayTransitionHandled = TryStartDayTransition(voluntarySleep: false);
+                dayTransitionHandled = RequestDayTransition(voluntarySleep: false,
+                    energyCollapse: _energyCollapsePending);
                 if (!dayTransitionHandled) _collapseRetryRemaining = CollapseRetryDelay;
             }
         }
@@ -575,7 +594,7 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
         _simulationClock.Advance(elapsed);
         if (DayTransitionPlanner.RequiresCollapse(_simulationClock.WorldTicks))
         {
-            if (!TryStartDayTransition(voluntarySleep: false))
+            if (!RequestDayTransition(voluntarySleep: false, energyCollapse: false))
             {
                 _collapseBlocked = true;
                 _collapseRetryRemaining = CollapseRetryDelay;
@@ -604,6 +623,16 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
 
         _scenes.Update(elapsed);
         if (_scenes.Current is not DemoScene scene) return;
+        if (scene.PlayerEnergy.IsCollapsed)
+        {
+            _energyCollapsePending = true;
+            if (!RequestDayTransition(voluntarySleep: false, energyCollapse: true))
+            {
+                _collapseBlocked = true;
+                _collapseRetryRemaining = CollapseRetryDelay;
+            }
+            return;
+        }
         if (scene.ConsumeDefeat())
         {
             _pendingAreaTransition = null;
@@ -773,6 +802,8 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
             bool modalOpen = dialogueOpen || _uiState.IsMenuOpen || _uiState.IsSleepPromptOpen || _developerPanel.IsOpen;
             bool showHealth = scene?.ShowPlayerHealth == true;
             Rectangle healthBounds = hud.GetPlayerHealthBounds(modalOpen);
+            Rectangle energyBounds = hud.PlayerEnergyBounds;
+            Rectangle reservedHudBounds = showHealth ? Rectangle.Union(healthBounds, energyBounds) : energyBounds;
             if (scene is not null && !dialogueOpen)
             {
                 bool combatNotice = _playerCombat.Health.IsDefeated || (_showCombatNotice && _notificationRemaining > TimeSpan.Zero);
@@ -789,15 +820,25 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
                 if (!_uiState.IsMenuOpen && !_developerPanel.IsOpen)
                 {
                     DemoHotbarView.Draw(renderer, _font!, _uiState, _farmingAssets!.Texture);
-                    DemoTooltipView.Draw(renderer, _font!, _uiState, showHealth ? healthBounds : null);
+                    DemoTooltipView.Draw(renderer, _font!, _uiState, reservedHudBounds);
                 }
                 DemoSleepPromptView.Draw(renderer, _font!, _uiState, _configuration.Text);
+            }
+            if (scene is not null && !dialogueOpen && !_uiState.IsMenuOpen && !_uiState.IsSleepPromptOpen
+                && !_developerPanel.IsOpen)
+            {
+                DrawPlayerEnergy(renderer, energyBounds, scene);
             }
             if (showHealth && !_uiState.IsMenuOpen && !_developerPanel.IsOpen) DrawPlayerHealth(renderer, healthBounds, scene!);
             _dialogue.Draw(renderer);
             if (_uiState.IsMenuOpen) DrawPlayerMenu(renderer);
             if (_chestSession is not null) DrawChest(renderer);
             if (_developerPanel.IsOpen) DrawDeveloperPanel(renderer);
+            if (_dayFade.Opacity > 0)
+            {
+                renderer.DrawRectangle(new Rectangle(Point.Zero, _uiState.HudLayout.LogicalSize),
+                    Color.Black * _dayFade.Opacity);
+            }
             renderer.EndPass();
             _titleDiagnostics?.PlayerMenu?.Capture(renderer);
             renderer.EndFrame();
@@ -846,6 +887,35 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
         if (scene.IsPlayerGuarding)
             renderer.DrawRectangle(new Rectangle(bounds.Right - 4, bounds.Y + 1, 2, bounds.Height - 2),
                 new Color(150, 210, 255, 240));
+    }
+
+    /// <summary>
+    /// Energia essencial do jogador, sempre visível durante o gameplay normal. A região vive no
+    /// espaço lógico da UI, acima da vida, e não recebe a câmera nem o zoom do mundo.
+    /// </summary>
+    private void DrawPlayerEnergy(SpriteRenderer renderer, Rectangle bounds, DemoScene scene)
+    {
+        PlayerEnergyState energyState = scene.PlayerEnergy;
+        int maximum = Math.Max(1, (int)MathF.Round(energyState.MaximumEnergy, MidpointRounding.AwayFromZero));
+        int energy = Math.Clamp((int)MathF.Round(energyState.CurrentEnergy, MidpointRounding.AwayFromZero),
+            0, maximum);
+        Color backdrop = energyState.IsCritical ? new Color(82, 38, 24, 230) : new Color(12, 14, 20, 225);
+        renderer.DrawRectangle(bounds, backdrop);
+        renderer.DrawRectangle(new Rectangle(bounds.X, bounds.Y, bounds.Width, 1), new Color(70, 80, 96, 230));
+        string text = maximum == (int)PlayerEnergyState.StartingMaximumEnergy
+            && energy < _playerEnergyTexts.Length
+            ? _playerEnergyTexts[energy]
+            : $"Energia {energy}/{maximum}";
+        DrawHudText(renderer, text, new Point(bounds.X + 3, bounds.Y + 1), Color.White);
+        int innerWidth = bounds.Width - 6;
+        int fillWidth = (int)MathF.Round(innerWidth * Math.Clamp(energyState.FillRatio, 0f, 1f),
+            MidpointRounding.AwayFromZero);
+        var bar = new Rectangle(bounds.X + 3, bounds.Bottom - 4, innerWidth, 2);
+        renderer.DrawRectangle(bar, new Color(32, 36, 44, 240));
+        Color fill = energyState.IsCritical ? new Color(224, 82, 74)
+            : energyState.IsLow ? new Color(235, 190, 64)
+            : new Color(92, 204, 108);
+        if (fillWidth > 0) renderer.DrawRectangle(new Rectangle(bar.X, bar.Y, fillWidth, bar.Height), fill);
     }
 
     /// <summary>Desenha data/horário compactos alinhados à direita na linha do título.</summary>
@@ -977,7 +1047,8 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
 
     private DemoScene CreateScene(string? spawn = null, DemoSaveData? state = null,
         WorldState? worldState = null, int? sceneIndex = null, FarmingSession? farming = null,
-        NpcRoster? roster = null, ResourceSession? resources = null, Vector2? initialPosition = null)
+        NpcRoster? roster = null, ResourceSession? resources = null, Vector2? initialPosition = null,
+        PlayerEnergyState? energy = null)
     {
         using var measurement = Measure(ProfileStage.SceneConstruction);
         int index = sceneIndex ?? _sceneIndex;
@@ -988,7 +1059,7 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
             roster ?? _npcRoster!, _maps[index], spawn ?? _configuration.InitialSpawn, RequestAreaTransition,
             TryOpenDialogue, RequestSleep, owner.GetOrCreate(_maps[index].Id), _farmingAssets!.Texture,
             _farmingAssets.PlantTexture, _combatTexture!, _enemyCatalog!, _playerCombat,
-            farming ?? _farming!, resources ?? _worldResources!, GetSelectedItemId,
+            energy ?? _playerEnergy, farming ?? _farming!, resources ?? _worldResources!, GetSelectedItemId,
             state is null ? _weather : state.Weather ?? ValleyWeather.FromLegacy(GameCalendar.DayIndex(state.WorldTime.WorldTicks)),
             _effectsAtlas!, _posesAtlas!, _damageText, _pickupText, state,
             state is null && _maps[index].Id == _arenaVisit?.AreaId ? _arenaVisit : null, initialPosition,
@@ -1026,6 +1097,53 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
     }
 
     /// <summary>
+    /// Agenda a transição de dia por um fade de apresentação. A elegibilidade é a mesma do
+    /// runner; a transação real só começa quando a tela estiver totalmente preta.
+    /// </summary>
+    private bool RequestDayTransition(bool voluntarySleep, bool energyCollapse)
+    {
+        if (_dayFade.IsActive || _transitionInProgress || _playerCombat.Health.IsDefeated) return false;
+        long worldTicks = _simulationClock.WorldTicks;
+        if (voluntarySleep
+            ? !DayTransitionPlanner.CanSleep(worldTicks)
+            : !energyCollapse && !DayTransitionPlanner.RequiresCollapse(worldTicks))
+        {
+            return false;
+        }
+
+        _pendingVoluntarySleep = voluntarySleep;
+        _pendingEnergyCollapse = energyCollapse;
+        _energyCollapsePending = energyCollapse;
+        _uiState.CloseSleepPrompt();
+        _dayFade.Start();
+        return true;
+    }
+
+    /// <summary>
+    /// Avança o fade e executa uma única transação no instante preto. Falhas voltam a clarear a
+    /// tela e preservam o retry do colapso; sucessos publicam a cena de despertar sob o preto.
+    /// </summary>
+    private void UpdateDayTransitionFade(TimeSpan elapsed)
+    {
+        _dayFade.Update(elapsed);
+        if (!_dayFade.ReadyToTransition) return;
+        _dayFade.ConsumeTransitionReady();
+
+        bool voluntarySleep = _pendingVoluntarySleep;
+        bool energyCollapse = _pendingEnergyCollapse;
+        bool succeeded = TryStartDayTransition(voluntarySleep, energyCollapse);
+        _dayFade.FadeIn();
+        _pendingVoluntarySleep = false;
+        _pendingEnergyCollapse = false;
+        if (succeeded) return;
+        if (energyCollapse)
+        {
+            _collapseBlocked = true;
+            _collapseRetryRemaining = CollapseRetryDelay;
+        }
+    }
+
+    /// <summary>
     /// Ponto de sono contextual: só abre o modal quando o gameplay está liberado e o instante é
     /// jogável. A confirmação não cria uma tecla de sono; reutiliza CheckAction/AdvanceDialogue.
     /// </summary>
@@ -1047,7 +1165,7 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
     /// prepara um candidato a partir do estado vivo, valida, grava e só então publica relógio,
     /// farming e cena. Falhas preservam o estado vivo e o último save íntegro.
     /// </summary>
-    private bool TryStartDayTransition(bool voluntarySleep)
+    private bool TryStartDayTransition(bool voluntarySleep, bool energyCollapse = false)
     {
         if (_transitionInProgress || _playerCombat.Health.IsDefeated) return false;
 
@@ -1064,8 +1182,9 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
         }
 
         long worldTicks = _simulationClock.WorldTicks;
-        if (voluntarySleep ? !DayTransitionPlanner.CanSleep(worldTicks)
-            : !DayTransitionPlanner.RequiresCollapse(worldTicks))
+        if (voluntarySleep
+            ? !DayTransitionPlanner.CanSleep(worldTicks)
+            : !energyCollapse && !DayTransitionPlanner.RequiresCollapse(worldTicks))
         {
             return false;
         }
@@ -1076,8 +1195,9 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
             var context = new DayTransitionContext(_farming!, _worldResources!, _worldState,
                 _simulationClock.CaptureState(), _audio!.Settings,
                 _playerAssets!.Sheet.FrameSize.ToVector2(), MapDefinitions(), _propAssets!.Get,
-                _simulationClock, _farmingAssets!.Farmland, _playerCombat.Health.CurrentHealth, _weather, _playerProfile,
-                Chests: _chestStore!.Capture());
+                _simulationClock, _farmingAssets!.Farmland, _playerCombat.Health.CurrentHealth,
+                _playerEnergy.CurrentEnergy, _playerEnergy.MaximumEnergy, _playerEnergy.IsExhausted,
+                _weather, _playerProfile, Chests: _chestStore!.Capture());
             NpcRoster? candidateRoster = null;
             bool transitioned = DayTransitionRunner.TryRun(worldTicks, voluntarySleep, context,
                 (wakeMap, wakeTicks) =>
@@ -1102,7 +1222,10 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
                     _simulationClock.RestoreState(prepared.Candidate.WorldTime);
                     _farming = prepared.Farming;
                     _weather = prepared.Candidate.Weather!;
+                    _playerEnergy.RestoreState(prepared.Candidate.SavedPlayerEnergy,
+                        prepared.Candidate.SavedPlayerMaximumEnergy, prepared.Candidate.SavedPlayerExhausted);
                     _collapseBlocked = false;
+                    _energyCollapsePending = false;
                     _collapseRetryRemaining = TimeSpan.Zero;
                     _uiState.CloseSleepPrompt();
                     _uiState.RefreshInventory(prepared.Farming.Inventory, prepared.Farming.Items);
@@ -1120,7 +1243,7 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
                 message => Notify(_configuration.Text.SaveInvalid,
                     $"Transição de dia inválida: {message}"),
                 result => Notify(_configuration.Text.SaveFailed, result.Error),
-                PrepareSceneActivation);
+                PrepareSceneActivation, energyCollapse);
             if (transitioned && developerSnapshot is not null)
             {
                 _developerSnapshots.Add(developerSnapshot);
@@ -1266,6 +1389,7 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
         NpcRoster restoredRoster;
         DemoSaveData data;
         ChestStore restoredChests;
+        PlayerEnergyState restoredEnergy;
         bool legacyContent;
         DemoScene? nextScene = null;
         try
@@ -1292,9 +1416,13 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
                     _configuration.InteractionRange,
                     TimeSpan.FromSeconds(_configuration.InteractionResponseSeconds));
                 restoredRoster.RestoreStates(data.Npcs, data.AreaId, data.WorldTime.WorldTicks);
+                restoredEnergy = new PlayerEnergyState();
+                restoredEnergy.RestoreState(data.SavedPlayerEnergy, data.SavedPlayerMaximumEnergy,
+                    data.SavedPlayerExhausted);
             }
             nextScene = CreateScene(state: data, worldState: restoredState.World, sceneIndex: index,
-                farming: restoredFarming, roster: restoredRoster, resources: restoredResources!);
+                farming: restoredFarming, roster: restoredRoster, resources: restoredResources!,
+                energy: restoredEnergy);
             PrepareSceneActivation(nextScene);
             // A cena candidata já rebindou a navegação à colisão correta. Restaurar o estado
             // transitório depois do Enter e antes de publicar evita perder o cursor BFS capturado.
@@ -1314,6 +1442,7 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
         }
 
         PublishScene(nextScene, index, data.SavedPlayerHealth, alreadyPrepared: true);
+        _playerEnergy = restoredEnergy;
         _worldResources = restoredResources;
         _chestStore = restoredChests;
         _legacyMigrationBackupPending = legacyContent;

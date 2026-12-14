@@ -920,7 +920,7 @@ O antigo `Courtyard.tmj` declarava `FarmTerrain` com `firstgid=9` e `FarmProps` 
 
 `src/CCChaos.Game/Data/Maps/Farm.tmj` é a primeira entrada de `mapFiles` e a cena inicial de um jogo novo; `Farmhouse.tmj` é a única outra área de produção. O `areaId` salvo continua sendo a autoridade no load. A fonte reproduzível é `scripts/generate_phase25_content.py`, que também gera os atlas, props, recursos, farmland e previews em `docs/art/25/`.
 
-A Fazenda tem **100×75 tiles** (1600×1200 px), `mapId=farm`, `climate=outdoor`, `contentRevision=phase25-1`, 85 camadas de tiles e um `objectgroup`. `Ground` é a única camada com `layerRole=terrain`; `Details` é decoração plana; `Obstacles` mantém 41 células sólidas autorais; 52 camadas de árvore e 30 de rocha usam `depthMode=feet`. `FarmTerrain` tem `firstgid=1`, 64 tiles, e `FarmProps` tem `firstgid=65`, 128 tiles. A casa a nordeste usa o prop de 96×96 px, e a porta leva a `Farmhouse/start`. A Fazenda contém quatro clareiras agrícolas (`farm.main`, `farm.centralClearing`, `farm.eastClearing`, `farm.southClearing`), lago principal a sudoeste, segundo lago a leste, 52 árvores e 30 rochas destrutíveis, vizinho `farm.neighbor`, placa, suporte de ferramentas, cercas de expansão bloqueadas inofensivas e boneco de treino. A casa tem 32×22 tiles, `climate=indoor`, piso de madeira, tapete, cama, baú `farmhouse.chest`, mesa, cadeira, planta, previsão e portal bidirecional.
+A Fazenda tem **100×75 tiles** (1600×1200 px), `mapId=farm`, `climate=outdoor`, `contentRevision=phase25-1`, 85 camadas de tiles e um `objectgroup`. `Ground` é a única camada com `layerRole=terrain`; `Details` é decoração plana; `Obstacles` mantém 41 células sólidas autorais; 82 camadas de profundidade usam `depthMode=feet` (52 árvores e 30 rochas). `FarmTerrain` tem `firstgid=1`, 64 tiles, e `FarmProps` tem `firstgid=65`, 128 tiles. A casa a nordeste usa o prop de 96×96 px, e a porta leva a `Farmhouse/start`. A composição agrícola é um campo contínuo dominante de grama farmável: `farm.main` (9,20) 35×27 e `farm.centralClearing` (44,20) 16×27 formam 51×27; `farm.southClearing` (40,47) 18×10 continua ao sul; `farm.eastClearing` (65,24) 12×9 é a clareira secundária. O catálogo cobre 1.665 células e usa terra apenas nos caminhos intencionais, não como preenchimento do campo. A Fazenda também contém lago principal a sudoeste, segundo lago a leste, 52 árvores e 30 rochas destrutíveis nas margens, vizinho `farm.neighbor`, placa em (63,31), suporte de ferramentas, cercas de expansão bloqueadas inofensivas e boneco de treino. A casa tem 32×22 tiles, `climate=indoor`, piso de madeira, tapete, cama, baú `farmhouse.chest`, mesa, cadeira, planta, previsão e portal bidirecional.
 
 A colisão estática da casa, do suporte e das cercas fica em `Obstacles`; copas e corpos de recursos não são estáticos. `Data/resources.json` reidrata os footprints dinâmicos: cada árvore bloqueia uma célula de tronco e cada rocha uma célula; remover o recurso libera somente essa contribuição. A BFS real e os testes de `FarmMapTests` cobrem a chegada à casa, ao NPC, à margem do lago, às clareiras, ao treino e às bordas bloqueadas. O mapa do menu desenha o terreno real e a posição real do jogador; não usa mais a ilustração antiga de quatro marcos.
 
@@ -1135,7 +1135,7 @@ O gate não conhece teclas, não lê input e não abre exceções: é apenas uma
 
 `TargetResolver` pertence à cena/área ativa e oferece alvos direcionais e por cursor. O fluxo de cursor usa tamanho cliente, escala janela/backbuffer, rejeição de barras, resolução interna e a posição arredondada da câmera para obter coordenadas do mundo. Tile, entidade e objeto runtime são candidatos independentes; `TileTarget` é transitório e não autoriza mutações.
 
-A demo resolve `UseTool` e `CheckAction` de forma contextual. Mouse usa o alvo do cursor; teclado usa o tile cardinal à frente. `UseTool` decide entre ferramenta e semente pela categoria do item selecionado; `CheckAction` prioriza um NPC e, sem NPC, colhe um cultivo maduro. `P`/`Delete` continuam sendo os controles de desenvolvimento para colocação/remoção e conservam `AreaWorldState`; authored props no Tiled continuam não removíveis. `F1`/botão do meio inspecionam e mostram tile e IDs. O jogo filtra cliques no diálogo, HUD, hotbar, menu e letterbox sem criar um framework de UI. Alcance, ocupação, elegibilidade e mutação permanecem no Game; a implementação não adiciona ferramentas genéricas nem gameplay de gênero.
+A demo resolve `UseTool` e `CheckAction` de forma contextual. Mouse usa o alvo do cursor; teclado usa o tile cardinal à frente. `UseTool` decide entre ferramenta e semente pela categoria do item selecionado; `CheckAction` prioriza um NPC e, sem NPC, colhe um cultivo maduro. `P`/`Delete` continuam sendo os controles de desenvolvimento para colocação/remoção e conservam `AreaWorldState`; authored props no Tiled continuam não removíveis. `F1`/botão do meio inspecionam e mostram tile e IDs. O jogo filtra cliques no diálogo, HUD, hotbar, menu e letterbox sem criar um framework de UI. Alcance, ocupação, elegibilidade e mutação permanecem no Game; a implementação não adiciona ferramentas genéricas nem gameplay de gênero. Desde o lote de energia/cadência da Fase 27, o ramo de ferramenta não executa a mutação na borda do input: ele aceita uma `ToolActionState`, trava item/facing/tile e resolve o impacto uma única vez na janela ativa da `AttackTimeline`, debitando a energia no mesmo ponto transacional.
 
 ---
 
@@ -2089,6 +2089,58 @@ A UI pode ser ampliada ou reduzida sem tocar no mundo. Configure `uiScalePercent
 - Com o menu aberto, clique em `−`/`+` no rodapé “Escala da interface” para ajustar 5 pontos por clique. Os botões ficam desabilitados em 75/150; não há wrap nem repetição por botão mantido. O clique é consumido pelo menu e a nova geometria só vale no update seguinte.
 - A mudança feita no menu é **somente de sessão**: `settings.json` e `save.json` não são reescritos. `F2` continua alternando apenas `integer`/`fit`; não há atalho global para a escala da UI.
 - Não crie segunda câmera, segundo renderer, `UiManager` ou render target para escalar a UI. Use `UiScaleTransform` para a matemática e mantenha uma única geometria lógica compartilhada por desenho e hit testing.
+
+### 16.13 Colapso, pedras, toco e cama — Fase 27
+
+Para encerrar o dia por sono ou colapso de energia, não chame o runner diretamente no
+update de gameplay: use `DemoGame.RequestDayTransition(...)` e deixe
+`UpdateDayTransitionFade` avançar o `ScreenFade` da Engine. O runner só roda com a tela
+preta; sucesso e falha fazem fade-in, e uma falha de colapso mantém o retry. Desenhe o
+overlay preto no passe de UI com `HudLayout.LogicalSize`; não crie outro renderer nem
+outro relógio. Se a energia colapsar no mesmo update da virada para 26:00, o runner
+usa `PlanCollapse`; não rearme `energyCollapse` para um horário não jogável, pois
+`PlanEnergyCollapse` lança e o retry vira um fade-loop sem transição.
+
+A cama é identificada por `BedInteraction`/`bed.farmhouse`. O helper exige proximidade
+da footprint e linha de visão, com fallback para o `SleepPoint`; a confirmação usa o
+modal existente. A linha de visão deve mirar o ponto exterior da footprint, nunca o
+centro sólido da cama. Não abra o sono durante `ToolActionState.IsActive`.
+
+Pedras comuns usam `ResourcePresentation.Divisor` 2 e destinos 8x8 sobre a célula
+sólida; mantenha `BlockingCells`, IDs e loot. O toco usa a linha absoluta
+`TileY + VisibleMinimumRow`: nunca compare a linha local do toco com `cell.Row`
+absoluto.
+
+Para ferramenta em recurso, use `ResourceTargeting.TryGet` com o tile e o facing
+travados. Ele aceita o alvo exato e, se necessário, as duas células perpendiculares ao
+facing, somente para o `ToolItemId` correto. Não amplie o eixo frontal: o alcance de um
+tile continua igual, e `BlockingCells` permanece a única autoridade de colisão e save.
+Consulte `ScreenFadeTests`, `ResourcePresentationTests`, `ResourceTargetingTests`,
+`BedInteractionTests` e `ResourceGameplayIntegrationTests`.
+
+### 16.14 Energia e cadência de ferramentas — Fase 27
+
+A energia é um recurso Game-owned, não um valor de HUD. `PlayerEnergyState` guarda
+`CurrentEnergy` fracionário, `MaximumEnergy` (270/270 no novo jogo) e `IsExhausted`.
+Use `Spend` somente no impacto confirmado, `Restore` para consumíveis futuros (sem
+limpar a exaustão) e `ApplyNewDay` depois de uma transição de sono validada. O valor
+pode ficar negativo; `CurrentEnergy <= -15` pede a transição canônica de colapso.
+`EnergySaveData` é opcional no envelope v1: ausência significa save legado 270/270/não
+exausto; não persista `≤ -15`, pois o dia já terminou. O HUD é desenhado no passe de UI,
+nunca pela câmera, e usa `DemoHudLayout.PlayerEnergyBounds`; o tooltip reserva a união
+com `PlayerHealthBounds`.
+
+Para ferramentas, inicie `ToolActionState` com o item, facing e tile travados e avance
+a linha de tempo uma vez por update de gameplay. O impacto chega no máximo uma vez na
+janela ativa; revalide o alvo nesse momento, aplique a mutação e só então debite a
+energia. Não enfileire ações, não reinicie por hold e não use `Draw`/relógio do calendário
+para medir a animação. Pesos atuais: machado/picareta/enxada 475 ms; regador 675 ms;
+sementes 300 ms; a exaustão multiplica preparação e recuperação por 1,5. Custos:
+machado/picareta 2 no sucesso e 1 na falha resolvida; enxada 2; regador 2 somente em
+rega efetiva; sementes, espada e item vazio 0. A espada permanece no caminho de combate
+separado. Consulte `PlayerEnergyStateTests`, `ToolActionStateTests`,
+`DemoSaveDataTests`, `DayTransitionTransactionTests` e `DemoHudLayoutTests` antes de
+alterar esses contratos.
 
 ---
 
