@@ -54,7 +54,7 @@ internal static class DayTransitionRunner
     public static bool TryRun<TScene>(long worldTicks, bool voluntarySleep,
         DayTransitionContext context,
         Func<MapAssets.Definition, long, DemoNpc.State[]> captureWakeNpcStates,
-        Func<DayTransitionPlan, int, DemoSaveData, FarmingSession, TScene> createWakeScene,
+        Func<DayTransitionPlan, int, DemoSaveData, FarmingSession, FruitTreeCollection, TScene> createWakeScene,
         Func<DemoSaveData, SaveWriteResult> write,
         Action<DayTransitionPrepared<TScene>> publish,
         Action<TScene> dispose,
@@ -145,7 +145,7 @@ internal static class DayTransitionRunner
             // player, NPCs e objetos persistidos, preservando posições liberadas por recursos.
             candidate.Validate(context.Maps, context.PlayerSize, context.GetProp,
                 context.ValidationClock, context.Farmland, context.Resources.Catalog);
-            wakeScene = createWakeScene(plan, sleepIndex, candidate, candidateFarming);
+            wakeScene = createWakeScene(plan, sleepIndex, candidate, candidateFarming, candidateFruitTrees);
             prepareActivation?.Invoke(wakeScene);
         }
         catch (Exception exception) when (exception is InvalidDataException or ArgumentException

@@ -5,8 +5,8 @@ Fase 29 não foi iniciada. Este plano cobre o núcleo da Fase 28 já implementad
 (qualidade, fertilizantes, aspersores, árvores frutíferas, estufa, sazonalidade, save e
 conteúdo), o ajuste de teste anterior: baú da Fase 28 em frente à casa, semente de
 itens em jogo novo e portas da casa com `requiresInteraction`, e as correções deste
-lote: plantio de árvores frutíferas (gate, solo não arado, 3×3, estufa) e clique direito
-acumulativo no baú/inventário.
+lote: plantio de árvores frutíferas (gate, solo não arado, 3×3, estufa), clique direito
+acumulativo no baú/inventário e crash de override/avanço de dia na devtools.
 
 O objetivo é separar o que cada camada de teste realmente prova. Testes puros e
 headless não provam runtime gráfico, input físico, aparência nem aceite estético;
@@ -17,11 +17,12 @@ smoke e perfil não substituem inspeção manual nem benchmark.
 | Camada | Status | Evidência |
 |---|---|---|
 | Build Debug | PASS | `CCChaos.sln` com 0 avisos / 0 erros |
-| Testes Debug | PASS | **1.420/1.420**, 0 falhas, 0 skips |
+| Testes Debug | PASS | **1.424/1.424**, 0 falhas, 0 skips (inclui 4 regressões de `DeveloperDateOverrideTests`) |
 | Build Release | PASS | `CCChaos.sln` com 0 avisos / 0 erros |
-| Testes Release | PASS | **1.420/1.420**, 0 falhas, 0 skips |
+| Testes Release | PASS | **1.424/1.424**, 0 falhas, 0 skips |
 | Conteúdo | PASS | `--validate-content` Release: 0 erros, 0 avisos |
-| Smoke gráfico isolado | PASS | 180 frames, exit 0, `227 updates / 180 frames`, descarte limpo (cenas/texturas/entidades 0/0/0), `drawAllocated=0` no trecho estável; save em `/tmp/opencode/f28-rightclick.574UHK` |
+| Smoke gráfico isolado | PASS | 180 frames, exit 0, `214 updates / 180 frames`, descarte limpo (cenas/texturas/entidades 0/0/0), `drawAllocated=0` no trecho estável; save em `/tmp/opencode/fix-smoke` |
+| Clique X11 real pós-correção da devtools | NOT VERIFIED | tentativas no mutter/Wayland não entregaram o clique ao painel; handler equivalente e transação diária exercitados programaticamente sem exceção |
 | Sandbox `--dev-tools` | NOT VERIFIED | não executado neste ajuste; roteiro abaixo |
 | Inspeção manual de input/UI | NOT VERIFIED | não executada pelo agente; roteiro abaixo |
 | Arte final / estética | BLOCKED_OWNER_ASSET | PNGs provisórios preservados; aprovação é do proprietário |
@@ -98,7 +99,12 @@ Usar `./play --release --save-directory "$(mktemp -d /tmp/opencode/f28-sandbox.X
 3. `Desbloquear estufa (sandbox)` muda `Unrestored→Restored`, grava somente no save de
    teste selecionado e libera o portal; reabrir o save preserva o estado.
 4. Ações temporais explícitas (avançar dia/estação quando disponíveis) chamam os
-   serviços canônicos e preservam fertilizantes/aspersores/árvores/estufa.
+   serviços canônicos e preservam fertilizantes/aspersores/árvores/estufa. Na página
+   Tempo, `Data +1 dia · override` deve atualizar a data sem fechar o jogo, rejeitar
+   alvo inválido com status de erro e preservar o estado; `Avançar 1 dia` deve concluir
+   a transação canônica, gravar o save sandbox e manter snapshot/rewind coerentes.
+   Confirmar também o caminho de clique real após a correção no ambiente gráfico
+   (o agente não conseguiu reproduzi-lo com foco/mouse confiáveis no mutter/Wayland).
 5. Fertilizantes e mudas não têm grant sandbox: para o roteiro manual, usar o baú da
    Fase 28 em frente à casa (semente de jogo novo), ciente de que é conteúdo de teste,
    não aquisição de gameplay.

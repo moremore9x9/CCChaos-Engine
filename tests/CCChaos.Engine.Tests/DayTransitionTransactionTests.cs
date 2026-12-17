@@ -47,7 +47,7 @@ public sealed class DayTransitionTransactionTests
 
             bool first = DayTransitionRunner.TryRun(ticks, voluntarySleep,
                 world.Context(time) with { PlayerHealth = 17, PlayerEnergy = 120f, PlayerExhausted = true },
-                AuthoredNpcStates, (_, _, _, _) => new WakeScene(),
+                AuthoredNpcStates, (_, _, _, _, _) => new WakeScene(),
                 _ => new SaveWriteResult(false, "falha simulada"),
                 value => { published++; prepared = value; },
                 _ => disposed++, message => invalid = message, result => writeFailure = result);
@@ -69,7 +69,7 @@ public sealed class DayTransitionTransactionTests
             writeFailure = null;
             bool retry = DayTransitionRunner.TryRun(ticks, voluntarySleep,
                 world.Context(time) with { PlayerHealth = 17, PlayerEnergy = 120f, PlayerExhausted = true },
-                AuthoredNpcStates, (_, _, _, _) => new WakeScene(), store.Save,
+                AuthoredNpcStates, (_, _, _, _, _) => new WakeScene(), store.Save,
                 value => { published++; prepared = value; },
                 _ => disposed++, message => invalid = message, result => writeFailure = result);
 
@@ -144,7 +144,7 @@ public sealed class DayTransitionTransactionTests
                 {
                     AreaId = "missing",
                 }],
-                (_, _, _, _) => { created++; return new WakeScene(); },
+                (_, _, _, _, _) => { created++; return new WakeScene(); },
                 _ => { written++; return new SaveWriteResult(true); },
                 _ => published++, _ => disposed++, message => invalid = message, _ => { });
 
@@ -181,7 +181,7 @@ public sealed class DayTransitionTransactionTests
         var errors = new List<string>();
 
         bool Attempt(bool fail) => DayTransitionRunner.TryRun(ticks, true, context, AuthoredNpcStates,
-            (_, _, _, _) => fail ? throw new InvalidOperationException("cena indisponível") : new WakeScene(),
+            (_, _, _, _, _) => fail ? throw new InvalidOperationException("cena indisponível") : new WakeScene(),
             candidate => { writes.Add(candidate); return new SaveWriteResult(true); },
             prepared => publications.Add(prepared.Candidate),
             _ => throw new InvalidOperationException(), errors.Add, _ => throw new InvalidOperationException());
@@ -216,7 +216,7 @@ public sealed class DayTransitionTransactionTests
 
         bool Collapse() => DayTransitionRunner.TryRun(ticks, false,
             world.Context(time) with { PlayerHealth = player.Health.CurrentHealth }, AuthoredNpcStates,
-            (_, _, _, _) => new WakeScene(), _ => { writes++; return new SaveWriteResult(true); },
+            (_, _, _, _, _) => new WakeScene(), _ => { writes++; return new SaveWriteResult(true); },
             prepared => { player.Restore(prepared.Candidate.SavedPlayerHealth); nights++; },
             _ => throw new InvalidOperationException(), _ => errors++, _ => throw new InvalidOperationException());
 
@@ -258,7 +258,7 @@ public sealed class DayTransitionTransactionTests
 
             bool Run(bool failActivation, bool throwWrite) => DayTransitionRunner.TryRun(ticks, true,
                 world.Context(time), AuthoredNpcStates,
-                (_, _, _, _) => candidate = new ActivatedScene(failActivation),
+                (_, _, _, _, _) => candidate = new ActivatedScene(failActivation),
                 snapshot =>
                 {
                     writes++;
@@ -324,7 +324,7 @@ public sealed class DayTransitionTransactionTests
                 PlayerMaximumEnergy = 270f,
                 PlayerExhausted = true,
             },
-            AuthoredNpcStates, (_, _, _, _) => new WakeScene(),
+            AuthoredNpcStates, (_, _, _, _, _) => new WakeScene(),
             _ => new SaveWriteResult(true),
             value => { published++; prepared = value; }, _ => { }, _ => { }, _ => { },
             prepareActivation: null, energyCollapse: true);
@@ -354,7 +354,7 @@ public sealed class DayTransitionTransactionTests
                 PlayerMaximumEnergy = 270f,
                 PlayerExhausted = true,
             },
-            AuthoredNpcStates, (_, _, _, _) => new WakeScene(),
+            AuthoredNpcStates, (_, _, _, _, _) => new WakeScene(),
             _ => new SaveWriteResult(true),
             value => { published++; prepared = value; }, _ => { }, _ => { }, _ => { },
             prepareActivation: null, energyCollapse: true);

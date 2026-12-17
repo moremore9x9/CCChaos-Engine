@@ -40,9 +40,10 @@ internal sealed class DemoUiState
     public bool IsMenuOpen { get; private set; }
     /// <summary>
     /// Preferência de apresentação: mostra ou oculta o cabeçalho diagnóstico, a legenda de
-    /// controles, a janela de dicas e o overlay de F12. Não altera instrumentação nem o save.
+    /// controles, a janela de dicas e o overlay de F12. Inicia desativada por padrão; não altera
+    /// instrumentação nem o save.
     /// </summary>
-    public bool ShowDiagnosticsAndHints { get; private set; } = true;
+    public bool ShowDiagnosticsAndHints { get; private set; }
     public bool IsSleepPromptOpen { get; private set; }
     public Rectangle SleepPromptBounds { get; private set; }
     public Point? PointerPosition { get; private set; }
@@ -65,7 +66,7 @@ internal sealed class DemoUiState
     /// geometria depois que a fonte real estiver disponível; sem elas, usa três linhas históricas.
     /// </summary>
     public DemoUiState(Point internalSize, int uiScalePercent, IReadOnlyList<string>? instructionLines = null,
-        int lineSpacing = 12, int diagnosticsLineCount = 7)
+        int lineSpacing = 12, int diagnosticsLineCount = 7, bool showDiagnosticsAndHints = false)
     {
         if (!DemoUiScale.IsValid(uiScalePercent))
         {
@@ -73,6 +74,7 @@ internal sealed class DemoUiState
                 "A escala da interface deve estar entre 75 e 150, em passos de 5.");
         }
 
+        ShowDiagnosticsAndHints = showDiagnosticsAndHints;
         Array.Fill(_entries, DemoHotbarEntry.Empty);
         _entriesView = Array.AsReadOnly(_entries);
         HotbarSelection = new SlotSelection(DemoHotbarContent.SlotCount);

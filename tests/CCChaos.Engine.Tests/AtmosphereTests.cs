@@ -284,7 +284,7 @@ public sealed class AtmosphereTests
             return DayTransitionRunner.TryRun(ticks, true, context,
                 (map, _) => map.Npcs.Select(n => new DemoNpc.State(
                     new CCChaos.Engine.Entities.EntityState(n.Id, n.Position.X, n.Position.Y), 0)).ToArray(),
-                (_, _, _, _) => new object(),
+                (_, _, _, _, _) => new object(),
                 candidate =>
                 {
                     Assert.Equal(WeatherKind.Rain, candidate.Weather!.Today);
@@ -393,7 +393,9 @@ public sealed class AtmosphereTests
     {
         var ui = new DemoUiState(new Point(480, 270), percent);
         Assert.False(ui.LightFlashes);
-        Assert.False(ui.LightFlashes);
+        Assert.False(ui.ShowDiagnosticsAndHints);
+        var scriptedUi = new DemoUiState(new Point(480, 270), percent, showDiagnosticsAndHints: true);
+        Assert.True(scriptedUi.ShowDiagnosticsAndHints);
         Assert.Equal(65, ui.SnowOpacity);
         Assert.True(ui.OpenMenu());
         ui.ApplyMenuPreferences(true, true, 100);

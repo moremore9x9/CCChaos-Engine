@@ -24,7 +24,7 @@
 | E — Privacidade, segurança, licenças e assets | **PARTIAL / decisão pendente** | Nenhum segredo confirmado na varredura limitada; nenhum blob ≥ 1 MiB; avisos de terceiros e fonte documentados. Não existe `LICENSE`; a licença principal é decisão do proprietário. |
 | F — GitHub, colaboração e CI | **PARTIAL** | Templates, SECURITY, CONTRIBUTING e workflow criados. Sem remote, não há execução de CI, proteção de branch, secret scanning ou canal privado ativo. |
 | G — Validação reprodutível e snapshot limpo | **PASS local** | Snapshot sem `.git`/`bin`/`obj`/dados locais compilou, testou, validou conteúdo e executou smoke com save isolado. Detalhes abaixo. |
-| H — Relatório e checkpoint | **PASS** | Este documento e o checkpoint no topo de [PROGRESS.md](PROGRESS.md). |
+| H — Relatório e checkpoint | **PASS** | Este documento e o checkpoint no topo de [PROGRESS.md](../PROGRESS.md). |
 
 ## Linha de base verificada
 
@@ -65,13 +65,13 @@ O `.gitattributes` define texto LF para fontes/documentação/scripts, CRLF para
 - A varredura disponível foi limitada a metadados e padrões offline; não há `gitleaks`, `trufflehog` ou scanner dedicado instalado. Nenhum segredo confirmado foi encontrado. Isso **não prova ausência universal** de segredo no histórico ou em arquivos externos.
 - O histórico tem 59 commits e 1.406 objetos; os maiores blobs ficam abaixo de 1 MiB (o maior é a fonte DejaVu Sans, com 759.720 bytes). O total único de blobs é de aproximadamente 27,1 MB. Não há indício de que LFS seja necessário, mas o proprietário deve confirmar a política antes de publicar.
 - A identidade de autor do histórico não é reproduzida neste relatório. O proprietário deve revisar se deseja publicá-la.
-- `DEPENDENCY-NOTICES.txt` e [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) documentam MonoGame, SDL, OpenAL, NVorbis, xUnit/Microsoft Testing Platform, runtime .NET e a fonte DejaVu. A lista não substitui a revisão jurídica de todas as obrigações de redistribuição.
+- `DEPENDENCY-NOTICES.txt` e [THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md) documentam MonoGame, SDL, OpenAL, NVorbis, xUnit/Microsoft Testing Platform, runtime .NET e a fonte DejaVu. A lista não substitui a revisão jurídica de todas as obrigações de redistribuição.
 - **Não existe `LICENSE`.** A ausência impede descrever o projeto como open source e impede uma publicação pública com termos claros. Não foi escolhida, criada ou substituída licença nesta auditoria. O proprietário deve decidir entre licença própria, licença de terceiros compatível ou manutenção como código privado.
 - O pipeline self-contained inclui as licenças/avisos do runtime e os avisos do projeto; a inclusão de novos assets ou dependências exige atualização dos avisos.
 
 ## CI e colaboração
 
-O workflow [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) usa `ubuntu-latest` e `windows-latest`, .NET 10, build Release, testes headless e validação de conteúdo. `actions/checkout` e `actions/setup-dotnet` estão fixados por SHA completo, e o workflow declara `permissions: contents: read`. Não há secrets, escrita, publicação de pacotes, upload de saves ou `pull_request_target`.
+O workflow [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) usa `ubuntu-latest` e `windows-latest`, .NET 10, build Release, testes headless e validação de conteúdo. `actions/checkout` e `actions/setup-dotnet` estão fixados por SHA completo, e o workflow declara `permissions: contents: read`. Não há secrets, escrita, publicação de pacotes, upload de saves ou `pull_request_target`.
 
 A execução remota **não foi verificada**. O workflow será considerado validado somente depois de uma execução real no GitHub. Também não foram habilitados proteção de branch, secret scanning, push protection, Private Vulnerability Reporting ou qualquer configuração de repositório.
 

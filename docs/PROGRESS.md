@@ -4,8 +4,18 @@
 
 A Fase 28 foi autorizada pelo proprietário e este lote implementou o núcleo de domínio
 e as integrações com contrato existente. A fase **não está aceita** e a Fase 29 não foi
-iniciada. Relatório detalhado: `docs/PHASE28_REPORT.md`; plano de verificação:
-`docs/PHASE28_TEST_PLAN.md`.
+iniciada. Relatório detalhado: `docs/phases/28/PHASE28_REPORT.md`; plano de verificação:
+`docs/phases/28/PHASE28_TEST_PLAN.md`.
+
+**Organização da pasta `docs/` (17/12/2026, somente documentação).** Foi criado o
+índice [`docs/README.md`](README.md). Sem alterar conteúdo histórico: os documentos
+canônicos (`ARCHITECTURE.md`, `DECISIONS.md`, `PROGRESS.md`,
+`GAME_DEVELOPMENT_GUIDE.md`, `ART_DIRECTION.md`, `ART_PRODUCTION.md`) permanecem na raiz
+de `docs/` por serem referenciados pelas regras permanentes do repositório; o relatório
+e o plano da Fase 28 foram movidos para `docs/phases/28/`, o roadmap de longo prazo para
+`docs/planning/` e a auditoria de publicação para `docs/operations/GITHUB_READINESS.md`.
+Os links relativos e caminhos citados em README/docs foram atualizados; nenhum código,
+teste, asset ou save foi alterado.
 
 **Correções dos bugs reportados pelo proprietário (plantio e clique direito).**
 O plantio de árvores frutíferas falhava porque `DemoScene.StartToolAction` aceitava
@@ -29,6 +39,47 @@ compatível e acumula no cursor, sem depositar no slot pelo clique direito; slot
 item/qualidade diferente ou cursor cheio são no-op, alinhado ao comportamento
 decompilado de Stardew (`InventoryMenu.rightClick`). Testes novos/atualizados:
 `FruitTreePlantingTests`, `ChestTests`, `PlayerMenuTests` e `ContractTests`.
+
+**Correção do fechamento da devtools ao alterar/avançar o dia (17/12/2026).** O crash
+reportado pelo proprietário foi reproduzido pelo clique em `Data +1 dia · override`:
+`InvalidDataException` em `ValleyWeather.ValidateSoil` ("O solo e o clima precisam
+estar no mesmo dia."). `ApplyDateOverride` montava o candidato atualizando apenas
+`WorldTime`/`Weather`; `Farming.LastProcessedDay` e `FruitTrees.LastAdvancedDay`
+ficavam no dia anterior. `ApplyDomainOverride` chamava
+`RestoreLoadedData(notifyInvalid:false)` sem tratar a exceção, que escapava até
+`Program.Main`. Além disso, `WeatherForDate` podia lançar `InvalidOperationException`
+em datas fixas de chuva/tempestade por não encontrar seed seco. A correção é
+Game-only: `TryCreateDateOverrideCandidate` sincroniza `WorldTime`,
+`Farming.LastProcessedDay` e `FruitTrees.LastAdvancedDay` com o alvo, valida o alvo
+jogável e rejeita data atrás do progresso processado ou chuva com solo arado seco;
+`WeatherForDate` usa o fallback determinístico `ValleyWeather.Create(seed,
+targetDay)`; `ApplyDomainOverride` captura falhas de validação/restauração e mantém o
+estado atual sem fechar o jogo. A transição canônica passa a criar a cena de despertar
+com a coleção candidata/restaurada de árvores frutíferas (`CreateScene` e delegate de
+5 argumentos de `DayTransitionRunner`), e a captura/validação/adição do snapshot
+pós-transição é protegida sem derrubar o jogo. A Engine não mudou (KEEP); os contratos
+de save e validação permanecem no Game. Novo arquivo
+`tests/CCChaos.Engine.Tests/DeveloperDateOverrideTests.cs` com 4 regressões
+(sincronização, chuva fixa determinística, rejeição sem lançar e coleção candidata na
+cena de despertar). O caminho do handler foi exercitado por invocação programática de
+`ActivateDeveloperButton` (override de data, avanço canônico e override+avanço), sem
+exceção e com transições/save válidos; o clique X11 real pós-correção não foi
+reproduzido de forma confiável no ambiente mutter/Wayland e permanece **NOT VERIFIED**
+(ver `docs/phases/28/PHASE28_TEST_PLAN.md`).
+
+**Dicas e diagnósticos desativados por padrão (17/12/2026).** A pedido do proprietário,
+`DemoUiState.ShowDiagnosticsAndHints` agora inicia `false` e o construtor de
+`DemoUiState` aceita `showDiagnosticsAndHints` opcional (`false` por padrão). Com a
+preferência desligada, o jogo interativo não mostra cabeçalho diagnóstico, legenda de
+controles, janela de dicas nem overlay de F12; o menu Opções continua alternando a
+preferência e persistindo em `title-options.json` quando aplicável, e preferências
+salvas com valor explícito continuam respeitadas. Os modos scripted (`--frames`,
+`--scene-cycles` e `--profile`) passam `showDiagnosticsAndHints: true` em `DemoGame`
+para preservar a baseline diagnóstica da Fase 16E. A Engine não mudou (preferência e
+apresentação pertencem ao Game). Testes atualizados em `DemoUiStateTests` e
+`AtmosphereTests` (incluindo o construtor scripted); Debug/Release com 0 avisos/0
+erros; **1.424/1.424** testes em Debug e Release, 0 falhas/skips; smoke isolado Release
+de 180 frames terminou com exit 0 (`190 updates, 180 frames`, descarte limpo).
 
 **Ajuste de teste (baú e portas da casa).** O baú saiu da casa e está em frente à
 fachada em `Farm.tmj`, tile `(84,12)` (px `1344,192`), mantendo
@@ -134,14 +185,14 @@ validação de conteúdo; `Content/Data/items.json` declara `iconTextureAsset` e
 inventário ou save foi duplicada; os sistemas novos usam `FarmingSession`,
 `FarmingState`, `WorldState` e o `DayTransitionRunner` existentes.
 
-**Verificação:** Debug e Release com 0 avisos/0 erros; **1.420/1.420** testes em cada
+**Verificação:** Debug e Release com 0 avisos/0 erros; **1.424/1.424** testes em cada
 configuração, 0 falhas/skips (inclui as regressões de plantio, acumulação de clique
-direito, `TransitionInteractionTests` e a semente do baú em `ChestTests`);
-`--validate-content` Release 0 erros/0 avisos. Smoke isolado de 180 frames em Release
-após as correções terminou com descarte limpo (`227 updates, 180 frames`, recursos de
-cena 0/0/0 e `drawAllocated=0`; save temporário em
-`/tmp/opencode/f28-rightclick.574UHK`). A captura `greenhouse2-0010.png` mostra a
-estufa em runtime. O perfil isolado pós-integração de 1.800 frames (anterior ao ajuste
+direito, `TransitionInteractionTests`, a semente do baú em `ChestTests` e as 4
+regressões de `DeveloperDateOverrideTests`); `--validate-content` Release 0
+erros/0 avisos. Smoke isolado de 180 frames em Release após a correção da devtools
+terminou com exit 0 e descarte limpo (`214 updates, 180 frames`, recursos de cena
+0/0/0 e `drawAllocated=0`; save temporário em `/tmp/opencode/fix-smoke`). A captura
+`greenhouse2-0010.png` mostra a estufa em runtime. O perfil isolado pós-integração de 1.800 frames (anterior ao ajuste
 de baú/portas, não reexecutado) concluiu em
 background com exit 0, **22.995 updates / 1.800 frames**, descarte limpo e
 `drawAllocated=0` nos quatro cenários; a apresentação sofreu throttling próximo de
@@ -153,8 +204,10 @@ inspeção visual manual completa: a matriz visual desses sistemas permanece
 do proprietário. O baú externo, a semente de jogo novo, a hitbox da porta, a
 entrada/saída interativa, o plantio manual de mudas e a acumulação manual do clique
 direito também não foram exercitados pelo agente; o checklist está em
-`docs/PHASE28_TEST_PLAN.md` e o sandbox `--dev-tools` permanece **NOT VERIFIED** neste
-ajuste. Nenhum asset, PNG existente, save pessoal ou operação Git
+`docs/phases/28/PHASE28_TEST_PLAN.md` e o sandbox `--dev-tools` permanece **NOT VERIFIED** neste
+ajuste; o clique X11 real pós-correção do crash da devtools também ficou **NOT
+VERIFIED**, enquanto o handler equivalente e a transação diária foram exercitados por
+testes e invocação programática. Nenhum asset, PNG existente, save pessoal ou operação Git
 mutável foi tocado. A Fase 28 continua aberta e a Fase 29 não foi iniciada.
 
 ## Colapso de energia às 02:00 sem fade-loop (14/12/2026)
@@ -460,7 +513,7 @@ visual do proprietário; a Fase 27 permanece aberta e a Fase 28 não foi iniciad
 Este lote permanece dentro da Fase 27. Baseline: `main`, `HEAD 5685fd3`, versão
 0.2.5, .NET SDK 10.0.403/runtime 10.0.14 e MonoGame DesktopGL 3.8.6. O working
 tree inicial tinha somente o arquivo não rastreado
-`docs/CCChaos_Roadmap_Longo_Prazo_Fases_27-51.md`; ele foi preservado. A baseline
+`docs/planning/CCChaos_Roadmap_Longo_Prazo_Fases_27-51.md`; ele foi preservado. A baseline
 passou 1.202 testes em Debug e Release, sem falhas ou skips.
 
 **Bug A — nitidez e movimento da câmera.** A resolução lógica continua fixa em
@@ -756,7 +809,7 @@ Auditoria local de manutenção, **não** uma fase de gameplay nem aceite formal
 - Fases 0–24 têm trabalho implementado e relatórios; os aceites e limites de cada fase permanecem os registrados abaixo. **Nenhuma Fase 25 está autorizada.**
 - O repositório foi preparado localmente para revisão: README público, guia/arquitetura/progresso atualizados, regras de ignore/atributos, launcher portátil, avisos de terceiros, contribuição/segurança, templates e CI.
 - A publicação continua bloqueada até decisão do proprietário sobre licença, visibilidade, canais de segurança, referências e limpeza de qualquer dado que venha a ser identificado. O CI remoto ainda não foi executado.
-- Nenhum arquivo foi staged, commitado, tagueado ou enviado. Consulte [GITHUB_READINESS.md](GITHUB_READINESS.md) para os gates, riscos e decisões pendentes.
+- Nenhum arquivo foi staged, commitado, tagueado ou enviado. Consulte [GITHUB_READINESS.md](operations/GITHUB_READINESS.md) para os gates, riscos e decisões pendentes.
 
 ---
 

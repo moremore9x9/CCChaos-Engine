@@ -4,7 +4,7 @@
 Metadados do Documento:
 - Projeto: CCChaos Engine
 - Finalidade: Guia técnico oficial para desenvolvimento de jogos 2D sobre a CCChaos Engine
-- Último lote implementado: Fase 28 (agricultura avançada; qualidade, fertilizantes, aspersores, árvores frutíferas e estufa com gate, arte provisória e validação visual parcial)
+- Último lote implementado: Fase 28 (agricultura avançada; qualidade, fertilizantes, aspersores, árvores frutíferas e estufa com gate, arte provisória e validação visual parcial; correções de plantio, clique direito e crash de override/avanço na devtools; dicas e diagnósticos desativados por padrão)
 - Última tag local: `phase-24`; fases 25–27 evoluíram localmente, com a Fase 27 consolidada em `7136316`
 - Revisão Git de Referência: HEAD `7136316` mais o trabalho não commitado da Fase 28
 - Data de Publicação: Dezembro de 2026
@@ -2195,7 +2195,7 @@ o booleano e `TransitionInteraction.Find` só aceita jogador/região ou tile alv
 mantendo a estufa automática. `TransitionInteractionTests` e o teste de semente em
 `ChestTests` cobrem o ajuste; `FarmMapTests` e `ContentStructureTests` foram atualizados.
 O plano completo de testes (automatizado, smoke, sandbox e checklist manual) está em
-`docs/PHASE28_TEST_PLAN.md`; execução manual, sandbox e inspeção visual permanecem
+`docs/phases/28/PHASE28_TEST_PLAN.md`; execução manual, sandbox e inspeção visual permanecem
 `NOT VERIFIED` e arte, `BLOCKED_OWNER_ASSET`.
 
 ---
@@ -2205,7 +2205,7 @@ O plano completo de testes (automatizado, smoke, sandbox e checklist manual) est
 > **Status:** **implementado e verificado** para a suíte atual, builds, smoke, ciclos e perfil da demo. **Parcial** para CI remoto e validação headless de gráficos, que não existem.
 
 ### 17.1 Estratégia de Testes
-A suíte atual tem **1.420 casos** na solução (projetos `CCChaos.Engine.Tests` e `CCChaos.Engine.Contracts.Tests`), usando xUnit v3 4.0.2 sobre Microsoft Testing Platform. Os testes cobrem lógica pura da engine e não instanciam `Game`, `GraphicsDevice`, `SpriteBatch` ou áudio — por isso rodam em qualquer terminal, inclusive sem display.
+A suíte atual tem **1.424 casos** na solução (projetos `CCChaos.Engine.Tests` e `CCChaos.Engine.Contracts.Tests`), usando xUnit v3 4.0.2 sobre Microsoft Testing Platform. Os testes cobrem lógica pura da engine e não instanciam `Game`, `GraphicsDevice`, `SpriteBatch` ou áudio — por isso rodam em qualquer terminal, inclusive sem display.
 
 | Área | Arquivo(s) representativos | O que é verificado |
 |---|---|---|
@@ -2217,6 +2217,7 @@ A suíte atual tem **1.420 casos** na solução (projetos `CCChaos.Engine.Tests`
 | Mapas | `TiledMapTests`, `MapDepthTests`, `FarmMapTests`, `GreenhouseMapTests`, `TransitionInteractionTests` | subset, erros, propriedades, GIDs, `depthMode`, composição condicional, âncora, culling visual; mapas reais, baú externo, hitbox/`requiresInteraction` das portas e portais automáticos |
 | Validação de conteúdo | `ContentStructureTests`, `ContentValidatorTests`, `ContentValidationCommandTests` | estrutura dos dados, referências semânticas, assets, determinismo, CLI e códigos de saída; inclui baú/portas e conteúdo Fase 28 |
 | Baú de teste | `ChestTests` | 36 slots, transferência transacional, round-trip, semente determinística dos 28 itens da Fase 28 e clique direito acumulativo no cursor (identidade/qualidade, `MaxStack`) |
+| Data, transição e snapshots | `DeveloperDateOverrideTests`, `DayTransitionTransactionTests`, `AtmosphereTests`, `SeasonalIntegrationTests` | override sincroniza farming/árvores e clima determinístico; rejeita alvo atrasado/chuva com solo seco sem lançar; cena de despertar recebe a coleção candidata; transação diária preserva snapshots/save |
 | Entidades | `EntityTests`, `InteractionQueryTests` | identidade, coleção, alcance, desempate |
 | Cenas | `SceneManagerTests` | ordem de transição, ownership, reentrância e descarte de cena pendente |
 | Calendário/tempo | `GameCalendarTests`, `DemoSaveDataCalendarTests` | 6h–26h, blocos de 10 min, estações/ano, plano de sono/colapso, candidato noturno, scheduler descartado, versão e migração de save |
@@ -2296,8 +2297,9 @@ Limites da medição:
 - As alocações de update não são zero quando o BFS replaneja; a referência de zero bytes vale para o draw e para o caminho estável, não para toda a simulação.
 
 ### 17.7 Diagnóstico em Runtime
+- A preferência **Dicas e diagnósticos** do menu Opções inicia desligada por padrão no fluxo interativo (e em sandboxes novos); com ela desligada, cabeçalho diagnóstico, legenda de controles, dicas e overlay de `F12` ficam ocultos. Preferências salvas explicitamente continuam sendo respeitadas e os modos scripted (`--frames`, `--scene-cycles`, `--profile`) preservam a baseline diagnóstica visível.
 - `F2` alterna escala inteira/ajustada.
-- `F12` mostra/oculta o painel de diagnósticos (inicia oculto por padrão).
+- `F12` mostra/oculta o painel de diagnósticos quando a preferência está ativada (o overlay também inicia oculto por padrão).
 - `F4` alterna câmera seguindo/livre.
 - `F5` salva; `F9` carrega.
 - O painel mostra FPS/UPS, intervalo entre frames, CPU de update/draw, bytes alocados no intervalo, GC por geração, câmera, escala, cena, cenas/texturas, entidades e trocas.
@@ -2433,7 +2435,7 @@ O objetivo é “zero alocações no caminho medido quando nada muda”, não �
 
 ## Capítulo 19: Limitações Atuais e Roadmap de Desenvolvimento
 
-> **Status em 05/12/2026:** HEAD de referência `aacbe8b`; a Fase 25 está implementada na árvore local como desenvolvimento **0.2.5**, sem commit, tag ou release da fase. As Fases 0–24 têm trabalho implementado e registros de verificação automática; a Fase 25 ainda depende de aceite manual do proprietário. Consulte [PROGRESS.md](PROGRESS.md), [DECISIONS.md](DECISIONS.md) e [GITHUB_READINESS.md](GITHUB_READINESS.md).
+> **Status em 05/12/2026:** HEAD de referência `aacbe8b`; a Fase 25 está implementada na árvore local como desenvolvimento **0.2.5**, sem commit, tag ou release da fase. As Fases 0–24 têm trabalho implementado e registros de verificação automática; a Fase 25 ainda depende de aceite manual do proprietário. Consulte [PROGRESS.md](PROGRESS.md), [DECISIONS.md](DECISIONS.md) e [GITHUB_READINESS.md](operations/GITHUB_READINESS.md).
 
 ### 19.1 Estado Atual
 
@@ -2739,27 +2741,38 @@ forecast override e suas consequências só são processadas pelo `DayTransition
 Alterações de domínio ficam dirty; use Salvar sandbox/F5 ou o save normal do sono
 para gravá-las, pois fechar o painel não grava automaticamente.
 
-Override de data/hora reconstrói o estado em sessão e pode ajustar a seed climática
-para manter invariantes de solo; não processa dias intermediários. O checkpoint
-desfaz esse override na sessão.
+Override de data/hora cria um candidato em sessão com `TryCreateDateOverrideCandidate`,
+que sincroniza `WorldTime`, `Farming.LastProcessedDay` e
+`FruitTrees.LastAdvancedDay`, escolhe clima determinístico para a data e rejeita
+alvos atrás do progresso processado ou chuva com solo arado seco; não processa dias
+intermediários. `ApplyDomainOverride` captura falhas de validação/restauração e
+preserva o estado atual sem fechar o jogo. O checkpoint desfaz esse override na
+sessão. O override continua `NOT SIMULATED` e não tem efeitos retroativos.
 `+10 min` avança o clock em 7 segundos de simulação e despacha os eventos reais.
 Avançar um dia é uma chamada ao `DayTransitionRunner` e grava o sandbox por sua
-transação normal. Avançar três dias são três transições independentes, canceláveis
-entre elas. Rewind consome o snapshot anterior de RAM, compara o hash SHA-256 e
-descarta a linha futura; não reverte o arquivo já gravado. F5/sono gravam somente
-no armazenamento escolhido para a execução. F9/troca de sessão limpa o histórico.
+transação normal; a cena de despertar recebe a coleção candidata de árvores frutíferas
+pelo quinto argumento de `createWakeScene` e `CreateScene` aceita
+`FruitTreeCollection? fruitTrees`. Avançar três dias são três transições independentes,
+canceláveis entre elas. Rewind consome o snapshot anterior de RAM, compara o hash
+SHA-256 e descarta a linha futura; não reverte o arquivo já gravado. F5/sono gravam
+somente no armazenamento escolhido para a execução. F9/troca de sessão limpa o
+histórico.
 
 Snapshots cobrem `DemoSaveData`, clock/remainder, estado transitório de roster/NPC
-(agenda, cursor BFS, rota/facing/resposta), hotbar, zoom e flags de sessão. Limite:
-sete por sessão/perfil. Ataque, guarda, recuo, invulnerabilidade/flash, inimigo/IA
-ativa ou boneco danificado bloqueiam captura/rewind; animação, partículas, áudio em
-reprodução e notificações visuais não são persistidos. Não aceitar uma restauração
-parcial como rewind completo.
+(agenda, cursor BFS, rota/facing/resposta), hotbar, zoom e flags de sessão. A captura
+é validada antes da transição e uma falha ao adicionar o snapshot pós-transição não
+derruba o jogo. Limite: sete por sessão/perfil. Ataque, guarda, recuo,
+invulnerabilidade/flash, inimigo/IA ativa ou boneco danificado bloqueiam
+captura/rewind; animação, partículas, áudio em reprodução e notificações visuais não
+são persistidos. Não aceitar uma restauração parcial como rewind completo.
 
 Stardew Valley 1.6 orienta o vocabulário de estações, calendário e clima. O painel
 mantém a janela 06:00–26:00 e os quatro períodos de 28 dias do Game, e não acrescenta
 Green Rain, clima de festival ou efeitos ausentes. Fontes consultadas: [Day Cycle](https://stardewvalleywiki.com/Day_Cycle), [Seasons](https://stardewvalleywiki.com/Seasons), [Weather](https://stardewvalleywiki.com/Weather), [Controls](https://stardewvalleywiki.com/Controls) e [CJB Cheats Menu docs](https://github.com/CJBok/SDV-Mods/tree/master/CJBCheatsMenu/docs).
 
 Capturas reais com foco/input e perfil comparativo do painel estão NOT VERIFIED;
-consulte o roteiro reproduzível e a lista de capturas pendentes em
+o clique X11 real pós-correção do crash de override/avanço também ficou NOT VERIFIED
+no ambiente mutter/Wayland, enquanto o handler equivalente e a transação diária foram
+exercitados por testes e invocação programática. Consulte o roteiro reproduzível e a
+lista de capturas pendentes em
 [`PROGRESS.md`](PROGRESS.md#fase-27--developer-sandbox--runtime-control-panel).

@@ -449,29 +449,30 @@ public sealed class DemoUiStateTests
         var state = NewState();
         Assert.True(state.OpenMenu());
         Assert.True(state.SelectHotbar(8));
-        Assert.True(state.ShowDiagnosticsAndHints);
-        Assert.False(state.ToggleDiagnosticsAndHints());
         Assert.False(state.ShowDiagnosticsAndHints);
+        Assert.True(state.ToggleDiagnosticsAndHints());
+        Assert.True(state.ShowDiagnosticsAndHints);
         Assert.False(state.LightFlashes);
         Assert.Equal(65, state.SnowOpacity);
         Assert.Equal(8, state.HotbarSelection.Index);
-        Assert.True(state.ToggleDiagnosticsAndHints());
-        Assert.True(state.ShowDiagnosticsAndHints);
+        Assert.False(state.ToggleDiagnosticsAndHints());
+        Assert.False(state.ShowDiagnosticsAndHints);
     }
 
     [Fact]
     public void MenuToggleSurvivesAreaTransitionsAndIsRecoverableFromTheMenu()
     {
         var state = NewState();
-        Assert.True(state.OpenMenu());
-        Assert.False(state.ToggleDiagnosticsAndHints());
         Assert.False(state.ShowDiagnosticsAndHints);
+        Assert.True(state.OpenMenu());
+        Assert.True(state.ToggleDiagnosticsAndHints());
+        Assert.True(state.ShowDiagnosticsAndHints);
         Assert.True(state.CloseMenu());
         Assert.True(state.OpenMenu());
         state.ApplyLayout(LayoutFor(125), 125);
-        Assert.False(state.ShowDiagnosticsAndHints);
-        Assert.True(state.ToggleDiagnosticsAndHints());
         Assert.True(state.ShowDiagnosticsAndHints);
+        Assert.False(state.ToggleDiagnosticsAndHints());
+        Assert.False(state.ShowDiagnosticsAndHints);
     }
 
     [Fact]

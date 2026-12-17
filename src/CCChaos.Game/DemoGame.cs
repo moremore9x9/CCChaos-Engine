@@ -173,14 +173,15 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
             ? new KeyboardInputSource<DemoAction>(configuration.Bindings)
             : new KeyboardInputSource<DemoAction>(configuration.Bindings, ReadMenuKeyboard);
         _mouseSource = new MouseInputSource<DemoAction>(configuration.MouseBindings);
+        bool scriptedMode = frameLimit.HasValue || sceneCycles.HasValue || performanceRun is not null;
         _uiState = new DemoUiState(
             new Point(configuration.Rendering.InternalWidth, configuration.Rendering.InternalHeight),
-            configuration.UiScalePercent);
+            configuration.UiScalePercent,
+            showDiagnosticsAndHints: scriptedMode);
         // A fonte alternativa é emprestada e permite exercitar o host com input determinístico, sem simular teclas do desktop.
         var physicalInput = new CompositeInputSource<DemoAction>(_keyboardSource, _mouseSource);
         _input = new ActionInput<DemoAction>(inputSource ?? physicalInput);
         if (sceneCycles.HasValue) _sceneCheck = new SceneStressCheck(sceneCycles.Value);
-        bool scriptedMode = frameLimit.HasValue || sceneCycles.HasValue || performanceRun is not null;
         _diagnosticsVisible = ResolveDiagnosticsVisible(scriptedMode);
         // Game possui o manager registrado em seus serviços e o descarta ao encerrar.
         _graphics = new GraphicsDeviceManager(this)
@@ -1064,7 +1065,7 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
     private DemoScene CreateScene(string? spawn = null, DemoSaveData? state = null,
         WorldState? worldState = null, int? sceneIndex = null, FarmingSession? farming = null,
         NpcRoster? roster = null, ResourceSession? resources = null, Vector2? initialPosition = null,
-        PlayerEnergyState? energy = null)
+        PlayerEnergyState? energy = null, FruitTreeCollection? fruitTrees = null)
     {
         using var measurement = Measure(ProfileStage.SceneConstruction);
         int index = sceneIndex ?? _sceneIndex;
@@ -1076,7 +1077,8 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
             TryOpenDialogue, RequestSleep, owner.GetOrCreate(_maps[index].Id), _farmingAssets!.Texture,
             _farmingAssets.IconTexture, _farmingAssets.FruitTreeTexture, _farmingAssets.PlantTexture,
             _combatTexture!, _enemyCatalog!, _playerCombat,
-            energy ?? _playerEnergy, farming ?? _farming!, resources ?? _worldResources!, _fruitTrees, GetSelectedItemId,
+            energy ?? _playerEnergy, farming ?? _farming!, resources ?? _worldResources!,
+            fruitTrees ?? _fruitTrees, GetSelectedItemId,
             state is null ? _weather : state.Weather ?? ValleyWeather.FromLegacy(GameCalendar.DayIndex(state.WorldTime.WorldTicks)),
             _effectsAtlas!, _posesAtlas!, _damageText, _pickupText, state,
             state is null && _maps[index].Id == _arenaVisit?.AreaId ? _arenaVisit : null, initialPosition,
@@ -1189,7 +1191,12 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
         DeveloperSnapshot? developerSnapshot = null;
         if (_developerToolsEnabled)
         {
-            try { developerSnapshot = CaptureDeveloperSnapshot(); }
+            try
+            {
+                developerSnapshot = CaptureDeveloperSnapshot();
+                if (!developerSnapshot.Validate(developerSnapshot.SessionId, developerSnapshot.ProfileIdentity))
+                    throw new InvalidDataException("Snapshot de desenvolvimento inválido.");
+            }
             catch (Exception exception) when (exception is ArgumentException or InvalidDataException
                 or InvalidOperationException or JsonException)
             {
@@ -1225,9 +1232,10 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
                         TimeSpan.FromSeconds(_configuration.InteractionResponseSeconds), wakeTicks);
                     return candidateRoster.CaptureStates(wakeMap.Id);
                 },
-                (plan, sleepIndex, candidate, candidateFarming) => CreateScene(
+                (plan, sleepIndex, candidate, candidateFarming, candidateFruitTrees) => CreateScene(
                     spawn: MapAssets.WakeSpawnName, state: candidate, sceneIndex: sleepIndex,
-                    farming: candidateFarming, roster: candidateRoster, resources: _worldResources),
+                    farming: candidateFarming, roster: candidateRoster, resources: _worldResources,
+                    fruitTrees: candidateFruitTrees),
                 WriteSave,
                 prepared =>
                 {
@@ -1266,9 +1274,17 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
                 PrepareSceneActivation, energyCollapse);
             if (transitioned && developerSnapshot is not null)
             {
-                _developerSnapshots.Add(developerSnapshot);
+                bool snapshotAdded = true;
+                try { _developerSnapshots.Add(developerSnapshot); }
+                catch (Exception exception) when (exception is ArgumentException or InvalidDataException
+                    or InvalidOperationException)
+                {
+                    snapshotAdded = false;
+                    _developerStatus = $"Transição canônica concluída; rewind indisponível: {exception.Message}";
+                }
                 _developerDirty = false;
-                _developerStatus = "Transição canônica concluída; snapshot anterior disponível para rewind.";
+                if (snapshotAdded)
+                    _developerStatus = "Transição canônica concluída; snapshot anterior disponível para rewind.";
                 _developerOverrideUnsimulated = false;
             }
             if (transitioned) _developerWeatherCheckpoint = null;
@@ -1449,7 +1465,7 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
             }
             nextScene = CreateScene(state: data, worldState: restoredState.World, sceneIndex: index,
                 farming: restoredFarming, roster: restoredRoster, resources: restoredResources!,
-                energy: restoredEnergy);
+                energy: restoredEnergy, fruitTrees: restoredFruitTrees);
             PrepareSceneActivation(nextScene);
             // A cena candidata já rebindou a navegação à colisão correta. Restaurar o estado
             // transitório depois do Enter e antes de publicar evita perder o cursor BFS capturado.

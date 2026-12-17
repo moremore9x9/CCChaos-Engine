@@ -4,15 +4,16 @@ Data: 17/12/2026. HEAD: `7136316`. Fase 28 **não aceita**; Fase 29 **não inici
 Este relatório é factual e separa domínio testado de integração visual pendente.
 Inclui o ajuste de teste pedido pelo proprietário (baú da Fase 28 em frente à casa,
 itens de teste em jogo novo e portas da casa com interação obrigatória) e as correções
-dos bugs reportados neste lote (plantio de árvores frutíferas e acumulação de clique
-direito no baú/inventário); o plano detalhado de verificação está em
+dos bugs reportados neste lote (plantio de árvores frutíferas, acumulação de clique
+direito no baú/inventário e fechamento do jogo ao alterar/avançar o dia na devtools);
+o plano detalhado de verificação está em
 [`PHASE28_TEST_PLAN.md`](PHASE28_TEST_PLAN.md).
 
 ## 1. Resumo e status
 
 | Sistema | Status | Evidência |
 |---|---|---|
-| A. Baseline e auditoria | PASS | build Debug/Release, 1.420 testes e conteúdo 0/0 |
+| A. Baseline e auditoria | PASS | build Debug/Release, 1.424 testes e conteúdo 0/0 |
 | B. Ownership Engine/Game | PASS | Engine estendida apenas em `ContainerCursor` genérico; catálogo, agricultura, UI e save no Game; Engine sem referência ao Game |
 | C. Qualidade de colheita | PASS (domínio/integração) | política, RNG, inventário, save, baús e hotbar; rótulo textual de qualidade |
 | D. Nove fertilizantes | PARTIAL (implementação; aquisição/visual pendentes) | catálogo, aplicação, Speed-Gro, retenção, save e remoção sazonal; obtenção normal sem fonte (baú de teste em jogo novo contém os 9 fertilizantes); visual NOT VERIFIED |
@@ -20,14 +21,15 @@ direito no baú/inventário); o plano detalhado de verificação está em
 | F. Oito árvores frutíferas | PASS (implementação; visual NOT VERIFIED) | 16 itens, plantio/coleta/remoção integrados na cena, progresso, save global, atlas provisório e 18 posições periféricas da estufa; plantio em solo não arado corrigido no gate e na pegada 3x3; centro NOT VERIFIED |
 | G. Estufa 12x10 | PARTIAL / BLOCKED_OWNER_ASSET | domínio 120 tiles, mapa real 20x16, borda, portal com gate Unrestored/Restored, desbloqueio sandbox e saves legados; restauração narrativa F42, recarga de água e arte final pendentes |
 | H. Save e migração | PASS (schema/runtime) | árvores e estufa capturados/restaurados; saves legados sem o campo restauram a estufa; novos jogos começam Unrestored |
-| I. Integração/regressão | PASS (automatizado) | 1.420 testes; validação visual parcial |
-| J. Testes Debug/Release | PASS | 1.420/1.420 em cada configuração, 0 falhas/skips |
+| I. Integração/regressão | PASS (automatizado) | 1.424 testes; validação visual parcial |
+| J. Testes Debug/Release | PASS | 1.424/1.424 em cada configuração, 0 falhas/skips |
 | K. Visual/manual/assets | PARTIAL / BLOCKED_OWNER_ASSET | captura real da estufa; dois atlas provisórios novos; qualidade/fertilizante/aspersor/árvore/morte sazonal/baú/portas sem inspeção manual |
 | L. Documentação | PASS | PROGRESS, ARCHITECTURE, GUIDE, README, PHASE28_TEST_PLAN e este relatório atualizados |
 | M. Git/Fase 29/arte | PASS | nenhuma operação Git mutável, nenhum PNG existente editado, Fase 29 não iniciada |
 | N. Baú/portas e plano de testes | PASS (automatizado/smoke); manual NOT VERIFIED | baú em frente à casa em `(84,12)` com 28 itens de teste só em jogo novo; `requiresInteraction` e hitbox 32×16 nas portas da casa; plano em `PHASE28_TEST_PLAN.md` |
 | O. Plantio de árvores (bug do proprietário) | PASS (automatizado); manual NOT VERIFIED | `StartToolAction` aceita `Sapling`/`Fertilizer`; `FruitTreePlanting` valida solo não arado, 3x3, estufa e consome 1 muda; jogador não bloqueia mais o plantio adjacente |
 | P. Clique direito acumulativo (bug do proprietário) | PASS (automatizado); manual NOT VERIFIED | `ContainerCursor` com política acumula 1 por clique até `MaxStack` com identidade/qualidade e colocação atômica; baú e `InventoryEdit` acumulam no cursor; slot vazio/diferente/cheio é no-op |
+| Q. Crash da devtools ao alterar/avançar dia (bug do proprietário) | PASS (automatizado/programático); clique X11 real pós-correção NOT VERIFIED | `TryCreateDateOverrideCandidate` sincroniza farming/árvores e clima determinístico, rejeita alvo atrasado/chuva com solo seco sem lançar; `ApplyDomainOverride` preserva estado em falha; transição entrega coleção candidata à cena; 4 regressões em `DeveloperDateOverrideTests` |
 
 **Status geral: PARTIAL.** Qualidade, fertilizantes, aspersores, árvores frutíferas e
 estufa têm implementação integrada e testada; a estufa tem domínio, mapa real, portal
@@ -260,20 +262,24 @@ dotnet run --project src/CCChaos.Game -c Release --no-build -- --frames 180 --sa
 
 Resultados desta revisão:
 
-- Debug: build 0 avisos/0 erros; **1.420/1.420** testes, 0 falhas/skips.
-- Release: build 0 avisos/0 erros; **1.420/1.420** testes, 0 falhas/skips.
+- Debug: build 0 avisos/0 erros; **1.424/1.424** testes, 0 falhas/skips.
+- Release: build 0 avisos/0 erros; **1.424/1.424** testes, 0 falhas/skips.
 - `--validate-content`: **0 erros, 0 avisos**; o validador agora cobre
   `iconTextureAsset`/`Phase28Icons` (128x64), `FruitTrees` (128x384) e o manifesto de 45
   entradas.
-- 123 testes novos em relação ao baseline de 1.297 (9 novos neste lote): qualidade,
+- 127 testes novos em relação ao baseline de 1.297 (inclui as 4 regressões de
+  `DeveloperDateOverrideTests`): qualidade,
   fertilizante, aspersores, árvores frutíferas, estufa/mapa, ícones/atlas,
   estações/morte sazonal, remoção por picareta, gate/migração, integração da colheita, o
   ajuste de baú/portas (`TransitionInteractionTests` e o teste de semente do baú em
   `ChestTests`) e as regressões de plantio/clique direito (`FruitTreePlantingTests`,
   `ContractTests`, `ChestTests`, `PlayerMenuTests`).
-- Smoke isolado de 180 frames em Release após as correções: exit 0, `227 updates, 180
-  frames`, recursos de cena 0/0/0, descarte limpo e `drawAllocated=0` no trecho estável;
-  save temporário em `/tmp/opencode/f28-rightclick.574UHK`.
+- Smoke isolado de 180 frames em Release após a correção da devtools: exit 0,
+  `214 updates, 180 frames`, recursos de cena 0/0/0, descarte limpo e `drawAllocated=0`
+  no trecho estável; save temporário em `/tmp/opencode/fix-smoke`.
+- Caminho do handler da devtools exercitado programaticamente para override de data,
+  avanço canônico e override+avanço, sem exceção e com save/transições válidos; o
+  clique X11 real pós-correção ficou `NOT VERIFIED` no ambiente mutter/Wayland.
 - Perfil isolado de 1.800 frames em Release (`--profile 1800 --save-directory
   /tmp/opencode/f28-profile-1797504751`): a tentativa excedeu 300 s em primeiro plano e
   concluiu em background com exit 0, **22.995 updates / 1.800 frames**, descarte limpo
@@ -339,8 +345,8 @@ o aceite estético são do proprietário.
 - Irrigação de aspersores ocorre apenas na transição diária, não por frame.
 - Árvores/estufa são domínio de processamento diário; nenhuma varredura global por frame
   foi adicionada.
-- O smoke de 180 frames após as correções confirmou descarte limpo (`227 updates / 180
-  frames`) e `drawAllocated=0` no trecho estável.
+- O smoke de 180 frames após a correção da devtools confirmou descarte limpo (`214
+  updates / 180 frames`) e `drawAllocated=0` no trecho estável.
 - O ajuste de baú/portas e as correções de plantio/clique direito não adicionaram
   varredura por frame: a semente do baú ocorre na criação de jogo novo,
   `TransitionInteraction.Find` é chamado somente no `CheckAction`, o plantio ocorre na

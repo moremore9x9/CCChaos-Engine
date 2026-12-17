@@ -4,7 +4,7 @@
 
 O projeto é inspirado funcionalmente em Stardew Valley, mas **não é afiliado, endossado ou patrocinado pela ConcernedApe ou pelo Stardew Valley**. Todo o código, arte, áudio e texto originais do projeto são próprios; a única fonte incorporada é DejaVu Sans, sob sua licença.
 
-> **Estado:** desenvolvimento ativo, sem promessa de estabilidade de API ou de jogo final. A versão atual é **0.2.7.2**. A Fase 25 é a baseline marcada; a Fase 28 permanece aberta em implementação parcial, com qualidade, fertilizantes, aspersores, árvores frutíferas, morte sazonal externa e uma estufa jogável com portal bloqueado até restauração, usando arte provisória/reutilizada (`Phase28Icons.png`, `FruitTrees.png`, mapa/tiles da estufa). O plantio de árvores frutíferas usa a muda no solo **não arado** da fazenda (3×3 livre) ou nas posições periféricas da estufa restaurada. O launcher de repositório `./play` habilita o painel por padrão em um sandbox temporário novo; execução direta do Game e pacotes públicos continuam desabilitados sem `--dev-tools`. Consulte o [progresso](docs/PROGRESS.md), o [relatório da Fase 28](docs/PHASE28_REPORT.md), o [plano de testes da Fase 28](docs/PHASE28_TEST_PLAN.md) e a [prontidão para GitHub](docs/GITHUB_READINESS.md).
+> **Estado:** desenvolvimento ativo, sem promessa de estabilidade de API ou de jogo final. A versão atual é **0.2.7.2**. A Fase 25 é a baseline marcada; a Fase 28 permanece aberta em implementação parcial, com qualidade, fertilizantes, aspersores, árvores frutíferas, morte sazonal externa e uma estufa jogável com portal bloqueado até restauração, usando arte provisória/reutilizada (`Phase28Icons.png`, `FruitTrees.png`, mapa/tiles da estufa). O plantio de árvores frutíferas usa a muda no solo **não arado** da fazenda (3×3 livre) ou nas posições periféricas da estufa restaurada. O launcher de repositório `./play` habilita o painel por padrão em um sandbox temporário novo; execução direta do Game e pacotes públicos continuam desabilitados sem `--dev-tools`. Consulte o [progresso](docs/PROGRESS.md), o [relatório da Fase 28](docs/phases/28/PHASE28_REPORT.md), o [plano de testes da Fase 28](docs/phases/28/PHASE28_TEST_PLAN.md) e a [prontidão para GitHub](docs/operations/GITHUB_READINESS.md).
 
 ## O que existe hoje
 
@@ -35,7 +35,7 @@ As regras de fazenda, inventário, calendário, agenda de NPCs, combate concreto
 - Um NPC residente com diálogo e rotina local; gel verde e combate real ficam disponíveis apenas numa sessão de treino isolada da Fazenda.
 - Painel Developer Tools experimental, habilitado por padrão pelo launcher `./play` (desative com `--no-dev-tools`), com páginas de sessão, tempo, clima, fazenda, jogador, NPCs, mundo, combate e métricas da Engine.
 - Menu modal com dez abas. **Inventário, Mapa, Opções e Sair** têm fluxo funcional; **Social** lista o NPC e a área atual, com amizade apenas ilustrativa; **Habilidades, Artesanato, Animais, Poderes e Coleções** são estruturas visuais sem sistemas de domínio correspondentes.
-- Preferências de áudio, escala de UI, zoom do mundo, apresentação, dicas, clarões e neve.
+- Preferências de áudio, escala de UI, zoom do mundo, apresentação, dicas e diagnósticos (desativados por padrão), clarões e neve.
 - Sem co-op, multiplayer, gamepad, toque, crafting utilizável, economia ou suporte Android/macOS.
 
 ## Requisitos
@@ -84,7 +84,7 @@ O treino de combate opcional usa a mesma Fazenda, sem tornar a Gosma permanente 
 2. Percorra a Fazenda: margem do lago, colisão de água/casa/copa (o tronco bloqueia, a copa apenas oculta), clareiras, câmera/zoom/resize. Corte uma árvore com machado (`UseTool`, LMB/C), quebre uma rocha com picareta, colete os drops e are/plante/regue/colha em uma clareira.
 3. Fale com o vizinho no canto noroeste (`CheckAction`, RMB/X), confira retrato/diálogo/Social, abra inventário e Mapa pelo `E`, e observe o relógio.
 4. Abra o baú em frente à casa (à direita da porta): em jogo novo ele contém os 28 itens de teste da Fase 28. Guarde, retire, divida, combine e troque itens; o clique direito (`CheckAction`/botão direito no baú ou no inventário) retira 1 item por clique e acumula no cursor enquanto a pilha for compatível e houver espaço (`MaxStack`), sem depositar no slot. Feche com inventário cheio e item no cursor. Interaja com a porta da casa (`CheckAction`, RMB/X no vão): caminhar contra ou sobre a porta não entra automaticamente; dentro, interaja com o vão de saída para voltar. Use a cama (`CheckAction`), cancele uma vez e depois durma; acorde, saia pela porta interagindo e confira crescimento/chuva.
-5. Com `--dev-tools`, use o painel Fazenda para conceder os três aspersores e/ou desbloquear a estufa (novos jogos começam com o portal bloqueado até a restauração; saves antigos são restaurados). Fertilizantes e mudas não têm fonte normal nem grant sandbox: use os itens de teste do baú externo em jogo novo para exercitá-los. Use `UseTool` no tile; confira qualidade na colheita, cobertura do aspersor na manhã seguinte, plantio/coleta/remoção de árvore frutífera (18 slots periféricos na estufa) e a Estufa pelo portal ao norte da Fazenda. A estufa e os novos itens usam mapa/tiles/ícones/árvores provisórios; a restauração narrativa completa da F42, a recarga de água no ponto da estufa e a inspeção visual manual final ainda estão pendentes. O roteiro completo está em [`docs/PHASE28_TEST_PLAN.md`](docs/PHASE28_TEST_PLAN.md).
+5. Com `--dev-tools`, use o painel Fazenda para conceder os três aspersores e/ou desbloquear a estufa (novos jogos começam com o portal bloqueado até a restauração; saves antigos são restaurados). Fertilizantes e mudas não têm fonte normal nem grant sandbox: use os itens de teste do baú externo em jogo novo para exercitá-los. Use `UseTool` no tile; confira qualidade na colheita, cobertura do aspersor na manhã seguinte, plantio/coleta/remoção de árvore frutífera (18 slots periféricos na estufa) e a Estufa pelo portal ao norte da Fazenda. A estufa e os novos itens usam mapa/tiles/ícones/árvores provisórios; a restauração narrativa completa da F42, a recarga de água no ponto da estufa e a inspeção visual manual final ainda estão pendentes. O roteiro completo está em [`docs/phases/28/PHASE28_TEST_PLAN.md`](docs/phases/28/PHASE28_TEST_PLAN.md).
 6. Pressione F5, F9 e retorne ao título; abra o mesmo perfil em outro processo. Confira Fazenda, recursos, plantações, baú, HP e NPC. Repita colapso/resgate pelo modo de combate isolado abaixo e confirme que não há encontro nem itens diagnósticos no Novo jogo normal.
 
 Prévias do mapa e capturas reais estão em [`docs/art/25/`](docs/art/25/). A matriz de sistemas, testes e limites manuais está em [`docs/PROGRESS.md`](docs/PROGRESS.md#matriz-e1--sistemas-na-fazenda-e-na-casa).
@@ -196,11 +196,15 @@ play                         lançador local com dados isolados
 
 | Documento | Conteúdo |
 |---|---|
+| [Índice da documentação](docs/README.md) | mapa da pasta `docs/`, ordem de leitura e convenções |
 | [Arquitetura](docs/ARCHITECTURE.md) | ownership Engine/Game, módulos, ciclo de vida e contratos |
 | [Guia de desenvolvimento](docs/GAME_DEVELOPMENT_GUIDE.md) | uso da Engine, mapas, conteúdo, testes e fluxo prático |
 | [Decisões](docs/DECISIONS.md) | registro `D001`–`D086` de contratos e mudanças arquiteturais |
 | [Progresso](docs/PROGRESS.md) | relatórios datados, evidências e limites de cada fase |
-| [Prontidão para GitHub](docs/GITHUB_READINESS.md) | auditoria local de publicação, riscos e decisões pendentes |
+| [Relatório da Fase 28](docs/phases/28/PHASE28_REPORT.md) | implementação, correções, testes e pendências da Fase 28 |
+| [Plano de testes da Fase 28](docs/phases/28/PHASE28_TEST_PLAN.md) | camadas de verificação e checklists manuais |
+| [Roadmap Fases 27–51](docs/planning/CCChaos_Roadmap_Longo_Prazo_Fases_27-51.md) | planejamento de longo prazo (referência, não autorização automática) |
+| [Prontidão para GitHub](docs/operations/GITHUB_READINESS.md) | auditoria local de publicação, riscos e decisões pendentes |
 | [Contribuição](CONTRIBUTING.md) | preparação, testes e critérios de mudança |
 | [Segurança](SECURITY.md) | relato responsável e proteção de dados |
 | [Avisos de terceiros](THIRD_PARTY_NOTICES.md) | dependências, fonte e estado de licenciamento |

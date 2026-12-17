@@ -579,26 +579,61 @@ internal sealed partial class DemoGame
         catch (Exception exception) when (exception is ArgumentException or InvalidDataException or JsonException)
         { _developerStatus = $"Override bloqueado: não foi possível validar o estado atual ({exception.Message})."; return; }
 
-        long targetDay = GameCalendar.DayIndex(target);
-        if (currentState.Farming is null || currentState.Farming.LastProcessedDay > targetDay
-            || currentState.Areas!.Any(area => area.LastProcessedWorldTicks > target))
+        DemoSaveData? candidate = TryCreateDateOverrideCandidate(currentState, target, out string error);
+        if (candidate is null)
         {
-            _developerStatus = "Override recusado: farming ou progresso temporal já foi processado além da data alvo.";
+            _developerStatus = error;
             return;
+        }
+        ApplyDomainOverride(candidate, "DATE/TIME OVERRIDE — NOT SIMULATED; clima determinístico ajustado para a data, sem efeitos retroativos.");
+    }
+
+    /// <summary>
+    /// Prepara um candidato validável de override de data. O dia alvo não simula efeitos
+    /// agrícolas retroativos: solo e árvores apenas acompanham o dia canônico para que a
+    /// próxima transição diária avance a partir dele sem estado temporal contraditório.
+    /// </summary>
+    internal static DemoSaveData? TryCreateDateOverrideCandidate(DemoSaveData currentState,
+        long targetTicks, out string error)
+    {
+        ArgumentNullException.ThrowIfNull(currentState);
+        error = string.Empty;
+        if (!GameCalendar.IsPlayable(targetTicks))
+        {
+            error = "Override de data recusado: o horário alvo ficaria fora da janela 06:00–26:00.";
+            return null;
+        }
+        long targetDay = GameCalendar.DayIndex(targetTicks);
+        if (currentState.Weather is null || currentState.Farming is null
+            || currentState.Farming.LastProcessedDay > targetDay
+            || currentState.FruitTrees?.LastAdvancedDay is long lastAdvancedDay && lastAdvancedDay > targetDay
+            || currentState.Areas?.Any(area => area.LastProcessedWorldTicks > targetTicks) == true)
+        {
+            error = "Override recusado: farming ou progresso temporal já foi processado além da data alvo.";
+            return null;
         }
 
-        ValleyWeather nextWeather = WeatherForDate(currentState.Weather!, targetDay);
+        ValleyWeather nextWeather;
+        try { nextWeather = WeatherForDate(currentState.Weather, targetDay); }
+        catch (Exception exception) when (exception is ArgumentException or InvalidOperationException)
+        {
+            error = $"Override recusado: clima determinístico indisponível ({exception.Message}).";
+            return null;
+        }
         if (nextWeather.IsRainy && HasDryTilledSoil(currentState.Farming))
         {
-            _developerStatus = "Override recusado: a previsão determinística seria chuvosa e invalidaria o solo salvo sem aplicar consequências.";
-            return;
+            error = "Override recusado: a previsão determinística seria chuvosa e invalidaria o solo salvo sem aplicar consequências.";
+            return null;
         }
-        DemoSaveData candidate = currentState with
+        return currentState with
         {
-            WorldTime = currentState.WorldTime with { WorldTicks = target, RateRemainder = 0 },
+            WorldTime = currentState.WorldTime with { WorldTicks = targetTicks, RateRemainder = 0 },
+            Farming = currentState.Farming with { LastProcessedDay = targetDay },
+            FruitTrees = currentState.FruitTrees is null
+                ? null
+                : currentState.FruitTrees with { LastAdvancedDay = targetDay },
             Weather = nextWeather,
         };
-        ApplyDomainOverride(candidate, "DATE/TIME OVERRIDE — NOT SIMULATED; clima determinístico ajustado para a data, sem efeitos retroativos.");
     }
 
     private static ValleyWeather WeatherForDate(ValleyWeather current, long targetDay)
@@ -611,7 +646,9 @@ internal sealed partial class DemoGame
             ValleyWeather weather = ValleyWeather.Create(candidate, targetDay);
             if (!weather.IsRainy) return weather;
         }
-        throw new InvalidOperationException("Não foi possível derivar uma condição climática válida para a data alvo.");
+        // Datas fixas de chuva/tempestade não têm semente seca; usa o clima determinístico
+        // canônico da própria data para que a rejeição de solo seco aconteça acima.
+        return ValleyWeather.Create(seed, targetDay);
     }
 
     private static bool HasDryTilledSoil(FarmingStateSaveData farming) =>
@@ -648,8 +685,19 @@ internal sealed partial class DemoGame
         catch (Exception exception) when (exception is ArgumentException or InvalidDataException or InvalidOperationException or JsonException)
         { _developerStatus = $"Override bloqueado: checkpoint incompleto ({exception.Message})."; return; }
 
-        if (!RestoreLoadedData(candidate, notifyInvalid: false, clearDeveloperHistory: false,
-            hotbarIndex: _uiState.HotbarSelection.Index, useSavedAudio: true))
+        bool restored;
+        try
+        {
+            restored = RestoreLoadedData(candidate, notifyInvalid: false, clearDeveloperHistory: false,
+                hotbarIndex: _uiState.HotbarSelection.Index, useSavedAudio: true);
+        }
+        catch (Exception exception) when (exception is ArgumentException or InvalidDataException
+            or InvalidOperationException or JsonException)
+        {
+            _developerStatus = $"Override inválido; estado atual preservado: {exception.Message}";
+            return;
+        }
+        if (!restored)
         {
             _developerStatus = "Override inválido; estado atual preservado.";
             return;

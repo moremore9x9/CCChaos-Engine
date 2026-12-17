@@ -1,0 +1,60 @@
+# Documentação — CCChaos
+
+Este diretório reúne os contratos, decisões, guias, registros de fase e evidências do
+projeto. Comece pelo [README do repositório](../README.md) para instalar, executar e
+conhecer os controles; use esta página para saber **qual documento consultar e onde
+cada coisa vive**.
+
+## Ordem de leitura recomendada
+
+1. **[PROGRESS.md](PROGRESS.md)** — comece pelas seções mais recentes para saber o que
+   foi implementado, verificado e o que permanece pendente.
+2. **[ARCHITECTURE.md](ARCHITECTURE.md)** — ownership Engine/Game, módulos, ciclo de vida
+   e contratos vigentes.
+3. **[GAME_DEVELOPMENT_GUIDE.md](GAME_DEVELOPMENT_GUIDE.md)** — como usar as APIs, mapas,
+   conteúdo, input, save, testes e fluxo prático de desenvolvimento.
+4. **[DECISIONS.md](DECISIONS.md)** — registro `Dnnn` de decisões arquiteturais,
+   migrações e exceções.
+5. **[ART_DIRECTION.md](ART_DIRECTION.md)** e **[ART_PRODUCTION.md](ART_PRODUCTION.md)** —
+   direção visual, autoria exclusiva do proprietário e regras de importação/validação.
+
+## Estrutura da pasta
+
+### Documentos canônicos (raiz de `docs/`)
+
+Estes arquivos permanecem na raiz porque são referenciados diretamente pelas regras
+permanentes do repositório (`AGENTS.md`) e pelos fluxos de continuidade entre sessões.
+
+| Arquivo | Papel |
+|---|---|
+| [`PROGRESS.md`](PROGRESS.md) | Histórico datado de fases, evidências, limitações e próximos passos permitidos. |
+| [`ARCHITECTURE.md`](ARCHITECTURE.md) | Fronteira Engine/Game, responsabilidades, subsistemas e contratos técnicos. |
+| [`DECISIONS.md`](DECISIONS.md) | Decisões arquiteturais numeradas (`D001`…) e justificativas. |
+| [`GAME_DEVELOPMENT_GUIDE.md`](GAME_DEVELOPMENT_GUIDE.md) | Guia prático de uso das APIs e convenções do projeto. |
+| [`ART_DIRECTION.md`](ART_DIRECTION.md) | Gramática visual e regras de integração artística. |
+| [`ART_PRODUCTION.md`](ART_PRODUCTION.md) | Política de autoria, importação, validação e geração bloqueada. |
+
+### Subpastas
+
+| Caminho | Conteúdo |
+|---|---|
+| [`phases/28/`](phases/28/) | Relatório e plano de testes da Fase 28 (`PHASE28_REPORT.md`, `PHASE28_TEST_PLAN.md`). |
+| [`planning/`](planning/) | Documentos de planejamento de longo prazo; não autorizam fases por si só. |
+| [`operations/`](operations/) | Auditorias operacionais, como [`GITHUB_READINESS.md`](operations/GITHUB_READINESS.md). |
+| [`art/`](art/) | Evidências visuais, capturas de runtime e manifestos artísticos por fase. |
+
+## Convenções
+
+- **Canônico × histórico:** `PROGRESS.md` preserva relatórios datados; trechos antigos
+  podem descrever estado superado. Confronte sempre com o código, os testes e as seções
+  mais recentes.
+- **Fases:** relatórios e planos de teste específicos ficam em `phases/N/`; o registro
+  corrido e as evidências datadas continuam em `PROGRESS.md`.
+- **Planejamento:** documentos em `planning/` são referência de sequência, não
+  autorização automática para iniciar fases futuras.
+- **Links:** use caminhos relativos ao arquivo atual. Ao mover um documento, atualize
+  todas as referências no repositório (README, docs, código e testes).
+- **Arte:** arquivos em `art/` são evidência histórica ou arte provisória; agentes não
+  editam pixels nem substituem arte autoral do proprietário.
+- **Alterações somente documentais** não justificam build ou regressão completa; ainda
+  assim, verifique links e `git diff --check`.

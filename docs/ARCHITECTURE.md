@@ -8,7 +8,7 @@ Este documento descreve a arquitetura implementada e preserva o histórico de de
 - **Produtos:** `CCChaos.Engine` é a biblioteca de mecanismos reutilizáveis; `CCChaos.Game` é o jogo DesktopGL que a exercita. Os dois evoluem juntos.
 - **Runtime:** .NET 10 (`net10.0`) e MonoGame DesktopGL 3.8.6. A Engine referencia o pacote MonoGame para compilação; o Game seleciona e inicializa o backend.
 - **Dependências:** `Game → Engine`, `Tests → Engine` e `Tests → Game`; `CCChaos.Engine.Contracts.Tests → Engine` somente. A Engine **não referencia** o Game. Testes usam xUnit v3/Microsoft Testing Platform e são executáveis, não pacotes redistribuíveis.
-- **Estado automatizado:** **1.420 testes** aprovados em Debug e Release, 0 falhas/0 skips; builds 0 warnings/0 erros; validação de conteúdo 0/0 na Release; smoke isolado de 180 frames com descarte limpo (`227 updates`, `drawAllocated=0`) após as correções de plantio/clique direito. O baú da Fase 28 fica em frente à casa e semeia 28 itens de teste só em jogo novo; as portas da casa exigem `requiresInteraction` via `CheckAction`, enquanto o portal da estufa continua automático. O plantio de árvores frutíferas usa `FruitTreePlanting` (solo não arado, estufa restaurada e consumo de 1 muda) e o clique direito acumula retiradas unitárias no `ContainerCursor` da Engine via política. A evidência visual das fases anteriores está em `docs/art/25/`; a estufa tem captura de runtime com borda de madeira, enquanto qualidade, fertilizante, aspersores, árvores frutíferas, baú externo e portas ainda não têm inspeção visual/manual completa; o perfil isolado pós-integração de 1.800 frames (anterior ao ajuste de baú/portas, não reexecutado) concluiu com exit 0 (22.995 updates / 1.800 frames), descarte limpo e `drawAllocated=0`, mas sob throttling próximo de 1 FPS em três cenários, sem validar 60 FPS estáveis.
+- **Estado automatizado:** **1.424 testes** aprovados em Debug e Release, 0 falhas/0 skips; builds 0 warnings/0 erros; validação de conteúdo 0/0 na Release; smoke isolado de 180 frames com descarte limpo (`190 updates`, `drawAllocated=0` no trecho estável) após a correção do crash da devtools. O baú da Fase 28 fica em frente à casa e semeia 28 itens de teste só em jogo novo; as portas da casa exigem `requiresInteraction` via `CheckAction`, enquanto o portal da estufa continua automático. O plantio de árvores frutíferas usa `FruitTreePlanting` (solo não arado, estufa restaurada e consumo de 1 muda) e o clique direito acumula retiradas unitárias no `ContainerCursor` da Engine via política. O override de data da devtools sincroniza `WorldTime`, `Farming.LastProcessedDay` e `FruitTrees.LastAdvancedDay`, usa clima determinístico e rejeita alvos inválidos sem fechar o jogo; a transição diária recebe a coleção candidata de árvores frutíferas na cena de despertar. A preferência "Dicas e diagnósticos" (`DemoUiState.ShowDiagnosticsAndHints`) inicia desligada no modo interativo e só é ativada por escolha do jogador; os modos scripted mantêm a baseline diagnóstica visível. A evidência visual das fases anteriores está em `docs/art/25/`; a estufa tem captura de runtime com borda de madeira, enquanto qualidade, fertilizante, aspersores, árvores frutíferas, baú externo e portas ainda não têm inspeção visual/manual completa; o perfil isolado pós-integração de 1.800 frames (anterior ao ajuste de baú/portas, não reexecutado) concluiu com exit 0 (22.995 updates / 1.800 frames), descarte limpo e `drawAllocated=0`, mas sob throttling próximo de 1 FPS em três cenários, sem validar 60 FPS estáveis.
 - **Escopo atual:** fases 0–27 têm implementação e registros; a Fase 28 tem qualidade, fertilizantes, aspersores, árvores frutíferas, estufa jogável, morte sazonal externa e gate Unrestored/Restored implementados, com arte provisória (`Phase28Icons.png`, `FruitTrees.png`, mapa/tiles da estufa) e pendências de restauração narrativa F42, recarga de água e validação visual/benchmark. Co-op/multiplayer foi removido; Android/macOS estão fora do escopo. Windows x64 foi cross-published, mas não executado.
 - **Publicação:** o pipeline local self-contained da Fase 23 gera arquivos e somas, sem upload. Não há release publicado nem licença principal aprovada.
 
@@ -45,7 +45,7 @@ O `Game` possui o `GraphicsDevice`, o `ContentManager`, o renderer e o gerenciad
 | Estrutura, renderização e recursos | seções abaixo e [Guia de desenvolvimento](GAME_DEVELOPMENT_GUIDE.md) |
 | Decisões e contratos `Dnnn` | [DECISIONS.md](DECISIONS.md) |
 | Evidência datada por fase | [PROGRESS.md](PROGRESS.md) |
-| Auditoria de publicação | [GITHUB_READINESS.md](GITHUB_READINESS.md) |
+| Auditoria de publicação | [GITHUB_READINESS.md](operations/GITHUB_READINESS.md) |
 
 ## Estado e máquina de referência (histórico)
 
@@ -386,7 +386,7 @@ A Fase 16 adicionou uma UI de apresentação, não um inventário: hotbar, menu 
 
 O estado concreto pertence ao jogo em `DemoUiState`, criado pelo `DemoGame`, transitório e ausente do save. Ele mantém `DemoHudLayout`, os dois `SlotGridLayout`, as 12 entradas derivadas do inventário real, a seleção da hotbar com `Wrap`, a seleção do menu com `Clamp`, o hover da superfície ativa, a posição do ponteiro e o índice do tooltip. `DemoHotbarContent` deriva nome, rótulo, quantidade e frame do atlas; `RefreshInventory` só reconstrói a lista quando a instância do inventário ou `Inventory.Revision` muda, e a lista exposta mantém a mesma instância durante o draw. A hotbar sobrevive à troca de área e só reseta no caminho de load bem-sucedido; o menu reseta a seleção ao abrir, fecha em qualquer rebuild/load via `CreateScene` e não compartilha seleção com a hotbar. O menu abre apenas com cena ativa e sem diálogo.
 
-Na resolução interna 480×270, a geometria é governada por `DemoHudLayout`: a barra de dicas fica no topo em `(4, 4, 472, 18)` e o cabeçalho imediatamente abaixo em `y = 26` (com altura compacta de 68 px ou 180 px com diagnósticos sob demanda via `F12`, iniciando ocultos no modo interativo). A hotbar mantém 12 slots de 22×22, gap 2, grade de 286×22 em `(97, 240)` e barra em `(93, 236, 294, 30)`, terminando em `y = 266` na base da tela. O menu usa 12 slots de 32×32 em quatro colunas, gap 4 e padding 8, com grade em `(170, 83, 140, 104)` e painel em `(162, 75, 156, 154)` em 100%, incluindo o rodapé de escala. A navegação do menu preserva a coluna no eixo vertical e não atravessa linhas no eixo horizontal; gaps não são atingíveis.
+Na resolução interna 480×270, a geometria é governada por `DemoHudLayout`: a barra de dicas fica no topo em `(4, 4, 472, 18)` e o cabeçalho imediatamente abaixo em `y = 26` (com altura compacta de 68 px ou 180 px com diagnósticos sob demanda via `F12`; no modo interativo a preferência "Dicas e diagnósticos" inicia desligada, ocultando barra de dicas, cabeçalho, instruções e overlay de `F12` até ser ativada no menu Opções, enquanto os modos scripted preservam a baseline visível). A hotbar mantém 12 slots de 22×22, gap 2, grade de 286×22 em `(97, 240)` e barra em `(93, 236, 294, 30)`, terminando em `y = 266` na base da tela. O menu usa 12 slots de 32×32 em quatro colunas, gap 4 e padding 8, com grade em `(170, 83, 140, 104)` e painel em `(162, 75, 156, 154)` em 100%, incluindo o rodapé de escala. A navegação do menu preserva a coluna no eixo vertical e não atravessa linhas no eixo horizontal; gaps não são atingíveis.
 
 `DemoHotbarView`, `DemoMenuView`, `DemoTooltipView` e `DemoTooltipPlacement` concentram desenho e geometria no passe de UI. Todos emprestam o pixel branco, a `SpriteFont` de `Game.Content` e o atlas `Farming`; não há textura, fonte ou render target criado por frame, e a única extensão de schema é o campo opcional `Farming`. Na hotbar, o tooltip abre acima da barra (`CalculateAbove`), com borda inferior a 4 px do topo da barra e clamp às margens da tela; no menu, reutiliza o offset `(8,8)` com inversão e clamp à tela interna. O tooltip é somente leitura, não participa do hit testing e não consome cliques.
 
@@ -1009,8 +1009,20 @@ Engine não foi alterada; o parser de mapa e a interação continuam no Game.
 `DemoSaveData` aceita `Greenhouse` e `FruitTrees` opcionais, valida os blocos quando
 presentes e os grava em `Capture` quando fornecidos; saves antigos continuam válidos.
 `DemoGame.CaptureGameState`/`RestoreLoadedData` capturam e restauram `_greenhouse` e
-`_fruitTrees`; o `DayTransitionRunner` publica a coleção avançada. A qualidade e o
+`_fruitTrees`; o `DayTransitionRunner` publica a coleção avançada e entrega a coleção
+candidata/restaurada como quinto argumento para `CreateScene` criar a cena de
+despertar. `CreateScene` aceita `FruitTreeCollection? fruitTrees = null` para evitar
+que a cena de despertar use uma coleção antiga do `DemoGame`. A qualidade e o
 fertilizante já percorrem o save de farming existente.
+
+O override de data da devtools é candidato transitório no Game: `TryCreateDateOverrideCandidate`
+sincroniza o relógio, o dia processado de farming e o último dia avançado das árvores
+frutíferas, escolhe clima determinístico para o alvo (incluindo datas fixas de
+chuva/tempestade) e rejeita alvo atrás do progresso já processado ou chuva com solo
+arado seco. `ApplyDomainOverride` encapsula validação/restauração e, em falha,
+preserva o estado atual em vez de propagar exceção até o loop do jogo. O snapshot
+anterior à transição é validado e a falha ao adicionar o snapshot pós-transição não
+impede a transição canônica concluída.
 
 | Responsabilidade | Dono | Classificação |
 |---|---|---|
@@ -1021,17 +1033,20 @@ fertilizante já percorrem o save de farming existente.
 | Interação de porta e semente do baú | Game (`TransitionInteraction`, `Phase28TestChest`, mapas) | NEW |
 | `ContainerCursor` com política (acúmulo e colocação atômica) | Engine (`Containers/ContainerTransfer.cs`) | EXTEND |
 | Plantio de árvores e gate de `UseTool` | Game (`FruitTreePlanting`, `FarmingActions`) | NEW / EXTEND |
+| Override de data, validação de restore e vínculo de snapshot/transição | Game (`DemoGame.DeveloperTools`, `DemoGame`, `DayTransitionRunner`) | EXTEND |
 
-**Verificação:** 1.420 testes Debug/Release, 0/0; conteúdo 0/0; smoke isolado de 180
-frames após as correções de plantio/clique direito com descarte limpo (`227 updates, 180 frames`,
-`drawAllocated=0`). A estufa foi carregada em runtime e capturada com a borda de
+**Verificação:** 1.424 testes Debug/Release, 0/0; conteúdo 0/0; smoke isolado de 180
+frames após a correção da devtools com exit 0 e descarte limpo (`214 updates, 180 frames`,
+`drawAllocated=0`). O handler de override/avanço foi exercitado programaticamente sem
+exceção; o clique X11 real pós-correção ficou `NOT VERIFIED` no ambiente mutter/Wayland.
+A estufa foi carregada em runtime e capturada com a borda de
 madeira. O perfil isolado pós-integração de 1.800 frames (anterior ao ajuste de
 baú/portas, não reexecutado) concluiu com exit 0 (22.995 updates / 1.800 frames),
 descarte limpo e `drawAllocated=0` nos quatro cenários, mas sob throttling próximo de
 1 FPS em três cenários (`inactiveUpdates=503`; apenas `farmStable` em ~59 FPS / 60 UPS),
 logo não é evidência de 60 FPS estáveis. Qualidade, fertilizante, aspersores, árvores
 frutíferas, baú externo e portas permanecem sem inspeção visual/manual completa, em
-`NOT VERIFIED / BLOCKED_OWNER_ASSET`; o plano está em `docs/PHASE28_TEST_PLAN.md`.
+`NOT VERIFIED / BLOCKED_OWNER_ASSET`; o plano está em `docs/phases/28/PHASE28_TEST_PLAN.md`.
 
 ## Fase 27 — Colapso, pedras comuns, toco e cama
 
@@ -1203,7 +1218,7 @@ O marcador `release.json` identifica o apphost distribuído. O host seleciona a 
 
 ### Fase 24 — menu modal do jogador
 
-`Presentation/UI/PlayerMenu` mantém geometria, interação e páginas do Game. `DemoUiState` cuida do HUD, da seleção real e da exclusão menu/sono. O host continua usando a barreira do gameplay para pausar simulação e entradas de mundo. O render target e os assets pertencem aos mesmos donos. O atlas `PlayerMenu` é emprestado pelo ContentManager.
+`Presentation/UI/PlayerMenu` mantém geometria, interação e páginas do Game. `DemoUiState` cuida do HUD, da seleção real e da exclusão menu/sono; a preferência de dicas e diagnósticos inicia desligada no construtor padrão e só é ativada explicitamente (o host scripted passa `showDiagnosticsAndHints: true` para manter a baseline). O host continua usando a barreira do gameplay para pausar simulação e entradas de mundo. O render target e os assets pertencem aos mesmos donos. O atlas `PlayerMenu` é emprestado pelo ContentManager.
 
 `Engine.UI.ScrollWindow` controla o intervalo visível de listas. `Engine.UI.MenuFocus` cancela captura em mudança de contexto. A injeção opcional de amostras em `KeyboardInputSource` mantém bindings e bordas de produção durante o roteiro do menu. Nenhum tipo da Engine depende de dados da demo.
 
@@ -1230,11 +1245,19 @@ de NPC. O contrato climático v2 lê saves Weather v1 e grava origem (`TodayOver
 mudar sem molhar solo retroativamente, e a previsão escolhida só produz efeitos no
 `DayTransitionRunner`. A aplicação atualiza `DemoScene`/áudio sem reconstruir a
 cena. O override fica dirty e usa o save explícito/normal, não salva ao fechar.
-Override de data/hora reconstrói uma cena por `RestoreLoadedData`, marca
-`NOT SIMULATED`, guarda checkpoint e não percorre os dias intermediários. Step de
-dez minutos avança o clock existente em sete segundos e despacha os serviços atuais.
+Override de data/hora monta um candidato por `TryCreateDateOverrideCandidate`,
+sincroniza `WorldTime`, `Farming.LastProcessedDay` e `FruitTrees.LastAdvancedDay`,
+escolhe clima determinístico para a data e rejeita alvo atrás do progresso ou chuva
+com solo arado seco; `ApplyDomainOverride` captura falhas de validação/restauração e
+preserva o estado atual em vez de propagar a exceção. O override fica `NOT SIMULATED`,
+guarda checkpoint e não percorre os dias intermediários; a cena é reconstruída por
+`RestoreLoadedData` com a coleção restaurada de árvores frutíferas. Step de dez
+minutos avança o clock existente em sete segundos e despacha os serviços atuais.
 Avanço de dia chama `TryStartDayTransition`/`DayTransitionRunner` e sua transação
-normal de save/publicação.
+normal de save/publicação; a cena de despertar recebe a coleção candidata de árvores
+frutíferas (`createWakeScene` de 5 argumentos). O snapshot anterior é validado e a
+falha ao adicionar o snapshot pós-transição é registrada no status sem derrubar a
+transição já concluída.
 
 `DeveloperSnapshot` é composto no Game com o `DemoSaveData` integral, clock/remainder,
 roster transitório de NPC, hotbar, zoom e flags de sessão. O runtime de NPC armazena

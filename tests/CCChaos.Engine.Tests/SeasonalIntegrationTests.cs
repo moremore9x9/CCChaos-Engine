@@ -258,7 +258,7 @@ public sealed class SeasonalIntegrationTests
                         candidateRoster = NewRoster(wakeTicks);
                         return candidateRoster.CaptureStates(map.Id);
                     },
-                    (_, _, _, _) => new object(), store.Save,
+                    (_, _, _, _, _) => new object(), store.Save,
                     prepared =>
                     {
                         next = prepared.Candidate;
