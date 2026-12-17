@@ -1,0 +1,3822 @@
+{
+  "type": "map",
+  "version": "1.10",
+  "orientation": "orthogonal",
+  "renderorder": "right-down",
+  "infinite": false,
+  "width": 32,
+  "height": 22,
+  "tilewidth": 16,
+  "tileheight": 16,
+  "nextlayerid": 5,
+  "nextobjectid": 12,
+  "properties": [
+    {
+      "name": "mapId",
+      "type": "string",
+      "value": "farmhouse"
+    },
+    {
+      "name": "climate",
+      "type": "string",
+      "value": "indoor"
+    },
+    {
+      "name": "contentRevision",
+      "type": "string",
+      "value": "phase25-1"
+    }
+  ],
+  "tilesets": [
+    {
+      "firstgid": 1,
+      "name": "FarmhouseTerrain",
+      "tilewidth": 16,
+      "tileheight": 16,
+      "tilecount": 64,
+      "columns": 8,
+      "image": "../Tilesheets/FarmhouseTerrain.png",
+      "imagewidth": 128,
+      "imageheight": 128,
+      "margin": 0,
+      "spacing": 0,
+      "properties": [
+        {
+          "name": "contentAsset",
+          "type": "string",
+          "value": "Tilesheets/FarmhouseTerrain"
+        }
+      ],
+      "tiles": [
+        {
+          "id": 0,
+          "properties": [
+            {
+              "name": "terrain",
+              "type": "string",
+              "value": "woodFloor"
+            },
+            {
+              "name": "farmable",
+              "type": "bool",
+              "value": false
+            },
+            {
+              "name": "diggable",
+              "type": "bool",
+              "value": false
+            }
+          ]
+        },
+        {
+          "id": 1,
+          "properties": [
+            {
+              "name": "terrain",
+              "type": "string",
+              "value": "woodFloor"
+            },
+            {
+              "name": "farmable",
+              "type": "bool",
+              "value": false
+            },
+            {
+              "name": "diggable",
+              "type": "bool",
+              "value": false
+            }
+          ]
+        },
+        {
+          "id": 2,
+          "properties": [
+            {
+              "name": "terrain",
+              "type": "string",
+              "value": "woodFloor"
+            },
+            {
+              "name": "farmable",
+              "type": "bool",
+              "value": false
+            },
+            {
+              "name": "diggable",
+              "type": "bool",
+              "value": false
+            }
+          ]
+        },
+        {
+          "id": 3,
+          "properties": [
+            {
+              "name": "terrain",
+              "type": "string",
+              "value": "woodFloor"
+            },
+            {
+              "name": "farmable",
+              "type": "bool",
+              "value": false
+            },
+            {
+              "name": "diggable",
+              "type": "bool",
+              "value": false
+            }
+          ]
+        },
+        {
+          "id": 4,
+          "properties": [
+            {
+              "name": "terrain",
+              "type": "string",
+              "value": "woodFloor"
+            },
+            {
+              "name": "farmable",
+              "type": "bool",
+              "value": false
+            },
+            {
+              "name": "diggable",
+              "type": "bool",
+              "value": false
+            }
+          ]
+        },
+        {
+          "id": 5,
+          "properties": [
+            {
+              "name": "terrain",
+              "type": "string",
+              "value": "woodFloor"
+            },
+            {
+              "name": "farmable",
+              "type": "bool",
+              "value": false
+            },
+            {
+              "name": "diggable",
+              "type": "bool",
+              "value": false
+            }
+          ]
+        },
+        {
+          "id": 6,
+          "properties": [
+            {
+              "name": "terrain",
+              "type": "string",
+              "value": "rug"
+            },
+            {
+              "name": "farmable",
+              "type": "bool",
+              "value": false
+            },
+            {
+              "name": "diggable",
+              "type": "bool",
+              "value": false
+            }
+          ]
+        },
+        {
+          "id": 7,
+          "properties": [
+            {
+              "name": "terrain",
+              "type": "string",
+              "value": "rug"
+            },
+            {
+              "name": "farmable",
+              "type": "bool",
+              "value": false
+            },
+            {
+              "name": "diggable",
+              "type": "bool",
+              "value": false
+            }
+          ]
+        },
+        {
+          "id": 8,
+          "properties": [
+            {
+              "name": "terrain",
+              "type": "string",
+              "value": "rug"
+            },
+            {
+              "name": "farmable",
+              "type": "bool",
+              "value": false
+            },
+            {
+              "name": "diggable",
+              "type": "bool",
+              "value": false
+            }
+          ]
+        },
+        {
+          "id": 9,
+          "properties": [
+            {
+              "name": "terrain",
+              "type": "string",
+              "value": "rug"
+            },
+            {
+              "name": "farmable",
+              "type": "bool",
+              "value": false
+            },
+            {
+              "name": "diggable",
+              "type": "bool",
+              "value": false
+            }
+          ]
+        },
+        {
+          "id": 10,
+          "properties": [
+            {
+              "name": "terrain",
+              "type": "string",
+              "value": "stone"
+            },
+            {
+              "name": "farmable",
+              "type": "bool",
+              "value": false
+            },
+            {
+              "name": "diggable",
+              "type": "bool",
+              "value": false
+            }
+          ]
+        },
+        {
+          "id": 11,
+          "properties": [
+            {
+              "name": "terrain",
+              "type": "string",
+              "value": "stone"
+            },
+            {
+              "name": "farmable",
+              "type": "bool",
+              "value": false
+            },
+            {
+              "name": "diggable",
+              "type": "bool",
+              "value": false
+            }
+          ]
+        },
+        {
+          "id": 12,
+          "properties": [
+            {
+              "name": "terrain",
+              "type": "string",
+              "value": "stone"
+            },
+            {
+              "name": "farmable",
+              "type": "bool",
+              "value": false
+            },
+            {
+              "name": "diggable",
+              "type": "bool",
+              "value": false
+            }
+          ]
+        },
+        {
+          "id": 13,
+          "properties": [
+            {
+              "name": "terrain",
+              "type": "string",
+              "value": "stone"
+            },
+            {
+              "name": "farmable",
+              "type": "bool",
+              "value": false
+            },
+            {
+              "name": "diggable",
+              "type": "bool",
+              "value": false
+            }
+          ]
+        },
+        {
+          "id": 14,
+          "properties": [
+            {
+              "name": "terrain",
+              "type": "string",
+              "value": "woodWall"
+            },
+            {
+              "name": "solid",
+              "type": "bool",
+              "value": true
+            },
+            {
+              "name": "farmable",
+              "type": "bool",
+              "value": false
+            },
+            {
+              "name": "diggable",
+              "type": "bool",
+              "value": false
+            }
+          ]
+        },
+        {
+          "id": 15,
+          "properties": [
+            {
+              "name": "terrain",
+              "type": "string",
+              "value": "woodWall"
+            },
+            {
+              "name": "solid",
+              "type": "bool",
+              "value": true
+            },
+            {
+              "name": "farmable",
+              "type": "bool",
+              "value": false
+            },
+            {
+              "name": "diggable",
+              "type": "bool",
+              "value": false
+            }
+          ]
+        },
+        {
+          "id": 16,
+          "properties": [
+            {
+              "name": "terrain",
+              "type": "string",
+              "value": "woodWall"
+            },
+            {
+              "name": "solid",
+              "type": "bool",
+              "value": true
+            },
+            {
+              "name": "farmable",
+              "type": "bool",
+              "value": false
+            },
+            {
+              "name": "diggable",
+              "type": "bool",
+              "value": false
+            }
+          ]
+        },
+        {
+          "id": 17,
+          "properties": [
+            {
+              "name": "terrain",
+              "type": "string",
+              "value": "woodWall"
+            },
+            {
+              "name": "solid",
+              "type": "bool",
+              "value": true
+            },
+            {
+              "name": "farmable",
+              "type": "bool",
+              "value": false
+            },
+            {
+              "name": "diggable",
+              "type": "bool",
+              "value": false
+            }
+          ]
+        },
+        {
+          "id": 18,
+          "properties": [
+            {
+              "name": "terrain",
+              "type": "string",
+              "value": "woodWall"
+            },
+            {
+              "name": "solid",
+              "type": "bool",
+              "value": true
+            },
+            {
+              "name": "farmable",
+              "type": "bool",
+              "value": false
+            },
+            {
+              "name": "diggable",
+              "type": "bool",
+              "value": false
+            }
+          ]
+        },
+        {
+          "id": 19,
+          "properties": [
+            {
+              "name": "terrain",
+              "type": "string",
+              "value": "woodWall"
+            },
+            {
+              "name": "solid",
+              "type": "bool",
+              "value": true
+            },
+            {
+              "name": "farmable",
+              "type": "bool",
+              "value": false
+            },
+            {
+              "name": "diggable",
+              "type": "bool",
+              "value": false
+            }
+          ]
+        },
+        {
+          "id": 20,
+          "properties": [
+            {
+              "name": "terrain",
+              "type": "string",
+              "value": "woodWall"
+            },
+            {
+              "name": "solid",
+              "type": "bool",
+              "value": true
+            },
+            {
+              "name": "farmable",
+              "type": "bool",
+              "value": false
+            },
+            {
+              "name": "diggable",
+              "type": "bool",
+              "value": false
+            }
+          ]
+        },
+        {
+          "id": 21,
+          "properties": [
+            {
+              "name": "terrain",
+              "type": "string",
+              "value": "woodWall"
+            },
+            {
+              "name": "solid",
+              "type": "bool",
+              "value": true
+            },
+            {
+              "name": "farmable",
+              "type": "bool",
+              "value": false
+            },
+            {
+              "name": "diggable",
+              "type": "bool",
+              "value": false
+            }
+          ]
+        },
+        {
+          "id": 22,
+          "properties": [
+            {
+              "name": "terrain",
+              "type": "string",
+              "value": "windowWall"
+            },
+            {
+              "name": "solid",
+              "type": "bool",
+              "value": true
+            },
+            {
+              "name": "farmable",
+              "type": "bool",
+              "value": false
+            },
+            {
+              "name": "diggable",
+              "type": "bool",
+              "value": false
+            }
+          ]
+        },
+        {
+          "id": 23,
+          "properties": [
+            {
+              "name": "terrain",
+              "type": "string",
+              "value": "windowWall"
+            },
+            {
+              "name": "solid",
+              "type": "bool",
+              "value": true
+            },
+            {
+              "name": "farmable",
+              "type": "bool",
+              "value": false
+            },
+            {
+              "name": "diggable",
+              "type": "bool",
+              "value": false
+            }
+          ]
+        },
+        {
+          "id": 24,
+          "properties": [
+            {
+              "name": "terrain",
+              "type": "string",
+              "value": "windowWall"
+            },
+            {
+              "name": "solid",
+              "type": "bool",
+              "value": true
+            },
+            {
+              "name": "farmable",
+              "type": "bool",
+              "value": false
+            },
+            {
+              "name": "diggable",
+              "type": "bool",
+              "value": false
+            }
+          ]
+        },
+        {
+          "id": 25,
+          "properties": [
+            {
+              "name": "terrain",
+              "type": "string",
+              "value": "windowWall"
+            },
+            {
+              "name": "solid",
+              "type": "bool",
+              "value": true
+            },
+            {
+              "name": "farmable",
+              "type": "bool",
+              "value": false
+            },
+            {
+              "name": "diggable",
+              "type": "bool",
+              "value": false
+            }
+          ]
+        },
+        {
+          "id": 26,
+          "properties": [
+            {
+              "name": "terrain",
+              "type": "string",
+              "value": "windowWall"
+            },
+            {
+              "name": "solid",
+              "type": "bool",
+              "value": true
+            },
+            {
+              "name": "farmable",
+              "type": "bool",
+              "value": false
+            },
+            {
+              "name": "diggable",
+              "type": "bool",
+              "value": false
+            }
+          ]
+        },
+        {
+          "id": 27,
+          "properties": [
+            {
+              "name": "terrain",
+              "type": "string",
+              "value": "windowWall"
+            },
+            {
+              "name": "solid",
+              "type": "bool",
+              "value": true
+            },
+            {
+              "name": "farmable",
+              "type": "bool",
+              "value": false
+            },
+            {
+              "name": "diggable",
+              "type": "bool",
+              "value": false
+            }
+          ]
+        },
+        {
+          "id": 28,
+          "properties": [
+            {
+              "name": "terrain",
+              "type": "string",
+              "value": "windowWall"
+            },
+            {
+              "name": "solid",
+              "type": "bool",
+              "value": true
+            },
+            {
+              "name": "farmable",
+              "type": "bool",
+              "value": false
+            },
+            {
+              "name": "diggable",
+              "type": "bool",
+              "value": false
+            }
+          ]
+        },
+        {
+          "id": 29,
+          "properties": [
+            {
+              "name": "terrain",
+              "type": "string",
+              "value": "windowWall"
+            },
+            {
+              "name": "solid",
+              "type": "bool",
+              "value": true
+            },
+            {
+              "name": "farmable",
+              "type": "bool",
+              "value": false
+            },
+            {
+              "name": "diggable",
+              "type": "bool",
+              "value": false
+            }
+          ]
+        },
+        {
+          "id": 30,
+          "properties": [
+            {
+              "name": "terrain",
+              "type": "string",
+              "value": "woodFloor"
+            },
+            {
+              "name": "farmable",
+              "type": "bool",
+              "value": false
+            },
+            {
+              "name": "diggable",
+              "type": "bool",
+              "value": false
+            }
+          ]
+        },
+        {
+          "id": 31,
+          "properties": [
+            {
+              "name": "terrain",
+              "type": "string",
+              "value": "woodFloor"
+            },
+            {
+              "name": "farmable",
+              "type": "bool",
+              "value": false
+            },
+            {
+              "name": "diggable",
+              "type": "bool",
+              "value": false
+            }
+          ]
+        },
+        {
+          "id": 32,
+          "properties": [
+            {
+              "name": "terrain",
+              "type": "string",
+              "value": "woodFloor"
+            },
+            {
+              "name": "farmable",
+              "type": "bool",
+              "value": false
+            },
+            {
+              "name": "diggable",
+              "type": "bool",
+              "value": false
+            }
+          ]
+        },
+        {
+          "id": 33,
+          "properties": [
+            {
+              "name": "terrain",
+              "type": "string",
+              "value": "woodFloor"
+            },
+            {
+              "name": "farmable",
+              "type": "bool",
+              "value": false
+            },
+            {
+              "name": "diggable",
+              "type": "bool",
+              "value": false
+            }
+          ]
+        },
+        {
+          "id": 34,
+          "properties": [
+            {
+              "name": "terrain",
+              "type": "string",
+              "value": "woodFloor"
+            },
+            {
+              "name": "farmable",
+              "type": "bool",
+              "value": false
+            },
+            {
+              "name": "diggable",
+              "type": "bool",
+              "value": false
+            }
+          ]
+        },
+        {
+          "id": 35,
+          "properties": [
+            {
+              "name": "terrain",
+              "type": "string",
+              "value": "woodFloor"
+            },
+            {
+              "name": "farmable",
+              "type": "bool",
+              "value": false
+            },
+            {
+              "name": "diggable",
+              "type": "bool",
+              "value": false
+            }
+          ]
+        },
+        {
+          "id": 36,
+          "properties": [
+            {
+              "name": "terrain",
+              "type": "string",
+              "value": "woodFloor"
+            },
+            {
+              "name": "farmable",
+              "type": "bool",
+              "value": false
+            },
+            {
+              "name": "diggable",
+              "type": "bool",
+              "value": false
+            }
+          ]
+        },
+        {
+          "id": 37,
+          "properties": [
+            {
+              "name": "terrain",
+              "type": "string",
+              "value": "woodFloor"
+            },
+            {
+              "name": "farmable",
+              "type": "bool",
+              "value": false
+            },
+            {
+              "name": "diggable",
+              "type": "bool",
+              "value": false
+            }
+          ]
+        },
+        {
+          "id": 38,
+          "properties": [
+            {
+              "name": "terrain",
+              "type": "string",
+              "value": "woodFloor"
+            },
+            {
+              "name": "farmable",
+              "type": "bool",
+              "value": false
+            },
+            {
+              "name": "diggable",
+              "type": "bool",
+              "value": false
+            }
+          ]
+        },
+        {
+          "id": 39,
+          "properties": [
+            {
+              "name": "terrain",
+              "type": "string",
+              "value": "woodFloor"
+            },
+            {
+              "name": "farmable",
+              "type": "bool",
+              "value": false
+            },
+            {
+              "name": "diggable",
+              "type": "bool",
+              "value": false
+            }
+          ]
+        },
+        {
+          "id": 40,
+          "properties": [
+            {
+              "name": "terrain",
+              "type": "string",
+              "value": "woodFloor"
+            },
+            {
+              "name": "farmable",
+              "type": "bool",
+              "value": false
+            },
+            {
+              "name": "diggable",
+              "type": "bool",
+              "value": false
+            }
+          ]
+        },
+        {
+          "id": 41,
+          "properties": [
+            {
+              "name": "terrain",
+              "type": "string",
+              "value": "woodFloor"
+            },
+            {
+              "name": "farmable",
+              "type": "bool",
+              "value": false
+            },
+            {
+              "name": "diggable",
+              "type": "bool",
+              "value": false
+            }
+          ]
+        },
+        {
+          "id": 42,
+          "properties": [
+            {
+              "name": "terrain",
+              "type": "string",
+              "value": "woodFloor"
+            },
+            {
+              "name": "farmable",
+              "type": "bool",
+              "value": false
+            },
+            {
+              "name": "diggable",
+              "type": "bool",
+              "value": false
+            }
+          ]
+        },
+        {
+          "id": 43,
+          "properties": [
+            {
+              "name": "terrain",
+              "type": "string",
+              "value": "woodFloor"
+            },
+            {
+              "name": "farmable",
+              "type": "bool",
+              "value": false
+            },
+            {
+              "name": "diggable",
+              "type": "bool",
+              "value": false
+            }
+          ]
+        },
+        {
+          "id": 44,
+          "properties": [
+            {
+              "name": "terrain",
+              "type": "string",
+              "value": "woodFloor"
+            },
+            {
+              "name": "farmable",
+              "type": "bool",
+              "value": false
+            },
+            {
+              "name": "diggable",
+              "type": "bool",
+              "value": false
+            }
+          ]
+        },
+        {
+          "id": 45,
+          "properties": [
+            {
+              "name": "terrain",
+              "type": "string",
+              "value": "woodFloor"
+            },
+            {
+              "name": "farmable",
+              "type": "bool",
+              "value": false
+            },
+            {
+              "name": "diggable",
+              "type": "bool",
+              "value": false
+            }
+          ]
+        },
+        {
+          "id": 46,
+          "properties": [
+            {
+              "name": "terrain",
+              "type": "string",
+              "value": "woodFloor"
+            },
+            {
+              "name": "farmable",
+              "type": "bool",
+              "value": false
+            },
+            {
+              "name": "diggable",
+              "type": "bool",
+              "value": false
+            }
+          ]
+        },
+        {
+          "id": 47,
+          "properties": [
+            {
+              "name": "terrain",
+              "type": "string",
+              "value": "woodFloor"
+            },
+            {
+              "name": "farmable",
+              "type": "bool",
+              "value": false
+            },
+            {
+              "name": "diggable",
+              "type": "bool",
+              "value": false
+            }
+          ]
+        },
+        {
+          "id": 48,
+          "properties": [
+            {
+              "name": "terrain",
+              "type": "string",
+              "value": "woodFloor"
+            },
+            {
+              "name": "farmable",
+              "type": "bool",
+              "value": false
+            },
+            {
+              "name": "diggable",
+              "type": "bool",
+              "value": false
+            }
+          ]
+        },
+        {
+          "id": 49,
+          "properties": [
+            {
+              "name": "terrain",
+              "type": "string",
+              "value": "woodFloor"
+            },
+            {
+              "name": "farmable",
+              "type": "bool",
+              "value": false
+            },
+            {
+              "name": "diggable",
+              "type": "bool",
+              "value": false
+            }
+          ]
+        },
+        {
+          "id": 50,
+          "properties": [
+            {
+              "name": "terrain",
+              "type": "string",
+              "value": "woodFloor"
+            },
+            {
+              "name": "farmable",
+              "type": "bool",
+              "value": false
+            },
+            {
+              "name": "diggable",
+              "type": "bool",
+              "value": false
+            }
+          ]
+        },
+        {
+          "id": 51,
+          "properties": [
+            {
+              "name": "terrain",
+              "type": "string",
+              "value": "woodFloor"
+            },
+            {
+              "name": "farmable",
+              "type": "bool",
+              "value": false
+            },
+            {
+              "name": "diggable",
+              "type": "bool",
+              "value": false
+            }
+          ]
+        },
+        {
+          "id": 52,
+          "properties": [
+            {
+              "name": "terrain",
+              "type": "string",
+              "value": "woodFloor"
+            },
+            {
+              "name": "farmable",
+              "type": "bool",
+              "value": false
+            },
+            {
+              "name": "diggable",
+              "type": "bool",
+              "value": false
+            }
+          ]
+        },
+        {
+          "id": 53,
+          "properties": [
+            {
+              "name": "terrain",
+              "type": "string",
+              "value": "woodFloor"
+            },
+            {
+              "name": "farmable",
+              "type": "bool",
+              "value": false
+            },
+            {
+              "name": "diggable",
+              "type": "bool",
+              "value": false
+            }
+          ]
+        },
+        {
+          "id": 54,
+          "properties": [
+            {
+              "name": "terrain",
+              "type": "string",
+              "value": "woodFloor"
+            },
+            {
+              "name": "farmable",
+              "type": "bool",
+              "value": false
+            },
+            {
+              "name": "diggable",
+              "type": "bool",
+              "value": false
+            }
+          ]
+        },
+        {
+          "id": 55,
+          "properties": [
+            {
+              "name": "terrain",
+              "type": "string",
+              "value": "woodFloor"
+            },
+            {
+              "name": "farmable",
+              "type": "bool",
+              "value": false
+            },
+            {
+              "name": "diggable",
+              "type": "bool",
+              "value": false
+            }
+          ]
+        },
+        {
+          "id": 56,
+          "properties": [
+            {
+              "name": "terrain",
+              "type": "string",
+              "value": "woodFloor"
+            },
+            {
+              "name": "farmable",
+              "type": "bool",
+              "value": false
+            },
+            {
+              "name": "diggable",
+              "type": "bool",
+              "value": false
+            }
+          ]
+        },
+        {
+          "id": 57,
+          "properties": [
+            {
+              "name": "terrain",
+              "type": "string",
+              "value": "woodFloor"
+            },
+            {
+              "name": "farmable",
+              "type": "bool",
+              "value": false
+            },
+            {
+              "name": "diggable",
+              "type": "bool",
+              "value": false
+            }
+          ]
+        },
+        {
+          "id": 58,
+          "properties": [
+            {
+              "name": "terrain",
+              "type": "string",
+              "value": "woodFloor"
+            },
+            {
+              "name": "farmable",
+              "type": "bool",
+              "value": false
+            },
+            {
+              "name": "diggable",
+              "type": "bool",
+              "value": false
+            }
+          ]
+        },
+        {
+          "id": 59,
+          "properties": [
+            {
+              "name": "terrain",
+              "type": "string",
+              "value": "woodFloor"
+            },
+            {
+              "name": "farmable",
+              "type": "bool",
+              "value": false
+            },
+            {
+              "name": "diggable",
+              "type": "bool",
+              "value": false
+            }
+          ]
+        },
+        {
+          "id": 60,
+          "properties": [
+            {
+              "name": "terrain",
+              "type": "string",
+              "value": "woodFloor"
+            },
+            {
+              "name": "farmable",
+              "type": "bool",
+              "value": false
+            },
+            {
+              "name": "diggable",
+              "type": "bool",
+              "value": false
+            }
+          ]
+        },
+        {
+          "id": 61,
+          "properties": [
+            {
+              "name": "terrain",
+              "type": "string",
+              "value": "woodFloor"
+            },
+            {
+              "name": "farmable",
+              "type": "bool",
+              "value": false
+            },
+            {
+              "name": "diggable",
+              "type": "bool",
+              "value": false
+            }
+          ]
+        },
+        {
+          "id": 62,
+          "properties": [
+            {
+              "name": "terrain",
+              "type": "string",
+              "value": "woodFloor"
+            },
+            {
+              "name": "farmable",
+              "type": "bool",
+              "value": false
+            },
+            {
+              "name": "diggable",
+              "type": "bool",
+              "value": false
+            }
+          ]
+        },
+        {
+          "id": 63,
+          "properties": [
+            {
+              "name": "terrain",
+              "type": "string",
+              "value": "marker"
+            },
+            {
+              "name": "solid",
+              "type": "bool",
+              "value": true
+            },
+            {
+              "name": "farmable",
+              "type": "bool",
+              "value": false
+            },
+            {
+              "name": "diggable",
+              "type": "bool",
+              "value": false
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "layers": [
+    {
+      "id": 1,
+      "name": "Ground",
+      "type": "tilelayer",
+      "width": 32,
+      "height": 22,
+      "x": 0,
+      "y": 0,
+      "opacity": 1,
+      "visible": true,
+      "properties": [
+        {
+          "name": "renderLayer",
+          "type": "string",
+          "value": "background"
+        },
+        {
+          "name": "layerRole",
+          "type": "string",
+          "value": "terrain"
+        }
+      ],
+      "data": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        5,
+        2,
+        5,
+        2,
+        5,
+        2,
+        5,
+        2,
+        5,
+        2,
+        5,
+        2,
+        5,
+        2,
+        5,
+        2,
+        5,
+        2,
+        5,
+        2,
+        5,
+        2,
+        5,
+        2,
+        5,
+        2,
+        5,
+        2,
+        5,
+        2,
+        0,
+        0,
+        6,
+        3,
+        6,
+        3,
+        6,
+        3,
+        6,
+        3,
+        6,
+        3,
+        6,
+        3,
+        6,
+        3,
+        6,
+        3,
+        6,
+        3,
+        6,
+        3,
+        6,
+        3,
+        6,
+        3,
+        6,
+        3,
+        6,
+        3,
+        6,
+        3,
+        0,
+        0,
+        1,
+        4,
+        1,
+        4,
+        1,
+        4,
+        1,
+        4,
+        1,
+        4,
+        1,
+        4,
+        1,
+        4,
+        1,
+        4,
+        1,
+        4,
+        1,
+        4,
+        1,
+        4,
+        1,
+        4,
+        1,
+        4,
+        1,
+        4,
+        1,
+        4,
+        0,
+        0,
+        2,
+        5,
+        2,
+        5,
+        2,
+        5,
+        2,
+        5,
+        2,
+        5,
+        2,
+        5,
+        2,
+        5,
+        2,
+        5,
+        2,
+        5,
+        2,
+        5,
+        2,
+        5,
+        2,
+        5,
+        2,
+        5,
+        2,
+        5,
+        2,
+        5,
+        0,
+        0,
+        3,
+        6,
+        3,
+        6,
+        3,
+        6,
+        3,
+        6,
+        3,
+        6,
+        3,
+        6,
+        3,
+        6,
+        3,
+        6,
+        3,
+        6,
+        3,
+        6,
+        3,
+        6,
+        3,
+        6,
+        3,
+        6,
+        3,
+        6,
+        3,
+        6,
+        0,
+        0,
+        4,
+        1,
+        4,
+        1,
+        4,
+        1,
+        4,
+        1,
+        4,
+        1,
+        4,
+        1,
+        4,
+        1,
+        4,
+        1,
+        4,
+        1,
+        4,
+        1,
+        4,
+        1,
+        4,
+        1,
+        4,
+        1,
+        4,
+        1,
+        4,
+        1,
+        0,
+        0,
+        5,
+        2,
+        5,
+        2,
+        5,
+        2,
+        5,
+        2,
+        5,
+        2,
+        5,
+        2,
+        5,
+        2,
+        5,
+        2,
+        5,
+        2,
+        5,
+        2,
+        5,
+        2,
+        5,
+        2,
+        5,
+        2,
+        5,
+        2,
+        5,
+        2,
+        0,
+        0,
+        6,
+        3,
+        6,
+        3,
+        6,
+        3,
+        6,
+        3,
+        8,
+        9,
+        10,
+        7,
+        8,
+        9,
+        10,
+        7,
+        8,
+        9,
+        10,
+        7,
+        8,
+        3,
+        6,
+        3,
+        6,
+        3,
+        6,
+        3,
+        6,
+        3,
+        0,
+        0,
+        1,
+        4,
+        1,
+        4,
+        1,
+        4,
+        1,
+        4,
+        9,
+        10,
+        7,
+        8,
+        9,
+        10,
+        7,
+        8,
+        9,
+        10,
+        7,
+        8,
+        9,
+        4,
+        1,
+        4,
+        1,
+        4,
+        1,
+        4,
+        1,
+        4,
+        0,
+        0,
+        2,
+        5,
+        2,
+        5,
+        2,
+        5,
+        2,
+        5,
+        10,
+        7,
+        8,
+        9,
+        10,
+        7,
+        8,
+        9,
+        10,
+        7,
+        8,
+        9,
+        10,
+        5,
+        2,
+        5,
+        2,
+        5,
+        2,
+        5,
+        2,
+        5,
+        0,
+        0,
+        3,
+        6,
+        3,
+        6,
+        3,
+        6,
+        3,
+        6,
+        7,
+        8,
+        9,
+        10,
+        7,
+        8,
+        9,
+        10,
+        7,
+        8,
+        9,
+        10,
+        7,
+        6,
+        3,
+        6,
+        3,
+        6,
+        3,
+        6,
+        3,
+        6,
+        0,
+        0,
+        4,
+        1,
+        4,
+        1,
+        4,
+        1,
+        4,
+        1,
+        8,
+        9,
+        10,
+        7,
+        8,
+        9,
+        10,
+        7,
+        8,
+        9,
+        10,
+        7,
+        8,
+        1,
+        4,
+        1,
+        4,
+        1,
+        4,
+        1,
+        4,
+        1,
+        0,
+        0,
+        5,
+        2,
+        5,
+        2,
+        5,
+        2,
+        5,
+        2,
+        5,
+        2,
+        5,
+        2,
+        5,
+        2,
+        5,
+        2,
+        5,
+        2,
+        5,
+        2,
+        5,
+        2,
+        5,
+        2,
+        5,
+        2,
+        5,
+        2,
+        5,
+        2,
+        0,
+        0,
+        6,
+        3,
+        6,
+        3,
+        6,
+        3,
+        6,
+        3,
+        6,
+        3,
+        6,
+        3,
+        6,
+        3,
+        6,
+        3,
+        6,
+        3,
+        6,
+        3,
+        6,
+        3,
+        6,
+        3,
+        6,
+        3,
+        6,
+        3,
+        6,
+        3,
+        0,
+        0,
+        1,
+        4,
+        1,
+        4,
+        1,
+        4,
+        1,
+        4,
+        1,
+        4,
+        1,
+        4,
+        1,
+        4,
+        1,
+        4,
+        1,
+        4,
+        1,
+        4,
+        1,
+        4,
+        1,
+        4,
+        1,
+        4,
+        1,
+        4,
+        1,
+        4,
+        0,
+        0,
+        2,
+        5,
+        2,
+        5,
+        2,
+        5,
+        2,
+        5,
+        2,
+        5,
+        2,
+        5,
+        2,
+        5,
+        2,
+        5,
+        2,
+        5,
+        2,
+        5,
+        2,
+        5,
+        2,
+        5,
+        2,
+        5,
+        2,
+        5,
+        2,
+        5,
+        0,
+        0,
+        3,
+        6,
+        3,
+        6,
+        3,
+        6,
+        3,
+        6,
+        3,
+        6,
+        3,
+        6,
+        3,
+        6,
+        3,
+        6,
+        3,
+        6,
+        3,
+        6,
+        3,
+        6,
+        3,
+        6,
+        3,
+        6,
+        3,
+        6,
+        3,
+        6,
+        0,
+        0,
+        4,
+        1,
+        4,
+        1,
+        4,
+        1,
+        4,
+        1,
+        4,
+        1,
+        4,
+        1,
+        4,
+        1,
+        4,
+        1,
+        4,
+        1,
+        4,
+        1,
+        4,
+        1,
+        4,
+        1,
+        4,
+        1,
+        4,
+        1,
+        4,
+        1,
+        0,
+        0,
+        5,
+        2,
+        5,
+        2,
+        5,
+        2,
+        5,
+        2,
+        5,
+        2,
+        5,
+        2,
+        5,
+        2,
+        5,
+        2,
+        5,
+        2,
+        5,
+        2,
+        5,
+        2,
+        5,
+        2,
+        5,
+        2,
+        5,
+        2,
+        5,
+        2,
+        0,
+        0,
+        6,
+        3,
+        6,
+        3,
+        6,
+        3,
+        6,
+        3,
+        6,
+        3,
+        6,
+        3,
+        6,
+        3,
+        12,
+        11,
+        6,
+        3,
+        6,
+        3,
+        6,
+        3,
+        6,
+        3,
+        6,
+        3,
+        6,
+        3,
+        6,
+        3,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        12,
+        11,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": 2,
+      "name": "Obstacles",
+      "type": "tilelayer",
+      "width": 32,
+      "height": 22,
+      "x": 0,
+      "y": 0,
+      "opacity": 1,
+      "visible": true,
+      "properties": [
+        {
+          "name": "renderLayer",
+          "type": "string",
+          "value": "world"
+        }
+      ],
+      "data": [
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        23,
+        23,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        23,
+        23,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        16,
+        16,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        16,
+        16,
+        0,
+        0,
+        0,
+        0,
+        64,
+        64,
+        64,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        16,
+        16,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        16,
+        16,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        16,
+        16,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        64,
+        0,
+        0,
+        0,
+        16,
+        16,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        64,
+        0,
+        0,
+        0,
+        16,
+        16,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        64,
+        64,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        16,
+        16,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        16,
+        16,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        64,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        16,
+        16,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        16,
+        16,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        16,
+        16,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        16,
+        16,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        16,
+        16,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        16,
+        16,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        16,
+        16,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        16,
+        16,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        0,
+        0,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        0,
+        0,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16
+      ]
+    },
+    {
+      "id": 3,
+      "name": "Overhang",
+      "type": "tilelayer",
+      "width": 32,
+      "height": 22,
+      "x": 0,
+      "y": 0,
+      "opacity": 1,
+      "visible": true,
+      "properties": [
+        {
+          "name": "renderLayer",
+          "type": "string",
+          "value": "foreground"
+        },
+        {
+          "name": "depthMode",
+          "type": "string",
+          "value": "flat"
+        }
+      ],
+      "data": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        16,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": 4,
+      "name": "Locations",
+      "type": "objectgroup",
+      "x": 0,
+      "y": 0,
+      "opacity": 1,
+      "visible": true,
+      "draworder": "topdown",
+      "objects": [
+        {
+          "id": 1,
+          "name": "start",
+          "type": "spawn",
+          "x": 240,
+          "y": 272,
+          "width": 0,
+          "height": 0,
+          "visible": true,
+          "rotation": 0,
+          "opacity": 1,
+          "point": true
+        },
+        {
+          "id": 2,
+          "name": "wake",
+          "type": "spawn",
+          "x": 128,
+          "y": 96,
+          "width": 0,
+          "height": 0,
+          "visible": true,
+          "rotation": 0,
+          "opacity": 1,
+          "point": true
+        },
+        {
+          "id": 3,
+          "name": "toFarm",
+          "type": "transition",
+          "x": 240,
+          "y": 320,
+          "width": 32,
+          "height": 16,
+          "visible": true,
+          "rotation": 0,
+          "opacity": 1,
+          "properties": [
+            {
+              "name": "targetMap",
+              "type": "string",
+              "value": "farm"
+            },
+            {
+              "name": "targetSpawn",
+              "type": "string",
+              "value": "houseDoor"
+            },
+            {
+              "name": "requiresInteraction",
+              "type": "bool",
+              "value": true
+            }
+          ]
+        },
+        {
+          "id": 4,
+          "name": "bed",
+          "type": "prop",
+          "x": 80,
+          "y": 64,
+          "width": 48,
+          "height": 16,
+          "visible": true,
+          "rotation": 0,
+          "opacity": 1,
+          "properties": [
+            {
+              "name": "entityId",
+              "type": "string",
+              "value": "bed.farmhouse"
+            },
+            {
+              "name": "propId",
+              "type": "string",
+              "value": "bed"
+            }
+          ]
+        },
+        {
+          "id": 5,
+          "name": "sleep",
+          "type": "sleep",
+          "x": 128,
+          "y": 96,
+          "width": 0,
+          "height": 0,
+          "visible": true,
+          "rotation": 0,
+          "opacity": 1,
+          "point": true
+        },
+        {
+          "id": 7,
+          "name": "table",
+          "type": "prop",
+          "x": 272,
+          "y": 144,
+          "width": 32,
+          "height": 16,
+          "visible": true,
+          "rotation": 0,
+          "opacity": 1,
+          "properties": [
+            {
+              "name": "entityId",
+              "type": "string",
+              "value": "table.farmhouse"
+            },
+            {
+              "name": "propId",
+              "type": "string",
+              "value": "table"
+            }
+          ]
+        },
+        {
+          "id": 8,
+          "name": "chair",
+          "type": "prop",
+          "x": 272,
+          "y": 176,
+          "width": 16,
+          "height": 16,
+          "visible": true,
+          "rotation": 0,
+          "opacity": 1,
+          "properties": [
+            {
+              "name": "entityId",
+              "type": "string",
+              "value": "chair.farmhouse"
+            },
+            {
+              "name": "propId",
+              "type": "string",
+              "value": "chair"
+            }
+          ]
+        },
+        {
+          "id": 9,
+          "name": "plant",
+          "type": "prop",
+          "x": 432,
+          "y": 112,
+          "width": 16,
+          "height": 32,
+          "visible": true,
+          "rotation": 0,
+          "opacity": 1,
+          "properties": [
+            {
+              "name": "entityId",
+              "type": "string",
+              "value": "plant.farmhouse"
+            },
+            {
+              "name": "propId",
+              "type": "string",
+              "value": "plant"
+            }
+          ]
+        },
+        {
+          "id": 10,
+          "name": "houseLamp",
+          "type": "light",
+          "x": 256,
+          "y": 80,
+          "width": 0,
+          "height": 0,
+          "visible": true,
+          "rotation": 0,
+          "opacity": 1,
+          "point": true,
+          "properties": [
+            {
+              "name": "radius",
+              "type": "float",
+              "value": 108
+            },
+            {
+              "name": "rgb",
+              "type": "string",
+              "value": "ffd39a"
+            },
+            {
+              "name": "intensity",
+              "type": "float",
+              "value": 0.88
+            }
+          ]
+        },
+        {
+          "id": 11,
+          "name": "forecast",
+          "type": "weatherForecast",
+          "x": 144,
+          "y": 240,
+          "width": 0,
+          "height": 0,
+          "visible": true,
+          "rotation": 0,
+          "opacity": 1,
+          "point": true
+        }
+      ]
+    }
+  ]
+}

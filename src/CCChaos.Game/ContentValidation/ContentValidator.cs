@@ -4,6 +4,7 @@ using CCChaos.Engine.Maps;
 using CCChaos.Game.Calendar;
 using CCChaos.Game.Combat;
 using CCChaos.Game.Farming;
+using CCChaos.Game.Farming.FruitTrees;
 using CCChaos.Game.Resources;
 using Microsoft.Xna.Framework;
 
@@ -19,22 +20,33 @@ internal static class ContentValidator
         ArgumentException.ThrowIfNullOrWhiteSpace(contentRoot);
         var report = new ContentValidationReport();
         string root = Path.GetFullPath(contentRoot);
-        string dataDirectory = Path.Combine(root, "Data");
-        if (!Directory.Exists(dataDirectory))
+        string contentDirectory = Path.Combine(root, "Content");
+        string dataDirectory = Path.Combine(contentDirectory, "Data");
+        string localizationDirectory = Path.Combine(contentDirectory, "Localization");
+        if (!Directory.Exists(contentDirectory))
         {
-            report.Error("Data", null, null,
-                "O diretório Data não existe.",
-                "a raiz de conteúdo deve conter Data/ com os arquivos autorados.");
+            report.Error("Content", null, null,
+                "O diretório Content não existe.",
+                "a raiz de conteúdo deve conter Content/ com os recursos do jogo.");
             return report;
         }
 
-        _ = ReadJsonFile(report, dataDirectory, "title-text.json",
-            "os dois idiomas do título devem declarar as mesmas chaves e formatos.", TitleText.Read);
+        if (!Directory.Exists(dataDirectory))
+        {
+            report.Error("Content/Data", null, null,
+                "O diretório Content/Data não existe.",
+                "a raiz de conteúdo deve conter Content/Data/ com os arquivos autorados.");
+            return report;
+        }
+
+        _ = ReadJsonFile(report, localizationDirectory, "title-text.json",
+            "os dois idiomas do título devem declarar as mesmas chaves e formatos.", TitleText.Read,
+            "Content/Localization");
         DemoConfiguration? configuration = ValidateSettings(report, dataDirectory);
         PropReadResult? props = ValidateProps(report, dataDirectory);
         PlayerReadResult? player = ValidatePlayerAnimation(report, dataDirectory);
-        HashSet<string>? dialogueIds = ValidateDialogue(report, dataDirectory);
-        FarmingReadResult? farming = ValidateFarming(report, dataDirectory);
+        HashSet<string>? dialogueIds = ValidateDialogue(report, localizationDirectory);
+        FarmingReadResult? farming = ValidateFarming(report, dataDirectory, localizationDirectory);
         ResourceCatalog? resources = ReadJsonFile(report, dataDirectory, "resources.json",
             "os tipos e recursos devem ter IDs estáveis, hits, camada visual e footprint válidos.",
             ResourceCatalog.ReadDocument);
@@ -44,9 +56,9 @@ internal static class ContentValidator
         NpcScheduleCatalog? schedules = ReadJsonFile(report, dataDirectory, "schedules.json",
             "cada NPC autorado deve ter um default e as partidas devem avançar em blocos de 10 minutos entre 06:00 e 26:00.",
             NpcScheduleCatalog.ReadDocument);
-        List<MapDocument> maps = configuration is null ? [] : ValidateMaps(report, dataDirectory, configuration);
+        List<MapDocument> maps = configuration is null ? [] : ValidateMaps(report, contentDirectory, configuration);
         ValidateAssetReferences(report, root, props, player, maps, farming);
-        if (Directory.Exists(Path.Combine(root, "Content"))) ValidateWeatherAudio(report, root);
+        ValidateWeatherAudio(report, contentDirectory);
 
         if (configuration is not null && props is not null && player is not null)
             ValidateMapSemantics(report, maps, configuration, props.Definitions, player.FrameSize, dialogueIds,
@@ -94,9 +106,10 @@ internal static class ContentValidator
                         throw new JsonException($"ID de diálogo repetido: '{definition.Id}'.");
                 }
                 return ids;
-            });
+            }, "Content/Localization");
 
-    private static FarmingReadResult? ValidateFarming(ContentValidationReport report, string dataDirectory)
+    private static FarmingReadResult? ValidateFarming(ContentValidationReport report, string dataDirectory,
+        string localizationDirectory)
     {
         ItemCatalog? items = ReadJsonFile(report, dataDirectory, "items.json",
             "os itens devem ter IDs únicos, categoria, stack e frame do atlas válidos.",
@@ -107,9 +120,9 @@ internal static class ContentValidator
         FarmlandCatalog? farmland = ReadJsonFile(report, dataDirectory, "farmland.json",
             "o farmland deve ter regiões não sobrepostas, dentro dos limites e com um comprimento de dia positivo.",
             FarmlandCatalog.ReadDocument);
-        _ = ReadJsonFile(report, dataDirectory, "farming-messages.json",
+        _ = ReadJsonFile(report, localizationDirectory, "farming-messages.json",
             "as mensagens devem ser não vazias e ter placeholders compatíveis com a ação.",
-            FarmingMessages.ReadDocument);
+            FarmingMessages.ReadDocument, "Content/Localization");
 
         if (items is not null && crops is not null && farmland is not null)
         {
@@ -121,9 +134,9 @@ internal static class ContentValidator
     }
 
     private static T? ReadJsonFile<T>(ContentValidationReport report, string dataDirectory, string fileName,
-        string requirement, Func<Stream, T> read) where T : class
+        string requirement, Func<Stream, T> read, string displayDirectory = "Content/Data") where T : class
     {
-        string relative = $"Data/{fileName}";
+        string relative = $"{displayDirectory}/{fileName}";
         string path = Path.Combine(dataDirectory, fileName);
         if (!File.Exists(path))
         {
@@ -161,27 +174,27 @@ internal static class ContentValidator
         }
     }
 
-    private static List<MapDocument> ValidateMaps(ContentValidationReport report, string dataDirectory,
+    private static List<MapDocument> ValidateMaps(ContentValidationReport report, string contentDirectory,
         DemoConfiguration configuration)
     {
         var maps = new List<MapDocument>();
         for (int index = 0; index < configuration.MapFiles.Length; index++)
         {
             string mapFile = configuration.MapFiles[index];
-            string display = $"Data/{mapFile.Replace('\\', '/')}";
+            string display = $"Content/{mapFile.Replace('\\', '/')}";
             string name = $"mapFiles[{index}]";
-            if (!TryResolvePath(dataDirectory, mapFile, out string fullPath))
+            if (!TryResolvePath(contentDirectory, mapFile, out string fullPath))
             {
                 report.Error(display, null, name,
-                    "O caminho do mapa é inválido, absoluto ou escapa do diretório Data.",
-                    "o caminho deve ser relativo e permanecer dentro de Data/.");
+                    "O caminho do mapa é inválido, absoluto ou escapa do diretório Content.",
+                    "o caminho deve ser relativo e permanecer dentro de Content/.");
                 continue;
             }
             if (!File.Exists(fullPath))
             {
                 report.Error(display, null, name,
                     "O mapa listado em settings.json não existe.",
-                    "o arquivo deve existir em Data/.");
+                    "o arquivo deve existir em Content/.");
                 continue;
             }
 
@@ -213,12 +226,12 @@ internal static class ContentValidator
         return maps;
     }
 
-    private static void ValidateWeatherAudio(ContentValidationReport report, string root)
+    private static void ValidateWeatherAudio(ContentValidationReport report, string contentDirectory)
     {
-        foreach (string name in new[] { "Rain", "Wind" })
+        foreach (string name in new[] { "Ambience/Rain", "Ambience/Wind" })
         {
-            string relative = Path.Combine("Content", "Audio", name);
-            if (!File.Exists(Path.Combine(root, relative + ".wav")) && !File.Exists(Path.Combine(root, relative + ".xnb")))
+            string relative = Path.Combine(contentDirectory, "Audio", name);
+            if (!File.Exists(relative + ".wav") && !File.Exists(relative + ".xnb"))
                 report.Error("Content/Content.mgcb", null, name, $"O áudio '{name}' está ausente.",
                     "gere a ambiência original e compile com MGCB.");
         }
@@ -229,21 +242,28 @@ internal static class ContentValidator
     {
         var references = new List<AssetReference>();
         if (props is not null)
-            references.Add(new AssetReference("Data/props.json", "textureAsset", props.Definition.TextureAsset,
+            references.Add(new AssetReference("Content/Data/props.json", "textureAsset", props.Definition.TextureAsset,
                 AssetUsage.PropTexture, null));
         if (player is not null)
-            references.Add(new AssetReference("Data/player-animation.json", "textureAsset", player.Definition.TextureAsset,
+            references.Add(new AssetReference("Content/Data/player-animation.json", "textureAsset", player.Definition.TextureAsset,
                 AssetUsage.PlayerTexture, null));
         if (farming is not null)
-            references.Add(new AssetReference("Data/items.json", "textureAsset", farming.Items.TextureAsset,
+        {
+            references.Add(new AssetReference("Content/Data/items.json", "textureAsset", farming.Items.TextureAsset,
                 AssetUsage.FarmingAtlas, null));
+            if (farming.Items.IconTextureAsset is string iconAsset)
+                references.Add(new AssetReference("Content/Data/items.json", "iconTextureAsset", iconAsset,
+                    AssetUsage.FarmingIconAtlas, null));
+        }
+        references.Add(new AssetReference("Content/Content.mgcb", "fruitTrees", "Sprites/Farming/FruitTrees",
+            AssetUsage.FruitTreeAtlas, null));
         references.Add(new AssetReference("Content/Content.mgcb", "combatAtlas", CombatAtlas.TextureAsset,
             AssetUsage.CombatAtlas, null));
         references.Add(new AssetReference("Content/Content.mgcb", "particles", EffectArt.ParticleAsset, AssetUsage.Particles, null));
         references.Add(new AssetReference("Content/Content.mgcb", "toolPoses", EffectArt.PoseAsset, AssetUsage.ToolPoses, null));
-        references.Add(new AssetReference("Content/Content.mgcb", "titleLandscape", "Textures/TitleLandscape", AssetUsage.TitleLandscape, null));
-        references.Add(new AssetReference("Content/Content.mgcb", "titleAtlas", "Textures/TitleAtlas", AssetUsage.TitleAtlas, null));
-        references.Add(new AssetReference("Content/Content.mgcb", "playerMenu", "Textures/PlayerMenu", AssetUsage.PlayerMenu, null));
+        references.Add(new AssetReference("Content/Content.mgcb", "titleLandscape", "Sprites/UI/TitleLandscape", AssetUsage.TitleLandscape, null));
+        references.Add(new AssetReference("Content/Content.mgcb", "titleAtlas", "Sprites/UI/TitleAtlas", AssetUsage.TitleAtlas, null));
+        references.Add(new AssetReference("Content/Content.mgcb", "playerMenu", "Sprites/UI/PlayerMenu", AssetUsage.PlayerMenu, null));
         foreach (MapDocument document in maps)
         {
             bool outdoor = document.Map.Properties.TryGetValue("climate", out JsonElement climate)
@@ -338,6 +358,14 @@ internal static class ContentValidator
             case AssetUsage.FarmingAtlas when farming is not null:
                 ValidateFarmingTexture(report, textureSize);
                 break;
+            case AssetUsage.FarmingIconAtlas when farming is not null:
+                ValidateFarmingIconTexture(report, textureSize);
+                break;
+            case AssetUsage.FruitTreeAtlas when textureSize != new Point(FruitTreeAtlas.TextureWidth, FruitTreeAtlas.TextureHeight):
+                report.Error("Content/Content.mgcb", null, "fruitTrees",
+                    $"O atlas de árvores frutíferas mede {textureSize.X}x{textureSize.Y}, mas o contrato exige {FruitTreeAtlas.TextureWidth}x{FruitTreeAtlas.TextureHeight}.",
+                    "o atlas deve ter 4 estágios x 8 espécies de 32x48 px.");
+                break;
             case AssetUsage.CombatAtlas:
                 ValidateCombatTexture(report, textureSize);
                 break;
@@ -363,15 +391,23 @@ internal static class ContentValidator
         if (CombatAtlas.FitsTexture(textureSize)) return;
         report.Error("Content/Content.mgcb", null, "combatAtlas",
             $"O atlas de combate mede {textureSize.X}x{textureSize.Y}, mas o contrato exige {CombatAtlas.TextureWidth}x{CombatAtlas.TextureHeight}.",
-            "o atlas Textures/Combat.png deve comportar os recortes do boneco de treino e da espada.");
+            "o atlas Sprites/Characters/Combat.png deve comportar os recortes do boneco de treino e da espada.");
     }
 
     private static void ValidateFarmingTexture(ContentValidationReport report, Point textureSize)
     {
         if (textureSize.X == FarmingAtlas.TextureWidth && textureSize.Y == FarmingAtlas.TextureHeight) return;
-        report.Error("Data/items.json", null, "textureAsset",
+        report.Error("Content/Data/items.json", null, "textureAsset",
             $"O atlas de farming mede {textureSize.X}x{textureSize.Y}, mas o contrato exige {FarmingAtlas.TextureWidth}x{FarmingAtlas.TextureHeight}.",
             $"o atlas deve ter {FarmingAtlas.Columns} colunas e {FarmingAtlas.Rows} linhas de {FarmingAtlas.CellSize} px.");
+    }
+
+    private static void ValidateFarmingIconTexture(ContentValidationReport report, Point textureSize)
+    {
+        if (textureSize.X == FarmingIconAtlas.TextureWidth && textureSize.Y == FarmingIconAtlas.TextureHeight) return;
+        report.Error("Content/Data/items.json", null, "iconTextureAsset",
+            $"O atlas de ícones de farming mede {textureSize.X}x{textureSize.Y}, mas o contrato exige {FarmingIconAtlas.TextureWidth}x{FarmingIconAtlas.TextureHeight}.",
+            $"o atlas deve ter {FarmingIconAtlas.Columns} colunas e {FarmingIconAtlas.Rows} linhas de {FarmingIconAtlas.CellSize} px.");
     }
 
     private static void ValidatePlayerTexture(ContentValidationReport report, PlayerAssets.Definition definition,
@@ -385,7 +421,7 @@ internal static class ContentValidator
         }
         catch (Exception exception) when (exception is ArgumentException or JsonException)
         {
-            report.Error("Data/player-animation.json", null, "textureAsset", exception.Message,
+            report.Error("Content/Data/player-animation.json", null, "textureAsset", exception.Message,
                 "a textura real deve conter todos os quadros declarados e células completas.");
         }
     }
@@ -399,7 +435,7 @@ internal static class ContentValidator
         }
         catch (Exception exception) when (exception is ArgumentException or JsonException)
         {
-            report.Error("Data/props.json", null, "textureAsset", exception.Message,
+            report.Error("Content/Data/props.json", null, "textureAsset", exception.Message,
                 "a textura real deve conter todos os recortes declarados.");
         }
     }
@@ -450,12 +486,12 @@ internal static class ContentValidator
                 foreach (MapAssets.NpcDefinition npc in definition.Npcs)
                     if (!dialogueIds.Contains(npc.DialogueId))
                         report.Error(definition.SourcePath, null, "dialogueId",
-                            $"O NPC '{npc.Id}' referencia o diálogo '{npc.DialogueId}', que não está definido em Data/dialogue.json.",
+                            $"O NPC '{npc.Id}' referencia o diálogo '{npc.DialogueId}', que não está definido em Content/Localization/dialogue.json.",
                             "todo dialogueId de NPC deve existir no catálogo.");
                 foreach (MapAssets.PropPlacement prop in definition.Props)
                     if (prop.DialogueId is string dialogueId && !dialogueIds.Contains(dialogueId))
                         report.Error(definition.SourcePath, null, "checkDialogueId",
-                            $"O prop '{prop.Id}' referencia o diálogo '{dialogueId}', que não está definido em Data/dialogue.json.",
+                            $"O prop '{prop.Id}' referencia o diálogo '{dialogueId}', que não está definido em Content/Localization/dialogue.json.",
                             "todo checkDialogueId de prop deve existir no catálogo.");
             }
 
@@ -482,7 +518,7 @@ internal static class ContentValidator
                                 "o alvo de treino deve ficar fora das áreas cultiváveis.");
             }
             if (dummyCount != 1)
-                report.Error("Data/Maps", null, "trainingDummy",
+                report.Error("Content/Maps", null, "trainingDummy",
                     $"O conteúdo deve declarar exatamente um boneco de treino; encontrado(s): {dummyCount}.",
                     "a demonstração 19A usa um único alvo de treino autorado.");
         }
@@ -492,7 +528,7 @@ internal static class ContentValidator
             foreach (ResourceContentError error in ResourceValidator.Validate(resources, definitions,
                 farming?.Farmland, playerSize.ToVector2(), farming?.Items))
             {
-                report.Error("Data/resources.json", null, error.Name, error.Message, error.Requirement);
+                report.Error("Content/Data/resources.json", null, error.Name, error.Message, error.Requirement);
             }
         }
 
@@ -501,7 +537,7 @@ internal static class ContentValidator
             foreach (EnemyContentError error in EnemyValidator.Validate(enemies, definitions,
                 playerSize.ToVector2(), farming?.Items))
             {
-                report.Error("Data/enemies.json", null, error.Name, error.Message, error.Requirement);
+                report.Error("Content/Data/enemies.json", null, error.Name, error.Message, error.Requirement);
             }
         }
 
@@ -521,7 +557,7 @@ internal static class ContentValidator
         try { PlayerMenuMap.Validate(definitions); }
         catch (InvalidDataException exception)
         {
-            report.Error("Data/Maps", null, "playerMenuMap", exception.Message,
+            report.Error("Content/Maps", null, "playerMenuMap", exception.Message,
                 "o mapa ilustrado deve cobrir as áreas autoradas.");
         }
 
@@ -530,7 +566,7 @@ internal static class ContentValidator
             foreach (NpcScheduleError error in NpcScheduleValidator.Validate(schedules, definitions,
                 farming?.Farmland))
             {
-                report.Error("Data/schedules.json", null, error.Name, error.Message, error.Requirement);
+                report.Error("Content/Data/schedules.json", null, error.Name, error.Message, error.Requirement);
             }
         }
     }
@@ -541,7 +577,7 @@ internal static class ContentValidator
     {
         if (farmland.DayLengthWorldTicks != GameCalendar.DayLengthTicks)
         {
-            report.Error("Data/farmland.json", null, "dayLengthWorldTicks",
+            report.Error("Content/Data/farmland.json", null, "dayLengthWorldTicks",
                 $"O comprimento do dia do farmland ({farmland.DayLengthWorldTicks} ticks) não corresponde ao calendário do jogo ({GameCalendar.DayLengthTicks} ticks).",
                 "dayLengthWorldTicks deve ser igual a 24 horas simuladas para que a agricultura use a única autoridade temporal.");
         }
@@ -553,7 +589,7 @@ internal static class ContentValidator
             MapAssets.Definition? map = maps.Find(candidate => candidate.Id == region.AreaId);
             if (map is null || !tilesBySource.TryGetValue(map.SourcePath, out TileMap? tileMap) || tileMap is null)
             {
-                report.Error("Data/farmland.json", null, $"{name}.areaId",
+                report.Error("Content/Data/farmland.json", null, $"{name}.areaId",
                     $"A área '{region.AreaId}' da região '{region.Id}' não existe entre os mapas carregados.",
                     "areaId deve identificar um mapa listado em settings.json.");
                 continue;
@@ -561,7 +597,7 @@ internal static class ContentValidator
             if ((long)region.TileX + region.Width > tileMap.Width
                 || (long)region.TileY + region.Height > tileMap.Height)
             {
-                report.Error("Data/farmland.json", null, name,
+                report.Error("Content/Data/farmland.json", null, name,
                     $"A região '{region.Id}' termina fora dos limites do mapa '{region.AreaId}'.",
                     "a região deve caber dentro do mapa.");
                 continue;
@@ -588,11 +624,11 @@ internal static class ContentValidator
                 }
             }
             if (solidCount > 0)
-                report.Error("Data/farmland.json", null, name,
+                report.Error("Content/Data/farmland.json", null, name,
                     $"A região '{region.Id}' contém {solidCount} tile(s) de terreno sólido; o primeiro é ({firstSolid.X}, {firstSolid.Y}).",
                     "o farmland deve estar livre de colisão estática.");
             if (nonFarmableCount > 0)
-                report.Error("Data/farmland.json", null, name,
+                report.Error("Content/Data/farmland.json", null, name,
                     $"A região '{region.Id}' contém {nonFarmableCount} tile(s) sem terreno farmável; o primeiro é ({firstNonFarmable.X}, {firstNonFarmable.Y}).",
                     "todo tile da região deve usar um terreno autorado com farmable=true.");
 
@@ -601,7 +637,7 @@ internal static class ContentValidator
             foreach (MapAssets.Transition transition in map.Transitions)
             {
                 if (!Intersects(transition.Region, regionBounds)) continue;
-                report.Error("Data/farmland.json", null, name,
+                report.Error("Content/Data/farmland.json", null, name,
                     $"A região '{region.Id}' sobrepõe o portal '{transition.Region.Name}'.",
                     "o farmland não pode sobrepor portais autorados.");
                 break;
@@ -611,7 +647,7 @@ internal static class ContentValidator
             {
                 var spawnBounds = new Rectangle((int)spawn.X, (int)spawn.Y, playerSize.X, playerSize.Y);
                 if (!Intersects(region, spawnBounds, tileSize)) continue;
-                report.Error("Data/farmland.json", null, name,
+                report.Error("Content/Data/farmland.json", null, name,
                     $"A região '{region.Id}' sobrepõe o spawn '{spawnName}' do jogador.",
                     "o farmland não pode sobrepor spawns autorados.");
                 break;
@@ -620,7 +656,7 @@ internal static class ContentValidator
             foreach (MapAssets.NpcDefinition npc in map.Npcs)
             {
                 if (!RegionIntersectsNpc(region, tileSize, npc, playerSize)) continue;
-                report.Error("Data/farmland.json", null, name,
+                report.Error("Content/Data/farmland.json", null, name,
                     $"A região '{region.Id}' sobrepõe a área protegida do NPC '{npc.Id}'.",
                     "o farmland não pode sobrepor a AABB ou o corredor de patrulha de um NPC.");
                 break;
@@ -631,7 +667,7 @@ internal static class ContentValidator
                 var propBounds = new Rectangle((int)prop.Position.X, (int)prop.Position.Y,
                     (int)prop.Definition.FootprintSize.X, (int)prop.Definition.FootprintSize.Y);
                 if (!Intersects(region, propBounds, tileSize)) continue;
-                report.Error("Data/farmland.json", null, name,
+                report.Error("Content/Data/farmland.json", null, name,
                     $"A região '{region.Id}' sobrepõe o prop autorado '{prop.Id}'.",
                     "o farmland não pode sobrepor props autorados.");
                 break;
@@ -771,6 +807,8 @@ internal static class ContentValidator
         PropTexture,
         MapTileset,
         FarmingAtlas,
+        FarmingIconAtlas,
+        FruitTreeAtlas,
         CombatAtlas,
         Particles,
         ToolPoses,

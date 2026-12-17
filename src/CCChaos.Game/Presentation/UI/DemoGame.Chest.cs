@@ -19,7 +19,12 @@ internal sealed partial class DemoGame
         _chestStore = new ChestStore(catalog);
         foreach (MapAssets map in _maps)
             foreach (MapAssets.PropPlacement prop in map.Props)
-                if (prop.ContainerId is string id) _chestStore.GetOrCreate(id);
+                if (prop.ContainerId is string id)
+                {
+                    CCChaos.Engine.Containers.ItemContainer chest = _chestStore.GetOrCreate(id);
+                    if (string.Equals(id, Phase28TestChest.ContainerId, StringComparison.Ordinal))
+                        Phase28TestChest.Populate(chest);
+                }
         _chestSession = null;
         _chestFeedback = null;
     }
@@ -126,14 +131,14 @@ internal sealed partial class DemoGame
         if (pointer is Point rightPoint && _mouseSource.WasRightPressed)
         {
             int chestSlot = _chestLayout.ChestSlotAt(rightPoint);
-            if (chestSlot >= 0 && _chestSession.Held is null && _chestSession.Take(ChestSide.Chest, chestSlot, single: true))
-                ChestChanged();
-            else
+            if (chestSlot >= 0)
             {
-                int inventorySlot = _chestLayout.InventorySlotAt(rightPoint);
-                if (inventorySlot >= 0 && _chestSession.Held is null
-                    && _chestSession.Take(ChestSide.Inventory, inventorySlot, single: true)) ChestChanged();
+                if (_chestSession.Take(ChestSide.Chest, chestSlot, single: true)) ChestChanged();
+                return;
             }
+            int inventorySlot = _chestLayout.InventorySlotAt(rightPoint);
+            if (inventorySlot >= 0
+                && _chestSession.Take(ChestSide.Inventory, inventorySlot, single: true)) ChestChanged();
         }
     }
 
@@ -162,7 +167,8 @@ internal sealed partial class DemoGame
             MenuFrame(renderer, slot, hovered ? LightPaper : TintPaper, false);
             ItemStack? stack = _chestSession.ReadChest(i);
             if (stack is not null)
-                DrawMenuItem(renderer, new InventorySlot(stack.ItemId, stack.Quantity), slot);
+                DrawMenuItem(renderer, new InventorySlot(stack.ItemId, stack.Quantity,
+                    InventoryQuality.FromAttributes(stack.Attributes)), slot);
         }
         MenuFrame(renderer, layout.Organize, IsHovered(layout.Organize) ? LightPaper : TintPaper, false);
         CenterMenuText(renderer, "Organizar", layout.Organize, Ink);
@@ -181,7 +187,8 @@ internal sealed partial class DemoGame
             Point anchor = _chestPointer ?? layout.Panel.Center;
             var box = new Rectangle(anchor.X + 4, anchor.Y + 4, 22, 22);
             MenuFrame(renderer, box, LightPaper, true);
-            DrawMenuItem(renderer, new InventorySlot(held.ItemId, held.Quantity), box);
+            DrawMenuItem(renderer, new InventorySlot(held.ItemId, held.Quantity,
+                InventoryQuality.FromAttributes(held.Attributes)), box);
         }
         else if (_chestPointer is Point point)
         {
@@ -190,7 +197,9 @@ internal sealed partial class DemoGame
             ItemStack? stack = chestSlot >= 0 ? _chestSession.ReadChest(chestSlot)
                 : inventorySlot >= 0 && !_chestSession.ReadInventory(inventorySlot).IsEmpty
                     ? new ItemStack(_chestSession.ReadInventory(inventorySlot).ItemId!,
-                        _chestSession.ReadInventory(inventorySlot).Quantity) : null;
+                        _chestSession.ReadInventory(inventorySlot).Quantity,
+                        InventoryQuality.ToAttributes(_chestSession.ReadInventory(inventorySlot).Quality))
+                    : null;
             if (stack is not null)
                 MenuTooltip(renderer, point, ItemName(_farming!.Items.Get(stack.ItemId)),
                     stack.Quantity > 1 ? $"Quantidade: {stack.Quantity}" : null);

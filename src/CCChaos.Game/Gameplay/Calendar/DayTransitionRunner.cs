@@ -5,6 +5,8 @@ using CCChaos.Engine.World;
 using CCChaos.Game.Combat;
 using CCChaos.Game.Containers;
 using CCChaos.Game.Farming;
+using CCChaos.Game.Farming.FruitTrees;
+using CCChaos.Game.Farming.Greenhouse;
 using CCChaos.Game.Resources;
 using Microsoft.Xna.Framework;
 
@@ -28,7 +30,9 @@ internal sealed record DayTransitionContext(
     bool PlayerExhausted = false,
     ValleyWeather? Weather = null,
     PlayerProfile? Profile = null,
-    ChestCollectionSaveData? Chests = null);
+    ChestCollectionSaveData? Chests = null,
+    GreenhouseState? Greenhouse = null,
+    FruitTreeCollection? FruitTrees = null);
 
 /// <summary>Candidato validado, entregue para publicação somente após a gravação bem-sucedida.</summary>
 internal sealed record DayTransitionPrepared<TScene>(
@@ -36,6 +40,8 @@ internal sealed record DayTransitionPrepared<TScene>(
     int SleepIndex,
     DemoSaveData Candidate,
     FarmingSession Farming,
+    GreenhouseState Greenhouse,
+    FruitTreeCollection FruitTrees,
     TScene WakeScene) where TScene : class;
 
 /// <summary>
@@ -99,12 +105,24 @@ internal static class DayTransitionRunner
         TScene? wakeScene = null;
         DemoSaveData candidate;
         FarmingSession candidateFarming;
+        GreenhouseState candidateGreenhouse = context.Greenhouse ?? GreenhouseState.Default;
+        FruitTreeCollection candidateFruitTrees = context.FruitTrees is null
+            ? FruitTreeCollection.Create()
+            : FruitTreeCollectionSaveData.RestoreOrEmpty(context.FruitTrees.CaptureState());
         try
         {
             int wakeHealth = PlayerCombatState.GetWakeHealth(context.PlayerHealth, voluntarySleep);
             float wakeEnergy = PlayerEnergyState.CalculateWakeEnergy(context.PlayerEnergy,
                 context.PlayerMaximumEnergy, context.PlayerExhausted, worldTicks);
-            candidateFarming = plan.PrepareFarming(context.Farming);
+            var climates = new Dictionary<string, AreaClimate>(StringComparer.Ordinal);
+            foreach (MapAssets.Definition map in context.Maps) climates[map.Id] = map.Climate;
+            candidateFarming = plan.PrepareFarming(context.Farming,
+                areaId => climates.TryGetValue(areaId, out AreaClimate climate) ? climate : AreaClimate.Outdoor);
+            candidateFruitTrees.AdvanceDay(plan.FarmingDay,
+                FruitTreeCollection.SeasonForDay(plan.FarmingDay),
+                tree => string.Equals(tree.AreaId, GreenhouseDefinition.AreaId, StringComparison.Ordinal));
+            SprinklerIrrigation.Apply(candidateFarming.State, candidateFarming.Crops,
+                candidateFarming.Farmland, context.WorldState);
             ValleyWeather? wakeWeather = context.Weather?.NextDay(plan.FarmingDay);
             if (wakeWeather is { IsRainy: true }) candidateFarming.State.WaterOutdoorSoil(context.Maps);
             Vector2 wake = wakeMap.GetSpawn(MapAssets.WakeSpawnName);
@@ -118,6 +136,8 @@ internal static class DayTransitionRunner
                 Energy = EnergySaveData.Capture(wakeEnergy, context.PlayerMaximumEnergy, exhausted: false),
                 ContentRevision = DemoSaveData.CurrentContentRevision,
                 Chests = context.Chests,
+                Greenhouse = candidateGreenhouse.CaptureState(),
+                FruitTrees = candidateFruitTrees.CaptureState().ToEmbeddedSaveData(),
             };
             if (context.Profile is not null) candidate = candidate with { Profile = context.Profile };
             if (wakeWeather is not null) candidate = candidate with { Weather = wakeWeather };
@@ -137,7 +157,8 @@ internal static class DayTransitionRunner
         }
 
         // O registro e a ativação do candidato são preparados antes da publicação no disco.
-        var prepared = new DayTransitionPrepared<TScene>(plan, sleepIndex, candidate, candidateFarming, wakeScene);
+        var prepared = new DayTransitionPrepared<TScene>(plan, sleepIndex, candidate, candidateFarming,
+            candidateGreenhouse, candidateFruitTrees, wakeScene);
         SaveWriteResult result = default;
         try { result = write(candidate); }
         finally

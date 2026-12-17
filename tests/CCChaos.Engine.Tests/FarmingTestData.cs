@@ -33,14 +33,14 @@ internal static class FarmingTestData
         return root.ToJsonString();
     }
 
-    public static ItemCatalog Items() => Read(ReadContentFile("Data/items.json"), ItemCatalog.ReadDocument);
-    public static CropCatalog Crops() => Read(ReadContentFile("Data/crops.json"), CropCatalog.ReadDocument);
-    public static FarmlandCatalog Farmland() => Read(ReadContentFile("Data/farmland.json"), FarmlandCatalog.ReadDocument);
+    public static ItemCatalog Items() => Read(ReadContentFile("Content/Data/items.json"), ItemCatalog.ReadDocument);
+    public static CropCatalog Crops() => Read(ReadContentFile("Content/Data/crops.json"), CropCatalog.ReadDocument);
+    public static FarmlandCatalog Farmland() => Read(ReadContentFile("Content/Data/farmland.json"), FarmlandCatalog.ReadDocument);
 
     public static FarmlandCatalog ProductionFarmland() => Read(
-        File.ReadAllText(Path.Combine(ProductionContentRoot(), "Data", "farmland.json")),
+        File.ReadAllText(Path.Combine(ProductionContentRoot(), "Content", "Data", "farmland.json")),
         FarmlandCatalog.ReadDocument);
-    public static FarmingMessages Messages() => Read(ReadContentFile("Data/farming-messages.json"),
+    public static FarmingMessages Messages() => Read(ReadContentFile("Content/Localization/farming-messages.json"),
         FarmingMessages.ReadDocument);
 
     public static T Read<T>(string json, Func<Stream, T> reader)

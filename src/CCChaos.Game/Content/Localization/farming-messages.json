@@ -1,5 +1,7 @@
 {
   "tilled": "Solo preparado.",
+  "cropRemoved": "A planta seca foi removida.",
+  "soilReset": "O solo voltou ao estado natural.",
   "watered": "Solo regado.",
   "planted": "{0} plantado.",
   "harvested": "{0} colhido.",
@@ -20,5 +22,9 @@
   "resourceDamaged": "{0} atingido. Acertos restantes: {1}.",
   "resourceStump": "{0} virou toco. Acertos restantes: {1}.",
   "resourceRemoved": "{0} removido.",
-  "resourceWrongTool": "Use o machado nas árvores e a picareta nas pedras."
+  "resourceWrongTool": "Use o machado nas árvores e a picareta nas pedras.",
+  "fertilized": "Fertilizante aplicado: {0}.",
+  "alreadyFertilized": "Esta célula já possui fertilizante.",
+  "cannotFertilize": "Este fertilizante não pode ser aplicado nesta célula.",
+  "fertilizerMissing": "Selecione um fertilizante disponível."
 }

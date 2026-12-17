@@ -10,6 +10,8 @@ using CCChaos.Game.Containers;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using CCChaos.Game.Farming;
+using CCChaos.Game.Farming.FruitTrees;
+using CCChaos.Game.Farming.Greenhouse;
 using CCChaos.Game.Resources;
 using Microsoft.Xna.Framework;
 
@@ -40,6 +42,14 @@ internal sealed record DemoSaveData
 
     /// <summary>Estado de farming embutido; saves anteriores ao 17B não possuem este campo.</summary>
     public FarmingStateSaveData? Farming { get; init; }
+
+    /// <summary>Estado persistente da estufa; ausente em saves anteriores à Fase 28.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public GreenhouseSaveData? Greenhouse { get; init; }
+
+    /// <summary>Árvores frutíferas persistidas; ausente em saves anteriores à Fase 28.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public FruitTreesSaveData? FruitTrees { get; init; }
 
     /// <summary>
     /// Estado dos recursos conversíveis; saves anteriores ao 18C não possuem este campo e
@@ -384,9 +394,13 @@ internal sealed record DemoSaveData
                     if (!objectIds.Add(obj.Id))
                         throw new InvalidDataException($"ID de objeto colocado repetido no save: '{obj.Id}'.");
 
-                    PropAssets.PropDefinition def = getProp(obj.DefinitionId);
-                    int tilesX = (int)(def.FootprintSize.X / targetMap.Map.TileSize.X);
-                    int tilesY = (int)(def.FootprintSize.Y / targetMap.Map.TileSize.Y);
+                    PlaceableDefinition? placeable = PlaceableCatalog.TryGetByPlacedId(obj.DefinitionId,
+                        out PlaceableDefinition? resolvedPlaceable) ? resolvedPlaceable : null;
+                    PropAssets.PropDefinition? def = placeable is null ? getProp(obj.DefinitionId) : null;
+                    int tilesX = placeable?.FootprintTiles.X
+                        ?? (int)(def!.FootprintSize.X / targetMap.Map.TileSize.X);
+                    int tilesY = placeable?.FootprintTiles.Y
+                        ?? (int)(def!.FootprintSize.Y / targetMap.Map.TileSize.Y);
 
                     if (obj.TileX < 0 || obj.TileY < 0
                         || obj.TileX > targetMap.Map.Width - tilesX || obj.TileY > targetMap.Map.Height - tilesY)
@@ -403,13 +417,14 @@ internal sealed record DemoSaveData
                             if (targetMap.Map.IsSolid(x, y)
                                 || restoredResources?.BlocksCell(areaSave.AreaId, x, y) == true)
                                 throw new InvalidDataException($"Objeto salvo '{obj.Id}' sobrepõe terreno sólido no mapa '{areaSave.AreaId}'.");
-                            if (farmland?.FindRegion(areaSave.AreaId, x, y) is not null)
+                            if (placeable is null && farmland?.FindRegion(areaSave.AreaId, x, y) is not null)
                                 throw new InvalidDataException($"Objeto salvo '{obj.Id}' ocupa farmland na célula ({x}, {y}) da área '{areaSave.AreaId}'.");
                         }
                     }
 
                     var objectRect = new Rectangle(obj.TileX * targetMap.Map.TileSize.X,
-                        obj.TileY * targetMap.Map.TileSize.Y, (int)def.FootprintSize.X, (int)def.FootprintSize.Y);
+                        obj.TileY * targetMap.Map.TileSize.Y, tilesX * targetMap.Map.TileSize.X,
+                        tilesY * targetMap.Map.TileSize.Y);
                     foreach (MapAssets.NpcDefinition npc in targetMap.Npcs)
                     {
                         if (NpcPlacementProtection.IntersectsProtectedArea(npc, npc.Position, playerSize, objectRect))
@@ -443,6 +458,8 @@ internal sealed record DemoSaveData
         }
 
         Weather?.ValidateSoil(Farming, maps);
+        Greenhouse?.Validate();
+        FruitTrees?.Validate(FruitTreeCatalog.Default);
         return index;
     }
 
@@ -452,7 +469,8 @@ internal sealed record DemoSaveData
     /// </summary>
     internal static DemoSaveData Capture(string areaId, EntityState player, DemoNpc.State[] npcs,
         DemoAudioSettings audio, WorldState worldState, SimulationClockState worldTime,
-        FarmingStateSaveData? farming, ResourceSaveData? resources, int calendarVersion)
+        FarmingStateSaveData? farming, ResourceSaveData? resources, int calendarVersion,
+        GreenhouseSaveData? greenhouse = null, FruitTreesSaveData? fruitTrees = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(areaId);
         ArgumentNullException.ThrowIfNull(player);
@@ -485,6 +503,8 @@ internal sealed record DemoSaveData
             CalendarVersion = calendarVersion,
             Farming = farming,
             Resources = resources,
+            Greenhouse = greenhouse,
+            FruitTrees = fruitTrees,
         };
     }
 

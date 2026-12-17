@@ -168,7 +168,7 @@ public sealed class TitleIntegrationTests : IDisposable
     [Fact]
     public void TitleTranslationHasNoDuplicateOrPartialDictionaries()
     {
-        string resource = Path.Combine(FarmingTestData.ContentRoot(), "Data", "title-text.json");
+        string resource = Path.Combine(FarmingTestData.ContentRoot(), "Content", "Localization", "title-text.json");
         var text = new TitleText(resource);
         Assert.Equal("CARREGAR", text[TitleKey.Load]);
         text.SetLanguage("en");

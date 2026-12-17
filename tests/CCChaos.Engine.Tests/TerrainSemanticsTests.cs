@@ -128,14 +128,14 @@ public sealed class TerrainSemanticsTests
 
     private static FarmlandCatalog LoadFarmland()
     {
-        string path = Path.Combine(FarmingTestData.ProductionContentRoot(), "Data", "farmland.json");
+        string path = Path.Combine(FarmingTestData.ProductionContentRoot(), "Content", "Data", "farmland.json");
         using FileStream stream = File.OpenRead(path);
         return FarmlandCatalog.ReadDocument(stream);
     }
 
     private static (TileMap Farm, TileMap Farmhouse) LoadMaps()
     {
-        string root = Path.Combine(FarmingTestData.ProductionContentRoot(), "Data", "Maps");
+        string root = Path.Combine(FarmingTestData.ProductionContentRoot(), "Content", "Maps");
         return (TiledMapReader.Load(Path.Combine(root, "Farm.tmj")),
             TiledMapReader.Load(Path.Combine(root, "Farmhouse.tmj")));
     }

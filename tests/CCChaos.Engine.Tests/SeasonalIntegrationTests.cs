@@ -43,7 +43,7 @@ public sealed class SeasonalIntegrationTests
             ResourceSession resourceState = resources.Session;
             SimulationClock clock = world.Clock;
             ValleyWeather weather = ValleyWeather.Create(Seed);
-            using FileStream scheduleFile = File.OpenRead(Path.Combine(FarmingTestData.ContentRoot(), "Data", "schedules.json"));
+            using FileStream scheduleFile = File.OpenRead(Path.Combine(FarmingTestData.ContentRoot(), "Content", "Data", "schedules.json"));
             NpcScheduleCatalog schedules = NpcScheduleCatalog.ReadDocument(scheduleFile);
             PlayerAssets assets = NpcScheduleTests.CreateHeadlessPlayerAssets();
             NpcRoster NewRoster(long? start = null) =>

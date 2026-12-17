@@ -4,7 +4,7 @@
 
 O projeto é inspirado funcionalmente em Stardew Valley, mas **não é afiliado, endossado ou patrocinado pela ConcernedApe ou pelo Stardew Valley**. Todo o código, arte, áudio e texto originais do projeto são próprios; a única fonte incorporada é DejaVu Sans, sob sua licença.
 
-> **Estado:** desenvolvimento ativo, sem promessa de estabilidade de API ou de jogo final. A versão atual é **0.2.7.2**. A Fase 25 é a baseline marcada; o Developer Sandbox da Fase 27 aguarda roteiro visual/input e revisão do proprietário. O launcher de repositório `./play` habilita o painel por padrão em um sandbox temporário novo; execução direta do Game e pacotes públicos continuam desabilitados sem `--dev-tools`. Consulte o [progresso](docs/PROGRESS.md) e a [prontidão para GitHub](docs/GITHUB_READINESS.md).
+> **Estado:** desenvolvimento ativo, sem promessa de estabilidade de API ou de jogo final. A versão atual é **0.2.7.2**. A Fase 25 é a baseline marcada; a Fase 28 permanece aberta em implementação parcial, com qualidade, fertilizantes, aspersores, árvores frutíferas, morte sazonal externa e uma estufa jogável com portal bloqueado até restauração, usando arte provisória/reutilizada (`Phase28Icons.png`, `FruitTrees.png`, mapa/tiles da estufa). O plantio de árvores frutíferas usa a muda no solo **não arado** da fazenda (3×3 livre) ou nas posições periféricas da estufa restaurada. O launcher de repositório `./play` habilita o painel por padrão em um sandbox temporário novo; execução direta do Game e pacotes públicos continuam desabilitados sem `--dev-tools`. Consulte o [progresso](docs/PROGRESS.md), o [relatório da Fase 28](docs/PHASE28_REPORT.md), o [plano de testes da Fase 28](docs/PHASE28_TEST_PLAN.md) e a [prontidão para GitHub](docs/GITHUB_READINESS.md).
 
 ## O que existe hoje
 
@@ -27,9 +27,10 @@ As regras de fazenda, inventário, calendário, agenda de NPCs, combate concreto
 
 - Título com **Novo**, **Carregar** e **Sair**, idioma PT-BR/English e créditos.
 - Catálogo local de até 96 perfis, mais um save legado, com criação, carregamento e arquivamento.
-- Duas áreas: Fazenda (100×75) e casa da fazenda (32×22), ligadas por portas bidirecionais. Pátio, Sala e Arena foram retirados do fluxo e do conteúdo publicado.
-- Fazenda original com casa no nordeste, lago principal no sudoeste, segundo lago menor, quatro clareiras agrícolas, **52 árvores** e **30 rochas** conversíveis, caminhos orgânicos e um vizinho com diálogo.
-- Dois cultivos, ferramentas, inventário real de 12 posições, baú persistente de **36 posições**, coleta de recompensas e save.
+- Três áreas: Fazenda (100×75), casa da fazenda (32×22) e Estufa (20×16, interior cultivável 12×10), ligadas por transições bidirecionais; as portas da casa exigem `CheckAction` (não entram por contato) e o portal da estufa é automático por contato. Pátio, Sala e Arena foram retirados do fluxo e do conteúdo publicado.
+- Fazenda original com casa no nordeste, lago principal no sudoeste, segundo lago menor, cinco regiões agrícolas, **52 árvores** e **30 rochas** conversíveis, caminhos orgânicos e um vizinho com diálogo.
+- Dois cultivos, ferramentas, inventário real de 12 posições com qualidade, baú persistente de **36 posições** em frente à casa (jogo novo recebe nele os 28 itens de teste da Fase 28), coleta de recompensas e save.
+- Agricultura avançada em integração: qualidade Normal/Prata/Ouro/Irídio, nove fertilizantes, três aspersores colocáveis, oito árvores frutíferas e estufa com clima protegido.
 - Calendário de quatro estações, relógio 6h–2h, cama na casa, sono, colapso, clima e apresentação por estação.
 - Um NPC residente com diálogo e rotina local; gel verde e combate real ficam disponíveis apenas numa sessão de treino isolada da Fazenda.
 - Painel Developer Tools experimental, habilitado por padrão pelo launcher `./play` (desative com `--no-dev-tools`), com páginas de sessão, tempo, clima, fazenda, jogador, NPCs, mundo, combate e métricas da Engine.
@@ -79,11 +80,12 @@ O treino de combate opcional usa a mesma Fazenda, sem tornar a Gosma permanente 
 
 ### Roteiro de aceite manual (save isolado)
 
-1. Abra `./play --release --save-directory "$(mktemp -d /tmp/ccchaos-aceite.XXXXXX)"`. No título, confira Novo jogo, Carregar, perfis e versão 0.2.7.2; crie um jogo e saia da casa imediatamente.
+1. Abra `./play --release --save-directory "$(mktemp -d /tmp/ccchaos-aceite.XXXXXX)"`. No título, confira Novo jogo, Carregar, perfis e versão 0.2.7.2; crie um jogo e confira que ele começa na Fazenda, em frente à casa.
 2. Percorra a Fazenda: margem do lago, colisão de água/casa/copa (o tronco bloqueia, a copa apenas oculta), clareiras, câmera/zoom/resize. Corte uma árvore com machado (`UseTool`, LMB/C), quebre uma rocha com picareta, colete os drops e are/plante/regue/colha em uma clareira.
 3. Fale com o vizinho no canto noroeste (`CheckAction`, RMB/X), confira retrato/diálogo/Social, abra inventário e Mapa pelo `E`, e observe o relógio.
-4. Entre na casa. No baú, guarde, retire, divida, combine e troque itens; feche com inventário cheio e item no cursor. Use a cama (`CheckAction`), cancele uma vez e depois durma; acorde, saia e confira crescimento/chuva.
-5. Pressione F5, F9 e retorne ao título; abra o mesmo perfil em outro processo. Confira Fazenda, recursos, plantações, baú, HP e NPC. Repita colapso/resgate pelo modo de combate isolado abaixo e confirme que não há encontro nem itens diagnósticos no Novo jogo normal.
+4. Abra o baú em frente à casa (à direita da porta): em jogo novo ele contém os 28 itens de teste da Fase 28. Guarde, retire, divida, combine e troque itens; o clique direito (`CheckAction`/botão direito no baú ou no inventário) retira 1 item por clique e acumula no cursor enquanto a pilha for compatível e houver espaço (`MaxStack`), sem depositar no slot. Feche com inventário cheio e item no cursor. Interaja com a porta da casa (`CheckAction`, RMB/X no vão): caminhar contra ou sobre a porta não entra automaticamente; dentro, interaja com o vão de saída para voltar. Use a cama (`CheckAction`), cancele uma vez e depois durma; acorde, saia pela porta interagindo e confira crescimento/chuva.
+5. Com `--dev-tools`, use o painel Fazenda para conceder os três aspersores e/ou desbloquear a estufa (novos jogos começam com o portal bloqueado até a restauração; saves antigos são restaurados). Fertilizantes e mudas não têm fonte normal nem grant sandbox: use os itens de teste do baú externo em jogo novo para exercitá-los. Use `UseTool` no tile; confira qualidade na colheita, cobertura do aspersor na manhã seguinte, plantio/coleta/remoção de árvore frutífera (18 slots periféricos na estufa) e a Estufa pelo portal ao norte da Fazenda. A estufa e os novos itens usam mapa/tiles/ícones/árvores provisórios; a restauração narrativa completa da F42, a recarga de água no ponto da estufa e a inspeção visual manual final ainda estão pendentes. O roteiro completo está em [`docs/PHASE28_TEST_PLAN.md`](docs/PHASE28_TEST_PLAN.md).
+6. Pressione F5, F9 e retorne ao título; abra o mesmo perfil em outro processo. Confira Fazenda, recursos, plantações, baú, HP e NPC. Repita colapso/resgate pelo modo de combate isolado abaixo e confirme que não há encontro nem itens diagnósticos no Novo jogo normal.
 
 Prévias do mapa e capturas reais estão em [`docs/art/25/`](docs/art/25/). A matriz de sistemas, testes e limites manuais está em [`docs/PROGRESS.md`](docs/PROGRESS.md#matriz-e1--sistemas-na-fazenda-e-na-casa).
 
@@ -127,7 +129,7 @@ O primeiro comando valida a árvore de origem; o segundo valida a saída compila
 |---|---|
 | Mover / correr | `WASD` ou setas / `Shift` esquerdo |
 | Usar ferramenta ou item | clique esquerdo ou `C` |
-| Interagir, guardar, confirmar | clique direito ou `X` |
+| Interagir, guardar, confirmar; retirar 1 e acumular no cursor | clique direito ou `X` |
 | Avançar diálogo | `E`, `Enter` ou `Espaço` |
 | Abrir/fechar menu | `E` ou `Esc` |
 | Developer Tools (launcher de desenvolvimento) | `I`; `Esc` fecha o painel |

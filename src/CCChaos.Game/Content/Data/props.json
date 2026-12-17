@@ -1,5 +1,5 @@
 {
-  "textureAsset": "Textures/Props",
+  "textureAsset": "Sprites/Objects/Props",
   "props": {
     "tree": {
       "sourceX": 0,

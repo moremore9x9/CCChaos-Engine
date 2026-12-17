@@ -6,7 +6,8 @@
       "seedItemId": "cropASeed",
       "produceItemId": "cropAProduce",
       "daysInPhase": [1, 1, 2],
-      "atlasFrames": [2, 3, 4]
+      "atlasFrames": [2, 3, 4],
+      "seasons": ["spring", "summer", "fall"]
     },
     {
       "id": "cropB",
@@ -16,7 +17,8 @@
       "daysInPhase": [1, 2, 1],
       "regrowDays": 2,
       "atlasFrames": [8, 9, 10],
-      "regrowAtlasFrame": 11
+      "regrowAtlasFrame": 11,
+      "seasons": ["spring", "summer", "fall"]
     }
   ]
 }

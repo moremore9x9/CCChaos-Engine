@@ -143,6 +143,65 @@ public sealed class ContainerContractTests
         Assert.Equal(1, hall.Count("crate", Sealed));
         Assert.Equal(2, warehouse.Count("crate", Sealed) + hall.Count("crate", Sealed));
     }
+
+    [Fact]
+    public void CursorAccumulatesCompatiblePickupsUpToPolicyMaximumAtomically()
+    {
+        var policy = new FixedContainerPolicy(3, acceptedItems: ["token", "crate"]);
+        var warehouse = new ItemContainer(3, policy);
+        warehouse.TrySet(0, new ItemStack("token", 3, Sealed));
+        warehouse.TrySet(1, new ItemStack("token", 2));
+        warehouse.TrySet(2, new ItemStack("crate", 2, Sealed));
+        var cursor = new ContainerCursor(policy);
+
+        Assert.True(cursor.TryPickup(warehouse, 0, 1));
+        Assert.True(cursor.TryPickup(warehouse, 0, 1));
+        Assert.Equal(2, cursor.Held!.Quantity);
+        Assert.Equal(1, warehouse.Slots[0]!.Quantity);
+
+        long beforeRefusal = warehouse.Revision;
+        Assert.False(cursor.TryPickup(warehouse, 1, 1)); // atributos diferentes
+        Assert.False(cursor.TryPickup(warehouse, 2, 1)); // item diferente
+        Assert.Equal(beforeRefusal, warehouse.Revision);
+        Assert.Equal(2, cursor.Held.Quantity);
+        Assert.Equal(2, warehouse.Slots[1]!.Quantity);
+        Assert.Equal(2, warehouse.Slots[2]!.Quantity);
+
+        Assert.True(cursor.TryPickup(warehouse, 0, 1));
+        Assert.Equal(3, cursor.Held.Quantity);
+        Assert.Null(warehouse.Slots[0]);
+
+        var source = new ItemContainer(2, policy);
+        source.TrySet(0, new ItemStack("token", 2, Sealed));
+        long beforeFull = source.Revision;
+        Assert.False(cursor.TryPickup(source, 0, 1)); // cursor no máximo de 3
+        Assert.Equal(beforeFull, source.Revision);
+        Assert.Equal(2, source.Slots[0]!.Quantity);
+        Assert.Equal(3, cursor.Held.Quantity);
+        Assert.Equal(5, cursor.Held.Quantity + source.Count("token", Sealed)
+            + warehouse.Count("token", Sealed));
+    }
+
+    [Fact]
+    public void CursorPlaceRefusesPartialFitWithoutMutatingEitherContainer()
+    {
+        var policy = new FixedContainerPolicy(3, acceptedItems: ["token"]);
+        var source = new ItemContainer(1, policy);
+        var destination = new ItemContainer(1, policy);
+        Assert.True(source.TrySet(0, new ItemStack("token", 2, Sealed)));
+        Assert.True(destination.TrySet(0, new ItemStack("token", 2)));
+        var cursor = new ContainerCursor(policy);
+        Assert.True(cursor.TryPickup(source, 0, 2));
+
+        long destinationRevision = destination.Revision;
+        Assert.False(cursor.TryPlace(destination, 0));
+        Assert.Equal(destinationRevision, destination.Revision);
+        Assert.Equal(2, destination.Slots[0]!.Quantity);
+        Assert.Equal(2, cursor.Held!.Quantity);
+        Assert.True(cursor.Held.HasSameKindAs(new ItemStack("token", 1, Sealed)));
+        Assert.Null(source.Slots[0]);
+        Assert.Equal(4, destination.Count("token") + cursor.Held.Quantity);
+    }
 }
 
 public sealed class AreaGraphContractTests

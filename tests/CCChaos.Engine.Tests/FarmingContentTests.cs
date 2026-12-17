@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using CCChaos.Game.Farming;
+using CCChaos.Game.Farming.FruitTrees;
 using Microsoft.Xna.Framework;
 using Xunit;
 
@@ -99,8 +100,23 @@ public sealed class FarmingContentTests
     {
         ItemCatalog catalog = FarmingTestData.Items();
 
-        Assert.Equal("Farming", catalog.TextureAsset);
-        Assert.Equal(12, catalog.Items.Count);
+        Assert.Equal("Sprites/Crops/Farming", catalog.TextureAsset);
+        Assert.Equal("Sprites/Farming/Phase28Icons", catalog.IconTextureAsset);
+        Assert.Equal(40, catalog.Items.Count);
+        Assert.Equal(ItemCategory.Fertilizer, catalog.Get("fertilizerQualityBasic").Category);
+        Assert.Equal(-1, catalog.Get("fertilizerQualityBasic").AtlasFrame);
+        Assert.Equal(0, catalog.Get("fertilizerQualityBasic").IconFrame);
+        Assert.Equal(999, catalog.Get("fertilizerQualityBasic").MaxStack);
+        Assert.Equal(ItemCategory.Sprinkler, catalog.Get("sprinklerQuality").Category);
+        Assert.Equal(-1, catalog.Get("sprinklerQuality").AtlasFrame);
+        Assert.Equal(10, catalog.Get("sprinklerQuality").IconFrame);
+        Assert.Equal(999, catalog.Get("sprinklerQuality").MaxStack);
+        Assert.Equal(ItemCategory.Produce, catalog.Get("apple").Category);
+        Assert.Equal(-1, catalog.Get("apple").AtlasFrame);
+        Assert.Equal(26, catalog.Get("apple").IconFrame);
+        Assert.Equal(ItemCategory.Sapling, catalog.Get("appleSapling").Category);
+        Assert.Equal(-1, catalog.Get("appleSapling").AtlasFrame);
+        Assert.Equal(18, catalog.Get("appleSapling").IconFrame);
         Assert.Same(catalog.Get(FarmingItemIds.Hoe), catalog.Get(FarmingItemIds.Hoe));
         Assert.Equal(ItemCategory.Tool, catalog.Get(FarmingItemIds.Hoe).Category);
         Assert.Equal(1, catalog.Get(FarmingItemIds.Hoe).MaxStack);
@@ -147,7 +163,7 @@ public sealed class FarmingContentTests
     [Fact]
     public void ItemCatalogRejectsDuplicateIds()
     {
-        string json = FarmingTestData.MutateContentFile("Data/items.json", root =>
+        string json = FarmingTestData.MutateContentFile("Content/Data/items.json", root =>
             root["items"]![1]!["id"] = FarmingItemIds.Hoe);
 
         Assert.Throws<JsonException>(() => FarmingTestData.Read(json, ItemCatalog.ReadDocument));
@@ -156,7 +172,7 @@ public sealed class FarmingContentTests
     [Fact]
     public void ItemCatalogRejectsToolStackAboveOne()
     {
-        string json = FarmingTestData.MutateContentFile("Data/items.json", root =>
+        string json = FarmingTestData.MutateContentFile("Content/Data/items.json", root =>
             root["items"]![0]!["maxStack"] = 2);
 
         Assert.Throws<JsonException>(() => FarmingTestData.Read(json, ItemCatalog.ReadDocument));
@@ -165,7 +181,7 @@ public sealed class FarmingContentTests
     [Fact]
     public void ItemCatalogRejectsFrameOutsideTheAtlas()
     {
-        string json = FarmingTestData.MutateContentFile("Data/items.json", root =>
+        string json = FarmingTestData.MutateContentFile("Content/Data/items.json", root =>
             root["items"]![0]!["atlasFrame"] = FarmingAtlas.FrameCount);
 
         Assert.Throws<JsonException>(() => FarmingTestData.Read(json, ItemCatalog.ReadDocument));
@@ -174,7 +190,7 @@ public sealed class FarmingContentTests
     [Fact]
     public void ItemCatalogRejectsSeedWithoutCropId()
     {
-        string json = FarmingTestData.MutateContentFile("Data/items.json", root =>
+        string json = FarmingTestData.MutateContentFile("Content/Data/items.json", root =>
             root["items"]![4]!.AsObject().Remove("cropId"));
 
         Assert.Throws<JsonException>(() => FarmingTestData.Read(json, ItemCatalog.ReadDocument));
@@ -183,7 +199,7 @@ public sealed class FarmingContentTests
     [Fact]
     public void ItemCatalogRejectsUnknownProperties()
     {
-        string json = FarmingTestData.MutateContentFile("Data/items.json", root =>
+        string json = FarmingTestData.MutateContentFile("Content/Data/items.json", root =>
             root["items"]![0]!["unexpected"] = true);
 
         Assert.Throws<JsonException>(() => FarmingTestData.Read(json, ItemCatalog.ReadDocument));
@@ -192,10 +208,69 @@ public sealed class FarmingContentTests
     [Fact]
     public void ItemCatalogRejectsUnknownCategory()
     {
-        string json = FarmingTestData.MutateContentFile("Data/items.json", root =>
+        string json = FarmingTestData.MutateContentFile("Content/Data/items.json", root =>
             root["items"]![0]!["category"] = "weapon");
 
         Assert.Throws<JsonException>(() => FarmingTestData.Read(json, ItemCatalog.ReadDocument));
+    }
+
+    [Fact]
+    public void ItemCatalogRequiresIconMetadataForNegativeAtlasFrames()
+    {
+        string missingIcon = FarmingTestData.MutateContentFile("Content/Data/items.json", root =>
+            root["items"]![12]!.AsObject().Remove("iconFrame"));
+        Assert.Throws<JsonException>(() => FarmingTestData.Read(missingIcon, ItemCatalog.ReadDocument));
+
+        string outsideAtlas = FarmingTestData.MutateContentFile("Content/Data/items.json", root =>
+            root["items"]![12]!["iconFrame"] = FarmingIconAtlas.FrameCount);
+        Assert.Throws<JsonException>(() => FarmingTestData.Read(outsideAtlas, ItemCatalog.ReadDocument));
+
+        string missingAsset = FarmingTestData.MutateContentFile("Content/Data/items.json", root =>
+            root.AsObject().Remove("iconTextureAsset"));
+        Assert.Throws<JsonException>(() => FarmingTestData.Read(missingAsset, ItemCatalog.ReadDocument));
+    }
+
+    [Fact]
+    public void FarmingIconAtlasLayoutMatchesTheContract()
+    {
+        Assert.Equal(16, FarmingIconAtlas.CellSize);
+        Assert.Equal(8, FarmingIconAtlas.Columns);
+        Assert.Equal(4, FarmingIconAtlas.Rows);
+        Assert.Equal(32, FarmingIconAtlas.FrameCount);
+        Assert.Equal(128, FarmingIconAtlas.TextureWidth);
+        Assert.Equal(64, FarmingIconAtlas.TextureHeight);
+        Assert.Equal(new Rectangle(112, 48, 16, 16),
+            FarmingIconAtlas.GetCell(FarmingIconAtlas.DeadCropFrame));
+        Assert.Equal(28, FarmingIconAtlas.SprinklerWorldFrame(SprinklerKind.Basic));
+        Assert.Equal(29, FarmingIconAtlas.SprinklerWorldFrame(SprinklerKind.Quality));
+        Assert.Equal(30, FarmingIconAtlas.SprinklerWorldFrame(SprinklerKind.Iridium));
+        Assert.Throws<ArgumentOutOfRangeException>(() => FarmingIconAtlas.GetCell(-1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => FarmingIconAtlas.GetCell(32));
+    }
+
+    [Fact]
+    public void FruitTreeAtlasMapsAllSpeciesRowsAndStages()
+    {
+        Assert.Equal(32, FruitTreeAtlas.FrameWidth);
+        Assert.Equal(48, FruitTreeAtlas.FrameHeight);
+        Assert.Equal(4, FruitTreeAtlas.Stages);
+        Assert.Equal(8, FruitTreeAtlas.SpeciesCount);
+        Assert.Equal(128, FruitTreeAtlas.TextureWidth);
+        Assert.Equal(384, FruitTreeAtlas.TextureHeight);
+
+        string[] species = ["apricot", "cherry", "banana", "mango", "orange", "peach", "apple", "pomegranate"];
+        for (int row = 0; row < species.Length; row++)
+        {
+            Assert.True(FruitTreeAtlas.TryGetRow(species[row], out int actual));
+            Assert.Equal(row, actual);
+            for (int stage = 0; stage < FruitTreeAtlas.Stages; stage++)
+                Assert.Equal(new Rectangle(stage * 32, row * 48, 32, 48),
+                    FruitTreeAtlas.GetFrame(species[row], stage));
+        }
+
+        Assert.False(FruitTreeAtlas.TryGetRow("missing", out _));
+        Assert.Throws<ArgumentOutOfRangeException>(() => FruitTreeAtlas.GetFrame("apple", 4));
+        Assert.Throws<ArgumentOutOfRangeException>(() => FruitTreeAtlas.GetFrame("missing", 0));
     }
 
     [Fact]
@@ -227,7 +302,7 @@ public sealed class FarmingContentTests
     [Fact]
     public void CropCatalogRejectsFrameCountMismatch()
     {
-        string json = FarmingTestData.MutateContentFile("Data/crops.json", root =>
+        string json = FarmingTestData.MutateContentFile("Content/Data/crops.json", root =>
             root["crops"]![0]!["atlasFrames"]!.AsArray().RemoveAt(2));
 
         Assert.Throws<JsonException>(() => FarmingTestData.Read(json, CropCatalog.ReadDocument));
@@ -236,7 +311,7 @@ public sealed class FarmingContentTests
     [Fact]
     public void CropCatalogRejectsNonPositivePhaseDuration()
     {
-        string json = FarmingTestData.MutateContentFile("Data/crops.json", root =>
+        string json = FarmingTestData.MutateContentFile("Content/Data/crops.json", root =>
             root["crops"]![0]!["daysInPhase"]![0] = 0);
 
         Assert.Throws<JsonException>(() => FarmingTestData.Read(json, CropCatalog.ReadDocument));
@@ -245,16 +320,28 @@ public sealed class FarmingContentTests
     [Fact]
     public void CropCatalogRejectsRepeatedAtlasFramesAcrossPhases()
     {
-        string json = FarmingTestData.MutateContentFile("Data/crops.json", root =>
+        string json = FarmingTestData.MutateContentFile("Content/Data/crops.json", root =>
             root["crops"]![0]!["atlasFrames"]![1] = 2);
 
         Assert.Throws<JsonException>(() => FarmingTestData.Read(json, CropCatalog.ReadDocument));
     }
 
     [Fact]
+    public void CropCatalogRejectsInvalidAndDuplicateSeasons()
+    {
+        string invalid = FarmingTestData.MutateContentFile("Content/Data/crops.json", root =>
+            root["crops"]![0]!["seasons"]![0] = "monsoon");
+        Assert.Throws<JsonException>(() => FarmingTestData.Read(invalid, CropCatalog.ReadDocument));
+
+        string duplicate = FarmingTestData.MutateContentFile("Content/Data/crops.json", root =>
+            root["crops"]![0]!["seasons"]![1] = "spring");
+        Assert.Throws<JsonException>(() => FarmingTestData.Read(duplicate, CropCatalog.ReadDocument));
+    }
+
+    [Fact]
     public void CropCatalogRejectsRegrowFrameWithoutRegrowDays()
     {
-        string json = FarmingTestData.MutateContentFile("Data/crops.json", root =>
+        string json = FarmingTestData.MutateContentFile("Content/Data/crops.json", root =>
             root["crops"]![1]!.AsObject().Remove("regrowDays"));
 
         Assert.Throws<JsonException>(() => FarmingTestData.Read(json, CropCatalog.ReadDocument));
@@ -263,7 +350,7 @@ public sealed class FarmingContentTests
     [Fact]
     public void CropCatalogRejectsRegrowDaysWithoutFrame()
     {
-        string json = FarmingTestData.MutateContentFile("Data/crops.json", root =>
+        string json = FarmingTestData.MutateContentFile("Content/Data/crops.json", root =>
             root["crops"]![1]!.AsObject().Remove("regrowAtlasFrame"));
 
         Assert.Throws<JsonException>(() => FarmingTestData.Read(json, CropCatalog.ReadDocument));
@@ -272,7 +359,7 @@ public sealed class FarmingContentTests
     [Fact]
     public void CropCatalogRejectsDuplicateIds()
     {
-        string json = FarmingTestData.MutateContentFile("Data/crops.json", root =>
+        string json = FarmingTestData.MutateContentFile("Content/Data/crops.json", root =>
             root["crops"]![1]!["id"] = "cropA");
 
         Assert.Throws<JsonException>(() => FarmingTestData.Read(json, CropCatalog.ReadDocument));
@@ -284,7 +371,7 @@ public sealed class FarmingContentTests
         FarmlandCatalog catalog = FarmingTestData.ProductionFarmland();
 
         Assert.Equal(864000000000, catalog.DayLengthWorldTicks);
-        Assert.Equal(4, catalog.Regions.Count);
+        Assert.Equal(5, catalog.Regions.Count);
         FarmRegionDefinition west = Assert.Single(catalog.Regions, region => region.Id == "farm.main");
         Assert.Equal("farm", west.AreaId);
         Assert.Equal((9, 20, 35, 27, 945), (west.TileX, west.TileY, west.Width, west.Height, west.TileCount));
@@ -315,7 +402,7 @@ public sealed class FarmingContentTests
     [Fact]
     public void FarmlandCatalogRejectsOverlappingRegions()
     {
-        string json = FarmingTestData.MutateContentFile("Data/farmland.json", root =>
+        string json = FarmingTestData.MutateContentFile("Content/Data/farmland.json", root =>
         {
             JsonObject clone = root["regions"]![0]!.DeepClone().AsObject();
             clone["id"] = "courtyard.other";
@@ -328,7 +415,7 @@ public sealed class FarmingContentTests
     [Fact]
     public void FarmlandCatalogRejectsInvalidAreaId()
     {
-        string json = FarmingTestData.MutateContentFile("Data/farmland.json", root =>
+        string json = FarmingTestData.MutateContentFile("Content/Data/farmland.json", root =>
             root["regions"]![0]!["areaId"] = "Courtyard");
 
         Assert.Throws<JsonException>(() => FarmingTestData.Read(json, FarmlandCatalog.ReadDocument));
@@ -337,7 +424,7 @@ public sealed class FarmingContentTests
     [Fact]
     public void FarmlandCatalogRejectsRegionAboveTheTileLimit()
     {
-        string json = FarmingTestData.MutateContentFile("Data/farmland.json", root =>
+        string json = FarmingTestData.MutateContentFile("Content/Data/farmland.json", root =>
         {
             root["regions"]![0]!["width"] = FarmlandCatalog.MaximumRegionTiles + 1;
             root["regions"]![0]!["height"] = 1;
@@ -349,7 +436,7 @@ public sealed class FarmingContentTests
     [Fact]
     public void FarmlandCatalogRejectsNegativeCoordinates()
     {
-        string json = FarmingTestData.MutateContentFile("Data/farmland.json", root =>
+        string json = FarmingTestData.MutateContentFile("Content/Data/farmland.json", root =>
             root["regions"]![0]!["tileX"] = -1);
 
         Assert.Throws<JsonException>(() => FarmingTestData.Read(json, FarmlandCatalog.ReadDocument));
@@ -358,7 +445,7 @@ public sealed class FarmingContentTests
     [Fact]
     public void FarmlandCatalogRejectsDayLengthBelowOneMinute()
     {
-        string json = FarmingTestData.MutateContentFile("Data/farmland.json", root =>
+        string json = FarmingTestData.MutateContentFile("Content/Data/farmland.json", root =>
             root["dayLengthWorldTicks"] = FarmlandCatalog.MinimumDayLengthWorldTicks - 1);
 
         Assert.Throws<JsonException>(() => FarmingTestData.Read(json, FarmlandCatalog.ReadDocument));
@@ -367,7 +454,7 @@ public sealed class FarmingContentTests
     [Fact]
     public void FarmlandCatalogRejectsDuplicateRegionIds()
     {
-        string json = FarmingTestData.MutateContentFile("Data/farmland.json", root =>
+        string json = FarmingTestData.MutateContentFile("Content/Data/farmland.json", root =>
         {
             JsonObject clone = root["regions"]![0]!.DeepClone().AsObject();
             clone["tileX"] = 30;
@@ -393,7 +480,7 @@ public sealed class FarmingContentTests
     [Fact]
     public void MessagesAllowEscapedBraces()
     {
-        string json = FarmingTestData.MutateContentFile("Data/farming-messages.json", root =>
+        string json = FarmingTestData.MutateContentFile("Content/Localization/farming-messages.json", root =>
             root["tilled"] = "Solo {{preparado}}.");
 
         FarmingMessages messages = FarmingTestData.Read(json, FarmingMessages.ReadDocument);
@@ -403,7 +490,7 @@ public sealed class FarmingContentTests
     [Fact]
     public void MessagesRejectMissingPlaceholders()
     {
-        string json = FarmingTestData.MutateContentFile("Data/farming-messages.json", root =>
+        string json = FarmingTestData.MutateContentFile("Content/Localization/farming-messages.json", root =>
             root["planted"] = "Cultivo plantado.");
 
         Assert.Throws<JsonException>(() => FarmingTestData.Read(json, FarmingMessages.ReadDocument));
@@ -412,7 +499,7 @@ public sealed class FarmingContentTests
     [Fact]
     public void MessagesRejectOutOfOrderPlaceholders()
     {
-        string json = FarmingTestData.MutateContentFile("Data/farming-messages.json", root =>
+        string json = FarmingTestData.MutateContentFile("Content/Localization/farming-messages.json", root =>
             root["regrowing"] = "{1} voltará em {0} dias.");
 
         Assert.Throws<JsonException>(() => FarmingTestData.Read(json, FarmingMessages.ReadDocument));
@@ -421,7 +508,7 @@ public sealed class FarmingContentTests
     [Fact]
     public void MessagesRejectEmptyText()
     {
-        string json = FarmingTestData.MutateContentFile("Data/farming-messages.json", root =>
+        string json = FarmingTestData.MutateContentFile("Content/Localization/farming-messages.json", root =>
             root["tilled"] = " ");
 
         Assert.Throws<JsonException>(() => FarmingTestData.Read(json, FarmingMessages.ReadDocument));
@@ -439,7 +526,7 @@ public sealed class FarmingContentTests
     [Fact]
     public void CrossReferenceValidationReportsASeedPointingToAnotherCrop()
     {
-        string json = FarmingTestData.MutateContentFile("Data/items.json", root =>
+        string json = FarmingTestData.MutateContentFile("Content/Data/items.json", root =>
             root["items"]![4]!["cropId"] = "cropB");
         ItemCatalog items = FarmingTestData.Read(json, ItemCatalog.ReadDocument);
 
@@ -453,7 +540,7 @@ public sealed class FarmingContentTests
     [Fact]
     public void CrossReferenceValidationReportsAMissingRequiredItem()
     {
-        string json = FarmingTestData.MutateContentFile("Data/items.json", root =>
+        string json = FarmingTestData.MutateContentFile("Content/Data/items.json", root =>
             root["items"]!.AsArray().RemoveAt(0));
         ItemCatalog items = FarmingTestData.Read(json, ItemCatalog.ReadDocument);
 
@@ -466,7 +553,7 @@ public sealed class FarmingContentTests
     [Fact]
     public void CrossReferenceValidationReportsAReusedAtlasFrame()
     {
-        string json = FarmingTestData.MutateContentFile("Data/items.json", root =>
+        string json = FarmingTestData.MutateContentFile("Content/Data/items.json", root =>
             root["items"]![4]!["atlasFrame"] = 4);
         ItemCatalog items = FarmingTestData.Read(json, ItemCatalog.ReadDocument);
 

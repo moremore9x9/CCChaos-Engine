@@ -24,7 +24,7 @@ internal sealed class PropAssets
 
     public static PropAssets Load(ContentManager content)
     {
-        string path = Path.Combine(AppContext.BaseDirectory, "Data", "props.json");
+        string path = Path.Combine(AppContext.BaseDirectory, "Content", "Data", "props.json");
         try
         {
             using FileStream stream = File.OpenRead(path);

@@ -356,18 +356,18 @@ public sealed class CombatLifecycleTests
         public ArenaTestWorld(bool twoGels = false)
         {
             string root = FarmingTestData.ContentRoot();
-            TileMap map = TiledMapReader.Load(Path.Combine(root, "Data", "Maps", "Farm.tmj"));
+            TileMap map = TiledMapReader.Load(Path.Combine(root, "Content", "Maps", "Farm.tmj"));
             PropAssets.Definition propDoc;
-            using (FileStream propStream = File.OpenRead(Path.Combine(root, "Data", "props.json")))
+            using (FileStream propStream = File.OpenRead(Path.Combine(root, "Content", "Data", "props.json")))
                 propDoc = PropAssets.ReadDocument(propStream);
             Dictionary<string, PropAssets.PropDefinition> props =
                 PropAssets.BuildDefinitions(propDoc, textureSize: null);
-            Map = MapAssets.Definition.Read(map, "Data/Maps/Farm.tmj", 16, Footprint, id => props[id]);
+            Map = MapAssets.Definition.Read(map, "Content/Maps/Farm.tmj", 16, Footprint, id => props[id]);
             Grid = new DynamicObstacleGrid(map);
             EnemyCollision = new ArenaEnemyCollision(Grid, Map.Spawns.Values, Footprint);
-            string json = File.ReadAllText(Path.Combine(root, "Data", "enemies.json"));
+            string json = File.ReadAllText(Path.Combine(root, "Content", "Data", "enemies.json"));
             if (twoGels)
-                json = FarmingTestData.MutateContentFile("Data/enemies.json", node =>
+                json = FarmingTestData.MutateContentFile("Content/Data/enemies.json", node =>
                 {
                     JsonObject other = (JsonObject)node["spawns"]![0]!.DeepClone();
                     other["id"] = "farm.green_gel.02";

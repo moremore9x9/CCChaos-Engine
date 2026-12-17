@@ -61,6 +61,42 @@ public sealed class ChestTests
         Assert.Empty(store.Chests);
     }
 
+    [Fact]
+    public void Phase28TestChestSeedsAllTwentyEightNewItemsAndRoundTrips()
+    {
+        ItemCatalog catalog = Catalog();
+        var store = new ChestStore(catalog);
+        ItemContainer chest = store.GetOrCreate(Phase28TestChest.ContainerId);
+        Phase28TestChest.Populate(chest);
+
+        Assert.Equal(28, Phase28TestChest.Contents.Count);
+        Assert.Equal(28, Phase28TestChest.Contents.Select(entry => entry.ItemId).Distinct(StringComparer.Ordinal).Count());
+        Assert.Equal(28, chest.Slots.Count(slot => slot is not null));
+        Assert.Equal(8, chest.Slots.Count(slot => slot is null));
+        var phase28Icons = catalog.Items
+            .Where(item => item.IconFrame is not null)
+            .Select(item => item.Id)
+            .OrderBy(id => id, StringComparer.Ordinal)
+            .ToArray();
+        Assert.Equal(phase28Icons,
+            Phase28TestChest.Contents.Select(entry => entry.ItemId).OrderBy(id => id, StringComparer.Ordinal).ToArray());
+        foreach ((string itemId, int quantity) in Phase28TestChest.Contents)
+        {
+            Assert.True(catalog.TryGet(itemId, out ItemDefinition? item));
+            Assert.NotNull(item);
+            Assert.InRange(quantity, 1, item!.UsesSingleSlot ? 1 : item.MaxStack);
+        }
+
+        ChestStore restored = ChestStore.Restore(store.Capture(), catalog);
+        ItemContainer copy = restored.GetOrCreate(Phase28TestChest.ContainerId);
+        Assert.Equal(28, copy.Slots.Count(slot => slot is not null));
+        Assert.Equal(15, copy.Slots[0]!.Quantity);
+        Assert.Equal(catalog.Get(Phase28TestChest.Contents[0].ItemId).Id, copy.Slots[0]!.ItemId);
+
+        // Restaurar um save ausente/legado não reaplica a semente de mundo novo.
+        Assert.Empty(ChestStore.Restore(null, catalog).Chests);
+    }
+
     [Theory]
     [InlineData("count")]
     [InlineData("duplicate")]
@@ -149,25 +185,108 @@ public sealed class ChestTests
     }
 
     [Fact]
-    public void SessionSplitsOneUnitAndMergesIntoAnExistingStack()
+    public void SessionSplitsOneUnitAndAccumulatesRightClicksOnTheCursor()
     {
         ItemCatalog catalog = Catalog();
         Inventory inventory = NewInventory(catalog);
         ItemContainer chest = NewChest(catalog);
         var session = new ChestSession(chest, inventory, catalog);
         int seedSlot = FindSlot(inventory, "cropASeed");
+        int otherSeedSlot = FindSlot(inventory, "cropBSeed");
+        int emptyInventorySlot = Array.FindIndex(inventory.Slots.ToArray(), slot => slot.IsEmpty);
 
         Assert.True(session.Take(ChestSide.Inventory, seedSlot, single: true));
         Assert.Equal(1, session.Held!.Quantity);
-        Assert.True(session.Take(ChestSide.Inventory, seedSlot, single: true) is false,
-            "Um cursor já ocupado recusa uma segunda retirada.");
-        Assert.True(session.Place(ChestSide.Chest, 0));
-        Assert.Equal(1, chest.Slots[0]!.Quantity);
-
+        Assert.Equal(5, inventory.Count("cropASeed"));
         Assert.True(session.Take(ChestSide.Inventory, seedSlot, single: true));
+        Assert.Equal(2, session.Held!.Quantity);
+        Assert.Equal(4, inventory.Count("cropASeed"));
+
+        (long, long) revisions = (inventory.Revision, chest.Revision);
+        Assert.False(session.Take(ChestSide.Inventory, otherSeedSlot, single: true));
+        Assert.False(session.Take(ChestSide.Inventory, emptyInventorySlot, single: true));
+        Assert.False(session.Take(ChestSide.Chest, 0, single: true));
+        Assert.False(session.Take(ChestSide.Inventory, seedSlot, single: false));
+        Assert.Equal(revisions, (inventory.Revision, chest.Revision));
+        Assert.Equal(2, session.Held!.Quantity);
+
         Assert.True(session.Place(ChestSide.Chest, 0));
         Assert.Equal(2, chest.Slots[0]!.Quantity);
         Assert.Equal(4, inventory.Count("cropASeed"));
+
+        Assert.True(session.Take(ChestSide.Chest, 0, single: true));
+        Assert.Equal(1, session.Held!.Quantity);
+        Assert.True(session.Take(ChestSide.Chest, 0, single: true));
+        Assert.Equal(2, session.Held!.Quantity);
+        Assert.Null(chest.Slots[0]);
+        Assert.True(session.Take(ChestSide.Inventory, seedSlot, single: true));
+        Assert.Equal(3, session.Held!.Quantity);
+        Assert.Equal(3, inventory.Count("cropASeed"));
+        Assert.True(session.Place(ChestSide.Chest, 0));
+        Assert.Equal(3, chest.Slots[0]!.Quantity);
+        Assert.Equal(3, inventory.Count("cropASeed"));
+        Assert.Equal(15, Total(inventory, chest));
+    }
+
+    [Fact]
+    public void RightClickAccumulationRespectsQualityIdentity()
+    {
+        ItemCatalog catalog = Catalog();
+        Inventory inventory = NewInventory(catalog);
+        int seedSlot = FindSlot(inventory, "cropASeed");
+        long revision = inventory.Revision;
+        InventorySlot[] slots = inventory.Slots.ToArray();
+        slots[seedSlot] = slots[seedSlot] with { Quality = CropQuality.Silver };
+        Assert.True(inventory.PublishMenuEdit(revision, slots));
+        ItemContainer chest = NewChest(catalog);
+        Assert.True(chest.TrySet(0, new ItemStack("cropASeed", 3)));
+        Assert.True(chest.TrySet(1, new ItemStack("cropASeed", 2,
+            InventoryQuality.ToAttributes(CropQuality.Silver))));
+        var session = new ChestSession(chest, inventory, catalog);
+
+        Assert.True(session.Take(ChestSide.Inventory, seedSlot, single: true));
+        Assert.False(session.Take(ChestSide.Chest, 0, single: true));
+        Assert.True(session.Take(ChestSide.Chest, 1, single: true));
+        Assert.Equal(2, session.Held!.Quantity);
+        Assert.Equal(CropQuality.Silver,
+            InventoryQuality.FromAttributes(session.Held!.Attributes));
+        Assert.Equal(1, chest.Slots[1]!.Quantity);
+
+        Assert.True(session.Resolve());
+        Assert.Equal(7, inventory.Count("cropASeed"));
+        Assert.Equal(CropQuality.Silver, inventory.Slots[seedSlot].Quality);
+        Assert.Equal(3, chest.Slots[0]!.Quantity);
+        Assert.Equal(1, chest.Slots[1]!.Quantity);
+    }
+
+    [Fact]
+    public void RightClickAccumulationStopsAtMaxStackWithoutChangingContainers()
+    {
+        ItemCatalog catalog = Catalog();
+        Inventory inventory = NewInventory(catalog);
+        int seedSlot = FindSlot(inventory, "cropASeed");
+        int maximum = catalog.Get("cropASeed").MaxStack;
+        long revision = inventory.Revision;
+        InventorySlot[] slots = inventory.Slots.ToArray();
+        slots[seedSlot] = slots[seedSlot] with { Quantity = maximum };
+        Assert.True(inventory.PublishMenuEdit(revision, slots));
+        ItemContainer chest = NewChest(catalog);
+        Assert.True(chest.TrySet(0, new ItemStack("cropASeed", 2)));
+        Assert.True(chest.TrySet(1, new ItemStack("cropBSeed", 2)));
+        var session = new ChestSession(chest, inventory, catalog);
+
+        Assert.True(session.Take(ChestSide.Inventory, seedSlot, single: false));
+        Assert.Equal(maximum, session.Held!.Quantity);
+        Assert.Equal(0, inventory.Count("cropASeed"));
+        (long, long) revisions = (inventory.Revision, chest.Revision);
+        Assert.False(session.Take(ChestSide.Chest, 0, single: true));
+        Assert.False(session.Take(ChestSide.Chest, 1, single: true));
+        Assert.Equal(revisions, (inventory.Revision, chest.Revision));
+        Assert.Equal(maximum, session.Held!.Quantity);
+        Assert.Equal(2, chest.Slots[0]!.Quantity);
+        Assert.True(session.Resolve());
+        Assert.Equal(maximum, inventory.Count("cropASeed"));
+        Assert.Equal(112, Total(inventory, chest));
     }
 
     [Fact]

@@ -142,7 +142,7 @@ internal sealed class ResourceCatalog
 
     public static ResourceCatalog Load()
     {
-        string path = Path.Combine(AppContext.BaseDirectory, "Data", "resources.json");
+        string path = Path.Combine(AppContext.BaseDirectory, "Content", "Data", "resources.json");
         try
         {
             using FileStream stream = File.OpenRead(path);

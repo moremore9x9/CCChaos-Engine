@@ -80,22 +80,46 @@ public static class ContainerTransfer
 /// <summary>
 /// Cursor de item único com compromisso atômico. A pilha em trânsito pertence ao cursor até
 /// ser colocada por inteiro; cancelar devolve a pilha à origem por operação explícita do host.
+/// Quando construído com uma política, acumula retiradas unitárias no cursor enquanto a
+/// pilha clicada for empilhável e houver capacidade, sem exceder o máximo do item.
 /// </summary>
 public sealed class ContainerCursor
 {
+    private readonly IContainerPolicy? _policy;
+
+    public ContainerCursor(IContainerPolicy? policy = null)
+    {
+        _policy = policy;
+    }
+
     public ItemStack? Held { get; private set; }
 
     public bool TryPickup(ItemContainer container, int index, int quantity)
     {
         ArgumentNullException.ThrowIfNull(container);
-        if (Held is not null || quantity <= 0) return false;
+        if ((uint)index >= (uint)container.Capacity || quantity <= 0) return false;
         ItemStack? stack = container.Slots[index];
         if (stack is null) return false;
-        int taken = Math.Min(quantity, stack.Quantity);
-        ItemStack remainder = stack.WithQuantity(stack.Quantity - taken);
-        ItemStack picked = stack.WithQuantity(taken);
-        if (!container.TrySet(index, stack.Quantity == taken ? null : remainder)) return false;
-        Held = picked;
+        if (Held is null)
+        {
+            int taken = Math.Min(quantity, stack.Quantity);
+            ItemStack? remainder = stack.Quantity == taken ? null : stack.WithQuantity(stack.Quantity - taken);
+            ItemStack picked = stack.WithQuantity(taken);
+            if (!container.TrySet(index, remainder)) return false;
+            Held = picked;
+            return true;
+        }
+
+        if (_policy is null || !_policy.CanStack(Held, stack)) return false;
+        int maximum = _policy.MaxStack(Held.ItemId);
+        int capacity = maximum - Held.Quantity;
+        if (capacity <= 0) return false;
+        int moved = Math.Min(quantity, Math.Min(stack.Quantity, capacity));
+        if (moved <= 0) return false;
+        ItemStack? sourceRemainder = stack.Quantity == moved ? null : stack.WithQuantity(stack.Quantity - moved);
+        ItemStack grown = Held.WithQuantity(Held.Quantity + moved);
+        if (!container.TrySet(index, sourceRemainder)) return false;
+        Held = grown;
         return true;
     }
 
@@ -103,8 +127,8 @@ public sealed class ContainerCursor
     {
         ArgumentNullException.ThrowIfNull(container);
         if (Held is not ItemStack held) return false;
-        var staging = new ItemContainer(1, container.Policy, [null]);
-        staging.TrySet(0, held);
+        if (!CanPlaceWhole(container, index, held)) return false;
+        var staging = new ItemContainer(1, container.Policy, [held]);
         TransferResult result = ContainerTransfer.Transfer(staging, 0, container, index, held.Quantity);
         if (result.Outcome != TransferOutcome.Moved) return false;
         Held = null;
@@ -115,11 +139,23 @@ public sealed class ContainerCursor
     {
         ArgumentNullException.ThrowIfNull(container);
         if (Held is not ItemStack held) return false;
+        if (!CanPlaceWhole(container, index, held)) return false;
         var staging = new ItemContainer(1, container.Policy, [held]);
         TransferResult result = ContainerTransfer.Transfer(staging, 0, container, index, held.Quantity);
         if (result.Outcome != TransferOutcome.Moved) return false;
         Held = null;
         return true;
+    }
+
+    private static bool CanPlaceWhole(ItemContainer destination, int index, ItemStack held)
+    {
+        if ((uint)index >= (uint)destination.Capacity) return false;
+        if (!destination.Policy.Accepts(held.ItemId)) return false;
+        int maximum = destination.Policy.MaxStack(held.ItemId);
+        if (maximum <= 0) return false;
+        ItemStack? existing = destination.Slots[index];
+        if (existing is not null && !destination.Policy.CanStack(existing, held)) return false;
+        return held.Quantity <= maximum - (existing?.Quantity ?? 0);
     }
 
     /// <summary>Usado por snapshots transacionais; o host decide a origem e valida antes de publicar.</summary>

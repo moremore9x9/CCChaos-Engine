@@ -423,10 +423,18 @@ internal sealed partial class DemoGame
 
     private void DrawMenuItem(SpriteRenderer renderer, InventorySlot entry, Rectangle slot)
     {
-        FarmAtlasCell cell = FarmingAtlas.GetCell(_farming!.Items.Get(entry.ItemId!).AtlasFrame);
+        ItemDefinition item = _farming!.Items.Get(entry.ItemId!);
         int extent = Math.Min(19, Math.Min(slot.Width - 3, slot.Height - 3));
-        renderer.DrawSprite(_farmingAssets!.Texture, new Rectangle(slot.Center.X - extent / 2, slot.Y + 1, extent, extent),
-            Color.White, new Rectangle(cell.X, cell.Y, cell.Width, cell.Height));
+        var destination = new Rectangle(slot.Center.X - extent / 2, slot.Y + 1, extent, extent);
+        if (item.IconFrame is int iconFrame)
+            renderer.DrawSprite(_farmingAssets!.IconTexture, destination, Color.White,
+                FarmingIconAtlas.GetCell(iconFrame));
+        else
+        {
+            FarmAtlasCell cell = FarmingAtlas.GetCell(item.AtlasFrame);
+            renderer.DrawSprite(_farmingAssets!.Texture, destination, Color.White,
+                new Rectangle(cell.X, cell.Y, cell.Width, cell.Height));
+        }
         if (entry.Quantity <= 1) return;
         string count = MenuNumbers[entry.Quantity];
         int width = (int)MathF.Ceiling(_font!.MeasureString(count).X);

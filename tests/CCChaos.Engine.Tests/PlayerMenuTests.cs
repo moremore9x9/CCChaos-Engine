@@ -53,19 +53,52 @@ public sealed class PlayerMenuTests
     }
 
     [Fact]
-    public void RightClickTakesAndTransfersOneThenLeftClickCompletesTheMerge()
+    public void RightClickTakesAndAccumulatesOnePerClickThenLeftClickCompletesTheMerge()
     {
-        Inventory pack = Pack((0, FarmingItemIds.Stone, 7), (1, FarmingItemIds.Stone, 2));
+        Inventory pack = Pack((0, FarmingItemIds.Stone, 7), (1, FarmingItemIds.Stone, 2),
+            (2, FarmingItemIds.Wood, 4));
         var cursor = new InventoryEdit();
+        long initialRevision = pack.Revision;
+
         Assert.True(cursor.Transfer(pack, _catalog, 0, single: true));
         Assert.Equal(1, cursor.Held.Quantity);
+        Assert.Equal(6, cursor.Read(pack, 0).Quantity);
+        Assert.True(cursor.Transfer(pack, _catalog, 0, single: true));
+        Assert.Equal(2, cursor.Held.Quantity);
+        Assert.Equal(5, cursor.Read(pack, 0).Quantity);
         Assert.True(cursor.Transfer(pack, _catalog, 1, single: true));
-        Assert.Equal(6, pack.Slots[0].Quantity);
-        Assert.Equal(3, pack.Slots[1].Quantity);
+        Assert.Equal(3, cursor.Held.Quantity);
+        Assert.Equal(1, cursor.Read(pack, 1).Quantity);
+
+        Assert.False(cursor.Transfer(pack, _catalog, 2, single: true)); // tipo diferente
+        Assert.False(cursor.Transfer(pack, _catalog, 3, single: true)); // slot vazio
+        Assert.Equal(3, cursor.Held.Quantity);
+        Assert.Equal(initialRevision, pack.Revision);
+
         Assert.True(cursor.Transfer(pack, _catalog, 1, single: false));
+        Assert.True(cursor.Held.IsEmpty);
+        Assert.Equal(5, pack.Slots[0].Quantity);
+        Assert.Equal(4, pack.Slots[1].Quantity);
+        Assert.Equal(new InventorySlot(FarmingItemIds.Wood, 4), pack.Slots[2]);
+        Assert.Equal(13, pack.Slots.Sum(slot => slot.Quantity));
+    }
+
+    [Fact]
+    public void RightClickStopsAccumulatingAtMaxStackAndNeverDepositsOnTheSlot()
+    {
+        int maximum = _catalog.Get(FarmingItemIds.Stone).MaxStack;
+        Inventory pack = Pack((0, FarmingItemIds.Stone, maximum), (1, FarmingItemIds.Stone, 5));
+        var cursor = new InventoryEdit();
         Assert.True(cursor.Transfer(pack, _catalog, 0, single: false));
-        Assert.Equal(9, pack.Slots[0].Quantity);
-        Assert.True(pack.Slots[1].IsEmpty);
+        Assert.Equal(maximum, cursor.Held.Quantity);
+        long revision = pack.Revision;
+        Assert.False(cursor.Transfer(pack, _catalog, 1, single: true));
+        Assert.Equal(maximum, cursor.Held.Quantity);
+        Assert.Equal(5, cursor.Read(pack, 1).Quantity);
+        Assert.Equal(revision, pack.Revision);
+        cursor.Cancel();
+        Assert.Equal(maximum, pack.Slots[0].Quantity);
+        Assert.Equal(5, pack.Slots[1].Quantity);
     }
 
     [Fact]

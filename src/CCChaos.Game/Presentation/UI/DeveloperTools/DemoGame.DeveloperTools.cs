@@ -41,7 +41,10 @@ internal sealed partial class DemoGame
         "Limpar preview visual", "Desfazer override climático",
     ];
     private static readonly string[] DeveloperFarmButtons =
-        ["Preview próxima estação", "Limpar preview sazonal", "Preview próxima hora", "Limpar preview de hora"];
+    [
+        "Preview próxima estação", "Limpar preview sazonal", "Preview próxima hora", "Limpar preview de hora",
+        "Conceder aspersores (sandbox)", "Desbloquear estufa (sandbox)",
+    ];
     private static readonly string[] DeveloperPlayerButtons = ["Restaurar HP máximo", "Slot anterior", "Próximo slot"];
     private static readonly string[] DeveloperWorldButtons = ["Ir para Fazenda", "Ir para Casa", "Alternar overlay de colisão"];
     private static readonly string[] DeveloperEngineButtons = ["Alternar overlay de colisão"];
@@ -419,10 +422,25 @@ internal sealed partial class DemoGame
                     long previewTicks = GameCalendar.DayStart(_simulationClock.WorldTicks) + _developerClockPreviewOffset.Value;
                     _developerStatus = $"Preview visual de hora: {GameCalendar.FormatTime(previewTicks)}; relógio e calendário não alterados.";
                 }
-                else
+                else if (index == 3)
                 {
                     _developerClockPreviewOffset = null;
                     _developerStatus = "Preview de hora removido.";
+                }
+                else if (index == 4)
+                {
+                    int added = 0;
+                    foreach (string itemId in new[] { "sprinklerBasic", "sprinklerQuality", "sprinklerIridium" })
+                        added += _farming!.Inventory.Add(itemId, 1, _farming.Items);
+                    _developerStatus = added == 3
+                        ? "Sandbox: um aspersor de cada tipo concedido ao inventário."
+                        : "Não foi possível conceder todos os aspersores; libere espaço no inventário.";
+                }
+                else if (index == 5)
+                {
+                    _greenhouse = _greenhouse.Unlock();
+                    _developerDirty = true;
+                    _developerStatus = "Sandbox: estufa desbloqueada somente neste save de teste.";
                 }
                 break;
             case DeveloperPanelPage.Player:

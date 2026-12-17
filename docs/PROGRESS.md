@@ -1,5 +1,162 @@
 # Progresso
 
+## Fase 28 — Agricultura avançada (17/12/2026)
+
+A Fase 28 foi autorizada pelo proprietário e este lote implementou o núcleo de domínio
+e as integrações com contrato existente. A fase **não está aceita** e a Fase 29 não foi
+iniciada. Relatório detalhado: `docs/PHASE28_REPORT.md`; plano de verificação:
+`docs/PHASE28_TEST_PLAN.md`.
+
+**Correções dos bugs reportados pelo proprietário (plantio e clique direito).**
+O plantio de árvores frutíferas falhava porque `DemoScene.StartToolAction` aceitava
+apenas Tool/Seed/Sprinkler e rejeitava `Sapling` (e também `Fertilizer`) antes de
+chegar ao efeito, e porque `TryPlantFruitTree` rejeitava a pegada 3x3 se ela
+intersectasse o jogador. `FarmingActions.AcceptsToolAction` agora aceita `Sapling` e
+`Fertilizer`; o novo helper Game `FruitTreePlanting` valida solo não arado (regra da
+Wiki), slot periférico da estufa restaurada e só consome uma muda após plantar com
+sucesso; o jogador não bloqueia mais a pegada 3x3 (o jogador fica adjacente ao tile
+central). Na estufa, o plantio periférico ignora a colisão estática das paredes
+(`DynamicObstacleGrid.IsOccupied` com limites do mapa) e usa `allowEdgeOverhang=true`;
+na fazenda continua consultando `IsSolid`. Para o clique direito, o `ContainerCursor`
+da Engine (em `Containers/ContainerTransfer.cs`) ganhou política opcional: `TryPickup`
+acumula retiradas unitárias compatíveis (mesmo item e atributos/qualidade) até
+`MaxStack`; `TryPlace`/`TryReturn` recusam atomicamente quando o destino não comporta a
+pilha inteira, e a retirada de pilha inteira foi corrigida para não construir resto
+zero. `ChestSession` usa o `ContainerCursor` e `Take(single:true)` acumula com cursor
+ocupado; `DemoGame.UpdateChest` removeu o guard `Held is null`. No inventário,
+`InventoryEdit.Transfer(single:true)` com cursor ocupado retira 1 de um slot
+compatível e acumula no cursor, sem depositar no slot pelo clique direito; slot vazio,
+item/qualidade diferente ou cursor cheio são no-op, alinhado ao comportamento
+decompilado de Stardew (`InventoryMenu.rightClick`). Testes novos/atualizados:
+`FruitTreePlantingTests`, `ChestTests`, `PlayerMenuTests` e `ContractTests`.
+
+**Ajuste de teste (baú e portas da casa).** O baú saiu da casa e está em frente à
+fachada em `Farm.tmj`, tile `(84,12)` (px `1344,192`), mantendo
+`entityId=chest.farmhouse`/`containerId=farmhouse.chest` para compatibilidade; a célula
+é sólida em `Obstacles` (42 células autorais) e a célula `(22,4)` da casa voltou a ser
+livre. Em jogo novo, `Phase28TestChest` semeia 28 pilhas determinísticas (9
+fertilizantes ×15, 3 aspersores ×3, 8 mudas ×5, 8 frutas ×5; 28 dos 36 slots);
+`InitializeChests` aplica a semente apenas na criação do mundo e saves restaurados
+preservam o conteúdo salvo sem reaplicá-la. `MapAssets.Transition` ganhou o booleano
+opcional `requiresInteraction` (default `false`, tipo inválido rejeitado). As portas
+`toFarmhouse` (Farm) e `toFarm` (Farmhouse) o declaram `true`; a região da porta da
+Fazenda encolheu de 32×32 para 32×16 na linha 12 (colunas 82–83, vão real) e a saída
+da casa permanece 32×16 no vão (linhas 20). `DemoScene.Update` não dispara transições
+com `RequiresInteraction` por contato; o `CheckAction` consulta
+`TransitionInteraction.Find` (jogador sobre a região ou tile alvo intersectando-a) e
+os portais da estufa continuam automáticos. As dicas de `settings.json` mencionam a
+porta. `README.md` e o roteiro manual foram atualizados; a inspeção manual do baú e
+das portas permanece **NOT VERIFIED** e a arte, **BLOCKED_OWNER_ASSET**.
+
+**Qualidade de colheita.** `CropQuality { Normal, Silver, Gold, Iridium }` e
+`CropQualityPolicy` implementam as fórmulas e a ordem sequencial da referência:
+Ouro → Prata condicional → Normal sem Deluxe; Irídio → Ouro → Prata com Deluxe.
+O sorteio é determinístico por área/tile/dia/fase (`FarmingQualityRandom`, SplitMix64),
+a qualidade é decidida só na colheita e entra na identidade do slot; qualidades
+diferentes não fundem. O inventário, os baús, o save e a hotbar/menu do jogador
+preservam qualidade e exibem ícone pelo novo `FarmingIconAtlas` quando o item tem
+`iconFrame`; o tooltip continua com texto. `FarmingSkill.Level` é o ponto de consulta
+da Fase 33, com nível 0 e sem XP/UI nova.
+
+**Fertilizantes.** Nove itens camelCase (`fertilizerQualityBasic` etc.) em três
+famílias, com `FertilizerCatalog`. `FarmTileState.FertilizerId` é persistido; um
+fertilizante por tile; Basic/Quality exigem solo antes da emergência; Deluxe aceita
+cultura crescida/madura. `FarmingGrowth.EffectivePhaseDays` aplica o orçamento
+`ceil(total × modificador)`, reduz uma fase por passagem na ordem, no máximo três
+passagens e mínimo de um dia por fase; Speed-Gro não reduz regrowth. A retenção
+33/66/100% é determinística por área/tile/dia e só mantém água já existente. A
+aplicação contextual rejeita sem consumir e as mensagens novas estão no JSON.
+A qualidade do fertilizante participa do roll de colheita: `FarmingSession.Harvest`
+passa `FertilizerCatalog.QualityLevel(tile.FertilizerId)` para `CropQualityPolicy`, e
+um teste de integração prova que Deluxe altera o resultado determinístico esperado.
+Na virada de estação externa, solo/cultura que não sobrevivem perdem o fertilizante;
+solo já arado e vazio também perde o fertilizante na virada. A obtenção em jogo
+(fontes/receitas) permanece **PARTIAL**: os itens existem no catálogo e o baú de teste
+em jogo novo contém os nove fertilizantes, mas ainda não há loja, crafting ou grant
+sandbox integrado. A validação Speed-Gro contra calendários
+nomeados de Stardew continua **NOT VERIFIED** (o catálogo de conteúdo só tem os
+cultivos genéricos A/B).
+
+**Aspersores.** `SprinklerCatalog` define as coberturas 4 ortogonais, 8 no anel 3x3 e
+24 na área 5x5, sempre sem o tile central. `SprinklerIrrigation.Apply` percorre os
+objetos persistidos no `WorldState`, irriga somente solo arado e seco e é idempotente.
+O `DayTransitionRunner` aplica a irrigação depois de `PrepareFarming` e antes da chuva,
+cobrindo todas as áreas persistentes. `PlaceableCatalog`, três itens de aspersor,
+colocação/retirada pelo fluxo contextual e persistência em `AreaWorldState` foram
+integrados; o desenho no mundo usa os quadros 28–30 do `FarmingIconAtlas` provisório.
+A aquisição normal continua **PARTIAL**: existe grant controlado apenas no sandbox
+`--dev-tools`, sem loja/crafting. A inspeção visual manual permanece **NOT VERIFIED**.
+
+**Árvores frutíferas.** O domínio em `Gameplay/Farming/FruitTrees` cobre oito espécies,
+catálogo, regras de 3x3, estágios de 28 dias, multiplicadores de muda, produção/
+qualidade por idade, coleta, remoção por machado/enxada e DTO de save. O catálogo de
+itens ganhou 8 frutas e 8 mudas (com `iconFrame` 18–27); `DemoScene` planta mudas,
+colhe por `CheckAction` e remove com machado/enxada, desenhando pelo `FruitTreeAtlas`
+provisório (8 espécies × 4 estágios, 32×48). `DemoGame` e `DayTransitionRunner`
+persistem e avançam a coleção global, com `LastAdvancedDay` idempotente. Mudas no
+primeiro estágio devolvem apenas a muda da espécie quando removidas com machado; nos
+demais estágios devolvem madeira + muda. Na estufa, o plantio é restrito por
+`GreenhouseRules.CanPlantFruitTree` aos 18 slots periféricos, com `allowEdgeOverhang`
+opcional para não quebrar a regra externa de borda. A arte autoral final e a inspeção
+visual permanecem **BLOCKED_OWNER_ASSET / NOT VERIFIED**.
+
+**Estufa.** O domínio em `Gameplay/Farming/Greenhouse` define 120 tiles internos 12x10,
+moldura de um tile, faixa externa de dois tiles, 18 posições periféricas, estado
+Unrestored/Restored, regras sem estação/chuva e DTO v1. O mapa `Content/Maps/Greenhouse.tmj`
+tem 20x16, clima `protected`, interior de grama farmable 12x10 em (4,3), piso e parede
+de madeira de um tile com vão de saída, exterior de terra e contorno de pedra; o portal
+`Farm.tmj → greenhouse/start` e a volta `greenhouse/toFarm → farm/greenhouseDoor` são
+reais. O portal agora é bloqueado quando a estufa está `Unrestored`, com aviso; o painel
+sandbox (`--dev-tools`) ganhou o botão `Desbloquear estufa (sandbox)`. Novos jogos
+começam `Unrestored`; saves antigos sem o campo usam `GreenhouseState.FromLegacySave()`
+(restaurado). A captura `greenhouse2-0010.png` mostra a borda e o interior. A
+divergência de árvores no centro ficou **NOT VERIFIED**; a restauração narrativa
+completa da Fase 42, a recarga de água pelo ponto da estufa e o bloqueio de entrada
+via F3 continuam pendentes. Status **PARTIAL / BLOCKED_OWNER_ASSET**.
+
+**Sazonalidade e remoção.** As definições de cultura declaram `seasons`
+(`spring`/`summer`/`fall`; inverno inválido para os cultivos atuais). Na virada externa
+para estação não suportada, a cultura vira `CropState.IsDead=true` (sem apagar a
+planta) e o fertilizante do tile é removido; cultura madura sobrevive se a estação
+seguinte for permitida. Solo protegido da estufa preserva planta e fertilizante. Com a
+picareta, planta morta é removida (`CropRemoved`), mantendo o solo arado; nova picareta
+em solo vazio reseta para não arado (`SoilReset`). Cultura viva não é removida pela
+picareta. A planta morta é desenhada pelo quadro 31 do `FarmingIconAtlas`.
+
+**Save e integração.** `DemoSaveData` ganhou campos opcionais `Greenhouse` e
+`FruitTrees`, com validação; `DemoGame.CaptureGameState`/`RestoreLoadedData` capturam e
+restauram `_greenhouse` e `_fruitTrees`, e o runner publica o candidato avançado.
+Saves antigos continuam válidos, incluindo `IsDead` no DTO de cultura e a migração de
+estufa via `FromLegacySave`. Os novos atlas provisórios `Phase28Icons.png` (128×64) e
+`FruitTrees.png` (128×384) entraram no `Content.mgcb`, no manifesto (45 entradas) e na
+validação de conteúdo; `Content/Data/items.json` declara `iconTextureAsset` e
+`iconFrame` para os 40 itens. Nenhuma autoridade de relógio, calendário, terreno,
+inventário ou save foi duplicada; os sistemas novos usam `FarmingSession`,
+`FarmingState`, `WorldState` e o `DayTransitionRunner` existentes.
+
+**Verificação:** Debug e Release com 0 avisos/0 erros; **1.420/1.420** testes em cada
+configuração, 0 falhas/skips (inclui as regressões de plantio, acumulação de clique
+direito, `TransitionInteractionTests` e a semente do baú em `ChestTests`);
+`--validate-content` Release 0 erros/0 avisos. Smoke isolado de 180 frames em Release
+após as correções terminou com descarte limpo (`227 updates, 180 frames`, recursos de
+cena 0/0/0 e `drawAllocated=0`; save temporário em
+`/tmp/opencode/f28-rightclick.574UHK`). A captura `greenhouse2-0010.png` mostra a
+estufa em runtime. O perfil isolado pós-integração de 1.800 frames (anterior ao ajuste
+de baú/portas, não reexecutado) concluiu em
+background com exit 0, **22.995 updates / 1.800 frames**, descarte limpo e
+`drawAllocated=0` nos quatro cenários; a apresentação sofreu throttling próximo de
+1 FPS em três cenários (`inactiveUpdates=503`), com apenas `farmStable` em ~59 FPS /
+60 UPS, portanto o resultado é evidência funcional/descarte, não benchmark de frame time
+(o baseline anterior já tinha descarte limpo e `drawAllocated=0`). Qualidade, fertilizante, aspersor, árvore e estufa não tiveram
+inspeção visual manual completa: a matriz visual desses sistemas permanece
+**NOT VERIFIED / BLOCKED_OWNER_ASSET**, com PNGs provisórios sujeitos à arte autoral
+do proprietário. O baú externo, a semente de jogo novo, a hitbox da porta, a
+entrada/saída interativa, o plantio manual de mudas e a acumulação manual do clique
+direito também não foram exercitados pelo agente; o checklist está em
+`docs/PHASE28_TEST_PLAN.md` e o sandbox `--dev-tools` permanece **NOT VERIFIED** neste
+ajuste. Nenhum asset, PNG existente, save pessoal ou operação Git
+mutável foi tocado. A Fase 28 continua aberta e a Fase 29 não foi iniciada.
+
 ## Colapso de energia às 02:00 sem fade-loop (14/12/2026)
 
 O fade-out/fade-in repetido ao desmaiar acontecia quando a energia chegava a −15 no
@@ -584,7 +741,7 @@ A Fase 25 foi autorizada pelo proprietário como um lote único de reconstruçã
 | NPC, diálogo e Social | `NpcRoster`, `NpcScheduleCatalog`, `NpcPatrolNavigator` | `farm.neighbor`, patrulha e resposta local | `NpcScheduleTests`, matriz Social | aba Social capturada | conversa em tela não capturada |
 | Combate diagnóstico | `GreenGel`, `CombatActionExecutor`, `ArenaVisit` | clareira de treino isolada em `--combat-demo` | `Combat*Tests`, política de sessão isolada | sessão de 90 frames encerrada; sem captura de golpe | demo visual de combate NOT VERIFIED |
 | Inventário e UI | `Inventory`, `PlayerMenu`, `SlotGridLayout` | hotbar, dez abas, arrastar/dividir/trocar | `PlayerMenuTests`, `ChestTests` | abas e mapa capturados | captura de item no cursor de fases antigas |
-| Baú e transferência | `ItemContainer`, `ContainerTransfer`, `ChestSession` | baú de 36 slots na casa | `ChestTests` + contratos neutros da Engine | modal não capturado | captura visual NOT VERIFIED |
+| Baú e transferência | `ItemContainer`, `ContainerTransfer`, `ChestSession` | baú de 36 slots em frente à casa (28 itens de teste em jogo novo) | `ChestTests` + contratos neutros da Engine | modal não capturado | captura visual NOT VERIFIED |
 | Tempo, clima e sono | `SimulationClock`, `DayTransitionRunner`, `ValleyWeather` | cama, sono/cancelar, colapso, previsão | `DayTransition*`, `GameCalendarTests` | relógio e interior capturados | sequência de sono visual NOT VERIFIED |
 | Persistência e migração | `DemoSaveData`, `SaveMigrationGuard`, `JsonSaveStore` | F5/F9, revisão `phase25-1`, cópia `.phase25-recovery` | `SaveCompatibility*`, `SaveMigrationTests`, `ChestTests` | perfil tour salva/carrega | F9 visual dentro da casa NOT VERIFIED |
 | Mapa e transições | `MapAssets`, `SceneManager`, `AreaGraph` | Fazenda ↔ casa, porta bidirecional | `FarmMapTests`, `ContentStructureTests`, contratos de três áreas | aba Mapa real capturada | marcador em cada variante não capturado |
@@ -1662,7 +1819,7 @@ Este lote executou a segunda etapa autorizada do **Programa de Fidelidade 5.0**:
 
 - O dia do plantio não conta como noite completa: o crescimento só é aplicado no limite de fim de dia. Um cultivo de quatro dias plantado e regado no dia 1 amadurece no dia 5 após quatro noites elegíveis. Uma rega vale no máximo um passo de crescimento e é consumida nesse limite; solo seco não cresce nem mata o cultivo. `LastProcessedDay` impede reprocessar o mesmo dia, e a preparação repetida a partir da mesma sessão viva é idempotente.
 - `FarmingState.AdvanceToDay` percorre todas as áreas persistidas em uma passagem, inclusive aquelas cuja cena não está carregada. A cena é apenas apresentação; o estado autoritativo continua em `FarmingSession`. Regrowth e colheita foram preservados, e o processamento noturno não concede itens.
-- As definições atuais de `crops.json` não declaram estações; por isso não foi inventada morte sazonal nem destruição automática de cultivos. A lacuna está registrada como diferença restante.
+- Naquele lote, as definições de `crops.json` ainda não declaravam estações e não havia morte sazonal; a Fase 28 posterior acrescentou `seasons`, morte externa com `IsDead=true` e preservação na estufa (ver seção da Fase 28 no topo).
 
 ### Save, migração e UI
 

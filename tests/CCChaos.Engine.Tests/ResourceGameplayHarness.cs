@@ -47,11 +47,11 @@ internal sealed class ResourceGameplayHarness
         Executor.Execute(resource, itemId);
 
     public static TileMap LoadFarmMap() => TiledMapReader.Load(Path.Combine(
-        FarmingTestData.ContentRoot(), "Data", "Maps", "Farm.tmj"));
+        FarmingTestData.ContentRoot(), "Content", "Maps", "Farm.tmj"));
 
     public static ResourceCatalog LoadCatalog()
     {
-        string path = Path.Combine(FarmingTestData.ContentRoot(), "Data", "resources.json");
+        string path = Path.Combine(FarmingTestData.ContentRoot(), "Content", "Data", "resources.json");
         using FileStream stream = File.OpenRead(path);
         return ResourceCatalog.ReadDocument(stream);
     }

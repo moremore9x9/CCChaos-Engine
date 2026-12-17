@@ -88,8 +88,8 @@ internal sealed partial class TitleScreen
         _portrait = player.Sheet.GetFrameRectangle(player["idleDown"].GetFrame(0));
         _profiles = profiles;
         _text = text;
-        _landscape = content.Load<Texture2D>("Textures/TitleLandscape");
-        _atlas = content.Load<Texture2D>("Textures/TitleAtlas");
+        _landscape = content.Load<Texture2D>("Sprites/UI/TitleLandscape");
+        _atlas = content.Load<Texture2D>("Sprites/UI/TitleAtlas");
         if (_landscape.Width != 480 || _landscape.Height != 270 || _atlas.Width != 384 || _atlas.Height != 208)
             throw new InvalidDataException("Dimensões da arte do título inválidas.");
         _supportsGlyph = ch => PlayerProfile.IsAllowedCharacter(ch) && _font.Characters.Contains(ch);

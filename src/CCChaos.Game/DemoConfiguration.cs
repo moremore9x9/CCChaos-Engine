@@ -33,7 +33,7 @@ internal sealed class DemoConfiguration
 
     public static DemoConfiguration Load()
     {
-        string path = Path.Combine(AppContext.BaseDirectory, "Data", "settings.json");
+        string path = Path.Combine(AppContext.BaseDirectory, "Content", "Data", "settings.json");
         using FileStream stream = File.OpenRead(path);
         return Read(stream);
     }

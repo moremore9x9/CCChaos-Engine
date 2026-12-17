@@ -35,7 +35,7 @@ public sealed class FarmMapTests
         Assert.Equal(64, terrain.TileCount);
         Assert.Equal(8, terrain.Sheet.Columns);
         Assert.EndsWith("FarmTerrain.png", terrain.Image, StringComparison.Ordinal);
-        Assert.Equal("Textures/FarmTerrain", PropertyText(terrain.Properties, "contentAsset"));
+        Assert.Equal("Tilesheets/FarmTerrain", PropertyText(terrain.Properties, "contentAsset"));
 
         TileSet props = map.TileSets[1];
         Assert.Equal("FarmProps", props.Name);
@@ -43,7 +43,7 @@ public sealed class FarmMapTests
         Assert.Equal(128, props.TileCount);
         Assert.Equal(16, props.Sheet.Columns);
         Assert.EndsWith("FarmProps.png", props.Image, StringComparison.Ordinal);
-        Assert.Equal("Textures/FarmProps", PropertyText(props.Properties, "contentAsset"));
+        Assert.Equal("Sprites/Objects/FarmProps", PropertyText(props.Properties, "contentAsset"));
 
         TileLayer ground = TerrainSemantics.RequireTerrainLayer(map);
         Assert.Equal("Ground", ground.Name);
@@ -51,7 +51,7 @@ public sealed class FarmMapTests
         Assert.False(ground.IsDepthSorted);
         Assert.Equal("terrain", PropertyText(ground.Properties, "layerRole"));
         Assert.Single(map.Layers, layer => layer.Properties.ContainsKey(TerrainSemantics.LayerRoleProperty));
-        TerrainSemantics.Validate(map, "Data/Maps/Farm.tmj");
+        TerrainSemantics.Validate(map, "Content/Maps/Farm.tmj");
 
         TileLayer details = Assert.Single(map.Layers, layer => layer.Name == "Details");
         Assert.Equal(RenderLayer.World, details.RenderLayer);
@@ -61,7 +61,7 @@ public sealed class FarmMapTests
         TileLayer obstacles = Assert.Single(map.Layers, layer => layer.Name == "Obstacles");
         Assert.Equal(RenderLayer.World, obstacles.RenderLayer);
         Assert.False(obstacles.IsDepthSorted);
-        Assert.Equal(41, CountTiles(obstacles));
+        Assert.Equal(42, CountTiles(obstacles));
         for (int row = 0; row < obstacles.Height; row++)
             for (int column = 0; column < obstacles.Width; column++)
                 if (obstacles.GetTile(column, row) != 0)
@@ -79,11 +79,11 @@ public sealed class FarmMapTests
             Assert.True(layer.Visible);
         });
 
-        Assert.Equal(14, map.Objects.Count);
-        Assert.Equal(4, map.Objects.Count(obj => obj.Type == "spawn" && obj.IsPoint));
-        Assert.Single(map.Objects, obj => obj.Type == "transition");
+        Assert.Equal(17, map.Objects.Count);
+        Assert.Equal(5, map.Objects.Count(obj => obj.Type == "spawn" && obj.IsPoint));
+        Assert.Equal(2, map.Objects.Count(obj => obj.Type == "transition"));
         Assert.Single(map.Objects, obj => obj.Type == "npc" && obj.IsPoint);
-        Assert.Equal(5, map.Objects.Count(obj => obj.Type == "prop"));
+        Assert.Equal(6, map.Objects.Count(obj => obj.Type == "prop"));
         Assert.Equal(2, map.Objects.Count(obj => obj.Type == "light" && obj.IsPoint));
         Assert.Single(map.Objects, obj => obj.Type == "trainingDummy");
     }
@@ -169,6 +169,7 @@ public sealed class FarmMapTests
         Point[] targets =
         [
             new(82, 15),  // limiar da casa
+            new(84, 13),  // frente do baú externo
             new(12, 18),  // canto do NPC
             new(82, 43),  // margem sul do lago
             new(9, 20),   // clareira oeste
@@ -221,15 +222,20 @@ public sealed class FarmMapTests
         Assert.Equal(new Vector2(82 * 16, 15 * 16), definition.GetSpawn("houseDoor"));
         Assert.Equal(new Vector2(80 * 16, 61 * 16), definition.GetSpawn("training"));
         Assert.Equal(new Vector2(14 * 16, 17 * 16), definition.GetSpawn("npcCorner"));
-        Assert.Equal(4, definition.Spawns.Count);
+        Assert.Equal(5, definition.Spawns.Count);
         Assert.Null(definition.SleepPoint);
 
-        MapAssets.Transition exit = Assert.Single(definition.Transitions);
+        Assert.Equal(2, definition.Transitions.Count);
+        MapAssets.Transition exit = Assert.Single(definition.Transitions, transition => transition.TargetMap == "farmhouse");
         Assert.Equal("toFarmhouse", exit.Region.Name);
         Assert.Equal("farmhouse", exit.TargetMap);
         Assert.Equal("start", exit.TargetSpawn);
         Assert.Equal(new Vector2(82 * 16, 12 * 16), exit.Region.Position);
-        Assert.Equal(new Vector2(32, 32), exit.Region.Size);
+        Assert.Equal(new Vector2(32, 16), exit.Region.Size);
+        Assert.True(exit.RequiresInteraction);
+        MapAssets.Transition greenhousePortal = Assert.Single(definition.Transitions,
+            transition => transition.TargetMap == "greenhouse");
+        Assert.False(greenhousePortal.RequiresInteraction);
 
         MapAssets.NpcDefinition npc = Assert.Single(definition.Npcs);
         Assert.Equal("farm.neighbor", npc.Id);
@@ -238,9 +244,14 @@ public sealed class FarmMapTests
         Assert.Equal(12, npc.PatrolSpeed);
         Assert.Equal("farm.neighbor", npc.DialogueId);
 
-        Assert.Equal(5, definition.Props.Count);
+        Assert.Equal(6, definition.Props.Count);
         MapAssets.PropPlacement house = Assert.Single(definition.Props, prop => prop.Id == "house.farm");
         Assert.Equal(new Vector2(80 * 16, 6 * 16), house.Position);
+        MapAssets.PropPlacement chest = Assert.Single(definition.Props, prop => prop.Id == "chest.farmhouse");
+        Assert.Equal("farmhouse.chest", chest.ContainerId);
+        Assert.Equal(new Vector2(84 * 16, 12 * 16), chest.Position);
+        Assert.Equal(chest, definition.FindPropAt(new Point(84, 12)));
+        Assert.True(map.IsSolid(84, 12));
         MapAssets.PropPlacement rack = Assert.Single(definition.Props, prop => prop.Id == "rack.farm");
         Assert.Equal("farm.toolRack", rack.DialogueId);
         MapAssets.PropPlacement sign = Assert.Single(definition.Props, prop => prop.Id == "sign.farm");
@@ -349,23 +360,23 @@ public sealed class FarmMapTests
     }
 
     private static TileMap LoadFarm() =>
-        TiledMapReader.Load(Path.Combine(FarmingTestData.ContentRoot(), "Data", "Maps", "Farm.tmj"));
+        TiledMapReader.Load(Path.Combine(FarmingTestData.ContentRoot(), "Content", "Maps", "Farm.tmj"));
 
     private static MapAssets.Definition ReadDefinition(TileMap map)
     {
         PropAssets.Definition document;
         using (FileStream stream = File.OpenRead(Path.Combine(
-            FarmingTestData.ContentRoot(), "Data", "props.json")))
+            FarmingTestData.ContentRoot(), "Content", "Data", "props.json")))
             document = PropAssets.ReadDocument(stream);
         Dictionary<string, PropAssets.PropDefinition> props =
             PropAssets.BuildDefinitions(document, textureSize: null);
-        return MapAssets.Definition.Read(map, "Data/Maps/Farm.tmj", TileSize,
+        return MapAssets.Definition.Read(map, "Content/Maps/Farm.tmj", TileSize,
             new Vector2(TileSize, TileSize), id => props[id]);
     }
 
     private static ResourceCatalog LoadResources()
     {
-        string path = Path.Combine(FarmingTestData.ContentRoot(), "Data", "resources.json");
+        string path = Path.Combine(FarmingTestData.ContentRoot(), "Content", "Data", "resources.json");
         using FileStream stream = File.OpenRead(path);
         return ResourceCatalog.ReadDocument(stream);
     }

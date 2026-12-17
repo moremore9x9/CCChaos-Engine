@@ -107,9 +107,9 @@ internal sealed partial class DemoGame
 
     private void LoadPlayerMenu()
     {
-        _interfaceText = new TitleText(Path.Combine(AppContext.BaseDirectory, "Data", "title-text.json"));
+        _interfaceText = new TitleText(Path.Combine(AppContext.BaseDirectory, "Content", "Localization", "title-text.json"));
         _interfaceText.ValidateGlyphs(_font!);
-        _playerMenuAtlas = Content.Load<Texture2D>("Textures/PlayerMenu");
+        _playerMenuAtlas = Content.Load<Texture2D>("Sprites/UI/PlayerMenu");
         if (_playerMenuAtlas.Width != 192 || _playerMenuAtlas.Height != 160)
             throw new InvalidDataException("Atlas do menu do jogador fora das dimensões esperadas.");
         _worldZoom = _configuration.WorldZoomPercent;

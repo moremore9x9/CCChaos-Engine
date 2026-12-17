@@ -1,4 +1,5 @@
 using System.Text.Json;
+using CCChaos.Game.Farming.FruitTrees;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Content;
 using Microsoft.Xna.Framework.Graphics;
@@ -17,31 +18,36 @@ internal sealed class FarmingAssets : IDisposable
     public FarmlandCatalog Farmland { get; }
     public FarmingMessages Messages { get; }
     public Texture2D Texture { get; }
+    public Texture2D IconTexture { get; }
+    public Texture2D FruitTreeTexture { get; }
 
     /// <summary>Atlas derivado com os frames de cultivo sem o fundo de solo seco.</summary>
     public Texture2D PlantTexture { get; }
 
     private FarmingAssets(ItemCatalog items, CropCatalog crops, FarmlandCatalog farmland,
-        FarmingMessages messages, Texture2D texture, Texture2D plantTexture)
+        FarmingMessages messages, Texture2D texture, Texture2D iconTexture, Texture2D fruitTreeTexture,
+        Texture2D plantTexture)
     {
         Items = items;
         Crops = crops;
         Farmland = farmland;
         Messages = messages;
         Texture = texture;
+        IconTexture = iconTexture;
+        FruitTreeTexture = fruitTreeTexture;
         PlantTexture = plantTexture;
     }
 
     public static FarmingAssets Load(ContentManager content)
     {
         ArgumentNullException.ThrowIfNull(content);
-        string dataDirectory = Path.Combine(AppContext.BaseDirectory, "Data");
+        string dataDirectory = Path.Combine(AppContext.BaseDirectory, "Content", "Data");
         try
         {
             ItemCatalog items = Read(dataDirectory, "items.json", ItemCatalog.ReadDocument);
             CropCatalog crops = Read(dataDirectory, "crops.json", CropCatalog.ReadDocument);
             FarmlandCatalog farmland = Read(dataDirectory, "farmland.json", FarmlandCatalog.ReadDocument);
-            FarmingMessages messages = Read(dataDirectory, "farming-messages.json",
+            FarmingMessages messages = Read(Path.Combine(AppContext.BaseDirectory, "Content", "Localization"), "farming-messages.json",
                 FarmingMessages.ReadDocument);
 
             IReadOnlyList<FarmingContentError> errors = FarmingContentValidator.Validate(items, crops, farmland);
@@ -55,8 +61,24 @@ internal sealed class FarmingAssets : IDisposable
                     $"O atlas '{items.TextureAsset}' mede {texture.Width}x{texture.Height}, mas o contrato exige {FarmingAtlas.TextureWidth}x{FarmingAtlas.TextureHeight}.");
             }
 
+            if (items.IconTextureAsset is null)
+                throw new InvalidDataException("O catálogo de itens precisa declarar iconTextureAsset.");
+            Texture2D iconTexture = content.Load<Texture2D>(items.IconTextureAsset);
+            if (iconTexture.Width != FarmingIconAtlas.TextureWidth
+                || iconTexture.Height != FarmingIconAtlas.TextureHeight)
+                throw new InvalidDataException(
+                    $"O atlas de ícones '{items.IconTextureAsset}' mede {iconTexture.Width}x{iconTexture.Height}; esperado {FarmingIconAtlas.TextureWidth}x{FarmingIconAtlas.TextureHeight}.");
+
+            const string fruitTreeTextureAsset = "Sprites/Farming/FruitTrees";
+            Texture2D fruitTreeTexture = content.Load<Texture2D>(fruitTreeTextureAsset);
+            if (fruitTreeTexture.Width != FruitTreeAtlas.TextureWidth
+                || fruitTreeTexture.Height != FruitTreeAtlas.TextureHeight)
+                throw new InvalidDataException(
+                    $"O atlas de árvores '{fruitTreeTextureAsset}' mede {fruitTreeTexture.Width}x{fruitTreeTexture.Height}; esperado {FruitTreeAtlas.TextureWidth}x{FruitTreeAtlas.TextureHeight}.");
+
             Texture2D plantTexture = CreatePlantTexture(texture);
-            return new FarmingAssets(items, crops, farmland, messages, texture, plantTexture);
+            return new FarmingAssets(items, crops, farmland, messages, texture, iconTexture,
+                fruitTreeTexture, plantTexture);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException
             or JsonException or ArgumentException or ContentLoadException or InvalidDataException)

@@ -124,7 +124,7 @@ internal sealed class NpcScheduleCatalog
 
     public static NpcScheduleCatalog Load()
     {
-        string path = Path.Combine(AppContext.BaseDirectory, "Data", "schedules.json");
+        string path = Path.Combine(AppContext.BaseDirectory, "Content", "Data", "schedules.json");
         try
         {
             using FileStream stream = File.OpenRead(path);

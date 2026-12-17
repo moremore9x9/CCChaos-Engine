@@ -21,14 +21,20 @@ internal sealed class CropDefinition
     public int? RegrowDays { get; }
     public int? RegrowAtlasFrame { get; }
     public int TotalGrowthDays { get; }
+    public int SeasonMask { get; }
 
     public IReadOnlyList<int> DaysInPhase => _daysInPhaseView;
     public IReadOnlyList<int> AtlasFrames => _atlasFramesView;
     public int MaturePhase => _daysInPhase.Length - 1;
     public bool Regrows => RegrowDays is not null;
 
+    /// <summary>Verdadeiro quando a cultura sobrevive e cresce na estação informada (0..3).</summary>
+    public bool GrowsInSeason(int seasonIndex) =>
+        seasonIndex is >= 0 and < 4 && (SeasonMask & (1 << seasonIndex)) != 0;
+
     internal CropDefinition(string id, string displayName, string seedItemId, string produceItemId,
-        int[] daysInPhase, int[] atlasFrames, int? regrowDays, int? regrowAtlasFrame, int totalGrowthDays)
+        int[] daysInPhase, int[] atlasFrames, int? regrowDays, int? regrowAtlasFrame, int totalGrowthDays,
+        int seasonMask = 0b1111)
     {
         Id = id;
         DisplayName = displayName;
@@ -41,6 +47,7 @@ internal sealed class CropDefinition
         RegrowDays = regrowDays;
         RegrowAtlasFrame = regrowAtlasFrame;
         TotalGrowthDays = totalGrowthDays;
+        SeasonMask = seasonMask;
     }
 }
 
@@ -146,11 +153,34 @@ internal sealed class CropCatalog
                 throw new JsonException($"O cultivo '{entry.Id}' declara regrowAtlasFrame sem regrowDays.");
             }
 
+            int seasonMask = ParseSeasons(entry.Id!, entry.Seasons);
             crops[index] = new CropDefinition(entry.Id!, entry.DisplayName, entry.SeedItemId, entry.ProduceItemId,
-                daysInPhase, atlasFrames, regrowDays, regrowAtlasFrame, totalGrowthDays);
+                daysInPhase, atlasFrames, regrowDays, regrowAtlasFrame, totalGrowthDays, seasonMask);
         }
 
         return new CropCatalog(crops);
+    }
+
+    private static int ParseSeasons(string cropId, string[]? seasons)
+    {
+        if (seasons is null || seasons.Length == 0) return 0b1111;
+        int mask = 0;
+        foreach (string season in seasons)
+        {
+            int index = season switch
+            {
+                "spring" => 0,
+                "summer" => 1,
+                "fall" => 2,
+                "winter" => 3,
+                _ => throw new JsonException($"O cultivo '{cropId}' declara estação inválida: '{season}'."),
+            };
+            int bit = 1 << index;
+            if ((mask & bit) != 0)
+                throw new JsonException($"O cultivo '{cropId}' repete a estação '{season}'.");
+            mask |= bit;
+        }
+        return mask;
     }
 
     internal sealed class CropDocument
@@ -168,5 +198,6 @@ internal sealed class CropCatalog
         public required int[] AtlasFrames { get; init; }
         public int? RegrowDays { get; init; }
         public int? RegrowAtlasFrame { get; init; }
+        public string[]? Seasons { get; init; }
     }
 }

@@ -1,0 +1,324 @@
+{
+  "textureAsset": "Sprites/Crops/Farming",
+  "items": [
+    {
+      "id": "hoe",
+      "displayName": "Enxada",
+      "category": "tool",
+      "maxStack": 1,
+      "atlasFrame": 16
+    },
+    {
+      "id": "wateringCan",
+      "displayName": "Regador",
+      "category": "tool",
+      "maxStack": 1,
+      "atlasFrame": 17
+    },
+    {
+      "id": "axe",
+      "displayName": "Machado",
+      "category": "tool",
+      "maxStack": 1,
+      "atlasFrame": 24
+    },
+    {
+      "id": "pickaxe",
+      "displayName": "Picareta",
+      "category": "tool",
+      "maxStack": 1,
+      "atlasFrame": 25
+    },
+    {
+      "id": "cropASeed",
+      "displayName": "Sementes de Cultivo A",
+      "category": "seed",
+      "maxStack": 99,
+      "atlasFrame": 18,
+      "cropId": "cropA"
+    },
+    {
+      "id": "cropBSeed",
+      "displayName": "Sementes de Cultivo B",
+      "category": "seed",
+      "maxStack": 99,
+      "atlasFrame": 19,
+      "cropId": "cropB"
+    },
+    {
+      "id": "cropAProduce",
+      "displayName": "Cultivo A",
+      "category": "produce",
+      "maxStack": 99,
+      "atlasFrame": 20
+    },
+    {
+      "id": "cropBProduce",
+      "displayName": "Cultivo B",
+      "category": "produce",
+      "maxStack": 99,
+      "atlasFrame": 21
+    },
+    {
+      "id": "wood",
+      "displayName": "Madeira",
+      "category": "produce",
+      "maxStack": 99,
+      "atlasFrame": 26
+    },
+    {
+      "id": "stone",
+      "displayName": "Pedra",
+      "category": "produce",
+      "maxStack": 99,
+      "atlasFrame": 27
+    },
+    {
+      "id": "starterSword",
+      "displayName": "Espada Simples",
+      "category": "weapon",
+      "maxStack": 1,
+      "atlasFrame": 28,
+      "weapon": {
+        "damage": 3,
+        "reach": 24,
+        "lateralExtension": 8,
+        "preparationMilliseconds": 80,
+        "activeMilliseconds": 100,
+        "recoveryMilliseconds": 220
+      }
+    },
+    {
+      "id": "slime",
+      "displayName": "Gosma",
+      "category": "produce",
+      "maxStack": 99,
+      "atlasFrame": 29
+    },
+    {
+      "id": "fertilizerQualityBasic",
+      "displayName": "Fertilizante de Qualidade Básico",
+      "category": "fertilizer",
+      "maxStack": 999,
+      "atlasFrame": -1,
+      "iconFrame": 0
+    },
+    {
+      "id": "fertilizerQualityQuality",
+      "displayName": "Fertilizante de Qualidade",
+      "category": "fertilizer",
+      "maxStack": 999,
+      "atlasFrame": -1,
+      "iconFrame": 1
+    },
+    {
+      "id": "fertilizerQualityDeluxe",
+      "displayName": "Fertilizante de Qualidade Deluxe",
+      "category": "fertilizer",
+      "maxStack": 999,
+      "atlasFrame": -1,
+      "iconFrame": 2
+    },
+    {
+      "id": "fertilizerSpeedBasic",
+      "displayName": "Speed-Gro",
+      "category": "fertilizer",
+      "maxStack": 999,
+      "atlasFrame": -1,
+      "iconFrame": 3
+    },
+    {
+      "id": "fertilizerSpeedQuality",
+      "displayName": "Deluxe Speed-Gro",
+      "category": "fertilizer",
+      "maxStack": 999,
+      "atlasFrame": -1,
+      "iconFrame": 4
+    },
+    {
+      "id": "fertilizerSpeedDeluxe",
+      "displayName": "Hyper Speed-Gro",
+      "category": "fertilizer",
+      "maxStack": 999,
+      "atlasFrame": -1,
+      "iconFrame": 5
+    },
+    {
+      "id": "fertilizerRetainingBasic",
+      "displayName": "Solo Retentor Básico",
+      "category": "fertilizer",
+      "maxStack": 999,
+      "atlasFrame": -1,
+      "iconFrame": 6
+    },
+    {
+      "id": "fertilizerRetainingQuality",
+      "displayName": "Solo Retentor de Qualidade",
+      "category": "fertilizer",
+      "maxStack": 999,
+      "atlasFrame": -1,
+      "iconFrame": 7
+    },
+    {
+      "id": "fertilizerRetainingDeluxe",
+      "displayName": "Solo Retentor Deluxe",
+      "category": "fertilizer",
+      "maxStack": 999,
+      "atlasFrame": -1,
+      "iconFrame": 8
+    },
+    {
+      "id": "sprinklerBasic",
+      "displayName": "Aspersor",
+      "category": "sprinkler",
+      "maxStack": 999,
+      "atlasFrame": -1,
+      "iconFrame": 9
+    },
+    {
+      "id": "sprinklerQuality",
+      "displayName": "Aspersor de Qualidade",
+      "category": "sprinkler",
+      "maxStack": 999,
+      "atlasFrame": -1,
+      "iconFrame": 10
+    },
+    {
+      "id": "sprinklerIridium",
+      "displayName": "Aspersor de Irídio",
+      "category": "sprinkler",
+      "maxStack": 999,
+      "atlasFrame": -1,
+      "iconFrame": 11
+    },
+    {
+      "id": "apricot",
+      "displayName": "Damasco",
+      "category": "produce",
+      "maxStack": 999,
+      "atlasFrame": -1,
+      "iconFrame": 20
+    },
+    {
+      "id": "apricotSapling",
+      "displayName": "Muda de Damasco",
+      "category": "sapling",
+      "maxStack": 999,
+      "atlasFrame": -1,
+      "iconFrame": 12
+    },
+    {
+      "id": "cherry",
+      "displayName": "Cereja",
+      "category": "produce",
+      "maxStack": 999,
+      "atlasFrame": -1,
+      "iconFrame": 21
+    },
+    {
+      "id": "cherrySapling",
+      "displayName": "Muda de Cereja",
+      "category": "sapling",
+      "maxStack": 999,
+      "atlasFrame": -1,
+      "iconFrame": 13
+    },
+    {
+      "id": "banana",
+      "displayName": "Banana",
+      "category": "produce",
+      "maxStack": 999,
+      "atlasFrame": -1,
+      "iconFrame": 22
+    },
+    {
+      "id": "bananaSapling",
+      "displayName": "Muda de Banana",
+      "category": "sapling",
+      "maxStack": 999,
+      "atlasFrame": -1,
+      "iconFrame": 14
+    },
+    {
+      "id": "mango",
+      "displayName": "Manga",
+      "category": "produce",
+      "maxStack": 999,
+      "atlasFrame": -1,
+      "iconFrame": 23
+    },
+    {
+      "id": "mangoSapling",
+      "displayName": "Muda de Manga",
+      "category": "sapling",
+      "maxStack": 999,
+      "atlasFrame": -1,
+      "iconFrame": 15
+    },
+    {
+      "id": "orange",
+      "displayName": "Laranja",
+      "category": "produce",
+      "maxStack": 999,
+      "atlasFrame": -1,
+      "iconFrame": 24
+    },
+    {
+      "id": "orangeSapling",
+      "displayName": "Muda de Laranja",
+      "category": "sapling",
+      "maxStack": 999,
+      "atlasFrame": -1,
+      "iconFrame": 16
+    },
+    {
+      "id": "peach",
+      "displayName": "Pêssego",
+      "category": "produce",
+      "maxStack": 999,
+      "atlasFrame": -1,
+      "iconFrame": 25
+    },
+    {
+      "id": "peachSapling",
+      "displayName": "Muda de Pêssego",
+      "category": "sapling",
+      "maxStack": 999,
+      "atlasFrame": -1,
+      "iconFrame": 17
+    },
+    {
+      "id": "apple",
+      "displayName": "Maçã",
+      "category": "produce",
+      "maxStack": 999,
+      "atlasFrame": -1,
+      "iconFrame": 26
+    },
+    {
+      "id": "appleSapling",
+      "displayName": "Muda de Maçã",
+      "category": "sapling",
+      "maxStack": 999,
+      "atlasFrame": -1,
+      "iconFrame": 18
+    },
+    {
+      "id": "pomegranate",
+      "displayName": "Romã",
+      "category": "produce",
+      "maxStack": 999,
+      "atlasFrame": -1,
+      "iconFrame": 27
+    },
+    {
+      "id": "pomegranateSapling",
+      "displayName": "Muda de Romã",
+      "category": "sapling",
+      "maxStack": 999,
+      "atlasFrame": -1,
+      "iconFrame": 19
+    }
+  ],
+  "iconTextureAsset": "Sprites/Farming/Phase28Icons"
+}

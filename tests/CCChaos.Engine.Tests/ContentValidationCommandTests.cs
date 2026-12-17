@@ -42,7 +42,7 @@ public sealed class ContentValidationCommandTests
             int exitCode = ContentValidationCommand.Run(root, output, error);
 
             Assert.Equal(ContentValidationCommand.ContentErrors, exitCode);
-            Assert.Contains("erro: Data", output.ToString(), StringComparison.Ordinal);
+            Assert.Contains("erro: Content", output.ToString(), StringComparison.Ordinal);
             Assert.Contains("Validação de conteúdo falhou:", error.ToString(), StringComparison.Ordinal);
         }
         finally

@@ -15,6 +15,8 @@ using CCChaos.Game.Calendar;
 using CCChaos.Game.Combat;
 using CCChaos.Game.Containers;
 using CCChaos.Game.Farming;
+using CCChaos.Game.Farming.FruitTrees;
+using CCChaos.Game.Farming.Greenhouse;
 using CCChaos.Game.Persistence;
 using CCChaos.Game.Resources;
 using Microsoft.Xna.Framework;
@@ -78,6 +80,8 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
         new("weather.forecast", "Previsão do vale", ["Amanhã: neve."]),
     ];
     private FarmingSession? _farming;
+    private GreenhouseState _greenhouse = GreenhouseState.Default;
+    private FruitTreeCollection _fruitTrees = FruitTreeCollection.Create();
     private ResourceSession? _worldResources;
     private EnemyCatalog? _enemyCatalog;
     private PlayerCombatState _playerCombat = null!;
@@ -320,6 +324,8 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
         _uiState.CloseSleepPrompt();
         _uiState.ResetHotbar();
         _farming = FarmingSession.CreateStarting(assets.Items, assets.Crops, assets.Farmland, assets.Messages);
+        _greenhouse = GreenhouseState.Default;
+        _fruitTrees = FruitTreeCollection.Create();
         InitializeChests(assets.Items);
         _uiState.RefreshInventory(_farming.Inventory, assets.Items);
         _worldResources = ResourceSession.CreateStarting(_resourceCatalog!);
@@ -607,6 +613,13 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
             throw new InvalidOperationException("Há mais eventos temporais devidos que o limite por update permite processar.");
         if (_pendingAreaTransition is MapAssets.Transition transition)
         {
+            if (string.Equals(transition.TargetMap, GreenhouseDefinition.AreaId, StringComparison.Ordinal)
+                && !_greenhouse.IsRestored)
+            {
+                _pendingAreaTransition = null;
+                Notify("A estufa está bloqueada até a restauração.");
+                return;
+            }
             int target = 0;
             while (target < _maps.Length && _maps[target].Id != transition.TargetMap) target++;
             if (target == _maps.Length)
@@ -684,6 +697,8 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
                 Weather = _weather,
                 ContentRevision = DemoSaveData.CurrentContentRevision,
                 Chests = _chestStore!.Capture(),
+                Greenhouse = _greenhouse.CaptureState(),
+                FruitTrees = _fruitTrees.CaptureState().ToEmbeddedSaveData(),
             };
         if (_playerProfile is not null) state = state with { Profile = _playerProfile };
         using (Measure(ProfileStage.Validate))
@@ -819,7 +834,8 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
                 }
                 if (!_uiState.IsMenuOpen && !_developerPanel.IsOpen)
                 {
-                    DemoHotbarView.Draw(renderer, _font!, _uiState, _farmingAssets!.Texture);
+                    DemoHotbarView.Draw(renderer, _font!, _uiState, _farmingAssets!.Texture,
+                        _farmingAssets.IconTexture);
                     DemoTooltipView.Draw(renderer, _font!, _uiState, reservedHudBounds);
                 }
                 DemoSleepPromptView.Draw(renderer, _font!, _uiState, _configuration.Text);
@@ -1058,13 +1074,14 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
             _sceneResources, _playerAssets!, _propAssets!,
             roster ?? _npcRoster!, _maps[index], spawn ?? _configuration.InitialSpawn, RequestAreaTransition,
             TryOpenDialogue, RequestSleep, owner.GetOrCreate(_maps[index].Id), _farmingAssets!.Texture,
-            _farmingAssets.PlantTexture, _combatTexture!, _enemyCatalog!, _playerCombat,
-            energy ?? _playerEnergy, farming ?? _farming!, resources ?? _worldResources!, GetSelectedItemId,
+            _farmingAssets.IconTexture, _farmingAssets.FruitTreeTexture, _farmingAssets.PlantTexture,
+            _combatTexture!, _enemyCatalog!, _playerCombat,
+            energy ?? _playerEnergy, farming ?? _farming!, resources ?? _worldResources!, _fruitTrees, GetSelectedItemId,
             state is null ? _weather : state.Weather ?? ValleyWeather.FromLegacy(GameCalendar.DayIndex(state.WorldTime.WorldTicks)),
             _effectsAtlas!, _posesAtlas!, _damageText, _pickupText, state,
             state is null && _maps[index].Id == _arenaVisit?.AreaId ? _arenaVisit : null, initialPosition,
             state is null ? _playerProfile : state.Profile,
-            _combatDemo || _performanceRun?.UsesArena == true, TryOpenChest);
+            _combatDemo || _performanceRun?.UsesArena == true, TryOpenChest, () => _greenhouse);
     }
 
     private void InitializeWorldAreas(WorldState world)
@@ -1197,7 +1214,8 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
                 _playerAssets!.Sheet.FrameSize.ToVector2(), MapDefinitions(), _propAssets!.Get,
                 _simulationClock, _farmingAssets!.Farmland, _playerCombat.Health.CurrentHealth,
                 _playerEnergy.CurrentEnergy, _playerEnergy.MaximumEnergy, _playerEnergy.IsExhausted,
-                _weather, _playerProfile, Chests: _chestStore!.Capture());
+                _weather, _playerProfile, Chests: _chestStore!.Capture(),
+                Greenhouse: _greenhouse, FruitTrees: _fruitTrees);
             NpcRoster? candidateRoster = null;
             bool transitioned = DayTransitionRunner.TryRun(worldTicks, voluntarySleep, context,
                 (wakeMap, wakeTicks) =>
@@ -1221,6 +1239,8 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
                         _diagnosticBoundaryReached = true;
                     _simulationClock.RestoreState(prepared.Candidate.WorldTime);
                     _farming = prepared.Farming;
+                    _greenhouse = prepared.Greenhouse;
+                    _fruitTrees = prepared.FruitTrees;
                     _weather = prepared.Candidate.Weather!;
                     _playerEnergy.RestoreState(prepared.Candidate.SavedPlayerEnergy,
                         prepared.Candidate.SavedPlayerMaximumEnergy, prepared.Candidate.SavedPlayerExhausted);
@@ -1390,6 +1410,8 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
         DemoSaveData data;
         ChestStore restoredChests;
         PlayerEnergyState restoredEnergy;
+        GreenhouseState restoredGreenhouse;
+        FruitTreeCollection restoredFruitTrees;
         bool legacyContent;
         DemoScene? nextScene = null;
         try
@@ -1416,6 +1438,11 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
                     _configuration.InteractionRange,
                     TimeSpan.FromSeconds(_configuration.InteractionResponseSeconds));
                 restoredRoster.RestoreStates(data.Npcs, data.AreaId, data.WorldTime.WorldTicks);
+                restoredGreenhouse = data.Greenhouse is null
+                    ? GreenhouseState.FromLegacySave()
+                    : GreenhouseState.FromSaveData(data.Greenhouse);
+                restoredFruitTrees = FruitTreeCollectionSaveData.RestoreOrEmpty(
+                    data.FruitTrees is null ? null : FruitTreeCollectionSaveData.FromEmbeddedSaveData(data.FruitTrees));
                 restoredEnergy = new PlayerEnergyState();
                 restoredEnergy.RestoreState(data.SavedPlayerEnergy, data.SavedPlayerMaximumEnergy,
                     data.SavedPlayerExhausted);
@@ -1449,6 +1476,8 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
         _worldState = restoredState.World;
         _simulationClock = restoredState.Clock;
         _farming = restoredFarming;
+        _greenhouse = restoredGreenhouse;
+        _fruitTrees = restoredFruitTrees;
         _weather = data.Weather ?? ValleyWeather.FromLegacy(GameCalendar.DayIndex(data.WorldTime.WorldTicks));
         _playerProfile = data.Profile;
         _npcRoster = restoredRoster;

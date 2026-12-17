@@ -4,11 +4,11 @@
 Metadados do Documento:
 - Projeto: CCChaos Engine
 - Finalidade: Guia técnico oficial para desenvolvimento de jogos 2D sobre a CCChaos Engine
-- Último lote implementado: Fase 25
-- Última tag local: `phase-24`; Fase 25 implementada localmente como `0.2.5`, sem tag
-- Revisão Git de Referência: HEAD `437caa4`
-- Data de Publicação: Novembro de 2026
-- Última Revisão: 05/12/2026
+- Último lote implementado: Fase 28 (agricultura avançada; qualidade, fertilizantes, aspersores, árvores frutíferas e estufa com gate, arte provisória e validação visual parcial)
+- Última tag local: `phase-24`; fases 25–27 evoluíram localmente, com a Fase 27 consolidada em `7136316`
+- Revisão Git de Referência: HEAD `7136316` mais o trabalho não commitado da Fase 28
+- Data de Publicação: Dezembro de 2026
+- Última Revisão: 17/12/2026
 - Escopo: Guia completo para desenvolvedores de jogos (C#, .NET 10, MonoGame 3.8.6 DesktopGL), capítulos 1–20
 - Documento Mestre Normativo: CCChaos Engine Master Development Plan 3.0
 -->
@@ -822,6 +822,7 @@ A engine fornece apenas os objetos Tiled (`MapObject`); a interpretação de spa
 - **Gatilhos de Transição:** Retângulos com `Type = "transition"`. A demo lê duas propriedades string:
   - `targetMap`: o **`mapId`** de uma área registrada (ex.: `"farmhouse"`), não o nome do arquivo `.tmj`.
   - `targetSpawn`: o nome do ponto de spawn no mapa de destino.
+  - `requiresInteraction` (booleano opcional, default `false`): quando ausente ou `false`, o portal dispara por contato (interseção do jogador no `Update`); quando `true`, nunca dispara por contato e só a ação contextual `CheckAction` (X/clique direito) solicita a troca. O Game resolve isso com `TransitionInteraction.Find`, aceitando o jogador intersectando a região ou o tile alvo intersectando-a, depois de NPC/coleta/baú/diálogo. As portas da casa declaram `true`; os portais da estufa não declaram a flag e continuam automáticos. Exemplo Tiled: `{"name":"requiresInteraction","type":"bool","value":true}`. A Engine apenas preserva a propriedade; o parser de `MapAssets` rejeita valor que não seja booleano.
 - **NPCs e props:** a demo também interpreta `Type = "npc"` e `Type = "prop"`, com propriedades próprias. A engine não conhece esses tipos. Props podem declarar `checkDialogueId`; a placa `farmSign` usa esse campo e é acionada pelo `CheckAction` contextual, sem um interpretador genérico de ações.
 
 O jogo valida os vínculos antes da primeira cena: o destino precisa estar registrado, o spawn precisa existir, e o spawn não pode nascer sobre um portal. A classe `MapObject` expõe `Intersects(Vector2 position, Vector2 size)`, que verifica sobreposição de área estritamente positiva, evitando disparos falsos por mero contato tangencial de bordas. O portal é aplicado no próximo `Update` pelo `SceneManager`; a engine não implementa a transição.
@@ -918,9 +919,9 @@ O antigo `Courtyard.tmj` declarava `FarmTerrain` com `firstgid=9` e `FarmProps` 
 
 ### 7.8 Mapa Farm e Farmhouse — Fase 25
 
-`src/CCChaos.Game/Data/Maps/Farm.tmj` é a primeira entrada de `mapFiles` e a cena inicial de um jogo novo; `Farmhouse.tmj` é a única outra área de produção. O `areaId` salvo continua sendo a autoridade no load. A fonte reproduzível é `scripts/generate_phase25_content.py`, que também gera os atlas, props, recursos, farmland e previews em `docs/art/25/`.
+`src/CCChaos.Game/Content/Maps/Farm.tmj` é a primeira entrada de `mapFiles` e a cena inicial de um jogo novo; `Farmhouse.tmj` e `Greenhouse.tmj` são as outras áreas de produção (a estufa tem contrato próprio na Fase 28). O `areaId` salvo continua sendo a autoridade no load. A fonte reproduzível da Fase 25 é `scripts/generate_phase25_content.py`, que também gera os atlas, props, recursos, farmland e previews em `docs/art/25/`; ajustes posteriores de mapa são feitos no `.tmj` e validados por `--validate-content`.
 
-A Fazenda tem **100×75 tiles** (1600×1200 px), `mapId=farm`, `climate=outdoor`, `contentRevision=phase25-1`, 85 camadas de tiles e um `objectgroup`. `Ground` é a única camada com `layerRole=terrain`; `Details` é decoração plana; `Obstacles` mantém 41 células sólidas autorais; 82 camadas de profundidade usam `depthMode=feet` (52 árvores e 30 rochas). `FarmTerrain` tem `firstgid=1`, 64 tiles, e `FarmProps` tem `firstgid=65`, 128 tiles. A casa a nordeste usa o prop de 96×96 px, e a porta leva a `Farmhouse/start`. A composição agrícola é um campo contínuo dominante de grama farmável: `farm.main` (9,20) 35×27 e `farm.centralClearing` (44,20) 16×27 formam 51×27; `farm.southClearing` (40,47) 18×10 continua ao sul; `farm.eastClearing` (65,24) 12×9 é a clareira secundária. O catálogo cobre 1.665 células e usa terra apenas nos caminhos intencionais, não como preenchimento do campo. A Fazenda também contém lago principal a sudoeste, segundo lago a leste, 52 árvores e 30 rochas destrutíveis nas margens, vizinho `farm.neighbor`, placa em (63,31), suporte de ferramentas, cercas de expansão bloqueadas inofensivas e boneco de treino. A casa tem 32×22 tiles, `climate=indoor`, piso de madeira, tapete, cama, baú `farmhouse.chest`, mesa, cadeira, planta, previsão e portal bidirecional.
+A Fazenda tem **100×75 tiles** (1600×1200 px), `mapId=farm`, `climate=outdoor`, `contentRevision=phase25-1`, 85 camadas de tiles e um `objectgroup`. `Ground` é a única camada com `layerRole=terrain`; `Details` é decoração plana; `Obstacles` mantém 42 células sólidas autorais (as 41 anteriores mais a célula `(84,12)` do baú externo da Fase 28); 82 camadas de profundidade usam `depthMode=feet` (52 árvores e 30 rochas). `FarmTerrain` tem `firstgid=1`, 64 tiles, e `FarmProps` tem `firstgid=65`, 128 tiles. A casa a nordeste usa o prop de 96×96 px; a porta `toFarmhouse` ocupa 32×16 px na linha 12 (colunas 82–83), declara `requiresInteraction=true` e leva a `Farmhouse/start`; o baú `chest.farmhouse`/`farmhouse.chest` fica em frente à fachada no tile `(84,12)` (px `1344,192`). A composição agrícola é um campo contínuo dominante de grama farmável: `farm.main` (9,20) 35×27 e `farm.centralClearing` (44,20) 16×27 formam 51×27; `farm.southClearing` (40,47) 18×10 continua ao sul; `farm.eastClearing` (65,24) 12×9 é a clareira secundária. O catálogo cobre 1.665 células e usa terra apenas nos caminhos intencionais, não como preenchimento do campo. A Fazenda também contém lago principal a sudoeste, segundo lago a leste, 52 árvores e 30 rochas destrutíveis nas margens, vizinho `farm.neighbor`, placa em (63,31), suporte de ferramentas, cercas de expansão bloqueadas inofensivas e boneco de treino. A casa tem 32×22 tiles, `climate=indoor`, piso de madeira, tapete, cama, mesa, cadeira, planta, previsão e porta `toFarm` (32×16 px no vão das colunas 15–16, linha 20, `requiresInteraction=true`), sem baú desde o ajuste da Fase 28. O container `farmhouse.chest` (36 slots) pertence ao baú externo e recebe 28 itens de teste da Fase 28 somente em jogo novo via `Phase28TestChest`/`DemoGame.InitializeChests`; saves restaurados preservam o conteúdo salvo. O portal `toGreenhouse` da Fazenda e o portal `toFarm` da estufa continuam automáticos e sujeitos ao gate `Unrestored`/`Restored`.
 
 A colisão estática da casa, do suporte e das cercas fica em `Obstacles`; copas e corpos de recursos não são estáticos. `Data/resources.json` reidrata os footprints dinâmicos: cada árvore bloqueia uma célula de tronco e cada rocha uma célula; remover o recurso libera somente essa contribuição. A BFS real e os testes de `FarmMapTests` cobrem a chegada à casa, ao NPC, à margem do lago, às clareiras, ao treino e às bordas bloqueadas. O mapa do menu desenha o terreno real e a posição real do jogador; não usa mais a ilustração antiga de quatro marcos.
 
@@ -1913,7 +1914,7 @@ if (result.Succeeded)
 
 **Sessão e input.** `DemoGame` é dono de uma única `FarmingSession`, preservada nas trocas de área. Desde a Fidelidade 5.0, `UseTool` resolve o item selecionado — enxada prepara, regador rega e semente planta — e `CheckAction` prioriza um NPC e, sem NPC, colhe um cultivo maduro. Mouse usa o alvo do cursor (`GetCursorTarget`) e teclado usa o tile à frente (`GetDirectionalTarget`); a cena só aceita ações dentro de uma região autorada. Alvo ocupado por entidade/objeto colocado retorna `Blocked`; ferramenta/semente incompatível retorna `SelectTool`/`SelectSeed`; fora do farmland retorna `NotFarmland`. A mutação só ocorre após sucesso da transação pura. Não há tecla de salto manual de dia: dormir na cama da casa da fazenda ou o colapso às 2h encerram o dia pela transição única do Lote 2. O tempo normal continua na taxa `600/7` (dez minutos por sete segundos reais). O esquema anterior `G`/`H`/`N` e o desvio da Fase 17 permanecem históricos em D066; D068 registra o modelo contextual atual e D069 registra calendário/sono.
 
-**Dias e crescimento.** O dia é ancorado às 6h e tem `864000000000` ticks simulados, definido em `farmland.json`; a janela jogável cobre 20 h e o despertar ocorre no próximo múltiplo de 24 h. `DayTransitionPlanner.PrepareFarming` restaura uma cópia da sessão viva e chama `FarmingSession.AdvanceToDay` até o dia do despertar. Desde o 17C, o salto é reconciliado em uma única passagem por célula, aplica no máximo um passo de crescimento por rega, consome a rega e processa todas as áreas persistidas, inclusive inativas. `LastProcessedDay` impede repetir o mesmo limite. O dia do plantio não conta antecipadamente; solo seco não cresce nem mata. O Cultivo A (`[1,1,2]`) tem colheita única; o Cultivo B (`[1,2,1]`, `regrowDays: 2`) volta a amadurecer. As definições atuais não declaram estações, então não há morte sazonal inventada.
+**Dias e crescimento.** O dia é ancorado às 6h e tem `864000000000` ticks simulados, definido em `farmland.json`; a janela jogável cobre 20 h e o despertar ocorre no próximo múltiplo de 24 h. `DayTransitionPlanner.PrepareFarming` restaura uma cópia da sessão viva e chama `FarmingSession.AdvanceToDay` até o dia do despertar. Desde o 17C, o salto é reconciliado em uma única passagem por célula, aplica no máximo um passo de crescimento por rega, consome a rega e processa todas as áreas persistidas, inclusive inativas. `LastProcessedDay` impede repetir o mesmo limite. O dia do plantio não conta antecipadamente; solo seco não cresce nem mata. O Cultivo A (`[1,1,2]`) tem colheita única; o Cultivo B (`[1,2,1]`, `regrowDays: 2`) volta a amadurecer. As definições de cultura declaram `seasons` (`spring`/`summer`/`fall` nos cultivos atuais); na virada externa para estação não suportada a planta vira `IsDead=true`, o fertilizante do tile é removido e a picareta remove a planta morta antes de resetar o solo vazio. Cultura madura sobrevive se a estação seguinte for permitida, e a estufa protegida preserva planta e fertilizante.
 
 **Renderização.** `FarmingVisuals` escolhe solo seco/regado e frames de fase/regrowth. Solo é desenhado antes dos objetos; cultivos entram na mesma ordenação por pés/ID/sequência de personagens e props, com ID estável `farm:x,y`. O atlas `Farming` é emprestado do `ContentManager` e não há alocação por frame no caminho estável.
 
@@ -2041,7 +2042,7 @@ Runtime e validação usam a mesma leitura (`TerrainSemantics` + `TileMap.GetTil
 }
 ```
 
-O footprint do prop precisa coincidir com `Data/props.json` e ser sólido no mapa; a interação usa o `CheckAction` existente e o diálogo é validado contra o catálogo. Para uma passagem de área, continue usando um objeto `transition` de contato com `targetMap` e `targetSpawn`. Não crie reflexão, scripts ou nomes de método arbitrários para ações de mapa.
+O footprint do prop precisa coincidir com `Data/props.json` e ser sólido no mapa; a interação usa o `CheckAction` existente e o diálogo é validado contra o catálogo. Para uma passagem de área, use um objeto `transition` com `targetMap` e `targetSpawn`. Por padrão ele é de contato; se a passagem depender de ação explícita (como as portas da casa), declare `requiresInteraction=true` e mantenha a região no vão real, porque o `CheckAction` a resolve via `TransitionInteraction.Find` sem disparo automático. Não crie reflexão, scripts ou nomes de método arbitrários para ações de mapa.
 
 A região de farming, o estado persistente de solo/cultivos, o calendário, o sono e o save não são alterados por esse metadado. `--validate-content` confere camada de terreno, propriedades, regiões de farmland e `checkDialogueId`; execute-o após editar mapas ou props.
 
@@ -2142,6 +2143,61 @@ separado. Consulte `PlayerEnergyStateTests`, `ToolActionStateTests`,
 `DemoSaveDataTests`, `DayTransitionTransactionTests` e `DemoHudLayoutTests` antes de
 alterar esses contratos.
 
+### 16.15 Agricultura avançada — Fase 28
+
+Use `CropQualityPolicy.Select(nível, qualidadeDoFertilizante, roll)` como única
+autoridade da qualidade; o roll deve vir de `FarmingQualityRandom` para ser determinístico
+por área/tile/dia/fase. Nunca arredonde as probabilidades intermediárias nem mova a
+decisão para o plantio. `InventorySlot.Quality` integra a identidade do stack: qualquer
+novo caminho que copie slots precisa preservar a qualidade, e o save legado sem o campo
+restaura `Normal`. A hotbar e o menu do jogador desenham `FarmingIconAtlas` para itens
+com `iconFrame`; o tooltip continua mostrando a qualidade como texto.
+
+Para fertilizar, chame `FarmingSession.ApplyFertilizer(area, x, y, itemId)`. A validação
+de solo, janela de emergência, duplicidade e inventário acontece antes do consumo.
+`FarmTileState.FertilizerId` é persistido e sobrevive à colheita; na virada sazonal
+externa ele é removido do tile que morre ou fica vazio, e a estufa protegida o preserva.
+O crescimento usa `FarmingGrowth.EffectivePhaseDays`: o orçamento é derivado do total
+base e distribuído em ordem, no máximo três passagens e no mínimo um dia por fase; não
+recalcule sobre dias restantes nem reduza regrowth. A retenção usa
+`FarmingGrowth.RetainsWater` e não cria água em tile seco.
+
+Aspersores são `PlacedObjectState` com IDs de `SprinklerCatalog`. A irrigação diária é
+aplicada por `SprinklerIrrigation.Apply` dentro do `DayTransitionRunner`, depois de
+`PrepareFarming` e antes da chuva; não crie um segundo update nem irrigue o tile do
+aspersor. A cobertura é geométrica e idempotente. No mundo, os três aspersores usam os
+quadros 28–30 do `FarmingIconAtlas` provisório.
+
+Árvores frutíferas e estufa têm domínio em `Gameplay/Farming/FruitTrees` e
+`Gameplay/Farming/Greenhouse`, com DTOs de save próprios. As árvores estão ligadas à
+`DemoScene` (plantio, coleta e remoção), usam o `FruitTreeAtlas` provisório (8 espécies
+× 4 estágios, 32×48) e o save global. Na estufa, `DemoScene.TryPlantFruitTree` aplica
+`GreenhouseRules.CanPlantFruitTree` (18 slots periféricos) e `allowEdgeOverhang` na
+coleção; a regra externa padrão continua rejeitando borda. A estufa tem mapa real em
+`Content/Maps/Greenhouse.tmj`, portal bidirecional bloqueado enquanto `Unrestored`,
+novos jogos não restaurados, migração de saves antigos via `FromLegacySave()` e botão
+`Desbloquear estufa (sandbox)` no painel `--dev-tools`; foi capturada em runtime. A
+restauração narrativa completa da F42, a recarga de água pelo ponto da estufa e o
+bloqueio de entrada via F3 continuam pendentes. A arte final, os ícones e as posições
+centrais de árvores permanecem `BLOCKED_OWNER_ASSET`/`NOT VERIFIED`. Consulte
+`CropQualityPolicyTests`, `CropQualityInventoryTests`, `FertilizerDomainTests`,
+`SprinklerDomainTests`, `FruitTreeDomainTests`, `FruitTreeCollectionDomainTests`,
+`GreenhouseDomainTests` e `GreenhouseMapTests`.
+
+Ajuste de teste da Fase 28: o baú saiu de `Farmhouse.tmj` para `Farm.tmj` no tile
+`(84,12)` (célula sólida em `Obstacles`), mantendo `chest.farmhouse`/`farmhouse.chest`.
+`Phase28TestChest.Populate` semeia 28 pilhas determinísticas (9 fertilizantes ×15, 3
+aspersores ×3, 8 mudas ×5, 8 frutas ×5) em `DemoGame.InitializeChests`, chamado apenas
+na criação de mundo novo; `RestoreLoadedData` restaura o `ChestStore` salvo e não
+reaplica a semente. As portas `toFarmhouse` (32×16 na linha 12, reduzida de 32×32) e
+`toFarm` (32×16 no vão) têm `requiresInteraction=true`; `MapAssets.OptionalBool` valida
+o booleano e `TransitionInteraction.Find` só aceita jogador/região ou tile alvo/região,
+mantendo a estufa automática. `TransitionInteractionTests` e o teste de semente em
+`ChestTests` cobrem o ajuste; `FarmMapTests` e `ContentStructureTests` foram atualizados.
+O plano completo de testes (automatizado, smoke, sandbox e checklist manual) está em
+`docs/PHASE28_TEST_PLAN.md`; execução manual, sandbox e inspeção visual permanecem
+`NOT VERIFIED` e arte, `BLOCKED_OWNER_ASSET`.
+
 ---
 
 ## Capítulo 17: Testes, Perfil e Diagnóstico
@@ -2149,7 +2205,7 @@ alterar esses contratos.
 > **Status:** **implementado e verificado** para a suíte atual, builds, smoke, ciclos e perfil da demo. **Parcial** para CI remoto e validação headless de gráficos, que não existem.
 
 ### 17.1 Estratégia de Testes
-A suíte atual tem **998 casos** em **57 arquivos `.cs`** do projeto `tests/CCChaos.Engine.Tests` (incluindo dois helpers de fixture), usando xUnit v3 4.0.2 sobre Microsoft Testing Platform. Os testes cobrem lógica pura da engine e não instanciam `Game`, `GraphicsDevice`, `SpriteBatch` ou áudio — por isso rodam em qualquer terminal, inclusive sem display.
+A suíte atual tem **1.420 casos** na solução (projetos `CCChaos.Engine.Tests` e `CCChaos.Engine.Contracts.Tests`), usando xUnit v3 4.0.2 sobre Microsoft Testing Platform. Os testes cobrem lógica pura da engine e não instanciam `Game`, `GraphicsDevice`, `SpriteBatch` ou áudio — por isso rodam em qualquer terminal, inclusive sem display.
 
 | Área | Arquivo(s) representativos | O que é verificado |
 |---|---|---|
@@ -2158,15 +2214,16 @@ A suíte atual tem **998 casos** em **57 arquivos `.cs`** do projeto `tests/CCCh
 | Colisão | `TileCollisionTests`, `DynamicObstacleGridTests` | sweep, tunneling, contato, contagem de bloqueadores |
 | Navegação | `GridPathfinderTests`, `GridPathFollowerTests`, `NpcPatrolNavigatorTests`, `NpcPlacementProtectionTests` | BFS determinística, status, waypoints, seguimento cardinal, validação 1×1 e proteção de corredor `P`/`Delete` |
 | Agenda de NPCs | `NpcScheduleTests`, `DemoSaveDataTests`, `DemoSaveValidationTests`, `ContentValidatorTests` | partidas/variantes, `facing`, NPC sem agenda, travessia/continuação por spawn, roster fora da cena, restore de área e validação compartilhada |
-| Mapas | `TiledMapTests`, `MapDepthTests` | subset, erros, propriedades, GIDs, `depthMode`, composição condicional, âncora, culling visual |
-| Validação de conteúdo | `ContentStructureTests`, `ContentValidatorTests`, `ContentValidationCommandTests` | estrutura dos dados, referências semânticas, assets, determinismo, CLI e códigos de saída |
+| Mapas | `TiledMapTests`, `MapDepthTests`, `FarmMapTests`, `GreenhouseMapTests`, `TransitionInteractionTests` | subset, erros, propriedades, GIDs, `depthMode`, composição condicional, âncora, culling visual; mapas reais, baú externo, hitbox/`requiresInteraction` das portas e portais automáticos |
+| Validação de conteúdo | `ContentStructureTests`, `ContentValidatorTests`, `ContentValidationCommandTests` | estrutura dos dados, referências semânticas, assets, determinismo, CLI e códigos de saída; inclui baú/portas e conteúdo Fase 28 |
+| Baú de teste | `ChestTests` | 36 slots, transferência transacional, round-trip, semente determinística dos 28 itens da Fase 28 e clique direito acumulativo no cursor (identidade/qualidade, `MaxStack`) |
 | Entidades | `EntityTests`, `InteractionQueryTests` | identidade, coleção, alcance, desempate |
 | Cenas | `SceneManagerTests` | ordem de transição, ownership, reentrância e descarte de cena pendente |
 | Calendário/tempo | `GameCalendarTests`, `DemoSaveDataCalendarTests` | 6h–26h, blocos de 10 min, estações/ano, plano de sono/colapso, candidato noturno, scheduler descartado, versão e migração de save |
 | Renderização/ordenação | `DepthSortTests`, `SpriteSheetTests` | chave determinística, geometria do atlas |
 | Diálogo/UI | `DialogueSessionTests`, `TextWrapperTests` | páginas, Unicode, largura |
 | UI de slots | `SlotGridLayoutTests`, `SlotSelectionTests`, `DemoUiStateTests`, `DemoUiPointerTests`, `DemoTooltipPlacementTests` | geometria, hit testing, clamp/wrap, menu modal, hotbar, tooltip, consumo de ponteiro, escala 75–150 e controle do menu |
-| Farming | `FarmingContentTests`, `FarmingDomainTests`, `FarmingIntegrationTests`, `FarmingPersistenceTests`, `FarmingWorkloadTests` | catálogos e atlas, inventário de 12 slots, crescimento/regrowth, dias, save/load, legado, limites, rejeição de corrupção, frames visuais e carga de 24 células |
+| Farming | `FarmingContentTests`, `FarmingDomainTests`, `FarmingIntegrationTests`, `FarmingPersistenceTests`, `FarmingWorkloadTests`, `FruitTreePlantingTests` | catálogos e atlas, inventário de 12 slots, crescimento/regrowth, dias, save/load, legado, limites, rejeição de corrupção, frames visuais, carga de 24 células e plantio real de árvores na fazenda/estufa |
 | Recursos conversíveis | `ResourceTests` | catálogo v2, ferramenta autorada, hits, estágios, toco, consulta por célula, colisão reidratada e validação negativa |
 | Persistência | `JsonSaveStoreTests`, `WorldStateTests` | envelope, versão, limites, preservação do slot e restauração |
 | Diagnósticos | `FrameDiagnosticsTests` | contadores e janelas |
@@ -2590,7 +2647,7 @@ TransferResult result = ContainerTransfer.Transfer(crate, 0, backpack, 0, reques
 // result.Outcome == PartiallyMoved; crate fica com 25 e backpack com 15.
 ```
 
-As políticas são injetadas pelo host: aceitação, limite por item, empilhamento e capacidade pertencem ao jogo ou ao aplicativo. A Engine não interpreta “token”, “crate”, agricultura, clima ou layout de UI. Para o fluxo real de um baú, `ChestSession` adapta `ItemCatalogContainerPolicy` ao inventário de 12 slots e ao baú de 36; para áreas reais, `MapAssets` e `SceneManager` continuam responsáveis por carregar mapas e publicar cenas. Áreas futuras como cidade ou praia devem ser registradas pelo Game com IDs e pontos de entrada estáveis; a Engine fornece a navegação e a validação, não o conteúdo.
+As políticas são injetadas pelo host: aceitação, limite por item, empilhamento e capacidade pertencem ao jogo ou ao aplicativo. A Engine não interpreta “token”, “crate”, agricultura, clima ou layout de UI. Para o fluxo real de um baú, `ChestSession` adapta `ItemCatalogContainerPolicy` ao inventário de 12 slots e ao baú de 36. `ContainerCursor` aceita uma `IContainerPolicy` opcional: com `Held` vazio, `TryPickup` retira a quantidade pedida; com `Held` preenchido, só acumula retiradas de pilha compatível (`CanStack` + atributos/qualidade) até `MaxStack`, sem mutar em recusa. `TryPlace`/`TryReturn` verificam a capacidade inteira antes de transferir, de modo que destino sem espaço recusa atomicamente sem mover parcialmente. No inventário, `InventoryEdit.Transfer(single:true)` com cursor ocupado retira 1 de um slot compatível e acumula no cursor; slot vazio, item/qualidade diferente ou cursor cheio são no-op (clique direito nunca deposita no slot). Para áreas reais, `MapAssets` e `SceneManager` continuam responsáveis por carregar mapas e publicar cenas. Áreas futuras como cidade ou praia devem ser registradas pelo Game com IDs e pontos de entrada estáveis; a Engine fornece a navegação e a validação, não o conteúdo.
 
 O guia termina aqui. Para o estado exato do projeto, consulte sempre [PROGRESS.md](PROGRESS.md); para decisões e limites, [ARCHITECTURE.md](ARCHITECTURE.md) e [DECISIONS.md](DECISIONS.md); para comandos e controles, [README.md](../README.md).
 

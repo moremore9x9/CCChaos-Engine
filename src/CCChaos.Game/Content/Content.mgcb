@@ -10,7 +10,7 @@
 /processor:FontDescriptionProcessor
 /build:Fonts/Diagnostics.spritefont
 
-#begin Farming.png
+#begin Sprites/Crops/Farming.png
 /importer:TextureImporter
 /processor:TextureProcessor
 /processorParam:ColorKeyEnabled=False
@@ -18,9 +18,9 @@
 /processorParam:PremultiplyAlpha=True
 /processorParam:ResizeToPowerOfTwo=False
 /processorParam:TextureFormat=Color
-/build:Farming.png
+/build:Sprites/Crops/Farming.png
 
-#begin Textures/Player.png
+#begin Sprites/Farming/Phase28Icons.png
 /importer:TextureImporter
 /processor:TextureProcessor
 /processorParam:ColorKeyEnabled=False
@@ -28,9 +28,9 @@
 /processorParam:PremultiplyAlpha=True
 /processorParam:ResizeToPowerOfTwo=False
 /processorParam:TextureFormat=Color
-/build:Textures/Player.png
+/build:Sprites/Farming/Phase28Icons.png
 
-#begin Textures/Terrain.png
+#begin Sprites/Farming/FruitTrees.png
 /importer:TextureImporter
 /processor:TextureProcessor
 /processorParam:ColorKeyEnabled=False
@@ -38,9 +38,9 @@
 /processorParam:PremultiplyAlpha=True
 /processorParam:ResizeToPowerOfTwo=False
 /processorParam:TextureFormat=Color
-/build:Textures/Terrain.png
+/build:Sprites/Farming/FruitTrees.png
 
-#begin Textures/Props.png
+#begin Sprites/Characters/Player.png
 /importer:TextureImporter
 /processor:TextureProcessor
 /processorParam:ColorKeyEnabled=False
@@ -48,9 +48,9 @@
 /processorParam:PremultiplyAlpha=True
 /processorParam:ResizeToPowerOfTwo=False
 /processorParam:TextureFormat=Color
-/build:Textures/Props.png
+/build:Sprites/Characters/Player.png
 
-#begin Textures/FarmTerrain.png
+#begin Sprites/Characters/Combat.png
 /importer:TextureImporter
 /processor:TextureProcessor
 /processorParam:ColorKeyEnabled=False
@@ -58,9 +58,9 @@
 /processorParam:PremultiplyAlpha=True
 /processorParam:ResizeToPowerOfTwo=False
 /processorParam:TextureFormat=Color
-/build:Textures/FarmTerrain.png
+/build:Sprites/Characters/Combat.png
 
-#begin Textures/FarmhouseTerrain.png
+#begin Sprites/Objects/Props.png
 /importer:TextureImporter
 /processor:TextureProcessor
 /processorParam:ColorKeyEnabled=False
@@ -68,9 +68,9 @@
 /processorParam:PremultiplyAlpha=True
 /processorParam:ResizeToPowerOfTwo=False
 /processorParam:TextureFormat=Color
-/build:Textures/FarmhouseTerrain.png
+/build:Sprites/Objects/Props.png
 
-#begin Textures/FarmProps.png
+#begin Sprites/Effects/Atmosphere.png
 /importer:TextureImporter
 /processor:TextureProcessor
 /processorParam:ColorKeyEnabled=False
@@ -78,9 +78,9 @@
 /processorParam:PremultiplyAlpha=True
 /processorParam:ResizeToPowerOfTwo=False
 /processorParam:TextureFormat=Color
-/build:Textures/FarmProps.png
+/build:Sprites/Effects/Atmosphere.png
 
-#begin Textures/Combat.png
+#begin Sprites/Effects/ToolPoses.png
 /importer:TextureImporter
 /processor:TextureProcessor
 /processorParam:ColorKeyEnabled=False
@@ -88,150 +88,170 @@
 /processorParam:PremultiplyAlpha=True
 /processorParam:ResizeToPowerOfTwo=False
 /processorParam:TextureFormat=Color
-/build:Textures/Combat.png
+/build:Sprites/Effects/ToolPoses.png
 
-#begin Audio/Music.wav
+#begin Sprites/UI/PlayerMenu.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/build:Sprites/UI/PlayerMenu.png
+
+#begin Sprites/UI/TitleAtlas.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/build:Sprites/UI/TitleAtlas.png
+
+#begin Sprites/UI/TitleLandscape.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/build:Sprites/UI/TitleLandscape.png
+
+#begin Audio/Music/Music.wav
 /importer:WavImporter
 /processor:SoundEffectProcessor
-/build:Audio/Music.wav
+/build:Audio/Music/Music.wav
 
-#begin Audio/Interact.wav
+#begin Audio/UI/Interact.wav
 /importer:WavImporter
 /processor:SoundEffectProcessor
-/build:Audio/Interact.wav
+/build:Audio/UI/Interact.wav
 
-#begin Textures/Atmosphere.png
-/importer:TextureImporter
-/processor:TextureProcessor
-/processorParam:ColorKeyEnabled=False
-/processorParam:GenerateMipmaps=False
-/processorParam:PremultiplyAlpha=True
-/processorParam:ResizeToPowerOfTwo=False
-/processorParam:TextureFormat=Color
-/build:Textures/Atmosphere.png
-
-#begin Textures/ToolPoses.png
-/importer:TextureImporter
-/processor:TextureProcessor
-/processorParam:ColorKeyEnabled=False
-/processorParam:GenerateMipmaps=False
-/processorParam:PremultiplyAlpha=True
-/processorParam:ResizeToPowerOfTwo=False
-/processorParam:TextureFormat=Color
-/build:Textures/ToolPoses.png
-
-#begin Textures/TerrainSeason1.png
-/importer:TextureImporter
-/processor:TextureProcessor
-/processorParam:ColorKeyEnabled=False
-/processorParam:GenerateMipmaps=False
-/processorParam:PremultiplyAlpha=True
-/processorParam:ResizeToPowerOfTwo=False
-/processorParam:TextureFormat=Color
-/build:Textures/TerrainSeason1.png
-
-#begin Textures/TerrainSeason2.png
-/importer:TextureImporter
-/processor:TextureProcessor
-/processorParam:ColorKeyEnabled=False
-/processorParam:GenerateMipmaps=False
-/processorParam:PremultiplyAlpha=True
-/processorParam:ResizeToPowerOfTwo=False
-/processorParam:TextureFormat=Color
-/build:Textures/TerrainSeason2.png
-
-#begin Textures/TerrainSeason3.png
-/importer:TextureImporter
-/processor:TextureProcessor
-/processorParam:ColorKeyEnabled=False
-/processorParam:GenerateMipmaps=False
-/processorParam:PremultiplyAlpha=True
-/processorParam:ResizeToPowerOfTwo=False
-/processorParam:TextureFormat=Color
-/build:Textures/TerrainSeason3.png
-
-#begin Textures/FarmTerrainSeason1.png
-/importer:TextureImporter
-/processor:TextureProcessor
-/processorParam:ColorKeyEnabled=False
-/processorParam:GenerateMipmaps=False
-/processorParam:PremultiplyAlpha=True
-/processorParam:ResizeToPowerOfTwo=False
-/processorParam:TextureFormat=Color
-/build:Textures/FarmTerrainSeason1.png
-
-#begin Textures/FarmTerrainSeason2.png
-/importer:TextureImporter
-/processor:TextureProcessor
-/processorParam:ColorKeyEnabled=False
-/processorParam:GenerateMipmaps=False
-/processorParam:PremultiplyAlpha=True
-/processorParam:ResizeToPowerOfTwo=False
-/processorParam:TextureFormat=Color
-/build:Textures/FarmTerrainSeason2.png
-
-#begin Textures/FarmTerrainSeason3.png
-/importer:TextureImporter
-/processor:TextureProcessor
-/processorParam:ColorKeyEnabled=False
-/processorParam:GenerateMipmaps=False
-/processorParam:PremultiplyAlpha=True
-/processorParam:ResizeToPowerOfTwo=False
-/processorParam:TextureFormat=Color
-/build:Textures/FarmTerrainSeason3.png
-
-#begin Textures/FarmPropsSeason1.png
-/importer:TextureImporter
-/processor:TextureProcessor
-/processorParam:ColorKeyEnabled=False
-/processorParam:GenerateMipmaps=False
-/processorParam:PremultiplyAlpha=True
-/processorParam:ResizeToPowerOfTwo=False
-/processorParam:TextureFormat=Color
-/build:Textures/FarmPropsSeason1.png
-
-#begin Textures/FarmPropsSeason2.png
-/importer:TextureImporter
-/processor:TextureProcessor
-/processorParam:ColorKeyEnabled=False
-/processorParam:GenerateMipmaps=False
-/processorParam:PremultiplyAlpha=True
-/processorParam:ResizeToPowerOfTwo=False
-/processorParam:TextureFormat=Color
-/build:Textures/FarmPropsSeason2.png
-
-#begin Textures/FarmPropsSeason3.png
-/importer:TextureImporter
-/processor:TextureProcessor
-/processorParam:ColorKeyEnabled=False
-/processorParam:GenerateMipmaps=False
-/processorParam:PremultiplyAlpha=True
-/processorParam:ResizeToPowerOfTwo=False
-/processorParam:TextureFormat=Color
-/build:Textures/FarmPropsSeason3.png
-
-#begin Audio/Rain.wav
+#begin Audio/Ambience/Rain.wav
 /importer:WavImporter
 /processor:SoundEffectProcessor
-/build:Audio/Rain.wav
+/build:Audio/Ambience/Rain.wav
 
-#begin Audio/Wind.wav
+#begin Audio/Ambience/Wind.wav
 /importer:WavImporter
 /processor:SoundEffectProcessor
-/build:Audio/Wind.wav
+/build:Audio/Ambience/Wind.wav
 
-#begin Textures/TitleLandscape.png
-/importer:TextureImporter
-/processor:TextureProcessor
-/build:Textures/TitleLandscape.png
-
-#begin Textures/TitleAtlas.png
-/importer:TextureImporter
-/processor:TextureProcessor
-/build:Textures/TitleAtlas.png
-
-#begin Textures/PlayerMenu.png
+#begin Tilesheets/Terrain.png
 /importer:TextureImporter
 /processor:TextureProcessor
 /processorParam:ColorKeyEnabled=False
-/build:Textures/PlayerMenu.png
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Tilesheets/Terrain.png
+
+#begin Tilesheets/TerrainSeason1.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Tilesheets/TerrainSeason1.png
+
+#begin Tilesheets/TerrainSeason2.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Tilesheets/TerrainSeason2.png
+
+#begin Tilesheets/TerrainSeason3.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Tilesheets/TerrainSeason3.png
+
+#begin Tilesheets/FarmTerrain.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Tilesheets/FarmTerrain.png
+
+#begin Tilesheets/FarmTerrainSeason1.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Tilesheets/FarmTerrainSeason1.png
+
+#begin Tilesheets/FarmTerrainSeason2.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Tilesheets/FarmTerrainSeason2.png
+
+#begin Tilesheets/FarmTerrainSeason3.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Tilesheets/FarmTerrainSeason3.png
+
+#begin Tilesheets/FarmhouseTerrain.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Tilesheets/FarmhouseTerrain.png
+
+#begin Sprites/Objects/FarmProps.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Sprites/Objects/FarmProps.png
+
+#begin Sprites/Objects/FarmPropsSeason1.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Sprites/Objects/FarmPropsSeason1.png
+
+#begin Sprites/Objects/FarmPropsSeason2.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Sprites/Objects/FarmPropsSeason2.png
+
+#begin Sprites/Objects/FarmPropsSeason3.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Sprites/Objects/FarmPropsSeason3.png

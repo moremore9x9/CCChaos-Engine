@@ -8,8 +8,8 @@ internal readonly record struct FarmingContentError(string Path, string? Name, s
 /// </summary>
 internal static class FarmingContentValidator
 {
-    private const string ItemsPath = "Data/items.json";
-    private const string CropsPath = "Data/crops.json";
+    private const string ItemsPath = "Content/Data/items.json";
+    private const string CropsPath = "Content/Data/crops.json";
 
     public static IReadOnlyList<FarmingContentError> Validate(ItemCatalog items, CropCatalog crops,
         FarmlandCatalog farmland)
@@ -110,7 +110,7 @@ internal static class FarmingContentValidator
         for (int index = 0; index < items.Items.Count; index++)
         {
             ItemDefinition item = items.Items[index];
-            if (!owners.TryAdd(item.AtlasFrame, $"item '{item.Id}'"))
+            if (item.AtlasFrame >= 0 && !owners.TryAdd(item.AtlasFrame, $"item '{item.Id}'"))
                 errors.Add(new FarmingContentError(ItemsPath, $"items[{index}].atlasFrame",
                     $"O frame {item.AtlasFrame} do item '{item.Id}' já pertence a {owners[item.AtlasFrame]}.",
                     "cada frame do atlas deve ter um único uso autorado."));

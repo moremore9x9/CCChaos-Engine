@@ -1,0 +1,322 @@
+{
+  "version": 1,
+  "generatedBy": "phase28-completion",
+  "root": "Content",
+  "entries": [
+    {
+      "id": "sprite.characters.combat",
+      "path": "Sprites/Characters/Combat.png",
+      "category": "sprite",
+      "state": "owner-authored",
+      "consumer": "runtime"
+    },
+    {
+      "id": "sprite.characters.player",
+      "path": "Sprites/Characters/Player.png",
+      "category": "sprite",
+      "state": "owner-authored",
+      "consumer": "runtime"
+    },
+    {
+      "id": "sprite.crops.farming",
+      "path": "Sprites/Crops/Farming.png",
+      "category": "sprite",
+      "state": "owner-authored",
+      "consumer": "runtime"
+    },
+    {
+      "id": "sprite.farming.fruittrees",
+      "path": "Sprites/Farming/FruitTrees.png",
+      "category": "sprite",
+      "state": "provisional",
+      "consumer": "runtime"
+    },
+    {
+      "id": "sprite.farming.phase28icons",
+      "path": "Sprites/Farming/Phase28Icons.png",
+      "category": "sprite",
+      "state": "provisional",
+      "consumer": "runtime"
+    },
+    {
+      "id": "sprite.effects.atmosphere",
+      "path": "Sprites/Effects/Atmosphere.png",
+      "category": "sprite",
+      "state": "owner-authored",
+      "consumer": "runtime"
+    },
+    {
+      "id": "sprite.effects.toolposes",
+      "path": "Sprites/Effects/ToolPoses.png",
+      "category": "sprite",
+      "state": "owner-authored",
+      "consumer": "runtime"
+    },
+    {
+      "id": "sprite.objects.farmprops",
+      "path": "Sprites/Objects/FarmProps.png",
+      "category": "sprite",
+      "state": "owner-authored",
+      "consumer": "runtime"
+    },
+    {
+      "id": "sprite.objects.farmpropsseason1",
+      "path": "Sprites/Objects/FarmPropsSeason1.png",
+      "category": "sprite",
+      "state": "owner-authored",
+      "consumer": "runtime"
+    },
+    {
+      "id": "sprite.objects.farmpropsseason2",
+      "path": "Sprites/Objects/FarmPropsSeason2.png",
+      "category": "sprite",
+      "state": "owner-authored",
+      "consumer": "runtime"
+    },
+    {
+      "id": "sprite.objects.farmpropsseason3",
+      "path": "Sprites/Objects/FarmPropsSeason3.png",
+      "category": "sprite",
+      "state": "owner-authored",
+      "consumer": "runtime"
+    },
+    {
+      "id": "sprite.objects.props",
+      "path": "Sprites/Objects/Props.png",
+      "category": "sprite",
+      "state": "owner-authored",
+      "consumer": "runtime"
+    },
+    {
+      "id": "sprite.ui.playermenu",
+      "path": "Sprites/UI/PlayerMenu.png",
+      "category": "sprite",
+      "state": "owner-authored",
+      "consumer": "runtime"
+    },
+    {
+      "id": "sprite.ui.titleatlas",
+      "path": "Sprites/UI/TitleAtlas.png",
+      "category": "sprite",
+      "state": "owner-authored",
+      "consumer": "runtime"
+    },
+    {
+      "id": "sprite.ui.titlelandscape",
+      "path": "Sprites/UI/TitleLandscape.png",
+      "category": "sprite",
+      "state": "owner-authored",
+      "consumer": "runtime"
+    },
+    {
+      "id": "tilesheet.farmterrain",
+      "path": "Tilesheets/FarmTerrain.png",
+      "category": "tilesheet",
+      "state": "owner-authored",
+      "consumer": "runtime"
+    },
+    {
+      "id": "tilesheet.farmterrainseason1",
+      "path": "Tilesheets/FarmTerrainSeason1.png",
+      "category": "tilesheet",
+      "state": "owner-authored",
+      "consumer": "runtime"
+    },
+    {
+      "id": "tilesheet.farmterrainseason2",
+      "path": "Tilesheets/FarmTerrainSeason2.png",
+      "category": "tilesheet",
+      "state": "owner-authored",
+      "consumer": "runtime"
+    },
+    {
+      "id": "tilesheet.farmterrainseason3",
+      "path": "Tilesheets/FarmTerrainSeason3.png",
+      "category": "tilesheet",
+      "state": "owner-authored",
+      "consumer": "runtime"
+    },
+    {
+      "id": "tilesheet.farmhouseterrain",
+      "path": "Tilesheets/FarmhouseTerrain.png",
+      "category": "tilesheet",
+      "state": "owner-authored",
+      "consumer": "runtime"
+    },
+    {
+      "id": "tilesheet.terrain",
+      "path": "Tilesheets/Terrain.png",
+      "category": "tilesheet",
+      "state": "owner-authored",
+      "consumer": "runtime"
+    },
+    {
+      "id": "tilesheet.terrainseason1",
+      "path": "Tilesheets/TerrainSeason1.png",
+      "category": "tilesheet",
+      "state": "owner-authored",
+      "consumer": "runtime"
+    },
+    {
+      "id": "tilesheet.terrainseason2",
+      "path": "Tilesheets/TerrainSeason2.png",
+      "category": "tilesheet",
+      "state": "owner-authored",
+      "consumer": "runtime"
+    },
+    {
+      "id": "tilesheet.terrainseason3",
+      "path": "Tilesheets/TerrainSeason3.png",
+      "category": "tilesheet",
+      "state": "owner-authored",
+      "consumer": "runtime"
+    },
+    {
+      "id": "audio.rain",
+      "path": "Audio/Ambience/Rain.wav",
+      "category": "audio",
+      "state": "owner-authored",
+      "consumer": "runtime"
+    },
+    {
+      "id": "audio.wind",
+      "path": "Audio/Ambience/Wind.wav",
+      "category": "audio",
+      "state": "owner-authored",
+      "consumer": "runtime"
+    },
+    {
+      "id": "audio.music",
+      "path": "Audio/Music/Music.wav",
+      "category": "audio",
+      "state": "owner-authored",
+      "consumer": "runtime"
+    },
+    {
+      "id": "audio.interact",
+      "path": "Audio/UI/Interact.wav",
+      "category": "audio",
+      "state": "owner-authored",
+      "consumer": "runtime"
+    },
+    {
+      "id": "font.diagnostics",
+      "path": "Fonts/Diagnostics.spritefont",
+      "category": "font",
+      "state": "owner-authored",
+      "consumer": "runtime"
+    },
+    {
+      "id": "font.dejavu",
+      "path": "Fonts/DejaVuSans.ttf",
+      "category": "font",
+      "state": "owner-authored",
+      "consumer": "runtime"
+    },
+    {
+      "id": "map.farm",
+      "path": "Maps/Farm.tmj",
+      "category": "map",
+      "state": "owner-authored",
+      "consumer": "runtime"
+    },
+    {
+      "id": "map.farmhouse",
+      "path": "Maps/Farmhouse.tmj",
+      "category": "map",
+      "state": "owner-authored",
+      "consumer": "runtime"
+    },
+    {
+      "id": "map.greenhouse",
+      "path": "Maps/Greenhouse.tmj",
+      "category": "map",
+      "state": "provisional",
+      "consumer": "runtime"
+    },
+    {
+      "id": "data.crops",
+      "path": "Data/crops.json",
+      "category": "data",
+      "state": "owner-authored",
+      "consumer": "runtime"
+    },
+    {
+      "id": "data.enemies",
+      "path": "Data/enemies.json",
+      "category": "data",
+      "state": "owner-authored",
+      "consumer": "runtime"
+    },
+    {
+      "id": "data.farmland",
+      "path": "Data/farmland.json",
+      "category": "data",
+      "state": "owner-authored",
+      "consumer": "runtime"
+    },
+    {
+      "id": "data.items",
+      "path": "Data/items.json",
+      "category": "data",
+      "state": "owner-authored",
+      "consumer": "runtime"
+    },
+    {
+      "id": "data.player.animation",
+      "path": "Data/player-animation.json",
+      "category": "data",
+      "state": "owner-authored",
+      "consumer": "runtime"
+    },
+    {
+      "id": "data.props",
+      "path": "Data/props.json",
+      "category": "data",
+      "state": "owner-authored",
+      "consumer": "runtime"
+    },
+    {
+      "id": "data.resources",
+      "path": "Data/resources.json",
+      "category": "data",
+      "state": "owner-authored",
+      "consumer": "runtime"
+    },
+    {
+      "id": "data.schedules",
+      "path": "Data/schedules.json",
+      "category": "data",
+      "state": "owner-authored",
+      "consumer": "runtime"
+    },
+    {
+      "id": "data.settings",
+      "path": "Data/settings.json",
+      "category": "data",
+      "state": "owner-authored",
+      "consumer": "runtime"
+    },
+    {
+      "id": "localization.dialogue",
+      "path": "Localization/dialogue.json",
+      "category": "localization",
+      "state": "owner-authored",
+      "consumer": "runtime"
+    },
+    {
+      "id": "localization.farming.messages",
+      "path": "Localization/farming-messages.json",
+      "category": "localization",
+      "state": "owner-authored",
+      "consumer": "runtime"
+    },
+    {
+      "id": "localization.title.text",
+      "path": "Localization/title-text.json",
+      "category": "localization",
+      "state": "owner-authored",
+      "consumer": "runtime"
+    }
+  ]
+}

@@ -403,30 +403,30 @@ public sealed class DemoSaveValidationTests
         string root = FarmingTestData.ContentRoot();
         string productionRoot = FarmingTestData.ProductionContentRoot();
         PropAssets.Definition propsDefinition;
-        using (FileStream stream = File.OpenRead(Path.Combine(productionRoot, "Data", "props.json")))
+        using (FileStream stream = File.OpenRead(Path.Combine(productionRoot, "Content", "Data", "props.json")))
             propsDefinition = PropAssets.ReadDocument(stream);
         Dictionary<string, PropAssets.PropDefinition> props =
             PropAssets.BuildDefinitions(propsDefinition, textureSize: null);
 
-        TileMap farmMap = TiledMapReader.Load(Path.Combine(root, "Data", "Maps", "Farm.tmj"));
-        TileMap farmhouseMap = TiledMapReader.Load(Path.Combine(productionRoot, "Data", "Maps", "Farmhouse.tmj"));
+        TileMap farmMap = TiledMapReader.Load(Path.Combine(root, "Content", "Maps", "Farm.tmj"));
+        TileMap farmhouseMap = TiledMapReader.Load(Path.Combine(productionRoot, "Content", "Maps", "Farmhouse.tmj"));
         MapAssets.Definition farm = MapAssets.Definition.Read(farmMap,
-            "Data/Maps/Farm.tmj", 16, PlayerSize, id => props[id]);
+            "Content/Maps/Farm.tmj", 16, PlayerSize, id => props[id]);
         MapAssets.Definition farmhouse = MapAssets.Definition.Read(farmhouseMap,
-            "Data/Maps/Farmhouse.tmj", 16, PlayerSize, id => props[id]);
+            "Content/Maps/Farmhouse.tmj", 16, PlayerSize, id => props[id]);
         return ([farm, farmhouse], id => props[id]);
     }
 
     private static FarmlandCatalog LoadFarmland()
     {
-        string path = Path.Combine(FarmingTestData.ContentRoot(), "Data", "farmland.json");
+        string path = Path.Combine(FarmingTestData.ContentRoot(), "Content", "Data", "farmland.json");
         using FileStream stream = File.OpenRead(path);
         return FarmlandCatalog.ReadDocument(stream);
     }
 
     private static ResourceCatalog LoadResources()
     {
-        string path = Path.Combine(FarmingTestData.ContentRoot(), "Data", "resources.json");
+        string path = Path.Combine(FarmingTestData.ContentRoot(), "Content", "Data", "resources.json");
         using FileStream stream = File.OpenRead(path);
         return ResourceCatalog.ReadDocument(stream);
     }

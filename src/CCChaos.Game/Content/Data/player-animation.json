@@ -1,5 +1,5 @@
 {
-  "textureAsset": "Textures/Player",
+  "textureAsset": "Sprites/Characters/Player",
   "frameWidth": 16,
   "frameHeight": 16,
   "margin": 1,

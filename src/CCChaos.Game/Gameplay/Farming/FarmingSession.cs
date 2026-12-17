@@ -120,6 +120,7 @@ internal sealed class FarmingSession
         {
             FarmingItemIds.Hoe => FarmingActions.Till(tile, Messages),
             FarmingItemIds.WateringCan => FarmingActions.Water(tile, Messages),
+            FarmingItemIds.Pickaxe => FarmingActions.UsePickaxe(tile, Messages),
             _ => Failure(FarmingActionStatus.SelectTool, tile, Messages.SelectTool),
         };
         if (result.Succeeded && rainWater && selectedItemId == FarmingItemIds.Hoe)
@@ -149,12 +150,31 @@ internal sealed class FarmingSession
     }
 
     /// <summary>Colhe o cultivo da célula alvo, independente do item selecionado.</summary>
+    public FarmingActionResult ApplyFertilizer(string areaId, int tileX, int tileY, string fertilizerItemId)
+    {
+        ArgumentNullException.ThrowIfNull(areaId);
+        ArgumentNullException.ThrowIfNull(fertilizerItemId);
+        if (!TryGetFarmTile(areaId, tileX, tileY, out FarmTileState tile))
+            return Failure(FarmingActionStatus.NotFarmland, FarmTileState.Untilled, Messages.NotFarmland);
+        FarmingActionResult result = FarmingActions.ApplyFertilizer(tile, fertilizerItemId,
+            Inventory, Items, Messages);
+        return Commit(areaId, tileX, tileY, result);
+    }
+
     public FarmingActionResult Harvest(string areaId, int tileX, int tileY)
     {
         if (!TryGetFarmTile(areaId, tileX, tileY, out FarmTileState tile))
             return Failure(FarmingActionStatus.NotFarmland, FarmTileState.Untilled, Messages.NotFarmland);
 
-        FarmingActionResult result = FarmingActions.Harvest(tile, Inventory, Items, Crops, Messages);
+        CropQuality quality = CropQuality.Normal;
+        if (tile.Crop is CropState crop)
+            quality = CropQualityPolicy.Select(FarmingSkill.Level,
+                (CropQuality)FertilizerCatalog.QualityLevel(tile.FertilizerId),
+                FarmingQualityRandom.CreateRoller(areaId, tileX, tileY, State.LastProcessedDay,
+                    crop.Phase));
+
+        FarmingActionResult result = FarmingActions.Harvest(tile, Inventory, Items, Crops, Messages,
+            quality);
         return Commit(areaId, tileX, tileY, result);
     }
 
@@ -164,11 +184,11 @@ internal sealed class FarmingSession
     /// repetem crescimento e um marcador antigo não gera um laço proporcional ao salto.
     /// Todos os tiles persistidos, inclusive de áreas inativas, são considerados.
     /// </summary>
-    public int AdvanceToDay(long day)
+    public int AdvanceToDay(long day, Func<string, Calendar.AreaClimate>? areaClimate = null)
     {
         if (day < LastProcessedDay)
             throw new ArgumentOutOfRangeException(nameof(day), "O dia não pode retroceder.");
-        return day == LastProcessedDay ? 0 : State.AdvanceDay(day, Crops);
+        return day == LastProcessedDay ? 0 : State.AdvanceDay(day, Crops, areaClimate);
     }
 
     private bool TryGetFarmTile(string areaId, int tileX, int tileY, out FarmTileState tile)

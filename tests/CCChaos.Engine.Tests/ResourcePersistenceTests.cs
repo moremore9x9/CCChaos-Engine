@@ -269,13 +269,13 @@ public sealed class ResourcePersistenceTests : IDisposable
 
     private static ResourceCatalog LoadResources()
     {
-        string path = Path.Combine(FarmingTestData.ContentRoot(), "Data", "resources.json");
+        string path = Path.Combine(FarmingTestData.ContentRoot(), "Content", "Data", "resources.json");
         using FileStream stream = File.OpenRead(path);
         return ResourceCatalog.ReadDocument(stream);
     }
 
     private static TileMap LoadFarm() =>
-        TiledMapReader.Load(Path.Combine(FarmingTestData.ContentRoot(), "Data", "Maps", "Farm.tmj"));
+        TiledMapReader.Load(Path.Combine(FarmingTestData.ContentRoot(), "Content", "Maps", "Farm.tmj"));
 
     public void Dispose()
     {

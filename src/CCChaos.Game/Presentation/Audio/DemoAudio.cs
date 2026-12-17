@@ -55,12 +55,12 @@ internal sealed class DemoAudio : IDisposable
         AudioChannel? wind = null;
         try
         {
-            music = new AudioChannel(content.Load<SoundEffect>("Audio/Music"), true, settings.Muted ? 0 : settings.MusicVolume);
-            interaction = new AudioChannel(content.Load<SoundEffect>("Audio/Interact"), false, settings.Muted ? 0 : settings.EffectsVolume);
+            music = new AudioChannel(content.Load<SoundEffect>("Audio/Music/Music"), true, settings.Muted ? 0 : settings.MusicVolume);
+            interaction = new AudioChannel(content.Load<SoundEffect>("Audio/UI/Interact"), false, settings.Muted ? 0 : settings.EffectsVolume);
             if (titleOnly) return new DemoAudio(settings, music, interaction);
-            rain = new AudioChannel(content.Load<SoundEffect>("Audio/Rain"), true,
+            rain = new AudioChannel(content.Load<SoundEffect>("Audio/Ambience/Rain"), true,
                 settings.Muted ? 0 : settings.EffectsVolume * .25f);
-            wind = new AudioChannel(content.Load<SoundEffect>("Audio/Wind"), true,
+            wind = new AudioChannel(content.Load<SoundEffect>("Audio/Ambience/Wind"), true,
                 settings.Muted ? 0 : settings.EffectsVolume * .25f);
             return new DemoAudio(settings, music, interaction, rain, wind);
         }

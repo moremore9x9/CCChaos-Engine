@@ -24,7 +24,7 @@ internal sealed class DialogueCatalog
 
     public static DialogueCatalog Load(SpriteFont font, DemoDialogue view)
     {
-        string path = Path.Combine(AppContext.BaseDirectory, "Data", "dialogue.json");
+        string path = Path.Combine(AppContext.BaseDirectory, "Content", "Localization", "dialogue.json");
         try
         {
             using FileStream stream = File.OpenRead(path);

@@ -4,12 +4,12 @@ using Microsoft.Xna.Framework;
 namespace CCChaos.Game.Combat;
 
 /// <summary>
-/// Contrato de recortes do atlas <c>Textures/Combat.png</c> (160x96). Mantém coordenadas em
+/// Contrato de recortes do atlas <c>Sprites/Characters/Combat.png</c> (160x96). Mantém coordenadas em
 /// pixels independentes de <c>GraphicsDevice</c> para compartilhamento entre cena e validador.
 /// </summary>
 internal static class CombatAtlas
 {
-    public const string TextureAsset = "Textures/Combat";
+    public const string TextureAsset = "Sprites/Characters/Combat";
     public const int TextureWidth = 160;
     public const int TextureHeight = 96;
 

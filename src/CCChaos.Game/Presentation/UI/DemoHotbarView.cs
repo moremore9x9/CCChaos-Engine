@@ -22,12 +22,14 @@ internal static class DemoHotbarView
     private static readonly Color QuantityColor = new(235, 235, 235, 255);
     private static readonly Color QuantityBackdropColor = new(0, 0, 0, 170);
 
-    public static void Draw(SpriteRenderer renderer, SpriteFont font, DemoUiState state, Texture2D atlas)
+    public static void Draw(SpriteRenderer renderer, SpriteFont font, DemoUiState state,
+        Texture2D atlas, Texture2D iconAtlas)
     {
         ArgumentNullException.ThrowIfNull(renderer);
         ArgumentNullException.ThrowIfNull(font);
         ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(atlas);
+        ArgumentNullException.ThrowIfNull(iconAtlas);
 
         renderer.DrawRectangle(state.HotbarBounds, BarColor);
         SlotGridLayout layout = state.HotbarLayout;
@@ -40,7 +42,12 @@ internal static class DemoHotbarView
             DrawBorder(renderer, bounds, selected ? SelectedBorderColor : BorderColor, selected ? 2 : 1);
 
             DemoHotbarEntry entry = state.HotbarEntries[index];
-            if (!entry.IsEmpty && entry.AtlasFrame is int frame)
+            if (!entry.IsEmpty && entry.IconFrame is int iconFrame)
+            {
+                Rectangle source = FarmingIconAtlas.GetCell(iconFrame);
+                renderer.DrawSprite(iconAtlas, new Vector2(bounds.X + 3, bounds.Y + 3), Color.White, source);
+            }
+            else if (!entry.IsEmpty && entry.AtlasFrame is int frame)
             {
                 FarmAtlasCell cell = FarmingAtlas.GetCell(frame);
                 renderer.DrawSprite(atlas, new Vector2(bounds.X + 3, bounds.Y + 3), Color.White,

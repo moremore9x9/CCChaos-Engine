@@ -488,28 +488,28 @@ public sealed class ResourceTests
         new() { ItemId = itemId, Quantity = quantity };
 
     private static TileMap LoadFarm() =>
-        TiledMapReader.Load(Path.Combine(FarmingTestData.ContentRoot(), "Data", "Maps", "Farm.tmj"));
+        TiledMapReader.Load(Path.Combine(FarmingTestData.ContentRoot(), "Content", "Maps", "Farm.tmj"));
 
     private static MapAssets.Definition LoadFarmDefinition()
     {
         TileMap map = LoadFarm();
         PropAssets.Definition propDoc;
-        using (FileStream stream = File.OpenRead(Path.Combine(FarmingTestData.ContentRoot(), "Data", "props.json")))
+        using (FileStream stream = File.OpenRead(Path.Combine(FarmingTestData.ContentRoot(), "Content", "Data", "props.json")))
             propDoc = PropAssets.ReadDocument(stream);
         Dictionary<string, PropAssets.PropDefinition> props = PropAssets.BuildDefinitions(propDoc, null);
-        return MapAssets.Definition.Read(map, "Data/Maps/Farm.tmj", 16, PlayerSize, id => props[id]);
+        return MapAssets.Definition.Read(map, "Content/Maps/Farm.tmj", 16, PlayerSize, id => props[id]);
     }
 
     private static FarmlandCatalog LoadFarmland()
     {
-        string path = Path.Combine(FarmingTestData.ContentRoot(), "Data", "farmland.json");
+        string path = Path.Combine(FarmingTestData.ContentRoot(), "Content", "Data", "farmland.json");
         using FileStream stream = File.OpenRead(path);
         return FarmlandCatalog.ReadDocument(stream);
     }
 
     private static ResourceCatalog LoadResources()
     {
-        string path = Path.Combine(FarmingTestData.ContentRoot(), "Data", "resources.json");
+        string path = Path.Combine(FarmingTestData.ContentRoot(), "Content", "Data", "resources.json");
         using FileStream stream = File.OpenRead(path);
         return ResourceCatalog.ReadDocument(stream);
     }

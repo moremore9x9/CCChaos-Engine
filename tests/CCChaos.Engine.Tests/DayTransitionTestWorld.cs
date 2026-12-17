@@ -35,7 +35,7 @@ internal sealed class DayTransitionTestWorld
         string root = FarmingTestData.ProductionContentRoot();
         string productionRoot = FarmingTestData.ProductionContentRoot();
         PropAssets.Definition propDoc;
-        using (FileStream stream = File.OpenRead(Path.Combine(productionRoot, "Data", "props.json")))
+        using (FileStream stream = File.OpenRead(Path.Combine(productionRoot, "Content", "Data", "props.json")))
             propDoc = PropAssets.ReadDocument(stream);
         Dictionary<string, PropAssets.PropDefinition> props =
             PropAssets.BuildDefinitions(propDoc, textureSize: null);
@@ -44,6 +44,7 @@ internal sealed class DayTransitionTestWorld
         [
             Load(root, "Farm.tmj", GetProp),
             Load(productionRoot, "Farmhouse.tmj", GetProp),
+            Load(productionRoot, "Greenhouse.tmj", GetProp),
         ];
         Catalog = ResourceGameplayHarness.LoadCatalog();
         Resources = ResourceSession.CreateStarting(Catalog);
@@ -81,7 +82,7 @@ internal sealed class DayTransitionTestWorld
     private static MapAssets.Definition Load(string root, string name,
         Func<string, PropAssets.PropDefinition> getProp)
     {
-        TileMap map = TiledMapReader.Load(Path.Combine(root, "Data", "Maps", name));
-        return MapAssets.Definition.Read(map, $"Data/Maps/{name}", 16, new Vector2(16, 16), getProp);
+        TileMap map = TiledMapReader.Load(Path.Combine(root, "Content", "Maps", name));
+        return MapAssets.Definition.Read(map, $"Content/Maps/{name}", 16, new Vector2(16, 16), getProp);
     }
 }

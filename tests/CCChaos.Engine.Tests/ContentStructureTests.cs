@@ -16,7 +16,7 @@ public sealed class ContentStructureTests
 {
     private const string ValidProps = """
         {
-          "textureAsset": "Textures/Props",
+          "textureAsset": "Sprites/Objects/Props",
           "props": {
             "tree": {
               "sourceX": 0,
@@ -82,7 +82,7 @@ public sealed class ContentStructureTests
     }
 
     private static string CurrentSettings() =>
-        File.ReadAllText(Path.Combine(RepositoryRoot(), "src", "CCChaos.Game", "Data", "settings.json"));
+        File.ReadAllText(Path.Combine(RepositoryRoot(), "src", "CCChaos.Game", "Content", "Data", "settings.json"));
 
     private static JsonObject Mutate(string json, Action<JsonObject> mutation)
     {
@@ -112,7 +112,7 @@ public sealed class ContentStructureTests
         }
         return new JsonObject
         {
-            ["textureAsset"] = "Textures/Player",
+            ["textureAsset"] = "Sprites/Characters/Player",
             ["frameWidth"] = 16,
             ["frameHeight"] = 16,
             ["margin"] = 1,
@@ -127,7 +127,7 @@ public sealed class ContentStructureTests
         PropAssets.Definition definition = ReadProps(ValidProps);
         Dictionary<string, PropAssets.PropDefinition> props = PropAssets.BuildDefinitions(definition, textureSize: null);
 
-        Assert.Equal("Textures/Props", definition.TextureAsset);
+        Assert.Equal("Sprites/Objects/Props", definition.TextureAsset);
         PropAssets.PropDefinition tree = Assert.Single(props).Value;
         Assert.Equal(new Rectangle(0, 0, 16, 48), tree.SourceRectangle);
         Assert.Equal(new Vector2(16, 48), tree.Size);
@@ -207,7 +207,7 @@ public sealed class ContentStructureTests
         PlayerAssets.Definition definition = ReadPlayer(CreatePlayerJson());
         Dictionary<string, AnimationClip> clips = PlayerAssets.BuildClips(definition, frameCount: null);
 
-        Assert.Equal("Textures/Player", definition.TextureAsset);
+        Assert.Equal("Sprites/Characters/Player", definition.TextureAsset);
         Assert.Equal(8, clips.Count);
         Assert.All(RequiredClips, name => Assert.True(clips.ContainsKey(name)));
         Assert.All(clips.Values, clip =>
@@ -359,8 +359,8 @@ public sealed class ContentStructureTests
         DemoConfiguration configuration = ReadSettings(CurrentSettings());
 
         Assert.Equal(16, configuration.TileSize);
-        Assert.Equal(["Maps/Farm.tmj", "Maps/Farmhouse.tmj"], configuration.MapFiles);
-        Assert.Equal(["Fazenda", "Casa da fazenda"], configuration.Text.SceneNames);
+        Assert.Equal(["Maps/Farm.tmj", "Maps/Farmhouse.tmj", "Maps/Greenhouse.tmj"], configuration.MapFiles);
+        Assert.Equal(["Fazenda", "Casa da fazenda", "Estufa"], configuration.Text.SceneNames);
         Assert.True(configuration.DiagnosticsVisible);
         Assert.True(configuration.LogDiagnostics);
     }
@@ -418,16 +418,16 @@ public sealed class ContentStructureTests
     {
         string root = Path.Combine(RepositoryRoot(), "src", "CCChaos.Game");
         PropAssets.Definition propsDefinition;
-        using (FileStream stream = File.OpenRead(Path.Combine(root, "Data", "props.json")))
+        using (FileStream stream = File.OpenRead(Path.Combine(root, "Content", "Data", "props.json")))
             propsDefinition = PropAssets.ReadDocument(stream);
         Dictionary<string, PropAssets.PropDefinition> props =
             PropAssets.BuildDefinitions(propsDefinition, textureSize: null);
 
-        TileMap farmMap = TiledMapReader.Load(Path.Combine(root, "Data", "Maps", "Farm.tmj"));
-        TileMap houseMap = TiledMapReader.Load(Path.Combine(root, "Data", "Maps", "Farmhouse.tmj"));
-        MapAssets.Definition farm = MapAssets.Definition.Read(farmMap, "Data/Maps/Farm.tmj",
+        TileMap farmMap = TiledMapReader.Load(Path.Combine(root, "Content", "Maps", "Farm.tmj"));
+        TileMap houseMap = TiledMapReader.Load(Path.Combine(root, "Content", "Maps", "Farmhouse.tmj"));
+        MapAssets.Definition farm = MapAssets.Definition.Read(farmMap, "Content/Maps/Farm.tmj",
             16, new Vector2(16, 16), id => props[id]);
-        MapAssets.Definition house = MapAssets.Definition.Read(houseMap, "Data/Maps/Farmhouse.tmj",
+        MapAssets.Definition house = MapAssets.Definition.Read(houseMap, "Content/Maps/Farmhouse.tmj",
             16, new Vector2(16, 16), id => props[id]);
 
         Assert.Equal("farm", farm.Id);
@@ -437,11 +437,15 @@ public sealed class ContentStructureTests
         Assert.Equal(new Vector2(78 * 16, 18 * 16), farm.GetSpawn("start"));
         Assert.Equal(new Vector2(82 * 16, 15 * 16), farm.GetSpawn("houseDoor"));
         Assert.Equal(new Vector2(80 * 16, 61 * 16), farm.GetSpawn("training"));
-        Assert.Single(farm.Transitions);
-        MapAssets.Transition toHouse = Assert.Single(farm.Transitions);
+        Assert.Equal(2, farm.Transitions.Count);
+        MapAssets.Transition toHouse = Assert.Single(farm.Transitions, transition => transition.TargetMap == "farmhouse");
+        Assert.Contains(farm.Transitions, transition => transition.TargetMap == "greenhouse");
         Assert.Equal("toFarmhouse", toHouse.Region.Name);
         Assert.Equal("farmhouse", toHouse.TargetMap);
         Assert.Equal("start", toHouse.TargetSpawn);
+        Assert.Equal(new Vector2(32, 16), toHouse.Region.Size);
+        Assert.True(toHouse.RequiresInteraction);
+        Assert.False(Assert.Single(farm.Transitions, transition => transition.TargetMap == "greenhouse").RequiresInteraction);
         Assert.Null(farm.SleepPoint);
         Assert.NotNull(farm.TrainingDummy);
         Assert.Equal(new Vector2(81 * 16, 64 * 16), farm.TrainingDummy!.Value.Position);
@@ -453,6 +457,11 @@ public sealed class ContentStructureTests
 
         MapAssets.PropPlacement houseProp = Assert.Single(farm.Props, candidate => candidate.Id == "house.farm");
         Assert.Equal(new Vector2(80 * 16, 6 * 16), houseProp.Position);
+        MapAssets.PropPlacement chest = Assert.Single(farm.Props, candidate => candidate.Id == "chest.farmhouse");
+        Assert.Equal("farmhouse.chest", chest.ContainerId);
+        Assert.Equal(new Vector2(84 * 16, 12 * 16), chest.Position);
+        Assert.Equal(chest, farm.FindPropAt(new Point(84, 12)));
+        Assert.True(farm.Map.IsSolid(84, 12));
         Assert.All(farm.Props.Where(p => p.Id != "house.farm"), prop =>
             Assert.NotEmpty(prop.Id));
         MapAssets.PropPlacement rack = Assert.Single(farm.Props, candidate => candidate.Id == "rack.farm");
@@ -489,23 +498,33 @@ public sealed class ContentStructureTests
         Assert.Equal("toFarm", toFarm.Region.Name);
         Assert.Equal("farm", toFarm.TargetMap);
         Assert.Equal("houseDoor", toFarm.TargetSpawn);
+        Assert.Equal(new Vector2(32, 16), toFarm.Region.Size);
+        Assert.True(toFarm.RequiresInteraction);
         Assert.NotNull(house.ForecastPoint);
         Assert.Empty(house.Npcs);
         Assert.Null(house.TrainingDummy);
-        Assert.Equal(5, house.Props.Count);
+        Assert.Equal(4, house.Props.Count);
+        Assert.DoesNotContain(house.Props, candidate => candidate.Id == "chest.farmhouse");
         MapAssets.PropPlacement bed = Assert.Single(house.Props, candidate => candidate.Id == "bed.farmhouse");
         Assert.Equal(new Vector2(5 * 16, 4 * 16), bed.Position);
-        MapAssets.PropPlacement chest = Assert.Single(house.Props, candidate => candidate.Id == "chest.farmhouse");
-        Assert.Equal("farmhouse.chest", chest.ContainerId);
-        Assert.Equal(new Vector2(22 * 16, 4 * 16), chest.Position);
         for (int column = 5; column <= 7; column++)
             Assert.True(house.Map.IsSolid(column, 4));
-        Assert.True(house.Map.IsSolid(22, 4));
+        Assert.False(house.Map.IsSolid(22, 4));
         Assert.False(house.Map.IsSolid(15, 20));
         Assert.Equal(RenderLayer.Foreground, houseMap.Layers.Single(layer => layer.Name == "Overhang").RenderLayer);
         Assert.Empty(house.DepthElements);
 
-        Assert.Empty(MapAssets.Definition.FindLinkErrors([farm, house], "start",
+        TileMap greenhouseMap = TiledMapReader.Load(Path.Combine(root, "Content", "Maps", "Greenhouse.tmj"));
+        MapAssets.Definition greenhouse = MapAssets.Definition.Read(greenhouseMap, "Content/Maps/Greenhouse.tmj",
+            16, new Vector2(16, 16), id => props[id]);
+        Assert.Equal("greenhouse", greenhouse.Id);
+        Assert.Equal("Protected", greenhouse.Climate.ToString());
+        Assert.Equal(new Vector2(10 * 16, 13 * 16), greenhouse.GetSpawn("start"));
+        Assert.Single(greenhouse.Transitions);
+        Assert.Equal("farm", greenhouse.Transitions[0].TargetMap);
+        Assert.Equal("greenhouseDoor", greenhouse.Transitions[0].TargetSpawn);
+        Assert.False(greenhouse.Transitions[0].RequiresInteraction);
+        Assert.Empty(MapAssets.Definition.FindLinkErrors([farm, house, greenhouse], "start",
             requireSleepPoint: true));
         MapAssets.LinkError missingSleep = Assert.Single(
             MapAssets.Definition.FindLinkErrors([farm], "start", requireSleepPoint: true),
@@ -513,7 +532,7 @@ public sealed class ContentStructureTests
         Assert.Contains("ponto de sono", missingSleep.Message, StringComparison.Ordinal);
 
         // Cada link é recíproco e o spawn de chegada nunca cai no portal de retorno.
-        MapAssets.Definition[] maps = [farm, house];
+        MapAssets.Definition[] maps = [farm, house, greenhouse];
         foreach (MapAssets.Definition source in maps)
             foreach (MapAssets.Transition link in source.Transitions)
             {
@@ -530,12 +549,12 @@ public sealed class ContentStructureTests
     public void ReportCountsSeveritiesAndHasErrors()
     {
         var report = new ContentValidationReport();
-        report.Warning("Data/a.json", null, null, "aviso", "requisito");
+        report.Warning("Content/Data/a.json", null, null, "aviso", "requisito");
         Assert.False(report.HasErrors);
         Assert.Equal(0, report.ErrorCount);
         Assert.Equal(1, report.WarningCount);
 
-        report.Error("Data/b.json", null, null, "erro", "requisito");
+        report.Error("Content/Data/b.json", null, null, "erro", "requisito");
         Assert.True(report.HasErrors);
         Assert.Equal(1, report.ErrorCount);
         Assert.Equal(1, report.WarningCount);
@@ -545,15 +564,15 @@ public sealed class ContentStructureTests
     public void ReportOrdersDiagnosticsByPathThenLocationAndName()
     {
         var report = new ContentValidationReport();
-        report.Error("Data/z.json", null, null, "z", "requisito");
-        report.Warning("Data/a.json", "linha 3", "b", "depois", "requisito");
-        report.Warning("Data/a.json", "linha 1", "a", "antes", "requisito");
+        report.Error("Content/Data/z.json", null, null, "z", "requisito");
+        report.Warning("Content/Data/a.json", "linha 3", "b", "depois", "requisito");
+        report.Warning("Content/Data/a.json", "linha 1", "a", "antes", "requisito");
 
         string[] identities = [.. report.Diagnostics.Select(item =>
             $"{item.Path}|{item.Location}|{item.Name}|{item.Message}")];
 
         Assert.Equal(
-            ["Data/a.json|linha 1|a|antes", "Data/a.json|linha 3|b|depois", "Data/z.json|||z"],
+            ["Content/Data/a.json|linha 1|a|antes", "Content/Data/a.json|linha 3|b|depois", "Content/Data/z.json|||z"],
             identities);
     }
 }

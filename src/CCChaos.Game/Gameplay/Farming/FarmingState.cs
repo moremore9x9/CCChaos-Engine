@@ -13,6 +13,8 @@ internal sealed record CropSaveData
     public required int DaysInPhase { get; init; }
     public bool IsRegrowing { get; init; }
     public int RegrowDaysRemaining { get; init; }
+    /// <summary>Ausente em saves anteriores; o valor padrão preserva culturas vivas.</summary>
+    public bool IsDead { get; init; }
 }
 
 internal sealed record FarmTileSaveData
@@ -21,6 +23,7 @@ internal sealed record FarmTileSaveData
     public required int TileY { get; init; }
     public bool IsTilled { get; init; }
     public bool IsWatered { get; init; }
+    public string? FertilizerId { get; init; }
     public CropSaveData? Crop { get; init; }
 }
 
@@ -105,17 +108,50 @@ internal sealed class FarmingState
     /// consumida no primeiro limite, então cada célula avança no máximo um passo; dias secos
     /// intermediários não repetem crescimento. O marcador assume o dia informado.
     /// </summary>
-    public int AdvanceDay(long day, CropCatalog crops)
+    public int AdvanceDay(long day, CropCatalog crops, Func<string, Calendar.AreaClimate>? areaClimate = null)
     {
         ArgumentNullException.ThrowIfNull(crops);
         if (day < LastProcessedDay)
             throw new ArgumentOutOfRangeException(nameof(day), "O dia não pode retroceder.");
         if (day == LastProcessedDay) return 0;
 
+        long eventDay = LastProcessedDay + 1;
+        int previousSeason = Calendar.GameDate.FromDayIndex(eventDay - 1).SeasonIndex;
+        int nextSeason = Calendar.GameDate.FromDayIndex(eventDay).SeasonIndex;
+        bool seasonChanged = eventDay > 0 && nextSeason != previousSeason;
+
         var changes = new List<KeyValuePair<FarmTileKey, FarmTileState>>();
         foreach (KeyValuePair<FarmTileKey, FarmTileState> pair in _tiles)
         {
-            FarmTileState next = pair.Value.AdvanceDay(crops);
+            FarmTileState next = pair.Value.AdvanceDay(crops, pair.Key.AreaId,
+                pair.Key.TileX, pair.Key.TileY, eventDay);
+            bool seasonBoundaryIsOutdoor = seasonChanged
+                && areaClimate is not null
+                && areaClimate(pair.Key.AreaId) == Calendar.AreaClimate.Outdoor;
+            if (seasonBoundaryIsOutdoor)
+            {
+                if (next.Crop is not CropState crop)
+                {
+                    // Fertilizante externo em solo vazio também expira.
+                    next = next with { FertilizerId = null };
+                }
+                else
+                {
+                    CropDefinition definition = crops.Get(crop.CropId);
+                    bool survives = !crop.IsDead
+                        && definition.GrowsInSeason(nextSeason);
+                    if (!survives)
+                    {
+                        // A planta seca permanece removível; fertilizante sazonal não é
+                        // confundido com a remoção manual do solo.
+                        next = next with
+                        {
+                            Crop = crop.IsDead ? crop : crop.Wither(),
+                            FertilizerId = null,
+                        };
+                    }
+                }
+            }
             if (next != pair.Value) changes.Add(new KeyValuePair<FarmTileKey, FarmTileState>(pair.Key, next));
         }
         foreach (KeyValuePair<FarmTileKey, FarmTileState> change in changes)
@@ -230,12 +266,14 @@ internal sealed class FarmingState
                 DaysInPhase = data.Crop.DaysInPhase,
                 IsRegrowing = data.Crop.IsRegrowing,
                 RegrowDaysRemaining = data.Crop.RegrowDaysRemaining,
+                IsDead = data.Crop.IsDead,
             };
         }
         return new FarmTileState
         {
             IsTilled = data.IsTilled,
             IsWatered = data.IsWatered,
+            FertilizerId = data.FertilizerId,
             Crop = crop,
         };
     }
@@ -246,6 +284,7 @@ internal sealed class FarmingState
         TileY = key.TileY,
         IsTilled = state.IsTilled,
         IsWatered = state.IsWatered,
+        FertilizerId = state.FertilizerId,
         Crop = state.Crop is null ? null : new CropSaveData
         {
             CropId = state.Crop.CropId,
@@ -253,6 +292,7 @@ internal sealed class FarmingState
             DaysInPhase = state.Crop.DaysInPhase,
             IsRegrowing = state.Crop.IsRegrowing,
             RegrowDaysRemaining = state.Crop.RegrowDaysRemaining,
+            IsDead = state.Crop.IsDead,
         },
     };
 }

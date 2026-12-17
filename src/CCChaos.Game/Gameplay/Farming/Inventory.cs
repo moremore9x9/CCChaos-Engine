@@ -1,6 +1,7 @@
 namespace CCChaos.Game.Farming;
 
-internal readonly record struct InventorySlot(string? ItemId, int Quantity)
+internal readonly record struct InventorySlot(string? ItemId, int Quantity,
+    CropQuality Quality = CropQuality.Normal)
 {
     public bool IsEmpty => ItemId is null;
     public static InventorySlot Empty => new(null, 0);
@@ -10,6 +11,8 @@ internal sealed record InventorySlotSaveData
 {
     public string? ItemId { get; init; }
     public int Quantity { get; init; }
+    /// <summary>Qualidade do produto; saves anteriores não têm o campo e migram para Normal.</summary>
+    public CropQuality Quality { get; init; } = CropQuality.Normal;
 }
 
 internal sealed record InventorySaveData
@@ -75,12 +78,14 @@ internal sealed class Inventory
         return total;
     }
 
-    public int Add(string itemId, int quantity, ItemCatalog catalog)
+    public int Add(string itemId, int quantity, ItemCatalog catalog,
+        CropQuality quality = CropQuality.Normal)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(itemId);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(quantity);
         ArgumentNullException.ThrowIfNull(catalog);
         ItemDefinition item = catalog.Get(itemId);
+        CropQuality normalized = NormalizeQuality(item, quality);
         if (item.UsesSingleSlot)
         {
             if (quantity != 1 || Count(itemId) > 0) return 0;
@@ -95,7 +100,8 @@ internal sealed class Inventory
         for (int index = 0; index < _slots.Length && remaining > 0; index++)
         {
             InventorySlot slot = _slots[index];
-            if (slot.ItemId != itemId || slot.Quantity >= item.MaxStack) continue;
+            if (slot.ItemId != itemId || slot.Quality != normalized
+                || slot.Quantity >= item.MaxStack) continue;
             int take = (int)Math.Min(remaining, item.MaxStack - slot.Quantity);
             _slots[index] = slot with { Quantity = slot.Quantity + take };
             remaining -= take;
@@ -105,7 +111,7 @@ internal sealed class Inventory
         {
             if (!_slots[index].IsEmpty) continue;
             int take = (int)Math.Min(remaining, item.MaxStack);
-            _slots[index] = new InventorySlot(itemId, take);
+            _slots[index] = new InventorySlot(itemId, take, normalized);
             remaining -= take;
         }
 
@@ -114,12 +120,14 @@ internal sealed class Inventory
         return added;
     }
 
-    public bool CanAdd(string itemId, int quantity, ItemCatalog catalog)
+    public bool CanAdd(string itemId, int quantity, ItemCatalog catalog,
+        CropQuality quality = CropQuality.Normal)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(itemId);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(quantity);
         ArgumentNullException.ThrowIfNull(catalog);
         ItemDefinition item = catalog.Get(itemId);
+        CropQuality normalized = NormalizeQuality(item, quality);
         if (item.UsesSingleSlot)
             return Count(itemId) == 0 && quantity == 1
                 && Array.Exists(_slots, slot => slot.IsEmpty);
@@ -127,7 +135,8 @@ internal sealed class Inventory
         long capacity = 0;
         foreach (InventorySlot slot in _slots)
         {
-            if (slot.ItemId == itemId) capacity += item.MaxStack - slot.Quantity;
+            if (slot.ItemId == itemId && slot.Quality == normalized)
+                capacity += item.MaxStack - slot.Quantity;
             else if (slot.IsEmpty) capacity += item.MaxStack;
         }
         return capacity >= quantity;
@@ -192,6 +201,7 @@ internal sealed class Inventory
             {
                 ItemId = _slots[index].ItemId,
                 Quantity = _slots[index].Quantity,
+                Quality = _slots[index].Quality,
             };
         return new InventorySaveData
         {
@@ -231,9 +241,20 @@ internal sealed class Inventory
                 throw new InvalidDataException($"A ferramenta '{item.Id}' aparece mais de uma vez no inventário salvo.");
             if (item.IsWeapon && !weapons.Add(item.Id))
                 throw new InvalidDataException($"A arma '{item.Id}' aparece mais de uma vez no inventário salvo.");
-            slots[index] = new InventorySlot(item.Id, slot.Quantity);
+            if (slot.Quality is < CropQuality.Normal or > CropQuality.Iridium)
+                throw new InvalidDataException($"O slot {index} tem qualidade inválida: {(int)slot.Quality}.");
+            slots[index] = new InventorySlot(item.Id, slot.Quantity,
+                NormalizeQuality(item, slot.Quality));
         }
         return new Inventory(slots) { ToolReconciliationPending = data.ToolReconciliationPending };
+    }
+
+    private static CropQuality NormalizeQuality(ItemDefinition item, CropQuality quality)
+    {
+        if (quality is < CropQuality.Normal or > CropQuality.Iridium)
+            throw new ArgumentOutOfRangeException(nameof(quality),
+                "A qualidade deve estar entre Normal e Irídio.");
+        return item.Category == ItemCategory.Produce ? quality : CropQuality.Normal;
     }
 
     private void AddRequired(ItemCatalog catalog, string itemId, int quantity)

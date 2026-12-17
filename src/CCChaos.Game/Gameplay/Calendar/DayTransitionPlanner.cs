@@ -26,12 +26,13 @@ internal readonly record struct DayTransitionPlan(
     /// Prepara a agricultura noturna sobre uma cópia restaurada. A sessão ativa permanece intocada
     /// até o save candidato ser publicado; repetir a preparação a partir da mesma origem é idempotente.
     /// </summary>
-    public FarmingSession PrepareFarming(FarmingSession live)
+    public FarmingSession PrepareFarming(FarmingSession live,
+        Func<string, AreaClimate>? areaClimate = null)
     {
         ArgumentNullException.ThrowIfNull(live);
         FarmingSession candidate = FarmingSession.Restore(live.State.CaptureState(), live.Items,
             live.Crops, live.Farmland, live.Messages);
-        candidate.AdvanceToDay(FarmingDay);
+        candidate.AdvanceToDay(FarmingDay, areaClimate);
         return candidate;
     }
 }

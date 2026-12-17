@@ -34,7 +34,7 @@ internal sealed class MapAssets
     public TileMapRenderer RendererForSeason(int season) => _renderers.Length == 1 ? Renderer : _renderers[season];
 
     internal static string? SeasonalAsset(string baseAsset, int season) => season > 0 && baseAsset is
-        "Textures/Terrain" or "Textures/FarmTerrain" or "Textures/FarmProps" ? baseAsset + "Season" + season : null;
+        "Tilesheets/Terrain" or "Tilesheets/FarmTerrain" or "Sprites/Objects/FarmProps" ? baseAsset + "Season" + season : null;
     public IReadOnlyList<Transition> Transitions => _definition.Transitions;
     public IReadOnlyList<NpcDefinition> Npcs => _definition.Npcs;
     public IReadOnlyList<PropPlacement> Props => _definition.Props;
@@ -73,7 +73,7 @@ internal sealed class MapAssets
     public static MapAssets Load(ContentManager content, string relativePath, int expectedTileSize, Vector2 playerSize,
         PropAssets propAssets)
     {
-        string path = Path.Combine(AppContext.BaseDirectory, "Data", relativePath);
+        string path = Path.Combine(AppContext.BaseDirectory, "Content", relativePath);
         try
         {
             TileMap map = TiledMapReader.Load(path);
@@ -223,7 +223,9 @@ internal sealed class MapAssets
                         || (double)item.Position.X + item.Size.X > map.PixelSize.X
                         || (double)item.Position.Y + item.Size.Y > map.PixelSize.Y)
                         throw new InvalidDataException($"Gatilho '{item.Name}' deve ser retângulo dentro do mapa.");
-                    transitions.Add(new Transition(item, RequiredText(item.Properties, "targetMap"), RequiredText(item.Properties, "targetSpawn")));
+                    transitions.Add(new Transition(item, RequiredText(item.Properties, "targetMap"),
+                        RequiredText(item.Properties, "targetSpawn"),
+                        OptionalBool(item.Properties, "requiresInteraction")));
                 }
                 else if (item.Type == "npc")
                 {
@@ -525,6 +527,14 @@ internal sealed class MapAssets
         return value.GetString();
     }
 
+    private static bool OptionalBool(IReadOnlyDictionary<string, JsonElement> properties, string name)
+    {
+        if (!properties.TryGetValue(name, out JsonElement value)) return false;
+        if (value.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+            throw new InvalidDataException($"Propriedade booleana opcional inválida: '{name}'.");
+        return value.GetBoolean();
+    }
+
     private static float RequiredNumber(IReadOnlyDictionary<string, JsonElement> properties, string name)
     {
         if (!properties.TryGetValue(name, out JsonElement value) || value.ValueKind != JsonValueKind.Number
@@ -542,7 +552,8 @@ internal sealed class MapAssets
 
     internal readonly record struct LinkError(string Path, string? Name, string Message, string Requirement);
     internal readonly record struct TrainingDummyPlacement(string Id, Vector2 Position, Vector2 Size);
-    internal readonly record struct Transition(MapObject Region, string TargetMap, string TargetSpawn);
+    internal readonly record struct Transition(MapObject Region, string TargetMap, string TargetSpawn,
+        bool RequiresInteraction = false);
     internal sealed record NpcDefinition(string Id, Vector2 Position, float PatrolDistance, float PatrolSpeed, string ResponseText, string DialogueId);
     internal sealed record PropPlacement(string Id, Vector2 Position, PropAssets.PropDefinition Definition,
         string? DialogueId = null, string? ContainerId = null);

@@ -33,11 +33,11 @@ public sealed class CombatIntegrationTests
     {
         string root = FarmingTestData.ProductionContentRoot();
         PropAssets.Definition propDoc;
-        using (FileStream stream = File.OpenRead(Path.Combine(root, "Data", "props.json")))
+        using (FileStream stream = File.OpenRead(Path.Combine(root, "Content", "Data", "props.json")))
             propDoc = PropAssets.ReadDocument(stream);
         Dictionary<string, PropAssets.PropDefinition> props = PropAssets.BuildDefinitions(propDoc, textureSize: null);
-        TileMap roomMap = TiledMapReader.Load(Path.Combine(root, "Data", "Maps", "Farm.tmj"));
-        MapAssets.Definition room = MapAssets.Definition.Read(roomMap, "Data/Maps/Farm.tmj", 16, PlayerSize,
+        TileMap roomMap = TiledMapReader.Load(Path.Combine(root, "Content", "Maps", "Farm.tmj"));
+        MapAssets.Definition room = MapAssets.Definition.Read(roomMap, "Content/Maps/Farm.tmj", 16, PlayerSize,
             id => props[id]);
         Assert.NotNull(room.TrainingDummy);
         var grid = new DynamicObstacleGrid(roomMap);
@@ -225,7 +225,7 @@ public sealed class CombatIntegrationTests
         Assert.Equal(FarmingActionStatus.SelectTool, wrongFarm.Status);
 
         // Catálogo de recursos rejeita arma como toolItemId.
-        string badResourceJson = FarmingTestData.MutateContentFile("Data/resources.json", root =>
+        string badResourceJson = FarmingTestData.MutateContentFile("Content/Data/resources.json", root =>
             root["types"]![0]!["toolItemId"] = FarmingItemIds.StarterSword);
         ResourceCatalog badCatalog = FarmingTestData.Read(badResourceJson, ResourceCatalog.ReadDocument);
         var world = new DayTransitionTestWorld();
@@ -244,36 +244,36 @@ public sealed class CombatIntegrationTests
     [Fact]
     public void InvalidWeaponDefinitionsAndCategoryMismatchesAreRejected()
     {
-        string missingWeapon = FarmingTestData.MutateContentFile("Data/items.json", root =>
+        string missingWeapon = FarmingTestData.MutateContentFile("Content/Data/items.json", root =>
             root["items"]![10]!.AsObject().Remove("weapon"));
         Assert.Throws<JsonException>(() => FarmingTestData.Read(missingWeapon, ItemCatalog.ReadDocument));
 
-        string badStack = FarmingTestData.MutateContentFile("Data/items.json", root =>
+        string badStack = FarmingTestData.MutateContentFile("Content/Data/items.json", root =>
             root["items"]![10]!["maxStack"] = 2);
         Assert.Throws<JsonException>(() => FarmingTestData.Read(badStack, ItemCatalog.ReadDocument));
 
-        string badCropId = FarmingTestData.MutateContentFile("Data/items.json", root =>
+        string badCropId = FarmingTestData.MutateContentFile("Content/Data/items.json", root =>
             root["items"]![10]!["cropId"] = "cropA");
         Assert.Throws<JsonException>(() => FarmingTestData.Read(badCropId, ItemCatalog.ReadDocument));
 
-        string toolWithWeapon = FarmingTestData.MutateContentFile("Data/items.json", root =>
+        string toolWithWeapon = FarmingTestData.MutateContentFile("Content/Data/items.json", root =>
             root["items"]![0]!["weapon"] = JsonNode.Parse(
                 """{"damage":3,"reach":24,"lateralExtension":8,"preparationMilliseconds":80,"activeMilliseconds":100,"recoveryMilliseconds":220}"""));
         Assert.Throws<JsonException>(() => FarmingTestData.Read(toolWithWeapon, ItemCatalog.ReadDocument));
 
-        string zeroDamage = FarmingTestData.MutateContentFile("Data/items.json", root =>
+        string zeroDamage = FarmingTestData.MutateContentFile("Content/Data/items.json", root =>
             root["items"]![10]!["weapon"]!["damage"] = 0);
         Assert.Throws<JsonException>(() => FarmingTestData.Read(zeroDamage, ItemCatalog.ReadDocument));
 
-        string zeroReach = FarmingTestData.MutateContentFile("Data/items.json", root =>
+        string zeroReach = FarmingTestData.MutateContentFile("Content/Data/items.json", root =>
             root["items"]![10]!["weapon"]!["reach"] = 0);
         Assert.Throws<JsonException>(() => FarmingTestData.Read(zeroReach, ItemCatalog.ReadDocument));
 
-        string negativeLateral = FarmingTestData.MutateContentFile("Data/items.json", root =>
+        string negativeLateral = FarmingTestData.MutateContentFile("Content/Data/items.json", root =>
             root["items"]![10]!["weapon"]!["lateralExtension"] = -1);
         Assert.Throws<JsonException>(() => FarmingTestData.Read(negativeLateral, ItemCatalog.ReadDocument));
 
-        string excessiveTotal = FarmingTestData.MutateContentFile("Data/items.json", root =>
+        string excessiveTotal = FarmingTestData.MutateContentFile("Content/Data/items.json", root =>
         {
             root["items"]![10]!["weapon"]!["preparationMilliseconds"] = 1000;
             root["items"]![10]!["weapon"]!["activeMilliseconds"] = 1000;

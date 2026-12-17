@@ -13,6 +13,8 @@ internal sealed class FarmingMessages
     public const int MaximumLength = 200;
 
     public required string Tilled { get; init; }
+    public string CropRemoved { get; init; } = "A planta seca foi removida.";
+    public string SoilReset { get; init; } = "O solo voltou ao estado natural.";
     public required string Watered { get; init; }
     public required string Planted { get; init; }
     public required string Harvested { get; init; }
@@ -23,6 +25,10 @@ internal sealed class FarmingMessages
     public required string Occupied { get; init; }
     public required string SeedMissing { get; init; }
     public required string InvalidSeed { get; init; }
+    public required string Fertilized { get; init; }
+    public required string AlreadyFertilized { get; init; }
+    public required string CannotFertilize { get; init; }
+    public required string FertilizerMissing { get; init; }
     public required string NothingToHarvest { get; init; }
     public required string NotMature { get; init; }
     public required string AlreadyWatered { get; init; }
@@ -52,6 +58,8 @@ internal sealed class FarmingMessages
     internal void Validate()
     {
         ValidateText(Tilled, nameof(Tilled), argumentCount: 0);
+        ValidateText(CropRemoved, nameof(CropRemoved), argumentCount: 0);
+        ValidateText(SoilReset, nameof(SoilReset), argumentCount: 0);
         ValidateText(Watered, nameof(Watered), argumentCount: 0);
         ValidateText(Planted, nameof(Planted), argumentCount: 1);
         ValidateText(Harvested, nameof(Harvested), argumentCount: 1);
@@ -62,6 +70,10 @@ internal sealed class FarmingMessages
         ValidateText(Occupied, nameof(Occupied), argumentCount: 0);
         ValidateText(SeedMissing, nameof(SeedMissing), argumentCount: 0);
         ValidateText(InvalidSeed, nameof(InvalidSeed), argumentCount: 0);
+        ValidateText(Fertilized, nameof(Fertilized), argumentCount: 1);
+        ValidateText(AlreadyFertilized, nameof(AlreadyFertilized), argumentCount: 0);
+        ValidateText(CannotFertilize, nameof(CannotFertilize), argumentCount: 0);
+        ValidateText(FertilizerMissing, nameof(FertilizerMissing), argumentCount: 0);
         ValidateText(NothingToHarvest, nameof(NothingToHarvest), argumentCount: 0);
         ValidateText(NotMature, nameof(NotMature), argumentCount: 0);
         ValidateText(AlreadyWatered, nameof(AlreadyWatered), argumentCount: 0);

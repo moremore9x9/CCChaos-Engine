@@ -35,16 +35,26 @@ internal sealed class InventoryEdit
             return true;
         }
 
-        if (!slot.IsEmpty && slot.ItemId != Held.ItemId)
+        if (single)
         {
-            if (single) return false;
+            // Clique direito, como em Stardew: somente acumula no cursor a partir de uma
+            // pilha compatível; slot vazio, tipo diferente ou cursor cheio não mudam nada.
+            if (slot.IsEmpty || slot.ItemId != Held.ItemId || slot.Quality != Held.Quality) return false;
+            if (Held.Quantity >= catalog.Get(Held.ItemId!).MaxStack) return false;
+            _candidate[index] = Remainder(slot, 1);
+            Held = Held with { Quantity = Held.Quantity + 1 };
+            return true;
+        }
+
+        if (!slot.IsEmpty && (slot.ItemId != Held.ItemId || slot.Quality != Held.Quality))
+        {
             _candidate[index] = Held;
             Held = slot;
             return true;
         }
 
         int capacity = catalog.Get(Held.ItemId!).MaxStack - slot.Quantity;
-        int moved = Math.Min(capacity, single ? 1 : Held.Quantity);
+        int moved = Math.Min(capacity, Held.Quantity);
         if (moved == 0) return false;
         _candidate[index] = Held with { Quantity = slot.Quantity + moved };
         Held = Remainder(Held, moved);
@@ -70,13 +80,19 @@ internal sealed class InventoryEdit
         foreach (ItemDefinition item in catalog.Items)
         {
             if (item.UsesSingleSlot) continue;
-            int remaining = inventory.Count(item.Id);
-            while (remaining > 0)
+            for (CropQuality quality = CropQuality.Normal; quality <= CropQuality.Iridium; quality++)
             {
-                while (!_candidate[target].IsEmpty) target++;
-                int count = Math.Min(remaining, item.MaxStack);
-                _candidate[target++] = new InventorySlot(item.Id, count);
-                remaining -= count;
+                int remaining = 0;
+                foreach (InventorySlot slot in inventory.Slots)
+                    if (slot.ItemId == item.Id && slot.Quality == quality)
+                        remaining = checked(remaining + slot.Quantity);
+                while (remaining > 0)
+                {
+                    while (!_candidate[target].IsEmpty) target++;
+                    int count = Math.Min(remaining, item.MaxStack);
+                    _candidate[target++] = new InventorySlot(item.Id, count, quality);
+                    remaining -= count;
+                }
             }
         }
         return Complete();

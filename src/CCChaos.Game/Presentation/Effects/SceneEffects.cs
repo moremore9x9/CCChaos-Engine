@@ -13,8 +13,8 @@ internal enum ToolPose { Hoe, Water, Axe, Pickaxe, Sword }
 
 internal static class EffectArt
 {
-    public const string ParticleAsset = "Textures/Atmosphere";
-    public const string PoseAsset = "Textures/ToolPoses";
+    public const string ParticleAsset = "Sprites/Effects/Atmosphere";
+    public const string PoseAsset = "Sprites/Effects/ToolPoses";
     public static Rectangle ParticleFrame(EffectFrame frame) => new((int)frame * 16, 0, 16, 16);
     public static Rectangle PoseFrame(ToolPose tool, int phase, Point facing)
     {

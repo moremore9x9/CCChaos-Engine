@@ -24,7 +24,7 @@ public sealed class CombatEncounterTests
     private static EnemyDefinition GreenGelType()
     {
         using FileStream stream = File.OpenRead(Path.Combine(FarmingTestData.ContentRoot(),
-            "Data", "enemies.json"));
+            "Content", "Data", "enemies.json"));
         return EnemyCatalog.ReadDocument(stream).GetType("green_gel");
     }
 
@@ -47,14 +47,14 @@ public sealed class CombatEncounterTests
     {
         string root = FarmingTestData.ContentRoot();
         PropAssets.Definition propDoc;
-        using (FileStream stream = File.OpenRead(Path.Combine(root, "Data", "props.json")))
+        using (FileStream stream = File.OpenRead(Path.Combine(root, "Content", "Data", "props.json")))
             propDoc = PropAssets.ReadDocument(stream);
         Dictionary<string, PropAssets.PropDefinition> props = PropAssets.BuildDefinitions(propDoc, null);
-        TileMap map = TiledMapReader.Load(Path.Combine(root, "Data", "Maps", "Farm.tmj"));
-        MapAssets.Definition arena = MapAssets.Definition.Read(map, "Data/Maps/Farm.tmj", 16,
+        TileMap map = TiledMapReader.Load(Path.Combine(root, "Content", "Maps", "Farm.tmj"));
+        MapAssets.Definition arena = MapAssets.Definition.Read(map, "Content/Maps/Farm.tmj", 16,
             PlayerSize, id => props[id]);
         EnemyCatalog catalog;
-        using (FileStream stream = File.OpenRead(Path.Combine(root, "Data", "enemies.json")))
+        using (FileStream stream = File.OpenRead(Path.Combine(root, "Content", "Data", "enemies.json")))
             catalog = EnemyCatalog.ReadDocument(stream);
         EnemySpawnDefinition spawn = Assert.Single(catalog.ForArea("farm"));
         Assert.Equal("farm.green_gel.demo", spawn.Id);
@@ -78,22 +78,22 @@ public sealed class CombatEncounterTests
     {
         string root = FarmingTestData.ContentRoot();
         PropAssets.Definition propDoc;
-        using (FileStream stream = File.OpenRead(Path.Combine(root, "Data", "props.json")))
+        using (FileStream stream = File.OpenRead(Path.Combine(root, "Content", "Data", "props.json")))
             propDoc = PropAssets.ReadDocument(stream);
         Dictionary<string, PropAssets.PropDefinition> props = PropAssets.BuildDefinitions(propDoc, null);
-        TileMap map = TiledMapReader.Load(Path.Combine(root, "Data", "Maps", "Farm.tmj"));
-        MapAssets.Definition arena = MapAssets.Definition.Read(map, "Data/Maps/Farm.tmj", 16,
+        TileMap map = TiledMapReader.Load(Path.Combine(root, "Content", "Maps", "Farm.tmj"));
+        MapAssets.Definition arena = MapAssets.Definition.Read(map, "Content/Maps/Farm.tmj", 16,
             PlayerSize, id => props[id]);
 
         EnemyCatalog Mutate(Action<JsonNode> change)
         {
-            string json = FarmingTestData.MutateContentFile("Data/enemies.json", change);
+            string json = FarmingTestData.MutateContentFile("Content/Data/enemies.json", change);
             using var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(json));
             return EnemyCatalog.ReadDocument(stream);
         }
 
         EnemyCatalog safe;
-        using (FileStream stream = File.OpenRead(Path.Combine(root, "Data", "enemies.json")))
+        using (FileStream stream = File.OpenRead(Path.Combine(root, "Content", "Data", "enemies.json")))
             safe = EnemyCatalog.ReadDocument(stream);
         Assert.Empty(EnemyValidator.Validate(safe, new[] { arena }, PlayerSize));
 
@@ -346,12 +346,12 @@ public sealed class CombatEncounterTests
     [Fact]
     public void EnemyCatalogRejectsInvalidRangesAndMissingReferences()
     {
-        string badRange = FarmingTestData.MutateContentFile("Data/enemies.json", node =>
+        string badRange = FarmingTestData.MutateContentFile("Content/Data/enemies.json", node =>
             node["types"]![0]!["lostDistance"] = 32);
         using (var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(badRange)))
             Assert.Throws<JsonException>(() => EnemyCatalog.ReadDocument(stream));
 
-        string missingType = FarmingTestData.MutateContentFile("Data/enemies.json", node =>
+        string missingType = FarmingTestData.MutateContentFile("Content/Data/enemies.json", node =>
             node["spawns"]![0]!["typeId"] = "missing");
         using (var stream = new MemoryStream(System.Text.Encoding.UTF8.GetBytes(missingType)))
             Assert.Throws<JsonException>(() => EnemyCatalog.ReadDocument(stream));

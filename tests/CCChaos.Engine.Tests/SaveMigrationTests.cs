@@ -228,20 +228,20 @@ public sealed class SaveMigrationTests
     {
         string root = FarmingTestData.ProductionContentRoot();
         PropAssets.Definition propDocument;
-        using (FileStream stream = File.OpenRead(Path.Combine(root, "Data", "props.json")))
+        using (FileStream stream = File.OpenRead(Path.Combine(root, "Content", "Data", "props.json")))
             propDocument = PropAssets.ReadDocument(stream);
         Dictionary<string, PropAssets.PropDefinition> props =
             PropAssets.BuildDefinitions(propDocument, textureSize: null);
 
         MapAssets.Definition Load(string file)
         {
-            TileMap map = TiledMapReader.Load(Path.Combine(root, "Data", "Maps", file));
-            return MapAssets.Definition.Read(map, $"Data/Maps/{file}", 16, new Vector2(16, 16),
+            TileMap map = TiledMapReader.Load(Path.Combine(root, "Content", "Maps", file));
+            return MapAssets.Definition.Read(map, $"Content/Maps/{file}", 16, new Vector2(16, 16),
                 id => props[id]);
         }
 
         ResourceCatalog resources;
-        using (FileStream stream = File.OpenRead(Path.Combine(root, "Data", "resources.json")))
+        using (FileStream stream = File.OpenRead(Path.Combine(root, "Content", "Data", "resources.json")))
             resources = ResourceCatalog.ReadDocument(stream);
         return ([Load("Farm.tmj"), Load("Farmhouse.tmj")], resources);
     }

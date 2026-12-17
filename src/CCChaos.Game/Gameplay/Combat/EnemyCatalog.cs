@@ -100,7 +100,7 @@ internal sealed class EnemyCatalog
 
     public static EnemyCatalog Load()
     {
-        string path = Path.Combine(AppContext.BaseDirectory, "Data", "enemies.json");
+        string path = Path.Combine(AppContext.BaseDirectory, "Content", "Data", "enemies.json");
         try
         {
             using FileStream stream = File.OpenRead(path);

@@ -12,10 +12,12 @@ internal readonly record struct DemoHotbarEntry(
     string? ItemId,
     string DisplayName,
     string Quantity,
-    int? AtlasFrame)
+    int? AtlasFrame,
+    string QualityLabel,
+    int? IconFrame = null)
 {
     public bool IsEmpty => ItemId is null;
-    public static DemoHotbarEntry Empty => new(null, string.Empty, "0", null);
+    public static DemoHotbarEntry Empty => new(null, string.Empty, "0", null, string.Empty);
 }
 
 /// <summary>Converte slots do inventário game-owned em entradas de apresentação da hotbar/menu.</summary>
@@ -33,6 +35,17 @@ internal static class DemoHotbarContent
             item.Id,
             item.DisplayName,
             slot.Quantity.ToString(CultureInfo.InvariantCulture),
-            item.AtlasFrame);
+            item.AtlasFrame >= 0 ? item.AtlasFrame : null,
+            QualityLabel(slot.Quality), item.IconFrame);
     }
+
+    /// <summary>Rótulo textual da qualidade; Normal não adiciona ruído à interface.</summary>
+    public static string QualityLabel(CropQuality quality) => quality switch
+    {
+        CropQuality.Normal => string.Empty,
+        CropQuality.Silver => "Prata",
+        CropQuality.Gold => "Ouro",
+        CropQuality.Iridium => "Irídio",
+        _ => throw new ArgumentOutOfRangeException(nameof(quality)),
+    };
 }

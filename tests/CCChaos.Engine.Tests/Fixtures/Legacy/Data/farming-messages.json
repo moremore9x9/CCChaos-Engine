@@ -20,5 +20,9 @@
   "resourceDamaged": "{0} atingido. Acertos restantes: {1}.",
   "resourceStump": "{0} virou toco. Acertos restantes: {1}.",
   "resourceRemoved": "{0} removido.",
-  "resourceWrongTool": "Use o machado nas árvores e a picareta nas pedras."
+  "resourceWrongTool": "Use o machado nas árvores e a picareta nas pedras.",
+  "fertilized": "Fertilizante {0} aplicado.",
+  "alreadyFertilized": "Esta célula já possui fertilizante.",
+  "cannotFertilize": "Não é possível fertilizar esta célula.",
+  "fertilizerMissing": "Selecione um fertilizante."
 }

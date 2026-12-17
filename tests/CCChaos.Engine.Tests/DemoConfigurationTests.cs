@@ -22,7 +22,7 @@ public sealed class DemoConfigurationTests
     }
 
     private static string CurrentSettings() =>
-        File.ReadAllText(Path.Combine(RepositoryRoot(), "src", "CCChaos.Game", "Data", "settings.json"));
+        File.ReadAllText(Path.Combine(RepositoryRoot(), "src", "CCChaos.Game", "Content", "Data", "settings.json"));
 
     private static DemoConfiguration ReadSettings(string json)
     {
@@ -195,7 +195,7 @@ public sealed class DemoConfigurationTests
         foreach (string mapFile in configuration.MapFiles)
         {
             TileMap map = TiledMapReader.Load(
-                Path.Combine(RepositoryRoot(), "src", "CCChaos.Game", "Data", mapFile));
+                Path.Combine(RepositoryRoot(), "src", "CCChaos.Game", "Content", mapFile));
             Assert.True(map.Properties.TryGetValue("mapId", out JsonElement id));
             if (string.Equals(id.GetString(), DemoPerformanceRun.StartingAreaId, StringComparison.Ordinal))
             {

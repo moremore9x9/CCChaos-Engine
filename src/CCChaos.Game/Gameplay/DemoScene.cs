@@ -12,6 +12,8 @@ using CCChaos.Engine.World;
 using CCChaos.Game.Combat;
 using CCChaos.Game.Calendar;
 using CCChaos.Game.Farming;
+using CCChaos.Game.Farming.FruitTrees;
+using CCChaos.Game.Farming.Greenhouse;
 using CCChaos.Game.Resources;
 using CCChaos.Game.Tools;
 using Microsoft.Xna.Framework;
@@ -48,9 +50,13 @@ internal sealed class DemoScene : IScene
     private readonly TargetResolver _targetResolver;
     private readonly FarmingSession _farming;
     private readonly ResourceSession _worldResources;
+    private readonly FruitTreeCollection _fruitTrees;
     private readonly Texture2D _farmingTexture;
+    private readonly Texture2D _farmingIconTexture;
+    private readonly Texture2D _fruitTreeTexture;
     private readonly Texture2D _farmingPlantTexture;
     private readonly Texture2D _combatTexture;
+    private readonly Func<GreenhouseState>? _getGreenhouse;
     private readonly TrainingDummy? _trainingDummy;
     private readonly GreenGel[] _enemies;
     private ValleyWeather _weather;
@@ -193,13 +199,14 @@ internal sealed class DemoScene : IScene
         Func<Vector2, Point, bool> isMouseInputConsumed, Func<bool> isPointerInputCurrent,
         SceneResourceCounts resources, PlayerAssets playerAssets, PropAssets propAssets, NpcRoster roster,
         MapAssets area, string spawn, Action<MapAssets.Transition> requestTransition, Func<string, bool> tryOpenDialogue,
-        Func<bool> requestSleep, AreaWorldState areaState, Texture2D farmingTexture, Texture2D farmingPlantTexture,
+        Func<bool> requestSleep, AreaWorldState areaState, Texture2D farmingTexture,
+        Texture2D iconTexture, Texture2D fruitTreeTexture, Texture2D farmingPlantTexture,
         Texture2D combatTexture, EnemyCatalog enemyCatalog, PlayerCombatState playerCombat,
         PlayerEnergyState playerEnergy, FarmingSession farming, ResourceSession worldResources,
-        Func<string?> getSelectedItemId, ValleyWeather weather, Texture2D effectsAtlas, Texture2D posesAtlas,
+        FruitTreeCollection fruitTrees, Func<string?> getSelectedItemId, ValleyWeather weather, Texture2D effectsAtlas, Texture2D posesAtlas,
         string[] damageText, string[] pickupText, DemoSaveData? state = null, ArenaVisit? retainedVisit = null,
         Vector2? initialPosition = null, PlayerProfile? profile = null, bool diagnosticCombat = false,
-        Func<MapAssets.PropPlacement, bool>? openContainer = null)
+        Func<MapAssets.PropPlacement, bool>? openContainer = null, Func<GreenhouseState>? greenhouseState = null)
     {
         _graphicsDevice = graphicsDevice;
         _renderer = renderer;
@@ -229,13 +236,17 @@ internal sealed class DemoScene : IScene
         _openContainer = openContainer;
         _areaState = areaState;
         _farmingTexture = farmingTexture;
+        _farmingIconTexture = iconTexture;
+        _fruitTreeTexture = fruitTreeTexture;
         _farmingPlantTexture = farmingPlantTexture;
         _combatTexture = combatTexture;
+        _getGreenhouse = greenhouseState;
         _playerCombat = playerCombat ?? throw new ArgumentNullException(nameof(playerCombat));
         _playerEnergy = playerEnergy ?? throw new ArgumentNullException(nameof(playerEnergy));
         ArgumentNullException.ThrowIfNull(enemyCatalog);
         _farming = farming;
         _worldResources = worldResources;
+        _fruitTrees = fruitTrees ?? throw new ArgumentNullException(nameof(fruitTrees));
         _getSelectedItemId = getSelectedItemId;
         _farmSlots = CreateFarmSlots(farming.Farmland, area.Id, configuration.TileSize);
         _farmDrawOrder = new DrawItem[Math.Max(1, _farmSlots.Length)];
@@ -436,7 +447,8 @@ internal sealed class DemoScene : IScene
             for (int i = 0; i < _area.Transitions.Count; i++)
             {
                 MapAssets.Transition transition = _area.Transitions[i];
-                if (transition.Region.Intersects(_player.Entity.Position, _player.Entity.Size))
+                if (!transition.RequiresInteraction
+                    && transition.Region.Intersects(_player.Entity.Position, _player.Entity.Size))
                 {
                     _requestTransition(transition);
                     return;
@@ -630,8 +642,7 @@ internal sealed class DemoScene : IScene
     private void StartToolAction(ItemDefinition? selectedItem, TileTarget? actionTarget)
     {
         if (_toolAction.IsActive) return;
-        if (selectedItem is null
-            || (selectedItem.Category != ItemCategory.Tool && selectedItem.Category != ItemCategory.Seed))
+        if (selectedItem is null || !FarmingActions.AcceptsToolAction(selectedItem.Category))
         {
             ActionFeedback = _farming.Messages.NotFarmland;
             return;
@@ -674,7 +685,30 @@ internal sealed class DemoScene : IScene
             else
             {
                 Point tile = actionTarget.TilePosition;
-                if (ResourceTargeting.TryGet(_worldResources, _area.Id, tile, facing, itemId,
+                if (actionTarget.PlacedObject is PlacedObjectState placed
+                    && PlaceableCatalog.IsSprinkler(placed.DefinitionId)
+                    && (itemId == FarmingItemIds.Pickaxe || itemId == FarmingItemIds.Axe))
+                {
+                    succeeded = TryRemovePlaceable(actionTarget);
+                    ActionFeedback = succeeded ? "Aspersor removido." : _farming.Messages.Blocked;
+                }
+                else if (item.Category == ItemCategory.Sprinkler)
+                {
+                    succeeded = TryPlaceSprinkler(tile, itemId);
+                    ActionFeedback = succeeded ? "Aspersor colocado." : "Não é possível colocar o aspersor aqui.";
+                }
+                else if (item.Category == ItemCategory.Sapling)
+                {
+                    succeeded = TryPlantFruitTree(tile, itemId);
+                    ActionFeedback = succeeded ? "Muda plantada." : "Não é possível plantar a muda aqui.";
+                }
+                else if ((itemId == FarmingItemIds.Axe || itemId == FarmingItemIds.Pickaxe)
+                    && _fruitTrees.FindAt(_area.Id, tile.X, tile.Y) is FruitTreeState fruitTree)
+                {
+                    succeeded = TryRemoveFruitTree(fruitTree, itemId);
+                    ActionFeedback = succeeded ? "Árvore frutífera removida." : _farming.Messages.Blocked;
+                }
+                else if (ResourceTargeting.TryGet(_worldResources, _area.Id, tile, facing, itemId,
                         out ResourceState? resource)
                     && resource is not null)
                 {
@@ -690,10 +724,13 @@ internal sealed class DemoScene : IScene
                 }
                 else
                 {
-                    FarmingActionResult result = item.Category == ItemCategory.Seed
-                        ? _farming.Plant(_area.Id, tile.X, tile.Y, itemId)
-                        : _farming.UseTool(_area.Id, tile.X, tile.Y, itemId,
-                            OutdoorWeather is WeatherKind.Rain or WeatherKind.Storm);
+                    FarmingActionResult result = item.Category switch
+                    {
+                        ItemCategory.Seed => _farming.Plant(_area.Id, tile.X, tile.Y, itemId),
+                        ItemCategory.Fertilizer => _farming.ApplyFertilizer(_area.Id, tile.X, tile.Y, itemId),
+                        _ => _farming.UseTool(_area.Id, tile.X, tile.Y, itemId,
+                            OutdoorWeather is WeatherKind.Rain or WeatherKind.Storm),
+                    };
                     _effects.Farming(result, itemId, actionTarget.WorldCenter, facing, startPose: false);
                     if (result.Succeeded) FarmingEffects++;
                     succeeded = result.Succeeded;
@@ -768,6 +805,25 @@ internal sealed class DemoScene : IScene
                 return;
             }
 
+            FruitTreeCollectResult collected = _fruitTrees.CollectAt(_area.Id,
+                target.TilePosition.X, target.TilePosition.Y);
+            if (collected.Succeeded)
+            {
+                string produceId = collected.ProduceItemId
+                    ?? throw new InvalidOperationException("A coleta de fruta não informou o item produzido.");
+                if (!_farming.Inventory.CanAdd(produceId, collected.Quantity,
+                        _farming.Items, collected.Quality))
+                {
+                    ActionFeedback = _farming.Messages.InventoryFull;
+                    return;
+                }
+                _farming.Inventory.Add(produceId, collected.Quantity,
+                    _farming.Items, collected.Quality);
+                _farming.Items.TryGet(produceId, out ItemDefinition? produce);
+                ActionFeedback = $"Colhido: {produce?.DisplayName ?? collected.ProduceItemId} x{collected.Quantity}";
+                return;
+            }
+
             if (_farming.IsFarmland(_area.Id, target.TilePosition.X, target.TilePosition.Y))
             {
                 FarmTileState tile = _farming.State.GetTile(_area.Id, target.TilePosition.X, target.TilePosition.Y);
@@ -797,6 +853,16 @@ internal sealed class DemoScene : IScene
             {
                 return;
             }
+        }
+
+        // Portas com requiresInteraction nunca disparam por contato: entram/saem só por CheckAction,
+        // e apenas quando o jogador está sobre o vão ou mirando o tile autorado da porta.
+        if (!FreeCamera && !_toolAction.IsActive
+            && TransitionInteraction.Find(_area.Data, _player.Entity.Position, _player.Entity.Size,
+                actionTarget?.TilePosition) is MapAssets.Transition interactiveTransition)
+        {
+            _requestTransition(interactiveTransition);
+            return;
         }
 
         if (!FreeCamera && _area.Data.ForecastPoint is Vector2 forecast
@@ -934,6 +1000,8 @@ internal sealed class DemoScene : IScene
         _mapRenderer.DrawLayer(_renderer, Camera, viewport, RenderLayer.World);
         DrawFarmSoil();
         DrawFarmSelection();
+        DrawPlaceables();
+        DrawFruitTrees();
         _renderer.DrawSprite(_markerTexture!, new Vector2(tileSize * 5 + 4, tileSize * 12 + 4), Color.White);
         _renderer.DrawSprite(_markerTexture!, new Vector2(tileSize * 15 + 4, tileSize * 13 + 4), Color.White);
         _renderer.DrawSprite(_markerTexture!, new Vector2(tileSize * 25 + 4, tileSize * 12 + 4), Color.White);
@@ -967,10 +1035,10 @@ internal sealed class DemoScene : IScene
                 || (propIndex < _drawCount
                     && _drawOrder[propIndex].CompareTo(_farmDrawOrder[farmIndex]) <= 0);
             if (drawProp) _drawOrder[propIndex++].Draw(_renderer, Camera, _effectsAtlas, _propAssets.Texture,
-                _farmingPlantTexture, _combatTexture, _farmingTexture, _mapRenderer, worldView, _player,
+                _farmingPlantTexture, _combatTexture, _farmingTexture, _farmingIconTexture, _mapRenderer, worldView, _player,
                 _posesAtlas, _playerPose, _shakingTree, _shakeRemaining);
             else _farmDrawOrder[farmIndex++].Draw(_renderer, Camera, _effectsAtlas, _propAssets.Texture,
-                _farmingPlantTexture, _combatTexture, _farmingTexture, _mapRenderer, worldView, _player,
+                _farmingPlantTexture, _combatTexture, _farmingTexture, _farmingIconTexture, _mapRenderer, worldView, _player,
                 _posesAtlas, _playerPose, _shakingTree, _shakeRemaining);
         }
         _effects.DrawWorld(_renderer, _effectsAtlas, worldView);
@@ -1184,12 +1252,133 @@ internal sealed class DemoScene : IScene
             FarmSlot slot = _farmSlots[i];
             FarmTileState tile = _farming.State.GetTile(_area.Id, slot.Tile.X, slot.Tile.Y);
             if (tile.Crop is null) continue;
+            if (tile.Crop.IsDead)
+            {
+                _farmDrawOrder[_farmDrawCount++] = new DrawItem(slot, 0, isDeadFarm: true);
+                continue;
+            }
             int frame = FarmingVisuals.CropFrame(tile.Crop, _farming.Crops);
             _farmDrawOrder[_farmDrawCount++] = new DrawItem(slot, frame);
         }
 
         for (int i = 0; i < _farmDrawCount; i++) _farmDrawOrder[i].RefreshKey(i);
         Array.Sort(_farmDrawOrder, 0, _farmDrawCount);
+    }
+
+    private bool TryPlaceSprinkler(Point targetTile, string itemId)
+    {
+        if (!PlaceableCatalog.TryGetByItemId(itemId, out PlaceableDefinition? definition) || definition is null)
+            return false;
+        if (_areaState.ContainsAt(targetTile)) return false;
+        if (_farming.Inventory.Count(itemId) < 1) return false;
+        if (_farming.State.GetTile(_area.Id, targetTile.X, targetTile.Y).Crop is not null) return false;
+        if (!_collisionGrid.CanPlace(targetTile, definition.FootprintTiles)) return false;
+
+        int tileSize = _configuration.TileSize;
+        var targetRect = new Rectangle(targetTile.X * tileSize, targetTile.Y * tileSize,
+            definition.FootprintTiles.X * tileSize, definition.FootprintTiles.Y * tileSize);
+        var playerRect = new Rectangle((int)_player.Entity.Position.X, (int)_player.Entity.Position.Y,
+            (int)_player.Entity.Size.X, (int)_player.Entity.Size.Y);
+        if (targetRect.Intersects(playerRect)) return false;
+        for (int i = 0; i < _area.Transitions.Count; i++)
+            if (_area.Transitions[i].Region.Intersects(new Vector2(targetRect.X, targetRect.Y),
+                    new Vector2(targetRect.Width, targetRect.Height))) return false;
+        foreach (Vector2 spawn in _area.Spawns.Values)
+            if (targetRect.Intersects(new Rectangle((int)spawn.X, (int)spawn.Y, tileSize, tileSize)))
+                return false;
+
+        if (!_areaState.TryAdd(definition.PlacedId, targetTile, out _)) return false;
+        _collisionGrid.AddObstacle(targetTile, definition.FootprintTiles);
+        _farming.Inventory.Remove(itemId, 1, _farming.Items);
+        OnWorldChanged();
+        return true;
+    }
+
+    private bool TryRemovePlaceable(TileTarget target)
+    {
+        if (target.PlacedObject is not PlacedObjectState expected
+            || !_areaState.TryGetAt(target.TilePosition, out PlacedObjectState? current)
+            || current is null || !string.Equals(current.Id, expected.Id, StringComparison.Ordinal)
+            || !PlaceableCatalog.TryGetByPlacedId(current.DefinitionId, out PlaceableDefinition? definition)
+            || definition is null) return false;
+        if (!_farming.Inventory.CanAdd(definition.ItemId, 1, _farming.Items)) return false;
+        if (!_areaState.TryRemoveAt(target.TilePosition, out _)) return false;
+        _collisionGrid.RemoveObstacle(target.TilePosition, definition.FootprintTiles);
+        _farming.Inventory.Add(definition.ItemId, 1, _farming.Items);
+        OnWorldChanged();
+        return true;
+    }
+
+    private void DrawPlaceables()
+    {
+        int tileSize = _configuration.TileSize;
+        foreach (PlacedObjectState placed in _areaState.GetAll())
+        {
+            if (!PlaceableCatalog.TryGetByPlacedId(placed.DefinitionId, out PlaceableDefinition? definition)
+                || definition?.Sprinkler is not SprinklerKind kind) continue;
+            int x = placed.TileX * tileSize;
+            int y = placed.TileY * tileSize;
+            _renderer.DrawSprite(_farmingIconTexture, new Vector2(x, y), Color.White,
+                FarmingIconAtlas.GetCell(FarmingIconAtlas.SprinklerWorldFrame(kind)));
+        }
+    }
+
+    private bool TryPlantFruitTree(Point targetTile, string saplingItemId)
+    {
+        FruitTreeDefinition? definition = null;
+        foreach (FruitTreeDefinition candidate in FruitTreeCatalog.Default.All)
+            if (string.Equals(candidate.SaplingItemId, saplingItemId, StringComparison.Ordinal))
+            {
+                definition = candidate;
+                break;
+            }
+        if (definition is null) return false;
+
+        bool greenhouse = string.Equals(_area.Id, GreenhouseDefinition.AreaId, StringComparison.Ordinal);
+        GreenhouseState state = _getGreenhouse?.Invoke() ?? GreenhouseState.Default;
+        // Na estufa, as posições periféricas ficam sobre a estrutura do mapa; por isso o
+        // plantio ignora a colisão estática das paredes, mas respeita bloqueadores dinâmicos.
+        Func<int, int, bool> isBlocked = greenhouse
+            ? (x, y) => x >= 0 && y >= 0 && x < _area.Map.Width && y < _area.Map.Height
+                && _collisionGrid.IsOccupied(x, y)
+            : (x, y) => _collisionGrid.IsSolid(x, y);
+        if (!FruitTreePlanting.TryPlant(_farming, _fruitTrees, definition, _area.Id, targetTile,
+            greenhouse, state, isBlocked)) return false;
+        OnWorldChanged();
+        return true;
+    }
+
+    private bool TryRemoveFruitTree(FruitTreeState tree, string toolItemId)
+    {
+        FruitTreeRemovalAttempt attempt = _fruitTrees.RemoveAt(_area.Id, tree.TileX, tree.TileY, toolItemId);
+        if (!attempt.Succeeded) return false;
+        foreach (FruitTreeItemReward reward in attempt.Rewards)
+        {
+            if (!_farming.Inventory.CanAdd(reward.ItemId, reward.Quantity, _farming.Items, reward.Quality))
+            {
+                ActionFeedback = _farming.Messages.InventoryFull;
+                continue;
+            }
+            _farming.Inventory.Add(reward.ItemId, reward.Quantity, _farming.Items, reward.Quality);
+        }
+        OnWorldChanged();
+        return true;
+    }
+
+    private void DrawFruitTrees()
+    {
+        int tileSize = _configuration.TileSize;
+        foreach (FruitTreeState tree in _fruitTrees.Trees)
+        {
+            if (!string.Equals(tree.AreaId, _area.Id, StringComparison.Ordinal)) continue;
+            int x = tree.TileX * tileSize;
+            int y = tree.TileY * tileSize;
+            var position = new Vector2(
+                x - (FruitTreeAtlas.FrameWidth - tileSize) / 2f,
+                y + tileSize - FruitTreeAtlas.FrameHeight);
+            _renderer.DrawSprite(_fruitTreeTexture, position, Color.White,
+                FruitTreeAtlas.GetFrame(tree.SpeciesId, tree.Stage));
+        }
     }
 
     private bool TryPlaceObject(Point targetTile)
@@ -1394,6 +1583,7 @@ internal sealed class DemoScene : IScene
         public readonly FarmSlot Farm;
         public readonly int FarmFrame;
         public readonly bool IsFarm;
+        public readonly bool IsDeadFarm;
         public readonly int MinimumRow;
         public readonly ResourceVisual? Visual;
         public readonly int RenderDivisor;
@@ -1488,7 +1678,7 @@ internal sealed class DemoScene : IScene
             RenderDivisor = renderDivisor;
         }
 
-        public DrawItem(FarmSlot farm, int frame)
+        public DrawItem(FarmSlot farm, int frame, bool isDeadFarm = false)
         {
             Key = default;
             Character = null;
@@ -1499,6 +1689,7 @@ internal sealed class DemoScene : IScene
             Farm = farm;
             FarmFrame = frame;
             IsFarm = true;
+            IsDeadFarm = isDeadFarm;
             MinimumRow = 0;
         }
 
@@ -1567,7 +1758,7 @@ internal sealed class DemoScene : IScene
 
         public readonly void Draw(SpriteRenderer renderer, Camera2D camera, Texture2D effectsTexture,
             Texture2D propTexture, Texture2D farmTexture, Texture2D combatTexture, Texture2D itemTexture,
-            TileMapRenderer mapRenderer, Rectangle worldView, DemoCharacter player, Texture2D poses,
+            Texture2D iconTexture, TileMapRenderer mapRenderer, Rectangle worldView, DemoCharacter player, Texture2D poses,
             Rectangle? pose, MapAssets.DepthElement? shaking, float shakeRemaining)
         {
             if (Step is Particle step)
@@ -1594,6 +1785,12 @@ internal sealed class DemoScene : IScene
             }
             if (IsFarm)
             {
+                if (IsDeadFarm)
+                {
+                    renderer.DrawSprite(iconTexture, Farm.Position, Color.White,
+                        FarmingIconAtlas.GetCell(FarmingIconAtlas.DeadCropFrame));
+                    return;
+                }
                 FarmAtlasCell cell = FarmingAtlas.GetCell(FarmFrame);
                 renderer.DrawSprite(farmTexture, Farm.Position, Color.White,
                     new Rectangle(cell.X, cell.Y, cell.Width, cell.Height));

@@ -309,7 +309,7 @@ public sealed class NpcScheduleTests
 
     private static NpcScheduleCatalog LoadCatalog()
     {
-        string path = Path.Combine(FarmingTestData.ProductionContentRoot(), "Data", "schedules.json");
+        string path = Path.Combine(FarmingTestData.ProductionContentRoot(), "Content", "Data", "schedules.json");
         using FileStream stream = File.OpenRead(path);
         return NpcScheduleCatalog.ReadDocument(stream);
     }
@@ -324,23 +324,23 @@ public sealed class NpcScheduleTests
     {
         string root = FarmingTestData.ProductionContentRoot();
         PropAssets.Definition propsDefinition;
-        using (FileStream stream = File.OpenRead(Path.Combine(root, "Data", "props.json")))
+        using (FileStream stream = File.OpenRead(Path.Combine(root, "Content", "Data", "props.json")))
             propsDefinition = PropAssets.ReadDocument(stream);
         Dictionary<string, PropAssets.PropDefinition> props =
             PropAssets.BuildDefinitions(propsDefinition, textureSize: null);
 
         return
         [
-            MapAssets.Definition.Read(TiledMapReader.Load(Path.Combine(root, "Data", "Maps", "Farm.tmj")),
-                "Data/Maps/Farm.tmj", 16, PlayerSize, id => props[id]),
-            MapAssets.Definition.Read(TiledMapReader.Load(Path.Combine(root, "Data", "Maps", "Farmhouse.tmj")),
-                "Data/Maps/Farmhouse.tmj", 16, PlayerSize, id => props[id]),
+            MapAssets.Definition.Read(TiledMapReader.Load(Path.Combine(root, "Content", "Maps", "Farm.tmj")),
+                "Content/Maps/Farm.tmj", 16, PlayerSize, id => props[id]),
+            MapAssets.Definition.Read(TiledMapReader.Load(Path.Combine(root, "Content", "Maps", "Farmhouse.tmj")),
+                "Content/Maps/Farmhouse.tmj", 16, PlayerSize, id => props[id]),
         ];
     }
 
     private static FarmlandCatalog LoadFarmland()
     {
-        string path = Path.Combine(FarmingTestData.ProductionContentRoot(), "Data", "farmland.json");
+        string path = Path.Combine(FarmingTestData.ProductionContentRoot(), "Content", "Data", "farmland.json");
         using FileStream stream = File.OpenRead(path);
         return FarmlandCatalog.ReadDocument(stream);
     }
@@ -351,7 +351,7 @@ public sealed class NpcScheduleTests
     /// </summary>
     internal static PlayerAssets CreateHeadlessPlayerAssets()
     {
-        string path = Path.Combine(FarmingTestData.ProductionContentRoot(), "Data", "player-animation.json");
+        string path = Path.Combine(FarmingTestData.ProductionContentRoot(), "Content", "Data", "player-animation.json");
         PlayerAssets.Definition definition;
         using (FileStream stream = File.OpenRead(path))
             definition = PlayerAssets.ReadDocument(stream);

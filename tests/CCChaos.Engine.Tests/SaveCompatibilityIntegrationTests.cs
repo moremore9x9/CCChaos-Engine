@@ -117,7 +117,7 @@ public sealed class SaveCompatibilityIntegrationTests(ITestOutputHelper output)
                 tiles++;
             }
         }
-        Assert.Equal(1665, tiles);
+        Assert.Equal(1785, tiles);
         DemoSaveData snapshot = world.CaptureBaseline(world.Clock.CaptureState() with
         {
             WorldTicks = 2 * GameCalendar.DayLengthTicks,

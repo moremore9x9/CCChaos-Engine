@@ -17,7 +17,7 @@ internal sealed class ChestSession
     private readonly ItemCatalog _catalog;
     private readonly ItemContainer _chest;
     private readonly ItemCatalogContainerPolicy _policy;
-    private readonly ItemContainer _cursor;
+    private readonly ContainerCursor _cursor;
     private long _inventoryRevision;
     private ChestOrigin? _origin;
 
@@ -32,11 +32,11 @@ internal sealed class ChestSession
         _catalog = catalog;
         _policy = new ItemCatalogContainerPolicy(catalog);
         _chest = chest;
-        _cursor = new ItemContainer(1, _policy);
+        _cursor = new ContainerCursor(_policy);
     }
 
     public ItemContainer Chest => _chest;
-    public ItemStack? Held => _cursor.Slots[0];
+    public ItemStack? Held => _cursor.Held;
     public bool IsHolding => Held is not null;
     public Inventory Inventory => _inventory;
     public ItemCatalog Catalog => _catalog;
@@ -49,28 +49,25 @@ internal sealed class ChestSession
 
     public bool Take(ChestSide side, int index, bool single)
     {
-        if (IsHolding) return false;
+        if (IsHolding && !single) return false;
         ItemContainer source = side == ChestSide.Inventory ? BuildInventory() : CloneChest();
         if ((uint)index >= (uint)source.Capacity) return false;
         _inventoryRevision = _inventory.Revision;
         ItemStack? stack = source.Slots[index];
         if (stack is null) return false;
-        int quantity = single ? 1 : stack.Quantity;
-        TransferResult result = ContainerTransfer.Transfer(source, index, _cursor, 0, quantity);
-        if (!result.Changed) return false;
+        var cursor = new ContainerCursor(_policy);
+        cursor.Restore(Held);
+        if (!cursor.TryPickup(source, index, single ? 1 : stack.Quantity)) return false;
         if (side == ChestSide.Inventory)
         {
-            if (!ApplyInventory(source))
-            {
-                _cursor.Restore(new ItemStack?[] { null });
-                return false;
-            }
+            if (!ApplyInventory(source)) return false;
         }
         else
         {
             _chest.Restore(source.Slots);
         }
-        _origin = new ChestOrigin(side, index);
+        _cursor.Restore(cursor.Held);
+        if (_origin is null) _origin = new ChestOrigin(side, index);
         return true;
     }
 
@@ -86,20 +83,16 @@ internal sealed class ChestSession
         if (target is not null && !_catalogContainerPolicyCanStack(target, held))
         {
             if (!CanCarry(target, index, side)) return false;
+            if (!destination.TrySet(index, held)) return false;
             if (side == ChestSide.Inventory)
             {
-                var candidateSlots = destination.Slots.ToArray();
-                candidateSlots[index] = held;
-                destination.Restore(candidateSlots);
                 if (!ApplyInventory(destination)) return false;
             }
             else
             {
-                var slots = destination.Slots.ToArray();
-                slots[index] = held;
-                _chest.Restore(slots);
+                _chest.Restore(destination.Slots);
             }
-            _cursor.Restore(new ItemStack?[] { target });
+            _cursor.Restore(target);
             _origin = new ChestOrigin(side, index);
             return true;
         }
@@ -112,8 +105,8 @@ internal sealed class ChestSession
             if (!ApplyInventory(destination)) return false;
         }
         else _chest.Restore(destination.Slots);
-        _cursor.Restore(cursorClone.Slots);
-        if (_cursor.Slots[0] is null) _origin = null;
+        _cursor.Restore(cursorClone.Slots[0]);
+        if (_cursor.Held is null) _origin = null;
         return true;
     }
 
@@ -175,8 +168,8 @@ internal sealed class ChestSession
             if (!ApplyInventory(destination)) return false;
         }
         else _chest.Restore(destination.Slots);
-        _cursor.Restore(cursorClone.Slots);
-        if (_cursor.Slots[0] is null) _origin = null;
+        _cursor.Restore(cursorClone.Slots[0]);
+        if (_cursor.Held is null) _origin = null;
         return true;
     }
 
@@ -196,14 +189,21 @@ internal sealed class ChestSession
         for (int i = 0; i < Inventory.SlotCount; i++)
         {
             InventorySlot slot = _inventory.Slots[i];
-            if (!slot.IsEmpty) stacks[i] = new ItemStack(slot.ItemId!, slot.Quantity);
+            if (!slot.IsEmpty)
+                stacks[i] = new ItemStack(slot.ItemId!, slot.Quantity,
+                    InventoryQuality.ToAttributes(slot.Quality));
         }
         container.Restore(stacks);
         return container;
     }
 
     private ItemContainer CloneChest() => new(_chest.Capacity, _policy, _chest.Slots);
-    private ItemContainer CloneCursor() => new(1, _policy, _cursor.Slots);
+    private ItemContainer CloneCursor()
+    {
+        var container = new ItemContainer(1, _policy);
+        if (_cursor.Held is ItemStack held) container.TrySet(0, held);
+        return container;
+    }
 
     private bool ApplyInventory(ItemContainer candidate)
     {
@@ -211,7 +211,10 @@ internal sealed class ChestSession
         for (int i = 0; i < Inventory.SlotCount; i++)
         {
             ItemStack? stack = candidate.Slots[i];
-            slots[i] = stack is null ? InventorySlot.Empty : new InventorySlot(stack.ItemId, stack.Quantity);
+            slots[i] = stack is null
+                ? InventorySlot.Empty
+                : new InventorySlot(stack.ItemId, stack.Quantity,
+                    InventoryQuality.FromAttributes(stack.Attributes));
         }
         return _inventory.PublishMenuEdit(_inventoryRevision, slots);
     }
