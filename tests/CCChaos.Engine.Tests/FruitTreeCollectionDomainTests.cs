@@ -218,6 +218,59 @@ public sealed class FruitTreeCollectionDomainTests
     }
 
     [Fact]
+    public void MaturityReleasesSurroundingThreeByThreeSpace()
+    {
+        FruitTreeCollection collection = FruitTreeCollection.Create();
+        FruitTreePlantResult planted =
+            collection.Plant(Apple, CropQuality.Normal, Farm, 10, 10, 0);
+
+        Assert.True(planted.Succeeded);
+        FruitTreeState tree = Assert.IsType<FruitTreeState>(planted.Tree);
+        Assert.False(tree.IsMature);
+        Assert.Equal(9, tree.OccupiedTiles.Count);
+        Assert.False(collection.CanPlantAt(Farm, 12, 10));
+        Assert.Equal(FruitTreePlantStatus.Occupied,
+            collection.Plant(Banana, CropQuality.Normal, Farm, 12, 10, 0).Status);
+
+        for (int day = 1; day <= 28; day++)
+            Assert.True(collection.AdvanceDay(day, isGreenhouse: false).Applied);
+
+        Assert.True(tree.IsMature);
+        Assert.Equal(28, tree.GrowthProgress);
+        Assert.Single(tree.OccupiedTiles);
+        Assert.True(collection.CanPlantAt(Farm, 12, 10));
+        // O centro da árvore madura ainda pertence ao 3x3 da candidata em (11,10).
+        Assert.False(collection.CanPlantAt(Farm, 11, 10));
+        Assert.True(collection.Plant(Banana, CropQuality.Normal, Farm, 12, 10, 28).Succeeded);
+        Assert.Equal(2, collection.Count);
+    }
+
+    [Fact]
+    public void RemovableBlockedFootprintBecomesAvailableWhilePermanentBlockerStaysRejected()
+    {
+        bool removableBlocker = true;
+        bool IsRemovableBlocked(int x, int y) => removableBlocker && x == 10 && y == 10;
+        FruitTreeCollection collection = FruitTreeCollection.Create();
+
+        Assert.False(collection.CanPlantAt(Farm, 10, 10, IsRemovableBlocked));
+        Assert.Equal(FruitTreePlantStatus.Blocked,
+            collection.Plant(Apple, CropQuality.Normal, Farm, 10, 10, 0, IsRemovableBlocked).Status);
+        Assert.Empty(collection.Trees);
+
+        removableBlocker = false;
+        Assert.True(collection.CanPlantAt(Farm, 10, 10, IsRemovableBlocked));
+        Assert.True(collection.Plant(Apple, CropQuality.Normal, Farm, 10, 10, 0,
+            IsRemovableBlocked).Succeeded);
+        Assert.Single(collection.Trees);
+
+        FruitTreeCollection permanent = FruitTreeCollection.Create();
+        Assert.False(permanent.CanPlantAt(Farm, 10, 10, (_, _) => true));
+        Assert.Equal(FruitTreePlantStatus.Blocked,
+            permanent.Plant(Apple, CropQuality.Normal, Farm, 10, 10, 0, (_, _) => true).Status);
+        Assert.Empty(permanent.Trees);
+    }
+
+    [Fact]
     public void AdvanceDayIsIdempotentAndRejectsBackwardDays()
     {
         FruitTreeState tree = Tree(growth: 28);

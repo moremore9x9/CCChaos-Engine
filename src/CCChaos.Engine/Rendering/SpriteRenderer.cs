@@ -5,7 +5,8 @@ using Microsoft.Xna.Framework.Graphics;
 namespace CCChaos.Engine.Rendering;
 
 /// <summary>
-/// Desenha mundo e UI na resolução interna e compõe no backbuffer.
+/// Desenha mundo e UI nas coordenadas internas, rasterizando no destino de apresentação para
+/// preservar os pixels lógicos em escalas reduzidas, e compõe no backbuffer.
 /// Possui seus batches, target e pixel branco; empresta o device e todos os assets recebidos.
 /// Deve ser usado e descartado no thread gráfico, antes do device.
 /// </summary>
@@ -14,7 +15,7 @@ public sealed class SpriteRenderer : IDisposable
     private readonly GraphicsDevice _graphicsDevice;
     private readonly Point _internalSize;
     private SpriteBatch _spriteBatch = null!;
-    private RenderTarget2D _renderTarget = null!;
+    private RenderTarget2D? _renderTarget;
     private Texture2D _whitePixel = null!;
     private RenderTarget2D? _lightMask;
     private Texture2D? _radial;
@@ -119,6 +120,7 @@ public sealed class SpriteRenderer : IDisposable
         {
             RecreateResources();
         }
+        EnsureFrameTarget(new Point(Layout.Destination.Width, Layout.Destination.Height));
 
         _letterboxColor = letterboxColor;
         _lastLayer = -1;
@@ -146,19 +148,21 @@ public sealed class SpriteRenderer : IDisposable
                 _spriteBatch.End();
             }
         }
-        _graphicsDevice.SetRenderTarget(_renderTarget);
+        _graphicsDevice.SetRenderTarget(_renderTarget!);
         _graphicsDevice.Clear(clearColor);
         _state = PassState.Frame;
         return true;
     }
 
-    /// <summary>Multiplica o mundo já desenhado, mantendo o alvo interno ativo para UI.</summary>
+    /// <summary>Multiplica o mundo já desenhado na escala do raster de destino.</summary>
     public void ComposeLighting()
     {
         RequireState(PassState.Frame);
         if (_uiStarted) throw new InvalidOperationException("Componha a luz antes da interface.");
         if (!_maskReady) return;
-        _spriteBatch.Begin(blendState: _multiplyLight, samplerState: SamplerState.PointClamp);
+        Vector2 rasterScale = Layout.DestinationScale;
+        _spriteBatch.Begin(blendState: _multiplyLight, samplerState: SamplerState.PointClamp,
+            transformMatrix: Matrix.CreateScale(rasterScale.X, rasterScale.Y, 1f));
         _spriteBatch.Draw(_lightMask!, Vector2.Zero, Color.White);
         _spriteBatch.End();
         _maskReady = false;
@@ -168,7 +172,10 @@ public sealed class SpriteRenderer : IDisposable
     {
         RequireState(PassState.Frame);
         if (_uiStarted) throw new InvalidOperationException("Desenhe efeitos antes da interface.");
-        _spriteBatch.Begin(samplerState: SamplerState.PointClamp, transformMatrix: camera?.GetViewMatrix());
+        Vector2 rasterScale = Layout.DestinationScale;
+        Matrix presentation = Matrix.CreateScale(rasterScale.X, rasterScale.Y, 1f);
+        _spriteBatch.Begin(samplerState: SamplerState.PointClamp,
+            transformMatrix: camera is null ? presentation : camera.GetRasterViewMatrix(rasterScale));
         _state = PassState.World;
     }
 
@@ -189,15 +196,17 @@ public sealed class SpriteRenderer : IDisposable
         }
 
         // Deferred preserva empates dentro da camada sem fila ou ordenação própria.
-        _spriteBatch.Begin(samplerState: SamplerState.PointClamp, transformMatrix: camera.GetViewMatrix());
+        _spriteBatch.Begin(samplerState: SamplerState.PointClamp,
+            transformMatrix: camera.GetRasterViewMatrix(Layout.DestinationScale));
         _lastLayer = (int)layer;
         _state = PassState.World;
     }
 
     /// <summary>
-    /// Inicia o passe de UI. scale converte coordenadas lógicas da UI para a resolução interna;
-    /// o passe de mundo e a câmera não são alterados. O valor 1 preserva a geometria histórica.
-    /// Fora de 100%, retângulos, ícones e posições de texto são alinhados ao pixel interno.
+    /// Inicia o passe de UI. scale converte coordenadas lógicas para a resolução interna antes
+    /// da escala física do destino; o passe de mundo e a câmera não são alterados. O valor 1
+    /// preserva a geometria histórica. Fora de 100%, retângulos, ícones e posições de texto
+    /// são alinhados ao pixel interno.
     /// </summary>
     public void BeginUi(float scale = 1f)
     {
@@ -212,8 +221,11 @@ public sealed class SpriteRenderer : IDisposable
             throw new ArgumentOutOfRangeException(nameof(scale), "A escala da UI deve ser finita e positiva.");
         }
 
+        Vector2 rasterScale = Layout.DestinationScale;
+        float scaleX = scale * rasterScale.X;
+        float scaleY = scale * rasterScale.Y;
         _spriteBatch.Begin(samplerState: SamplerState.PointClamp,
-            transformMatrix: scale == 1f ? null : Matrix.CreateScale(scale, scale, 1f));
+            transformMatrix: scaleX == 1f && scaleY == 1f ? null : Matrix.CreateScale(scaleX, scaleY, 1f));
         _uiScale = scale;
         _uiStarted = true;
         _state = PassState.Ui;
@@ -234,14 +246,14 @@ public sealed class SpriteRenderer : IDisposable
 
         int sourceWidth = sourceRectangle?.Width ?? texture.Width;
         int sourceHeight = sourceRectangle?.Height ?? texture.Height;
-        Vector2 size = UiRasterSnap.SnapSize(new Vector2(sourceWidth, sourceHeight), _uiScale);
-        if (size.X <= 0f || size.Y <= 0f)
+        Vector2 drawScale = UiRasterSnap.SnapDrawScale(new Vector2(sourceWidth, sourceHeight), _uiScale);
+        if (drawScale.X <= 0f || drawScale.Y <= 0f)
         {
             return;
         }
 
         _spriteBatch.Draw(texture, UiRasterSnap.SnapPosition(position, _uiScale), sourceRectangle, color,
-            0f, Vector2.Zero, new Vector2(size.X / sourceWidth, size.Y / sourceHeight), SpriteEffects.None, 0f);
+            0f, Vector2.Zero, drawScale, SpriteEffects.None, 0f);
     }
 
     /// <summary>Desenha um recorte em um retângulo lógico com a mesma escala dos demais controles.</summary>
@@ -302,17 +314,27 @@ public sealed class SpriteRenderer : IDisposable
         _state = PassState.Frame;
     }
 
-    /// <summary>Captura diagnóstica do quadro interno após o fim dos passes.</summary>
+    /// <summary>Captura diagnóstica do quadro após o fim dos passes, na resolução do destino.</summary>
     public void CaptureFrame(Stream stream)
     {
         RequireState(PassState.Frame);
+        if (_renderTarget is null)
+        {
+            throw new InvalidOperationException("Nenhum quadro foi iniciado para captura.");
+        }
+
         _graphicsDevice.SetRenderTarget(null);
-        _renderTarget!.SaveAsPng(stream, _internalSize.X, _internalSize.Y);
+        _renderTarget.SaveAsPng(stream, _renderTarget.Width, _renderTarget.Height);
     }
 
     public void EndFrame()
     {
         RequireState(PassState.Frame);
+        if (_renderTarget is null)
+        {
+            throw new InvalidOperationException("Nenhum quadro foi iniciado para composição.");
+        }
+
         _graphicsDevice.SetRenderTarget(null);
         _graphicsDevice.Clear(_letterboxColor);
         _spriteBatch.Begin(blendState: BlendState.Opaque, samplerState: SamplerState.PointClamp);
@@ -323,17 +345,34 @@ public sealed class SpriteRenderer : IDisposable
 
     private void OnDeviceReset(object? sender, EventArgs e) => _resourcesInvalid = true;
 
+    private void EnsureFrameTarget(Point rasterSize)
+    {
+        if (rasterSize.X <= 0 || rasterSize.Y <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(rasterSize), "O raster de destino deve ser positivo.");
+        }
+
+        if (_renderTarget is not null
+            && _renderTarget.Width == rasterSize.X && _renderTarget.Height == rasterSize.Y)
+        {
+            return;
+        }
+
+        RenderTarget2D created = new(_graphicsDevice, rasterSize.X, rasterSize.Y,
+            false, SurfaceFormat.Color, DepthFormat.None);
+        RenderTarget2D? previous = _renderTarget;
+        _renderTarget = created;
+        previous?.Dispose();
+    }
+
     private void RecreateResources()
     {
-        RenderTarget2D? target = null;
         Texture2D? pixel = null;
         SpriteBatch? batch = null;
         RenderTarget2D? mask = null;
         Texture2D? radial = null;
         try
         {
-            target = new RenderTarget2D(_graphicsDevice, _internalSize.X, _internalSize.Y,
-                false, SurfaceFormat.Color, DepthFormat.None);
             pixel = new Texture2D(_graphicsDevice, 1, 1);
             pixel.SetData(new[] { Color.White });
             batch = new SpriteBatch(_graphicsDevice);
@@ -359,20 +398,19 @@ public sealed class SpriteRenderer : IDisposable
             mask?.Dispose();
             batch?.Dispose();
             pixel?.Dispose();
-            target?.Dispose();
             throw;
         }
 
         _spriteBatch?.Dispose();
         _whitePixel?.Dispose();
         _renderTarget?.Dispose();
+        _renderTarget = null;
         _lightMask?.Dispose();
         _radial?.Dispose();
         _lightMask = mask;
         _radial = radial;
         _spriteBatch = batch;
         _whitePixel = pixel;
-        _renderTarget = target;
         _resourcesInvalid = false;
     }
 
@@ -409,7 +447,8 @@ public sealed class SpriteRenderer : IDisposable
 
         _spriteBatch.Dispose();
         _whitePixel.Dispose();
-        _renderTarget.Dispose();
+        _renderTarget?.Dispose();
+        _renderTarget = null;
         _lightMask?.Dispose();
         _radial?.Dispose();
         _accumulateLight?.Dispose();

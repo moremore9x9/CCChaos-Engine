@@ -1,11 +1,375 @@
 # Progresso
 
+## Estabilização pré-Fase 29 — zoom do mundo e escala da UI (18/12/2026)
+
+Lote técnico autorizado para corrigir a degradação visual persistente quando o zoom
+do mundo e/ou a escala da interface ficam abaixo de 100%, sem mascarar defeitos nem
+iniciar a Fase 29. A Fase 28 continua **PARTIAL e não aceita**, a arte final
+`BLOCKED_OWNER_ASSET` e o aceite visual do proprietário `OWNER_VISUAL_REVIEW = NOT VERIFIED`. Nenhum commit,
+tag, push ou operação Git mutável foi executado neste lote.
+
+### 1. Objetivo e escopo
+
+Corrigir a perda de legibilidade causada por zoom do mundo e/ou escala da UI
+reduzidos, preservando a independência entre mundo e UI, a resolução lógica/interna
+480×270, as faixas reais (mundo 75–200%, UI 75–150%, passos de 5%, defaults 100%) e o
+alinhamento entre desenho, hit testing, tooltips, slots, baús e câmera. Não foram
+alterados assets, fontes, contraste, regras de gameplay, saves, `settings.json` nem
+o schema de conteúdo; capturas/diagnósticos ficaram fora de `Content/`, em
+`/tmp/ccchaos-zoom-investigation/`, com save temporário isolado.
+
+### 2. Estado inicial, baseline e divergências
+
+- Branch `main`; `HEAD` `fb2171a75198589a22a9aacb6559be4de3259acb`; working tree com
+  24 arquivos rastreados modificados de tarefas anteriores (estufa, farming, Props,
+  docs) + não rastreados preservados (`CCChaos_Farm_Map_*Reference.png`,
+  `Content/Audio/SoundEffects/`, `Content/Effects/README.md`,
+  `Content/Tilesheets/FarmGreenhouse.png`, `Gameplay/DemoGame.Phase28Capture.cs`).
+- SDK .NET efetivo **10.0.403** em `~/.local/share/ccchaos/dotnet`; versão do jogo
+  **0.2.7.2**; MonoGame DesktopGL 3.8.6; `TreatWarningsAsErrors`.
+- Baseline de compilação/testes antes do lote: Debug e Release 0 warnings/0 erros;
+  1.433/1.433 testes em cada configuração; `--validate-content` 0 erros/0 avisos.
+- Divergência registrada: o estado informado mencionava apenas a conclusão prévia do
+  ajuste da estufa/Props; o working tree já continha essas alterações não commitadas,
+  que foram preservadas integralmente.
+
+### 3. Auditoria e causa raiz comprovada
+
+Foram auditados `GraphicsDeviceManager`/backbuffer, `PresentationLayout`,
+`Camera2D`, `SpriteRenderer`, `UiScaleTransform`, `UiRasterSnap`, todos os usos de
+`DrawText`/`DrawSprite`/`DrawRectangle`/`BeginUi`, `TileMapRenderer`, `DemoScene`,
+`DemoCharacter`, `SceneEffects`, `TargetResolver`, views de HUD/hotbar/tooltip/
+diálogo/menu/baú/título e o pipeline de conteúdo. Dois defeitos foram confirmados por
+reprodução antes/depois:
+
+- **H1 — minificação Point na UI abaixo de 100% (causa principal):** o RT único fixo
+  480×270 era rasterizado com `BeginUi(scale)` (`Matrix.CreateScale(0.75)`) e
+  `SamplerState.PointClamp`; em 75%, glifos DejaVu Sans 8 pt viravam ~6 pt lógicos por
+  descarte de colunas/linhas e ícones 16×16 perdiam traços (texto “Inventário” ficava
+  ilegível). No mundo em zoom 75%, o nearest também descartava texels (treliça/janelas
+  simplificadas), embora restasse nítido.
+- **H3 — escala duplicada em `SpriteRenderer.DrawSprite(Texture2D, Vector2, Color,
+  Rectangle?)` no passe UI:** `UiRasterSnap.SnapSize` devolvia o tamanho já em pixels
+  internos (16 px → 12 px em 75%), mas esse valor era usado como escala lógica do
+  `SpriteBatch.Draw` sob `CreateScale(0.75)`: 16 × (12/16) × 0,75 = **9 px internos**
+  em vez de **12 px** (0,75²). Afetava `DemoHotbarView.cs` (linhas 48 e 53) e o ícone
+  de clima em `DemoGame.cs:985`. O overload por `Rectangle` e `DrawRectangle` já
+  convertiam corretamente.
+
+As demais hipóteses foram individualmente descartadas ou delimitadas: minificação
+Point confirmada (H1); `LinearClamp` inadequado não era usado no mundo/UI (H2, só na
+máscara de luz); escala duplicada confirmada (H3); escalas divergentes mundo/UI são
+independência legítima (H4); posições fracionárias do zoom são esperadas e
+compartilham a origem quantizada (H5); arredondamento inconsistente não existia além
+de H3 (H6); transform por elemento só em H3 (H7); RT inadequado confirmado como
+estrutura que forçava a minificação antes do upscale (H8); UI/mundo não estavam
+misturados — `BeginUi` sem câmera, `BeginWorld` com câmera (H9); fonte 8 pt não era
+inadequada, apenas minificada (H10); source rects/atlas sem bleed novo sob PointClamp
+(H11); viewport/scissor não eram a causa — sem scissor, RT = `Destination` exato
+(H12); DPI/backbuffer não participam do cálculo atual (H13; HiDPI/DPI fracionário do
+SO não verificável neste ambiente); não há shader/pós-processamento (H14).
+
+### 4. Solução implementada (Engine `EXTEND`; Game `KEEP`)
+
+- `PresentationLayout.DestinationScale`: pixels físicos do destino por unidade interna
+  (`Destination / InternalSize`; zero se não desenhável), inclusive fracionário/não
+  uniforme em `Fit`.
+- `Camera2D.GetRasterViewMatrix(Vector2 pixelScale)`: valida escala finita/positiva e
+  compõe `GetViewMatrix() * Scale(pixelScale)`; world/overlay com câmera rasterizam
+  no destino mantendo a origem alinhada (`round(Position × Zoom)`).
+- `UiRasterSnap.SnapDrawScale(sourceSize, scale)`: devolve a escala lógica correta para
+  o `Draw` sob transformação da UI, descontando `scale` para não duplicá-la
+  (`sourceSize × scale × drawScale == SnapSize`).
+- `SpriteRenderer`: único `RenderTarget2D` agora dimensionado a `Layout.Destination`
+  via `EnsureFrameTarget` (recria/descarta somente quando o layout muda; sem alocação
+  por frame estável; limpo em reset/descarte). `BeginWorld`/`BeginOverlay(camera)` usam
+  `GetRasterViewMatrix(DestinationScale)`; `BeginOverlay()` sem câmera e
+  `ComposeLighting` (máscara 480×270) aplicam `Scale(DestinationScale)`;
+  `BeginUi(scale)` aplica `Scale(scale × DestinationScale)`; `DrawSprite(Vector2)` usa
+  `SnapDrawScale`; `EndFrame` limpa letterbox e desenha o alvo 1:1 em `Destination`
+  com `PointClamp`/opaco; `CaptureFrame` salva na resolução do destino.
+- Game: nenhuma regra de produção alterada. O harness diagnóstico não rastreado
+  `DemoGame.Phase28Capture.cs` passou a truncar a legenda com `...` via `FitCaptureLine`
+  quando a largura lógica cai em UI 150% (antes lançava exceção antes de capturar).
+- Ownership: infraestrutura genérica (layout, câmera, snap, alvo/render) na Engine
+  (`EXTEND`); limites 75–200%/75–150%, passos de 5%, composição e persistência no
+  Game (`KEEP`); Engine não referencia o Game. Nenhum shader, `UiManager`, segunda
+  câmera, segundo renderer ou target adicional. Alternativas rejeitadas em D091
+  (filtro linear global/bleed, segundo RT 2× com downsample, render direto no
+  backbuffer mudando contratos, escalas inteiras/zoom mínimo, fixar resolução/janela,
+  alterar fontes/arte, pós-processamento).
+
+### 5. Passes e transformações
+
+| Passe | Conteúdo | Espaço de entrada | Escala/transform | RT/alvo | Sampler | Composição |
+|---|---|---|---|---|---|---|
+| `BeginWorld` (Background/World/Foreground) | tiles, solo, props, árvores, personagens, partículas, projéteis | mundo | `GetRasterViewMatrix(DestinationScale)` = Zoom × origem snap × escala destino | único alvo do destino | PointClamp | camadas crescentes, Deferred |
+| `BeginOverlay(camera)` | barras de vida, labels, ataque | mundo | `GetRasterViewMatrix(DestinationScale)` | alvo do destino | PointClamp | overlay antes da UI |
+| `BeginOverlay()` sem câmera | `DrawAir`/neve/partículas aéreas | interno (480×270) | `Scale(DestinationScale)` | alvo do destino | PointClamp | overlay antes da UI |
+| luz / `ComposeLighting` | máscara/radial 64×64 | interno | máscara 480×270 multiplicada com `Scale(DestinationScale)` | `_lightMask` 480×270 → alvo destino | LinearClamp na máscara; PointClamp na composição | antes da UI |
+| `BeginUi(scale)` | HUD, hotbar, menus, tooltip, diálogo, título, texto | lógico | `Scale(scale × DestinationScale)` | alvo do destino | PointClamp | antes de `EndFrame` |
+| `DrawText` | glifos 8 pt | lógico | posição snapped; glifos pelo passe UI sem minificação destrutiva | alvo do destino | PointClamp | — |
+| `DrawSprite(Rectangle)`/`DrawRectangle` | ícones, painéis, slots | lógico/interno | `UiRasterSnap.Snap` em px internos, sem escala dupla | alvo do destino | PointClamp | — |
+| `DrawSprite(Vector2)` UI | ícones de hotbar/clima | lógico | `SnapPosition` + `SnapDrawScale` | alvo do destino | PointClamp | — |
+| `EndFrame` | apresentação | alvo destino | 1:1 em `Layout.Destination` | backbuffer | PointClamp | clear letterbox, blend opaco |
+
+Cadeia numérica: em UI 75% com janela 960×540 (`Integer` 2×), após a correção cada
+unidade lógica ocupa 0,75 (UI) × 2 (destino) = **1,5 pixel físico** (sem minificação);
+um ícone de 16 px lógicos ocupa 24 px físicos = 12 px internos equivalentes, contra
+9 px internos antes por causa da escala dupla. Em 100% são 2 px físicos por unidade
+(equivalente ao upscale nearest 2×, com antialiasing de fonte preservado em resolução
+maior); em 200% são 4 px físicos. Mundo 75%: 0,75 × 2 = 1,5 px físico por unidade
+mundial, preservando todos os texels (blocos físicos de 1–2 px, nítidos, sem blur).
+
+### 6. Ownership detalhado
+
+| Componente | Dono | Classificação | Justificativa |
+|---|---|---|---|
+| `PresentationLayout.DestinationScale` | Engine | EXTEND | pixels físicos por unidade interna, inclusive Fit fracionário |
+| `Camera2D.GetRasterViewMatrix` | Engine | EXTEND | compõe escala física depois do zoom/origem |
+| `UiRasterSnap.SnapDrawScale` | Engine | EXTEND | corrige escala duplicada em UI sem conhecer HUD |
+| `SpriteRenderer` alvo único/`EnsureFrameTarget` | Engine | EXTEND | lifecycle de RT por layout, sem alloc por frame estável |
+| `DemoConfiguration`, `DemoUiState`, `DemoGame` | Game | KEEP | limites, passos, persistência e composição de gameplay |
+| `DemoGame.Phase28Capture.cs` (não rastreado) | Game | EXTEND | apenas diagnóstico de captura (truncar legenda em 150%) |
+
+### 7. Arquivos deste lote
+
+- `src/CCChaos.Engine/Rendering/SpriteRenderer.cs`
+- `src/CCChaos.Engine/Rendering/PresentationLayout.cs`
+- `src/CCChaos.Engine/Rendering/Camera2D.cs`
+- `src/CCChaos.Engine/Rendering/UiRasterSnap.cs`
+- `tests/CCChaos.Engine.Tests/PresentationLayoutTests.cs`
+- `tests/CCChaos.Engine.Tests/Camera2DTests.cs`
+- `tests/CCChaos.Engine.Tests/UiRasterSnapTests.cs`
+- `src/CCChaos.Game/Gameplay/DemoGame.Phase28Capture.cs` (não rastreado, preservado e
+  ajustado apenas no diagnóstico)
+- Documentação: `README.md`, `docs/ARCHITECTURE.md`, `docs/GAME_DEVELOPMENT_GUIDE.md`,
+  `docs/DECISIONS.md` (D091), `docs/PROGRESS.md` e `.omo/state.md`.
+
+### 8. Testes, build e runtime observados
+
+- Builds Debug e Release: **0 warnings, 0 erros**.
+- Suíte completa: **1.467/1.467** testes aprovados em Debug e em Release (0 falhas,
+  0 skips; baseline 1.433 + 34 novos de Engine).
+- `--validate-content`: **0 erros, 0 avisos**.
+- Smoke `--frames 180` (save isolado): exit 0, 199 updates/180 frames, steady-state
+  draw alocado **0 bytes**, descarte 0.
+- `--profile 1800` (Release): exit 0, 4 cenários com `drawAllocatedBytes=0`;
+  throttling histórico de ~1 FPS registrado, sem alegar benchmark de FPS.
+- `--scene-cycles 1000`: exit 0, 16 trocas de escala, 8 redimensionamentos, descarte
+  0, sem vazamento persistente.
+- Cenários extras de layout: `Fit` janela 960×700 → captura 960×540; `Fit` 803×487 →
+  captura 803×451 (`DestinationScale` fracionário/não uniforme); `Integer` 1280×720 →
+  captura 960×540; todos exit 0.
+- Capturas reais dos passes internos via `--phase28-capture` (15 PNGs por caso, agora
+  **960×540** na janela padrão, resolução do destino): matriz A–I com
+  100/100, 75/75, 75/100, 100/75, 75/150, 200/75, 200/150, 100/150 e 200/100
+  (200/200 é inválido: UI máxima 150%). Inspeção visual confirmou UI 75% legível e
+  nítida, ícones/slots alinhados, mundo 75% nítido, UI 150% ampliada sem clipping e
+  textos PT-BR/acentos presentes. `200/150` e `75/150`/`100/150` só passaram a ser
+  capturáveis após o truncamento diagnóstico da legenda (`FitCaptureLine`).
+- `git diff --check` limpo (exit 0).
+
+### 9. Matriz A–I
+
+| Caso | Zoom mundo | Escala UI | Estado |
+|---|---|---|---|
+| A | 100% | 100% | Baseline; capturas 100/100, UI/mundo nítidos |
+| B | 75% | 75% | Capturas 75/75; UI legível, mundo 75% nítido |
+| C | 75% | 100% | Capturas 75/100; UI 100% intacta, mundo 75% nítido |
+| D | 100% | 75% | Capturas 100/75; UI 75% legível/nítida, mundo 100% |
+| E | 75% | 150% | Capturas 75/150; UI ampliada sem clipping, legenda truncada |
+| F | 200% | 75% | Capturas 200/75; mundo ampliado, UI 75% legível |
+| G | 200% | 150% | Capturas 200/150 (200/200 inválido); UI ampliada, mundo 200% |
+| H | 100% | 150% | Capturas 100/150; UI ampliada, legenda truncada |
+| I | 200% | 100% | Capturas 200/100; mundo ampliado, UI 100% |
+
+Capturas adicionais de `Fit` e `Integer` 1280×720 descritas no item 8 confirmam
+letterbox/composição 1:1 e `DestinationScale` não uniforme. As capturas de HUD,
+inventário, mundo, estufa/exterior e cenas da Fase 28 foram inspecionadas; título,
+baú, sono, tooltip e diálogo foram verificados por código/testes e pela geometria
+compartilhada, mas não foram todos recapturados nesta rodada — a revisão estética e de
+input físico/HiDPI continua do proprietário.
+
+### 10. Gates de verificação A–M
+
+- **A. Auditoria completa:** PASS (mapa de passes, transforms, samplers, RTs e views;
+  arquivos e métodos citados no relatório).
+- **B. Causa raiz numérica antes/depois:** PASS (H1 e H3 reproduzidas; 16 px → 9 px
+  internos antes vs 12 px esperados/obtidos depois).
+- **C. Implementação e ownership:** PASS (Engine `EXTEND`, Game `KEEP`; sem segundo
+  target/renderer/câmera/manager; D091 registrada).
+- **D. Capturas reais da matriz A–I:** PASS para as capturas internas de runtime
+  (9 casos + extras Fit/Integer; não é PASS baseado apenas em teste matemático).
+- **E. Aceite visual/input físico do proprietário:** PARTIAL / NOT VERIFIED (capturas
+  reais foram produzidas e inspecionadas pelo agente; input físico, desktop real,
+  HiDPI/DPI fracionário e aprovação estética do proprietário não foram executados).
+- **F. Build Debug/Release:** PASS (0 warnings/0 erros).
+- **G. Testes automatizados:** PASS (1.467/1.467 em Debug e Release).
+- **H. Legibilidade, ícones e alinhamento:** PASS nas capturas internas; PT-BR/acentos
+  visíveis; UI 75% legível; sem bleed ou blur; limitação da janela mínima p=1
+  documentada, não coberta por captura própria.
+- **I. Independência mundo/UI, zoom, resize e hit testing:** PASS técnico (fluxos
+  separados; `DestinationScale`/matriz compartilhada; `UiScaleTransform`/`TryWindowToLogical`
+  preservados; resize/Fit/Integer exercitados; input físico não verificado).
+- **J. Runtime, alocações e descarte:** PASS (smoke/profile/cycles descritos;
+  throttling histórico explicitado, sem prometer desempenho medido).
+- **K. Documentação e limites:** PASS (README, ARCHITECTURE, guia, PROGRESS, D091 e
+  `.omo/state.md` atualizados).
+- **L. Escopo e bloqueios:** PASS (Fase 29 não iniciada; Fase 28 PARTIAL/não aceita;
+  arte final `BLOCKED_OWNER_ASSET`; sem Git mutável, assets/fontes/saves preservados).
+- **M. Revisão manual/estética do proprietário:** NOT VERIFIED (`OWNER_VISUAL_REVIEW =
+  NOT VERIFIED`; aguarda aceite humano).
+
+### 11. Limitações e riscos conhecidos
+
+- Janela mínima 480×270 com `Integer` 1× e zoom/UI a 75%: a escala física efetiva do
+  estágio é 0,75 (<1), então o `PointClamp` ainda minifica por nearest; não foi
+  imposto zoom mínimo nem resolução fixa. Em `Integer` 2× (janela padrão 960×540) e
+  nos demais casos da matriz, a escala efetiva é ≥1.
+- `Fit` fracionário/não uniforme rasteriza no destino e pode exibir larguras físicas
+  variáveis, nítidas e sem blur, como previsto no contrato de apresentação.
+- A memória do alvo único cresce com a resolução do destino (960×540 na janela
+  padrão, 1920×1080 em 1080p); a realocação ocorre apenas em mudança de layout, sem
+  alocação por frame estável, mas não foi medido consumo de memória de GPU em todas as
+  plataformas.
+- Input físico, DPI fracionário do SO, janela real/HiDPI, Windows e Android não foram
+  verificados; as capturas são internas do renderer, não screenshots do desktop.
+- Perfis históricos seguem sujeitos a throttling do compositor (1 FPS); os números de
+  alocação são os observados, não um benchmark de FPS.
+
+### 12. Estado documental e próximo passo permitido
+
+`README.md` foi atualizado para a resolução de destino das capturas e o estado do
+lote; `docs/ARCHITECTURE.md`, `docs/GAME_DEVELOPMENT_GUIDE.md`, `docs/DECISIONS.md`
+(D091), `docs/phases/28/PHASE28_REPORT.md`, `docs/phases/28/PHASE28_TEST_PLAN.md`,
+`docs/planning/CCChaos_Roadmap_Longo_Prazo_Fases_27-51.md`, este `docs/PROGRESS.md` e
+`.omo/state.md` registram o novo contrato e a remoção da Fase 42 espúria. O próximo
+passo permitido é a revisão visual/input físico pelo proprietário e eventual aceite
+da Fase 28; a Fase 29 continua **não iniciada**, a arte final permanece bloqueada
+e nenhum commit, tag ou push foi criado. Trabalho anterior (estufa oeste e refinamento
+visual de `Props.png`) permanece preservado no working tree. Referências espúrias à
+Fase 42 foram removidas de docs e código; essa fase não existe.
+
 ## Fase 28 — Agricultura avançada (17/12/2026)
 
 A Fase 28 foi autorizada pelo proprietário e este lote implementou o núcleo de domínio
 e as integrações com contrato existente. A fase **não está aceita** e a Fase 29 não foi
 iniciada. Relatório detalhado: `docs/phases/28/PHASE28_REPORT.md`; plano de verificação:
 `docs/phases/28/PHASE28_TEST_PLAN.md`.
+
+### Ajuste de posição e acesso à estufa (18/12/2026)
+
+A pedido do proprietário, a estufa foi movida para o lado **oeste da casa**
+(`x73..79,y6..11` na Fazenda, 7×6 tiles, 112×96 px), reproduzindo a disposição do
+Standard Farm de Stardew Valley (a referência confirma a estufa à esquerda da casa).
+A estrutura, os 42 tiles da camada `FarmGreenhouse`, os obstáculos, o portal, o spawn
+`greenhouseDoor` em `(76,14)` e três árvores de `resources.json` (`FarmTree10`,
+`FarmTree24`, `FarmTree17`) foram realocados; a antiga área `x85..91,y13..18` ficou
+livre. O acesso passou a ser **somente pela porta interativa** (`requiresInteraction=true`
+nas duas pontas): `toGreenhouse` em `(76,11)` 16×16 e `toFarm` em `(9..10,14)` 32×16
+exigem `CheckAction` (X/clique direito), sem disparo por contato; o botão de sandbox
+continua existindo de forma idempotente. `GreenhouseState.Default` agora nasce
+`Restored`, `FromLegacySave()` retorna restaurado e o novo `FromNormalPlaySave()`
+promove qualquer save existente (inclusive um `Unrestored` persistido) a restaurado;
+`Unrestored` permanece apenas como fixture técnica explícita de `CreateUnrestored()` /
+`FromSaveData()`, e `GreenhouseRules.CanEnterInterior` continua como gate técnico
+aplicado ao portal, à troca por F3 e ao plantio. O cenário 7 da captura foi renomeado
+para `07-greenhouse-accessible-farm.png` (estufa à esquerda, casa à direita,
+`Default` restaurado) e as 15 capturas foram regeradas.
+
+Verificação após o ajuste: Debug e Release com 0 avisos/0 erros; **1.433/1.433**
+testes em cada configuração, 0 falhas/skips; `--validate-content` Release 0/0; smoke
+Release isolado de 180 frames com exit 0 (**187 updates / 180 frames**, descarte
+limpo); captura Release em diretório novo com exit 0 (**57 updates / 15 frames**,
+15 PNGs 480×270 RGBA opacos, `07-greenhouse-accessible-farm.png`). A Engine não foi
+alterada (KEEP): transição interativa, relógio, save e mapas já sustentam o ajuste;
+a posição, os portões lógicos e as fixtures são política do Game. A Fase 28 continua
+**PARTIAL e não aceita**, a Fase 29 não foi iniciada, a arte final
+`BLOCKED_OWNER_ASSET` e a revisão
+visual/input/sandbox do proprietário `OWNER_VISUAL_REVIEW = NOT VERIFIED`.
+
+### Refinamento visual autorizado de baú, casa e cama (18/12/2026)
+
+Atendendo a pedido explícito do proprietário, o agente refez visualmente três recortes
+do atlas legado `src/CCChaos.Game/Content/Sprites/Objects/Props.png`, preservando
+exatamente dimensões e posições de `props.json` (nenhum código, mapa, JSON ou manifesto
+alterado; o MGCB recompilou `Props.xnb` a partir do PNG):
+
+- **Baú** `(48,16,16,16)`: silhueta de tampa arqueada, tábuas, faixa dourada, placa de
+  fechadura em T e rebites.
+- **Casa** `(64,0,96,112)`: telhado de telhas terracota, janela circular de água-vidro
+  na empena, estrutura de madeira aparente, quatro janelas superiores âmbar, duas
+  janelas inferiores de vidro azul-esverdeado, floreiras e porta central de madeira.
+- **Cama** `(16,0,48,16)`: estrutura de madeira com cantoneiras, travesseiro claro com
+  emblema e sombra de contato, lençol em dobras suaves e colcha patchwork vermelha com
+  acentos azul-petróleo/dourados.
+
+Os demais recortes de `Props.png` permanecem byte a byte idênticos; o atlas continua
+256×160 RGBA com alfa binário (0/255). A exceção pontual está registrada em
+`docs/ART_PRODUCTION.md`; `sprite.objects.props` permanece `owner-authored` no
+manifesto, sem alteração. A Fase 28 continua **PARTIAL e não aceita**, a arte final
+`BLOCKED_OWNER_ASSET` e a revisão
+visual/input/sandbox do proprietário `OWNER_VISUAL_REVIEW = NOT VERIFIED`.
+
+Verificação após a edição: Debug e Release com 0 avisos/0 erros e **1.433/1.433** testes
+em cada configuração, 0 falhas/skips; `--validate-content` Release 0 erros/0 avisos;
+smoke Release isolado de 180 frames com exit 0 e descarte limpo (**3.589 updates / 180
+frames** sob throttling de ambiente; a contagem não é benchmark de FPS); captura Release
+em diretório temporário novo com exit 0 (**58 updates / 15 frames**, 15 PNGs 480×270
+RGBA opacos; em relação à execução anterior, apenas o cenário 7 mudou pixels de
+casa/baú e 01/02 variaram no texto de FPS). A cama não aparece nos 15 cenários de
+captura; foi verificada por preview de atlas, validação de conteúdo e testes. A Engine
+não foi alterada (**KEEP**): a tarefa foi somente visual no Game.
+
+### Lote final de pendências (18/12/2026)
+
+> **Nota de superação (18/12/2026):** o ajuste de posição e acesso à estufa acima
+> substitui as afirmações desta subseção sobre novos jogos `Unrestored` e portal
+> automático, bem como as métricas antigas (`191 updates` no smoke e `110 updates` na
+> captura). Jogo novo e save normal carregam `Restored` e as portas da estufa exigem
+> `CheckAction`; as evidências atualizadas estão na subseção superior.
+
+O lote final concluiu o tecnicamente verificável da Fase 28, sem aceitar a fase nem
+iniciar a Fase 29. O gate da estufa foi centralizado em
+`GreenhouseRules.CanEnterInterior` e aplicado ao portal, à troca por F3 e ao plantio de
+cultura; novos jogos começam `Unrestored`, saves legados restauram a estufa e a
+gate técnico `Unrestored/Restored` permanece explícito. Na virada
+sazonal externa, cultura incompatível ou pronta para colher morre, o fertilizante é
+limpo e o solo preparado permanece; cultura multiestação em crescimento sobrevive com
+progresso e fertilizante, solo externo vazio perde o fertilizante e a estufa preserva
+até reset explícito. As quatro transições são cobertas por testes; a produção tem
+`cropA`/`cropB`.
+
+O plantio periférico de árvores foi validado em 8 slots não sobrepostos e capturado com
+árvores crescidas; o centro permanece `NOT VERIFIED` e nenhuma regra global de 18
+árvores foi criada. O manifesto tem 46 entradas (42 `owner-authored`, 4 `provisional`),
+incluindo o novo `FarmGreenhouse.png` provisório 112×96 integrado ao `Farm.tmj` e ao
+`Content.mgcb`; `Content/Audio/{Music,SoundEffects,Ambience,UI}` e `Content/Effects`
+foram organizados sem assets falsos, e `Content/Textures/New/` foi preservado. A captura
+opt-in `--phase28-capture` gerou 15 PNGs reais 480×270 RGBA em
+`artifacts/phase28-owner-review/`, com save temporário isolado, README de fixtures e
+anotações; a revisão visual do proprietário não foi executada
+(`OWNER_VISUAL_REVIEW = NOT VERIFIED`). `RebuildStaticDrawItems` passou a ignorar
+aspersores antes de consultar props, evitando crash com placeables reais.
+
+Verificação: Debug/Release com 0 avisos/0 erros; **1.433/1.433** testes em cada
+configuração, 0 falhas/skips; `--validate-content` Release 0/0; smoke Release isolado de
+180 frames com exit 0 (**191 updates / 180 frames**, recursos 0/0/0, `drawAllocated=0`
+no trecho estável); captura final com 110 updates/15 frames; `git diff --check` limpo;
+nenhuma operação Git mutável, nenhum save pessoal ou arte autoral final tocado. O perfil
+de 1.800 frames não foi repetido porque o modo de captura é opt-in e não participa do
+caminho normal; a baseline anterior permanece funcional, sem alegação de 60 FPS. A
+Engine não mudou neste lote (gate, sazonalidade, árvores, captura e fixtures são
+política do Game). Pendências: centro da estufa, arte final,
+inspeção manual/sandbox, recarga de água, aquisição normal de fertilizantes/mudas,
+Speed-Gro em calendários nomeados e benchmark de escala. A Fase 28 **não está aceita**;
+a Fase 29 **não foi iniciada**.
+
+> **Nota histórica:** as seções seguintes preservam registros de lotes anteriores da
+> Fase 28 (1.424 testes, portal automático, novos jogos `Unrestored`, cultura madura
+> sobrevivendo externamente etc.). Onde divergirem, valem as subseções de 18/12/2026 no
+> topo deste arquivo.
 
 **Organização da pasta `docs/` (17/12/2026, somente documentação).** Foi criado o
 índice [`docs/README.md`](README.md). Sem alterar conteúdo histórico: os documentos
@@ -162,7 +526,7 @@ sandbox (`--dev-tools`) ganhou o botão `Desbloquear estufa (sandbox)`. Novos jo
 começam `Unrestored`; saves antigos sem o campo usam `GreenhouseState.FromLegacySave()`
 (restaurado). A captura `greenhouse2-0010.png` mostra a borda e o interior. A
 divergência de árvores no centro ficou **NOT VERIFIED**; a restauração narrativa
-completa da Fase 42, a recarga de água pelo ponto da estufa e o bloqueio de entrada
+da estufa, a recarga de água pelo ponto da estufa e o bloqueio de entrada
 via F3 continuam pendentes. Status **PARTIAL / BLOCKED_OWNER_ASSET**.
 
 **Sazonalidade e remoção.** As definições de cultura declaram `seasons`

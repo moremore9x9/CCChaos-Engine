@@ -149,16 +149,16 @@
       "typeId": "tree",
       "visual": {
         "layerId": "FarmTree07",
-        "tileX": 87,
-        "tileY": 13,
+        "tileX": 96,
+        "tileY": 26,
         "width": 3,
         "height": 4,
         "stumpRows": 1
       },
       "blockingCells": [
         {
-          "x": 88,
-          "y": 16
+          "x": 97,
+          "y": 29
         }
       ]
     },
@@ -207,7 +207,7 @@
       "visual": {
         "layerId": "FarmTree10",
         "tileX": 76,
-        "tileY": 4,
+        "tileY": 2,
         "width": 3,
         "height": 4,
         "stumpRows": 1
@@ -215,7 +215,7 @@
       "blockingCells": [
         {
           "x": 77,
-          "y": 7
+          "y": 5
         }
       ]
     },
@@ -339,16 +339,16 @@
       "typeId": "tree",
       "visual": {
         "layerId": "FarmTree17",
-        "tileX": 76,
-        "tileY": 11,
+        "tileX": 72,
+        "tileY": 12,
         "width": 3,
         "height": 4,
         "stumpRows": 1
       },
       "blockingCells": [
         {
-          "x": 77,
-          "y": 14
+          "x": 73,
+          "y": 15
         }
       ]
     },
@@ -473,7 +473,7 @@
       "visual": {
         "layerId": "FarmTree24",
         "tileX": 72,
-        "tileY": 7,
+        "tileY": 2,
         "width": 3,
         "height": 4,
         "stumpRows": 1
@@ -481,7 +481,7 @@
       "blockingCells": [
         {
           "x": 73,
-          "y": 10
+          "y": 5
         }
       ]
     },

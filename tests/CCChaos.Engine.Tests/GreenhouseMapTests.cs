@@ -39,6 +39,9 @@ public sealed class GreenhouseMapTests
             .Single(item => item.GetProperty("name").GetString() == "toFarm");
         Assert.Equal("farm", Property(exit, "targetMap"));
         Assert.Equal("greenhouseDoor", Property(exit, "targetSpawn"));
+        Assert.True(exit.GetProperty("properties").EnumerateArray()
+            .Single(property => property.GetProperty("name").GetString() == "requiresInteraction")
+            .GetProperty("value").GetBoolean());
 
         JsonElement obstacles = root.GetProperty("layers").EnumerateArray()
             .Single(layer => layer.GetProperty("name").GetString() == "Obstacles");
@@ -83,6 +86,9 @@ public sealed class GreenhouseMapTests
             .Single(item => item.GetProperty("name").GetString() == "toGreenhouse");
         Assert.Equal("greenhouse", Property(portal, "targetMap"));
         Assert.Equal("start", Property(portal, "targetSpawn"));
+        Assert.True(portal.GetProperty("properties").EnumerateArray()
+            .Single(property => property.GetProperty("name").GetString() == "requiresInteraction")
+            .GetProperty("value").GetBoolean());
     }
 
     [Fact]
@@ -102,6 +108,9 @@ public sealed class GreenhouseMapTests
 
         Assert.Contains(manifest.RootElement.GetProperty("entries").EnumerateArray(),
             entry => entry.GetProperty("path").GetString() == "Maps/Greenhouse.tmj"
+                && entry.GetProperty("state").GetString() == "provisional");
+        Assert.Contains(manifest.RootElement.GetProperty("entries").EnumerateArray(),
+            entry => entry.GetProperty("path").GetString() == "Tilesheets/FarmGreenhouse.png"
                 && entry.GetProperty("state").GetString() == "provisional");
     }
 

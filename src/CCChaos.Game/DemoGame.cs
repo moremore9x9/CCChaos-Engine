@@ -158,9 +158,10 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
     public DemoGame(DemoConfiguration configuration, int? frameLimit, int? sceneCycles, IInputSource<DemoAction>? inputSource = null,
         IStorageLocation? storageLocation = null, DemoPerformanceRun? performanceRun = null,
         LocalProfiles? profiles = null, TitleDiagnostics? titleDiagnostics = null, bool combatDemo = false,
-        bool developerToolsEnabled = false)
+        bool developerToolsEnabled = false, string? phase28CaptureDirectory = null)
     {
         _configuration = configuration;
+        _phase28CaptureDirectory = phase28CaptureDirectory;
         _combatDemo = combatDemo;
         _developerToolsEnabled = developerToolsEnabled;
         _profiles = profiles;
@@ -173,16 +174,17 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
             ? new KeyboardInputSource<DemoAction>(configuration.Bindings)
             : new KeyboardInputSource<DemoAction>(configuration.Bindings, ReadMenuKeyboard);
         _mouseSource = new MouseInputSource<DemoAction>(configuration.MouseBindings);
-        bool scriptedMode = frameLimit.HasValue || sceneCycles.HasValue || performanceRun is not null;
+        bool scriptedMode = frameLimit.HasValue || sceneCycles.HasValue || performanceRun is not null
+            || phase28CaptureDirectory is not null;
         _uiState = new DemoUiState(
             new Point(configuration.Rendering.InternalWidth, configuration.Rendering.InternalHeight),
             configuration.UiScalePercent,
-            showDiagnosticsAndHints: scriptedMode);
+            showDiagnosticsAndHints: scriptedMode && phase28CaptureDirectory is null);
         // A fonte alternativa é emprestada e permite exercitar o host com input determinístico, sem simular teclas do desktop.
         var physicalInput = new CompositeInputSource<DemoAction>(_keyboardSource, _mouseSource);
         _input = new ActionInput<DemoAction>(inputSource ?? physicalInput);
         if (sceneCycles.HasValue) _sceneCheck = new SceneStressCheck(sceneCycles.Value);
-        _diagnosticsVisible = ResolveDiagnosticsVisible(scriptedMode);
+        _diagnosticsVisible = phase28CaptureDirectory is null && ResolveDiagnosticsVisible(scriptedMode);
         // Game possui o manager registrado em seus serviços e o descarta ao encerrar.
         _graphics = new GraphicsDeviceManager(this)
         {
@@ -429,6 +431,13 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
             base.Update(gameTime);
             return;
         }
+        if (_phase28CaptureDirectory is not null)
+        {
+            UpdatePhase28Capture();
+            UpdateCount++;
+            base.Update(gameTime);
+            return;
+        }
         if (UpdateDeveloperPanel(gameTime)) return;
         _audio!.SetActive(IsActive);
         bool audioChanged = false;
@@ -615,7 +624,7 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
         if (_pendingAreaTransition is MapAssets.Transition transition)
         {
             if (string.Equals(transition.TargetMap, GreenhouseDefinition.AreaId, StringComparison.Ordinal)
-                && !_greenhouse.IsRestored)
+                && !GreenhouseRules.CanEnterInterior(_greenhouse))
             {
                 _pendingAreaTransition = null;
                 Notify("A estufa está bloqueada até a restauração.");
@@ -631,6 +640,12 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
         if (_sceneCheck is not null ? !_sceneCheck.Completed : _input.IsPressed(DemoAction.SwitchScene))
         {
             int target = (_sceneIndex + 1) % _maps.Length;
+            if (string.Equals(_maps[target].Id, GreenhouseDefinition.AreaId, StringComparison.Ordinal)
+                && !GreenhouseRules.CanEnterInterior(_greenhouse))
+            {
+                Notify("A estufa está bloqueada até a restauração.");
+                return;
+            }
             PublishScene(CreateScene(sceneIndex: target), target);
             return;
         }
@@ -856,8 +871,10 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
                 renderer.DrawRectangle(new Rectangle(Point.Zero, _uiState.HudLayout.LogicalSize),
                     Color.Black * _dayFade.Opacity);
             }
+            DrawPhase28CaptureAnnotation(renderer);
             renderer.EndPass();
             _titleDiagnostics?.PlayerMenu?.Capture(renderer);
+            CapturePhase28Frame(renderer);
             renderer.EndFrame();
         }
 
@@ -872,7 +889,8 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
         _performanceRun?.RecordDraw(duration, allocatedBytes, ended, renderer.VisibleLights);
 
         // Texto e log são atualizados fora dos trechos medidos; o intervalo real inclui esse custo.
-        bool finished = (_frameLimit.HasValue && DrawCount >= _frameLimit.Value) || SceneCheckCompleted;
+        bool finished = (_frameLimit.HasValue && DrawCount >= _frameLimit.Value) || SceneCheckCompleted
+            || Phase28CaptureCompleted;
         RefreshDiagnostics(finished);
         if (finished)
         {
@@ -1454,9 +1472,10 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
                     _configuration.InteractionRange,
                     TimeSpan.FromSeconds(_configuration.InteractionResponseSeconds));
                 restoredRoster.RestoreStates(data.Npcs, data.AreaId, data.WorldTime.WorldTicks);
-                restoredGreenhouse = data.Greenhouse is null
-                    ? GreenhouseState.FromLegacySave()
-                    : GreenhouseState.FromSaveData(data.Greenhouse);
+                // O proprietário autorizou o acesso normal pela porta; saves antigos que
+                // persistiram Unrestored são promovidos ao estado restaurado no carregamento,
+                // sem mudar o DTO nem definir narrativa de restauração.
+                restoredGreenhouse = GreenhouseState.FromNormalPlaySave(data.Greenhouse);
                 restoredFruitTrees = FruitTreeCollectionSaveData.RestoreOrEmpty(
                     data.FruitTrees is null ? null : FruitTreeCollectionSaveData.FromEmbeddedSaveData(data.FruitTrees));
                 restoredEnergy = new PlayerEnergyState();

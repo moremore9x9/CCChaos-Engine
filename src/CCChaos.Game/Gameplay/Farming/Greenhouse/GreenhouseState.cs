@@ -11,14 +11,18 @@ internal enum GreenhouseRestorationState
 }
 
 /// <summary>
-/// Estado imutável da estufa. Um estado novo começa em <see cref="GreenhouseRestorationState.Unrestored"/>.
-/// A restauração é uma operação de domínio, sem UI, cheat, loja, Centro Comunitário ou Joja;
-/// o mapa e a arte continuam sendo dependências do proprietário.
+/// Estado imutável da estufa. O padrão do jogo e dos carregamentos normais é
+/// <see cref="GreenhouseRestorationState.Restored"/>, autorizado pelo proprietário para que a
+/// entrada pela porta e as regras internas funcionem em jogo novo e em saves existentes.
+/// <see cref="GreenhouseRestorationState.Unrestored"/> permanece como estado técnico explícito
+/// de domínio/fixtures; não há narrativa nem fluxo de restauração definidos. A restauração
+/// é uma operação de domínio, sem UI, cheat ou loja; o mapa e a arte continuam sendo
+/// dependências do proprietário.
 /// </summary>
 internal sealed record GreenhouseState
 {
-    /// <summary>Estado inicial compartilhado, não restaurado.</summary>
-    public static GreenhouseState Default { get; } = new();
+    /// <summary>Estado padrão acessível e funcional, usado por jogos novos e carregamentos.</summary>
+    public static GreenhouseState Default { get; } = CreateRestored();
 
     /// <summary>Estado explícito de restauração.</summary>
     public GreenhouseRestorationState Restoration { get; init; } = GreenhouseRestorationState.Unrestored;
@@ -26,20 +30,32 @@ internal sealed record GreenhouseState
     /// <summary>Indica se a estufa já foi restaurada.</summary>
     public bool IsRestored => Restoration == GreenhouseRestorationState.Restored;
 
-    /// <summary>Cria um estado novo não restaurado.</summary>
+    /// <summary>Cria um estado novo explicitamente não restaurado (fixture técnica de domínio).</summary>
     public static GreenhouseState CreateUnrestored() => new();
 
-    /// <summary>
-    /// Migra saves anteriores ao campo de restauração. Antes do gate, a Estufa já era
-    /// acessível pelo portal; mantê-la restaurada evita bloquear progresso legado.
-    /// Jogos novos continuam usando <see cref="CreateUnrestored"/>.
-    /// </summary>
-    public static GreenhouseState FromLegacySave() => CreateUnrestored().Unlock();
+    /// <summary>Cria um estado restaurado e funcional.</summary>
+    public static GreenhouseState CreateRestored() =>
+        new() { Restoration = GreenhouseRestorationState.Restored };
 
     /// <summary>
-    /// Executa a operação de domínio de restauração. É idempotente e não é liberada pela UI
-    /// normal de gameplay; no runtime atual somente o sandbox de desenvolvimento e saves
-    /// legados podem restaurá-la explicitamente.
+    /// Migra saves anteriores ao campo de restauração. Antes do campo persistido a Estufa já
+    /// era acessível pelo portal; mantê-la restaurada evita bloquear progresso legado.
+    /// </summary>
+    public static GreenhouseState FromLegacySave() => CreateRestored();
+
+    /// <summary>
+    /// Restaura o estado no fluxo normal de carregamento: saves sem o campo e estados
+    /// Unrestored persistidos por builds anteriores são promovidos a Restored para que a
+    /// entrada pela porta e as regras internas continuem acessíveis. Saves explícitos de
+    /// teste continuam podendo usar <see cref="FromSaveData"/> para validar Unrestored.
+    /// </summary>
+    public static GreenhouseState FromNormalPlaySave(GreenhouseSaveData? data) =>
+        data is null ? FromLegacySave() : FromSaveData(data).Unlock();
+
+    /// <summary>
+    /// Executa a operação de domínio de restauração. É idempotente; o runtime normal já inicia
+    /// e carrega a estufa restaurada, enquanto <see cref="CreateUnrestored"/> permite exercitar
+    /// explicitamente o gate técnico em testes de domínio e capturas.
     /// </summary>
     public GreenhouseState Unlock()
     {

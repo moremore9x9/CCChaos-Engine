@@ -26,6 +26,42 @@ public sealed class UiRasterSnapTests
         Assert.Equal(bounds.Height, UiRasterSnap.Snap(bounds, 1f).Height);
         Assert.Equal(new Vector2(3.5f, 4.25f), UiRasterSnap.SnapPosition(new Vector2(3.5f, 4.25f), 1f));
         Assert.Equal(new Vector2(16, 16), UiRasterSnap.SnapSize(new Vector2(16, 16), 1f));
+        Assert.Equal(Vector2.One, UiRasterSnap.SnapDrawScale(new Vector2(16, 24), 1f));
+    }
+
+    [Theory]
+    [MemberData(nameof(UiScales))]
+    public void DrawScaleKeepsSnappedSizeAfterTheUiTransform(float scale)
+    {
+        var sourceSize = new Vector2(16, 24);
+
+        Vector2 drawScale = UiRasterSnap.SnapDrawScale(sourceSize, scale);
+        Vector2 snapped = UiRasterSnap.SnapSize(sourceSize, scale);
+
+        Assert.True(drawScale.X > 0f && drawScale.Y > 0f);
+        Assert.Equal(snapped.X, sourceSize.X * scale * drawScale.X, 4);
+        Assert.Equal(snapped.Y, sourceSize.Y * scale * drawScale.Y, 4);
+    }
+
+    [Theory]
+    [InlineData(75, 1f)]
+    [InlineData(85, 14f / 13.6f)]
+    [InlineData(100, 1f)]
+    [InlineData(125, 1f)]
+    [InlineData(150, 1f)]
+    public void SixteenPixelIconDrawScaleDoesNotApplyTheUiScaleTwice(int percent, float expected)
+    {
+        Vector2 drawScale = UiRasterSnap.SnapDrawScale(new Vector2(16, 16), percent / 100f);
+
+        Assert.Equal(expected, drawScale.X, 4);
+        Assert.Equal(expected, drawScale.Y, 4);
+    }
+
+    [Fact]
+    public void DrawScaleForZeroOrNegativeSourceStaysEmpty()
+    {
+        Assert.Equal(Vector2.Zero, UiRasterSnap.SnapDrawScale(new Vector2(0, 16), 0.75f));
+        Assert.Equal(Vector2.Zero, UiRasterSnap.SnapDrawScale(new Vector2(16, -1), 0.75f));
     }
 
     [Theory]
@@ -125,5 +161,6 @@ public sealed class UiRasterSnapTests
         Assert.Throws<ArgumentOutOfRangeException>(() => UiRasterSnap.Snap(Rectangle.Empty, scale));
         Assert.Throws<ArgumentOutOfRangeException>(() => UiRasterSnap.SnapPosition(Vector2.Zero, scale));
         Assert.Throws<ArgumentOutOfRangeException>(() => UiRasterSnap.SnapSize(new Vector2(1, 1), scale));
+        Assert.Throws<ArgumentOutOfRangeException>(() => UiRasterSnap.SnapDrawScale(new Vector2(1, 1), scale));
     }
 }

@@ -2,8 +2,8 @@ namespace CCChaos.Game.Farming.Greenhouse;
 
 /// <summary>
 /// Política funcional da estufa. As regras valem para o interior protegido e não incluem
-/// UI, mapa, portal, loja, Centro Comunitário ou Joja; essas decisões permanecem fora deste
-/// domínio isolado.
+/// UI, mapa, portal, loja ou narrativa; essas decisões permanecem fora deste domínio
+/// isolado.
 /// </summary>
 internal static class GreenhouseRules
 {
@@ -12,6 +12,14 @@ internal static class GreenhouseRules
     /// crescem em qualquer estação e não morrem na virada.
     /// </summary>
     public static bool SeasonBlocksCrop(GreenhouseState state) => !RequireState(state).IsRestored;
+
+    /// <summary>
+    /// Ponto central de acesso ao interior. O fluxo normal (jogo novo e carregamento) usa o
+    /// estado Restored autorizado pelo proprietário; Unrestored permanece um gate técnico
+    /// explícito para fixtures. Não há requisito narrativo definido para a restauração.
+    /// </summary>
+    public static bool CanEnterInterior(GreenhouseState state) =>
+        RequireState(state).IsRestored;
 
     /// <summary>A chuva externa nunca rega o interior da estufa.</summary>
     public static bool ReceivesRain(GreenhouseState state)

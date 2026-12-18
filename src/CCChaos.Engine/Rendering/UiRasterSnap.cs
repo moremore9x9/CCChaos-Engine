@@ -48,6 +48,25 @@ public static class UiRasterSnap
     }
 
     /// <summary>
+    /// Calcula a escala de desenho lógica de um sprite para que ocupe o tamanho snapped em
+    /// pixels internos. A escala da UI já é aplicada pela transformação do passe; esta escala
+    /// desconta o próprio fator para não duplicá-lo.
+    /// </summary>
+    public static Vector2 SnapDrawScale(Vector2 sourceSize, float scale)
+    {
+        ValidateScale(scale);
+        if (sourceSize.X <= 0f || sourceSize.Y <= 0f)
+        {
+            return Vector2.Zero;
+        }
+
+        Vector2 target = SnapSize(sourceSize, scale);
+        return new Vector2(
+            target.X / (sourceSize.X * scale),
+            target.Y / (sourceSize.Y * scale));
+    }
+
+    /// <summary>
     /// Converte um retângulo lógico em bordas internas inteiras. Bordas opostas são arredondadas
     /// independentemente, então retângulos vizinhos que compartilham uma coordenada continuam
     /// encostados, sem sobreposição ou fresta.

@@ -100,6 +100,22 @@ public sealed class Camera2D
         return Matrix.CreateScale(_zoom) * Matrix.CreateTranslation(-originPixels.X, -originPixels.Y, 0);
     }
 
+    /// <summary>
+    /// Matriz do mundo para o raster de apresentação: preserva a origem alinhada da câmera e
+    /// compõe a escala física do destino depois do zoom.
+    /// </summary>
+    public Matrix GetRasterViewMatrix(Vector2 pixelScale)
+    {
+        if (!float.IsFinite(pixelScale.X) || !float.IsFinite(pixelScale.Y)
+            || pixelScale.X <= 0f || pixelScale.Y <= 0f)
+        {
+            throw new ArgumentOutOfRangeException(nameof(pixelScale),
+                "A escala de rasterização deve ser finita e positiva.");
+        }
+
+        return GetViewMatrix() * Matrix.CreateScale(pixelScale.X, pixelScale.Y, 1f);
+    }
+
     public Vector2 WorldToInternal(Vector2 worldPosition) => worldPosition * _zoom - DrawOriginPixels;
 
     public Vector2 InternalToWorld(Vector2 internalPosition) =>

@@ -9,7 +9,7 @@ public sealed class TransitionInteractionTests
     private static readonly DayTransitionTestWorld World = new();
 
     [Fact]
-    public void HouseDoorsDeclareInteractionAndShrinkTheFarmTriggerToTheDoorRow()
+    public void HouseAndGreenhouseDoorsDeclareInteractionAndShrinkTheTriggersToDoors()
     {
         MapAssets.Definition farm = World.Maps[0];
         MapAssets.Definition farmhouse = World.Maps[1];
@@ -22,8 +22,16 @@ public sealed class TransitionInteractionTests
         Assert.Equal(new Vector2(32, 16), farmDoor.Region.Size);
         Assert.True(houseDoor.RequiresInteraction);
         Assert.Equal(new Vector2(32, 16), houseDoor.Region.Size);
-        Assert.False(Assert.Single(farm.Transitions, transition => transition.TargetMap == "greenhouse").RequiresInteraction);
-        Assert.False(Assert.Single(World.Maps[2].Transitions).RequiresInteraction);
+
+        MapAssets.Transition greenhouseDoor = Assert.Single(farm.Transitions,
+            transition => transition.TargetMap == "greenhouse");
+        Assert.True(greenhouseDoor.RequiresInteraction);
+        Assert.Equal(new Vector2(76 * 16, 11 * 16), greenhouseDoor.Region.Position);
+        Assert.Equal(new Vector2(16, 16), greenhouseDoor.Region.Size);
+        MapAssets.Transition greenhouseExit = Assert.Single(World.Maps[2].Transitions);
+        Assert.True(greenhouseExit.RequiresInteraction);
+        Assert.Equal(new Vector2(9 * 16, 14 * 16), greenhouseExit.Region.Position);
+        Assert.Equal(new Vector2(32, 16), greenhouseExit.Region.Size);
     }
 
     [Fact]
@@ -55,12 +63,27 @@ public sealed class TransitionInteractionTests
     }
 
     [Fact]
-    public void AutomaticGreenhousePortalIsNotReturnedAsInteractive()
+    public void GreenhouseDoorsAreInteractiveAtTheirDoorwaysAndDoNotTriggerByAdjacency()
     {
         MapAssets.Definition farm = World.Maps[0];
         MapAssets.Definition greenhouse = World.Maps[2];
+        var playerSize = new Vector2(16, 16);
 
-        Assert.Null(TransitionInteraction.Find(farm, new Vector2(88 * 16, 18 * 16), new Vector2(16, 16)));
-        Assert.Null(TransitionInteraction.Find(greenhouse, new Vector2(9 * 16, 14 * 16), new Vector2(16, 16)));
+        var farmDoor = new Vector2(76 * 16, 11 * 16);
+        var approach = new Vector2(76 * 16, 12 * 16);
+        Assert.Null(TransitionInteraction.Find(farm, approach, playerSize));
+        Assert.Null(TransitionInteraction.Find(farm, approach, playerSize, new Point(76, 12)));
+        MapAssets.Transition? entered = TransitionInteraction.Find(farm, farmDoor, playerSize);
+        Assert.NotNull(entered);
+        Assert.Equal("toGreenhouse", entered!.Value.Region.Name);
+        MapAssets.Transition? targeted = TransitionInteraction.Find(farm, approach, playerSize, new Point(76, 11));
+        Assert.NotNull(targeted);
+        Assert.Equal("toGreenhouse", targeted!.Value.Region.Name);
+
+        var greenhouseExit = new Vector2(9 * 16, 14 * 16);
+        MapAssets.Transition? exit = TransitionInteraction.Find(greenhouse, greenhouseExit, playerSize);
+        Assert.NotNull(exit);
+        Assert.Equal("toFarm", exit!.Value.Region.Name);
+        Assert.Null(TransitionInteraction.Find(greenhouse, new Vector2(9 * 16, 13 * 16), playerSize));
     }
 }

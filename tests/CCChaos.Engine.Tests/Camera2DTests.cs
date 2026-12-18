@@ -43,6 +43,42 @@ public sealed class Camera2DTests
     }
 
     [Theory]
+    [InlineData(0.75f, 1.5f, 1.25f)]
+    [InlineData(1f, 2f, 2f)]
+    [InlineData(1.25f, 2f, 2f)]
+    [InlineData(2f, 1.6f, 1.3f)]
+    public void RasterViewMatrixComposesDestinationScaleAfterCamera(float zoom, float scaleX, float scaleY)
+    {
+        var camera = new Camera2D { Position = new Vector2(10.6f, -20.6f), Zoom = zoom };
+        var worldPosition = new Vector2(33.25f, 48.5f);
+        var pixelScale = new Vector2(scaleX, scaleY);
+        Vector2 internalPosition = camera.WorldToInternal(worldPosition);
+        Vector2 transformed = Vector2.Transform(worldPosition, camera.GetRasterViewMatrix(pixelScale));
+        Vector2 snappedWorld = camera.SnapWorldPosition(worldPosition);
+        Vector2 snappedInternal = camera.WorldToInternal(snappedWorld);
+        Vector2 snappedRaster = Vector2.Transform(snappedWorld, camera.GetRasterViewMatrix(pixelScale));
+
+        Assert.Equal(internalPosition.X * scaleX, transformed.X, 3);
+        Assert.Equal(internalPosition.Y * scaleY, transformed.Y, 3);
+        Assert.Equal(MathF.Round(snappedInternal.X), snappedInternal.X, 3);
+        Assert.Equal(MathF.Round(snappedInternal.Y), snappedInternal.Y, 3);
+        Assert.Equal(snappedInternal.X * scaleX, snappedRaster.X, 3);
+        Assert.Equal(snappedInternal.Y * scaleY, snappedRaster.Y, 3);
+    }
+
+    [Fact]
+    public void RasterViewMatrixRejectsInvalidPixelScale()
+    {
+        var camera = new Camera2D();
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => camera.GetRasterViewMatrix(Vector2.Zero));
+        Assert.Throws<ArgumentOutOfRangeException>(() => camera.GetRasterViewMatrix(new Vector2(-1, 1)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => camera.GetRasterViewMatrix(new Vector2(1, 0)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => camera.GetRasterViewMatrix(new Vector2(float.NaN, 1)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => camera.GetRasterViewMatrix(new Vector2(1, float.PositiveInfinity)));
+    }
+
+    [Theory]
     [InlineData(0.75f)]
     [InlineData(1f)]
     [InlineData(1.25f)]

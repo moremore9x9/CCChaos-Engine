@@ -214,6 +214,13 @@
       "consumer": "runtime"
     },
     {
+      "id": "tilesheet.farmgreenhouse",
+      "path": "Tilesheets/FarmGreenhouse.png",
+      "category": "tilesheet",
+      "state": "provisional",
+      "consumer": "runtime"
+    },
+    {
       "id": "map.farm",
       "path": "Maps/Farm.tmj",
       "category": "map",

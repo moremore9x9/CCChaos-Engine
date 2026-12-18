@@ -254,14 +254,16 @@ public sealed class GreenhouseDomainTests
     }
 
     [Fact]
-    public void NewStateDefaultsToUnrestoredAndUnlockRestoresIt()
+    public void DefaultFactoryIsRestoredWhileExplicitUnrestoredRequiresUnlock()
     {
         GreenhouseState initial = new();
 
         Assert.Equal(GreenhouseRestorationState.Unrestored, initial.Restoration);
         Assert.False(initial.IsRestored);
         Assert.Equal(initial, GreenhouseState.CreateUnrestored());
-        Assert.Equal(initial, GreenhouseState.Default);
+        Assert.True(GreenhouseState.Default.IsRestored);
+        Assert.Equal(GreenhouseRestorationState.Restored, GreenhouseState.Default.Restoration);
+        Assert.Equal(GreenhouseState.Default, GreenhouseState.CreateRestored());
 
         GreenhouseState restored = initial.Unlock();
         Assert.Equal(GreenhouseRestorationState.Restored, restored.Restoration);
@@ -271,11 +273,45 @@ public sealed class GreenhouseDomainTests
     }
 
     [Fact]
-    public void LegacySavesWithoutGreenhouseFieldRemainRestoredWhileNewGamesStartUnrestored()
+    public void InteriorAccessGateAllowsNormalDefaultAndSurvivesSaveAndRepeatedUnlock()
     {
-        Assert.False(GreenhouseState.Default.IsRestored);
+        Assert.False(GreenhouseRules.CanEnterInterior(new GreenhouseState()));
+        Assert.True(GreenhouseRules.CanEnterInterior(GreenhouseState.Default));
+        Assert.True(GreenhouseRules.CanEnterInterior(GreenhouseState.CreateRestored()));
+        Assert.True(GreenhouseRules.CanEnterInterior(GreenhouseState.FromLegacySave()));
+
+        GreenhouseState restored = new GreenhouseState().Unlock();
+        Assert.True(GreenhouseRules.CanEnterInterior(restored));
+        Assert.Equal(restored, restored.Unlock());
+
+        GreenhouseSaveData saved = restored.CaptureState();
+        saved.Validate();
+        GreenhouseState loaded = GreenhouseState.FromSaveData(saved);
+        Assert.True(GreenhouseRules.CanEnterInterior(loaded));
+        Assert.Equal(restored, loaded);
+
+        // O estado não é consumido por viagem ou novo carregamento; a persistência é idempotente.
+        Assert.True(GreenhouseRules.CanEnterInterior(loaded));
+        Assert.Equal(GreenhouseRestorationState.Restored,
+            GreenhouseState.FromSaveData(loaded.CaptureState()).Restoration);
+    }
+
+    [Fact]
+    public void LegacySavesDefaultAndMigratedUnrestoredSavesAreRestored()
+    {
+        Assert.True(GreenhouseState.Default.IsRestored);
+        Assert.True(GreenhouseState.CreateRestored().IsRestored);
         Assert.False(GreenhouseState.CreateUnrestored().IsRestored);
         Assert.True(GreenhouseState.FromLegacySave().IsRestored);
+
+        // O carregamento normal do jogo promove saves que persistiram Unrestored (DemoGame).
+        Assert.Equal(GreenhouseState.CreateRestored(), GreenhouseState.FromNormalPlaySave(null));
+        Assert.Equal(GreenhouseState.CreateRestored(),
+            GreenhouseState.FromNormalPlaySave(GreenhouseSaveData.CreateUnrestored()));
+        Assert.Equal(GreenhouseState.CreateRestored(),
+            GreenhouseState.FromNormalPlaySave(GreenhouseState.CreateRestored().CaptureState()));
+        // A API de DTO estrita continua preservando Unrestored para fixtures/validação.
+        Assert.False(GreenhouseState.FromSaveData(GreenhouseSaveData.CreateUnrestored()).IsRestored);
     }
 
     [Fact]

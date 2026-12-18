@@ -112,6 +112,53 @@ public sealed class PresentationLayoutTests
         Assert.False(layout.TryScreenToInternal(new Vector2(float.NaN, 108), out _));
     }
 
+    [Theory]
+    [InlineData(960, 540, 0, 0, 960, 540, 2, 2)]
+    [InlineData(1920, 1080, 0, 0, 1920, 1080, 4, 4)]
+    [InlineData(1280, 720, 160, 90, 960, 540, 2, 2)]
+    [InlineData(803, 487, 161, 108, 480, 270, 1, 1)]
+    public void IntegerDestinationScaleMatchesPhysicalDestination(int width, int height, int x, int y,
+        int targetWidth, int targetHeight, float scaleX, float scaleY)
+    {
+        PresentationLayout layout = PresentationLayout.Calculate(new Point(480, 270),
+            new DisplayMetrics(width, height), ScalingMode.Integer);
+
+        Assert.Equal(new Rectangle(x, y, targetWidth, targetHeight), layout.Destination);
+        Assert.Equal(new Vector2(scaleX, scaleY), layout.DestinationScale);
+        Assert.Equal(layout.Destination.Width, 480 * layout.DestinationScale.X, 4);
+        Assert.Equal(layout.Destination.Height, 270 * layout.DestinationScale.Y, 4);
+    }
+
+    [Theory]
+    [InlineData(803, 487, 0, 18, 803, 451)]
+    [InlineData(960, 700, 0, 80, 960, 540)]
+    public void FitDestinationScaleMatchesPhysicalDestination(int width, int height, int x, int y,
+        int targetWidth, int targetHeight)
+    {
+        PresentationLayout layout = PresentationLayout.Calculate(new Point(480, 270),
+            new DisplayMetrics(width, height), ScalingMode.Fit);
+
+        Assert.Equal(new Rectangle(x, y, targetWidth, targetHeight), layout.Destination);
+        Assert.Equal(targetWidth / 480f, layout.DestinationScale.X, 4);
+        Assert.Equal(targetHeight / 270f, layout.DestinationScale.Y, 4);
+        Assert.Equal(layout.Destination.Width, 480 * layout.DestinationScale.X, 4);
+        Assert.Equal(layout.Destination.Height, 270 * layout.DestinationScale.Y, 4);
+    }
+
+    [Fact]
+    public void UndrawableLayoutHasNoDestinationScale()
+    {
+        PresentationLayout tooSmall = PresentationLayout.Calculate(new Point(480, 270),
+            new DisplayMetrics(479, 270), ScalingMode.Integer);
+        PresentationLayout hidden = PresentationLayout.Calculate(new Point(480, 270),
+            new DisplayMetrics(0, 540), ScalingMode.Fit);
+
+        Assert.False(tooSmall.IsDrawable);
+        Assert.Equal(Vector2.Zero, tooSmall.DestinationScale);
+        Assert.False(hidden.IsDrawable);
+        Assert.Equal(Vector2.Zero, hidden.DestinationScale);
+    }
+
     [Fact]
     public void RejectsInvalidSizesAndScalingModes()
     {

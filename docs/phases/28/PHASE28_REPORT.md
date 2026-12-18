@@ -1,13 +1,236 @@
 # Fase 28 — Agricultura avançada: relatório de implementação
 
-Data: 17/12/2026. HEAD: `7136316`. Fase 28 **não aceita**; Fase 29 **não iniciada**.
+Data do lote final: 18/12/2026. Branch `main`, HEAD `fb2171a` mais o trabalho não
+commitado da Fase 28. Fase 28 **não aceita**; Fase 29 **não iniciada**.
 Este relatório é factual e separa domínio testado de integração visual pendente.
 Inclui o ajuste de teste pedido pelo proprietário (baú da Fase 28 em frente à casa,
-itens de teste em jogo novo e portas da casa com interação obrigatória) e as correções
-dos bugs reportados neste lote (plantio de árvores frutíferas, acumulação de clique
-direito no baú/inventário e fechamento do jogo ao alterar/avançar o dia na devtools);
-o plano detalhado de verificação está em
+itens de teste em jogo novo e portas da casa com interação obrigatória), as correções
+dos bugs reportados (plantio de árvores frutíferas, acumulação de clique direito no
+baú/inventário e fechamento do jogo ao alterar/avançar o dia na devtools), o lote
+final de pendências (gate da estufa, virada sazonal de culturas e fertilizantes,
+evidência de árvores na estufa, assets provisórios, organização de `Content/` e
+capturas reais) e o refinamento visual autorizado de baú, casa e cama em `Props.png`
+(18/12/2026). O plano detalhado está em
 [`PHASE28_TEST_PLAN.md`](PHASE28_TEST_PLAN.md).
+
+## Ajuste do proprietário — posição e acesso à estufa (18/12/2026)
+
+Atendendo ao pedido do proprietário para entrar na estufa pela porta por interação,
+como na casa, e posicioná-la ao lado da casa conforme o mapa de Stardew Valley, a
+estufa foi reposicionada para o lado **oeste/esquerdo da casa** na Fazenda, conforme a
+Standard Farm, e a entrada/saída passou a ser exclusivamente por interação de porta
+(`CheckAction`).
+
+- **Posição e colisão:** a estrutura exterior de 7×6 tiles (112×96 px, origem px
+  `1168,96`) ocupa `x73..79,y6..11`, imediatamente à esquerda da casa (`x80..85,y6..11`),
+  nos dois casos na faixa superior da Fazenda. A camada `FarmGreenhouse` tem 42 tiles
+  (GIDs 193..234), `depthMode=feet`, `FeetY=192` e `VisualBounds=(73*16,6*16,112,96)`;
+  `Obstacles` totaliza 83 células sólidas (42 anteriores + 41 da nova estufa, deixando o
+  vão da porta em `(76,11)` livre); o local antigo `x85..91,y13..18` ficou livre. O
+  tilesheet provisório `FarmGreenhouse.png` (7×6, `firstgid=193`) foi integrado ao
+  `Farm.tmj`, ao `Content.mgcb` e ao manifesto.
+- **Portas e spawns:** `Farm.tmj` tem `toGreenhouse` em `(76,11)` 16×16 px
+  (`1216,176`) para `greenhouse/start`, `requiresInteraction=true`, e spawn
+  `greenhouseDoor` em `(76,14)` (`1216,224`); `Greenhouse.tmj` tem `toFarm` em
+  `(9..10,14)` 32×16 px (`144,224`) para `farm/greenhouseDoor`, também
+  `requiresInteraction=true`. `DemoScene.Update` não dispara esses portais por contato;
+  `CheckAction` (X/clique direito) usa `TransitionInteraction.Find` e aceita jogador ou
+  tile alvo no vão. O sandbox mantém o botão idempotente `Desbloquear estufa (sandbox)`.
+- **Recursos:** `resources.json` preservou as 82 instâncias e realocou três árvores para
+  abrir espaço: `FarmTree10` `(76,4)→(76,2)` (bloqueio `(77,5)`), `FarmTree24`
+  `(72,7)→(72,2)` (bloqueio `(73,5)`) e `FarmTree17` `(76,11)→(72,12)` (bloqueio
+  `(73,15)`).
+- **Estado normal e fixture técnica:** `GreenhouseState.Default` passou a ser
+  `CreateRestored()`; `FromLegacySave()` retorna restaurado; o novo
+  `FromNormalPlaySave(GreenhouseSaveData?)` promove qualquer save normal — inclusive um
+  `Unrestored` persistido — a `Restored`, usando `FromSaveData(data).Unlock()`.
+  `DemoGame.RestoreLoadedData` usa `FromNormalPlaySave`; `CreateUnrestored()` e
+  `FromSaveData()` permanecem fixtures explícitas para o gate técnico
+  `GreenhouseRules.CanEnterInterior`, aplicado ao portal, à troca por F3 e ao plantio em
+  `DemoScene.PlantSeed`. O schema/DTO v1 não mudou.
+- **Captura e testes:** o cenário 7 foi renomeado para
+  `07-greenhouse-accessible-farm.png` (estufa à esquerda, casa à direita, câmera em
+  `79.5*16,9*16`, zoom 135, `GreenhouseState.Default`, anotação `Default Restored:
+  CanEnterInterior=True; porta por CheckAction`) e as 15 capturas foram regeradas;
+  `FarmMapTests`, `GreenhouseMapTests`, `ContentStructureTests`,
+  `TransitionInteractionTests`, `GreenhouseDomainTests` e `FruitTreePlantingTests`
+  foram atualizados.
+- **Ownership:** Engine **KEEP** sem alteração de fonte neste ajuste — transição
+  interativa, relógio, save e mapas existentes atendiam; posição, portais, estado normal
+  e fixtures são política do Game. A Fase 28 continua **PARTIAL e não aceita**; a Fase
+  29 não foi iniciada; arte final `BLOCKED_OWNER_ASSET`; `OWNER_VISUAL_REVIEW = NOT VERIFIED`.
+
+Verificação real após o ajuste: Debug e Release com 0 avisos/0 erros; **1.433/1.433**
+testes em cada configuração, 0 falhas/skips; `--validate-content` Release 0/0; smoke
+Release isolado de 180 frames com exit 0 (**187 updates / 180 frames**, descarte limpo);
+captura Release em diretório novo com exit 0 (**57 updates / 15 frames**, 15 PNGs
+480×270 RGBA opacos, `07-greenhouse-accessible-farm.png`); `git diff --check` limpo.
+Nenhuma operação Git mutável, nenhum save pessoal ou PNG autoral existente tocado.
+
+## Refinamento visual autorizado — baú, casa e cama (18/12/2026)
+
+A pedido explícito do proprietário (“refazer a sprite do baú, da casa e da cama, sem
+alterar o tamanho, só mudança visual e refinamento da pixel art”), o agente refez
+visualmente apenas esses três recortes de
+`src/CCChaos.Game/Content/Sprites/Objects/Props.png`, no mesmo espírito de pixel art
+original dos assets provisórios da Fase 28. A exceção pontual à autoria pessoal está
+registrada em `docs/ART_PRODUCTION.md`; nenhum gerador bloqueado de `scripts/art/` foi
+executado.
+
+- **Preservação de contrato:** o atlas continua 256×160 RGBA com alfa binário
+  (somente 0/255). Os crops de `props.json` não mudaram: baú `(48,16,16,16)`, casa
+  `(64,0,96,112)` e cama `(16,0,48,16)`. Compondo os três recortes novos sobre uma
+  cópia do atlas original, **0 pixels** diferem fora deles (árvore, placa, mesa,
+  cadeira, planta, suporte e cerca preservados byte a byte). Nenhum código, mapa, JSON
+  ou manifesto foi alterado; o MGCB recompilou `Props.xnb` a partir do PNG.
+- **Baú:** tampa arqueada em degraus, tábuas com veios, faixa dourada, placa de
+  fechadura em T com furo de chave e rebites; silhueta 16×16.
+- **Casa:** telhado de telhas terracota com cumeeira/bargeboards e musgo, janela
+  circular de água-vidro na empena com madeira e pinázio dourado, estrutura de madeira
+  aparente, quatro janelas superiores âmbar, duas janelas inferiores de vidro
+  azul-esverdeado com caixilhos, floreiras com flores, porta central de madeira com
+  vidro e ferragens, soleira e fundação de pedra; 96×112, linha 111 transparente e
+  porta dentro do vão de `toFarmhouse`.
+- **Cama:** moldura de madeira com postes e cantoneiras, travesseiro creme com emblema
+  e sombra de contato, lençol em dobras suaves e colcha patchwork vermelha com acentos
+  azul-petróleo/dourados; 48×16.
+- **Manifesto/ownership:** `sprite.objects.props` permanece `owner-authored`
+  (46 entradas: 42 `owner-authored` + 4 `provisional`), sem edição; a autoria do
+  refinamento é do agente sob autorização explícita e pontual do proprietário. A
+  aprovação estética final continua exclusiva do proprietário e não foi registrada.
+- **Captura e limites:** as 15 capturas do pacote foram regeradas em Release a partir
+  de diretório temporário vazio e copiadas para `artifacts/phase28-owner-review/`.
+  No cenário 7 (`07-greenhouse-accessible-farm.png`) aparecem a casa e o baú refinados
+  ao lado da estufa; a comparação de pixels com o pacote anterior alterou somente a
+  região de casa/baú no cenário 7 e o texto de FPS nos cenários 01/02. A cama não
+  aparece em nenhum dos 15 cenários; seu recorte foi verificado por preview de atlas,
+  dimensões/alfa, `ContentStructureTests` e testes de conteúdo, não por captura de
+  runtime.
+
+| Verificação pós-refinamento | Resultado |
+|---|---|
+| Builds Debug / Release | PASS — 0 avisos / 0 erros; MGCB recompilou `Props.xnb` |
+| Testes Debug / Release | PASS — **1.433/1.433** em cada configuração, 0 falhas/skips |
+| `--validate-content` Release | PASS — 0 erros, 0 avisos |
+| Smoke isolado Release (180 frames) | PASS — exit 0, descarte limpo, 3.589 updates / 180 frames sob throttling (contagem não é benchmark de FPS) |
+| Captura Release (`--phase28-capture`, diretório vazio) | PASS (runtime) — exit 0, **58 updates / 15 frames**, 15 PNGs 480×270 RGBA opacos, save temporário isolado |
+| Revisão visual do proprietário / arte final | `OWNER_VISUAL_REVIEW = NOT VERIFIED` / `BLOCKED_OWNER_ASSET` |
+
+A Engine não foi alterada (**KEEP**); a tarefa foi exclusivamente visual no Game. A
+Fase 28 continua **PARTIAL e não aceita** e a Fase 29 não foi iniciada.
+
+## Lote final de pendências — 18/12/2026
+
+> **Nota de superação (18/12/2026):** o ajuste de posição e acesso à estufa descrito
+> acima substitui, neste relatório, as afirmações abaixo sobre novos jogos `Unrestored`,
+> portal automático e métricas antigas da captura (`110 updates`) e do smoke
+> (`191 updates`). As demais conclusões do lote final permanecem válidas. A execução de
+> captura após o refinamento visual de `Props.png` está registrada na seção anterior
+> (`58 updates / 15 frames`); as métricas `187 updates` e `57 updates` referem-se à
+> execução do ajuste da estufa.
+
+**Status: PARTIAL.** O tecnicamente verificável deste lote foi concluído, mas a Fase 28
+continua aberta por decisões e arte do proprietário. `Pronto para revisão do
+proprietário: NÃO`; `OWNER_VISUAL_REVIEW = NOT VERIFIED`.
+
+### Etapa Zero — estado encontrado antes deste lote
+
+| Pendência | Estado encontrado | Arquivos/call sites | Testes atuais | Ação mínima |
+|---|---|---|---|---|
+| Gate da estufa | Portal já consultava `_greenhouse.IsRestored`; troca por F3 e plantio de cultura não consultavam o gate | `DemoGame.cs`, `DemoScene.cs`, `GreenhouseRules.cs`; `GreenhouseState`/save | `GreenhouseDomainTests`, `GreenhouseMapTests` | Centralizar `CanEnterInterior`, aplicar no portal, F3 e plantio |
+| Culturas na virada sazonal | Morte externa e limpeza de fertilizante básicas existiam; cultura madura multiestação ainda sobrevivia à virada | `FarmingState.AdvanceDay`, `CropDefinition.GrowsInSeason`, `CropState.IsMature` | `SeasonalCropTests` parcial | Matar cultura madura pronta para colher na virada externa e cobrir as quatro transições |
+| Fertilizantes na viagem sazonal | Expiração básica existia; faltava cobertura explícita das exceções (multiestação, estufa, solo vazio) | `FarmingState.AdvanceDay`, `FarmTileState`, `GreenhouseRules` | `FertilizerDomainTests`, `SeasonalCropTests` parcial | Verificar/testar expiração externa e retenção protegida sem alterar a aplicação |
+| Árvores na estufa | Plantio periférico implementado; centro sem evidência primária; nenhuma captura real das árvores | `FruitTreePlanting`, `DemoScene.TryPlantFruitTree`, `GreenhouseRules` | `FruitTreePlantingTests`, `GreenhouseDomainTests` | Validar 8 slots periféricos não sobrepostos; manter centro `NOT VERIFIED`; capturar árvores crescidas |
+| Assets visuais | Ícones/atlas provisórios existiam; tilesheet da estufa na Fazenda ausente | `Phase28Icons.png`, `FruitTrees.png`, `assets.json`, `Content.mgcb`, `Farm.tmj` | `FarmingContentTests`, `ContentStructureTests` | Criar `FarmGreenhouse.png` original provisório 112×96, integrar mapa/manifesto e validar |
+| `Content/` | `Audio/SoundEffects` e `Effects` ausentes; `Textures/New/` legado presente | `Content/`, `Content.mgcb`, manifesto | `ContentStructureTests` | Criar categorias reservadas com README, preservar legado e validar referências |
+| Evidências visuais | Sem modo de captura e sem pacote de evidências da Fase 28 | `Program.cs`, `DemoGame.cs` | Nenhum teste de captura | Adicionar `--phase28-capture` opt-in, 15 PNGs reais e README de revisão |
+
+### Resultado do lote
+
+- **Gate da estufa:** `GreenhouseRules.CanEnterInterior(state)` é o ponto único e exige
+  `Restored`. O portal, a troca de cena por F3 e o plantio de cultura em `DemoScene`
+  consultam o gate. O estado `Unrestored/Restored` continua persistido; no ajuste de
+  18/12/2026 `GreenhouseState.Default` e `FromNormalPlaySave` passaram a entregar
+  `Restored` em jogo novo e saves normais, enquanto `CreateUnrestored`/`FromSaveData`
+  permanecem fixtures técnicas explícitas. As capturas 09/10 mostram somente o
+  gate técnico.
+- **Culturas:** na virada sazonal externa real, uma cultura incompatível **ou pronta
+  para colher** morre (`IsDead=true`), o fertilizante é limpo e o tile preparado é
+  preservado; a planta morta é removida pela picareta. Cultura multiestação ainda em
+  crescimento sobrevive com progresso e fertilizante. Solo externo vazio e fertilizado
+  perde o fertilizante. A estufa preserva cultura e fertilizante até reset explícito do
+  solo. A regra é idempotente por dia. A produção tem `cropA`/`cropB`
+  (primavera/verão/outono); as quatro transições são cobertas com catálogo sintético.
+- **Fertilizantes:** a expiração externa e as exceções foram verificadas; a estufa
+  restaurada manteve o fertilizante na virada fall→winter. Não existe sprite dedicado de
+  fertilizante no solo; as capturas 13/14 anotam o estado real de `FarmTileState` sobre
+  os tiles de runtime, sem inventar um visual.
+- **Árvores na estufa:** o plantio periférico foi validado em 8 slots não sobrepostos,
+  nas quatro faixas exteriores. A captura 15 planta 8 mudas reais e avança dias reais
+  até estágios variados. O plantio no centro da estufa permanece **NOT VERIFIED** por
+  falta de evidência primária; não foi criada uma regra global de 18 árvores. Os 18
+  slots periféricos nominais têm espaçamento 2 e footprints 3×3 imaturos que se
+  sobrepõem; isso está documentado, não “corrigido” por suposição.
+- **Assets:** o manifesto atual tem **46 entradas**: 42 `owner-authored` e 4
+  `provisional` — `sprite.farming.fruittrees` (`Sprites/Farming/FruitTrees.png`),
+  `sprite.farming.phase28icons` (`Sprites/Farming/Phase28Icons.png`),
+  `tilesheet.farmgreenhouse` (`Tilesheets/FarmGreenhouse.png`) e `map.greenhouse`
+  (`Maps/Greenhouse.tmj`). O novo tilesheet é original provisório, 112×96 (7×6 tiles),
+  integrado a `Content.mgcb`, ao manifesto e ao `Farm.tmj`; a árvore de recurso
+  `FarmTree07` foi movida para `(96,26)` e a célula bloqueante para `(97,29)`. Nenhum
+  PNG autoral existente foi editado.
+- **`Content/`:** `Audio/` contém `Music`, `SoundEffects`, `Ambience` e `UI`;
+  `Effects/` é categoria reservada com README e sem áudio/arte falsos. O legado
+  `Content/Textures/New/` (44 arquivos) foi preservado e documentado. A validação de
+  conteúdo não encontrou referências quebradas.
+- **Captura real:** `--phase28-capture <diretório absoluto novo/vazio>` é opt-in,
+  recusa `--personal`, `--dev-tools`, saves/perfis e modos conflitantes, usa save
+  temporário isolado, força execução direta e grava cada PNG com `FileMode.CreateNew`.
+  As 15 capturas finais foram geradas em Release pelos passes normais do jogo, com
+  **57 updates / 15 frames**, 480×270 RGBA; o cenário 7 foi renomeado para
+  `07-greenhouse-accessible-farm.png`. O README do pacote documenta fixtures,
+  anotações de runtime, perfil fixo `Produtor/Fazenda/Frutas`, ocultação dos marcadores
+  demonstrativos legados, datas de calendário restauradas e limitações.
+- **Correção de runtime:** `RebuildStaticDrawItems` passou a ignorar aspersores
+  colocados antes de consultar o catálogo de props; eles são desenhados por
+  `DrawPlaceables`/atlas de farming. A captura 03 coloca três aspersores reais, aplica
+  irrigação real e renderiza sem crash; não foi adicionado teste unitário específico
+  para esse skip.
+
+### Verificação do lote final
+
+- Debug: build 0 avisos/0 erros; **1.433/1.433** testes, 0 falhas/skips.
+- Release: build 0 avisos/0 erros; **1.433/1.433** testes, 0 falhas/skips.
+- `--validate-content` Release: **0 erros, 0 avisos**.
+- Smoke isolado Release de 180 frames: exit 0, **187 updates / 180 frames**, recursos
+  de cena 0/0/0, descarte limpo e `drawAllocated=0` no trecho estável.
+- Capturas finais: 15 PNGs em `artifacts/phase28-owner-review/`, todos 480×270 RGBA e
+  não vazios, gerados em Release com **57 updates / 15 frames**; o cenário 7 passou a
+  `07-greenhouse-accessible-farm.png`.
+- `git diff --check` limpo; nenhuma operação Git mutável; nenhum save pessoal ou arte
+  autoral final tocado.
+- O perfil de 1.800 frames **não foi repetido**: o modo de captura é opt-in e não
+  participa do caminho normal. Permanece a evidência funcional anterior, sem alegação
+  de 60 FPS estáveis.
+- A Engine não foi alterada neste lote nem no ajuste de 18/12/2026 (KEEP); gate,
+  posição/portas da estufa, sazonalidade, árvores, captura e fixtures são política do
+  Game. A infraestrutura existente (`SimulationClock`, save, cena, renderer) foi
+  reutilizada.
+
+### Pendências remanescentes
+
+Plantio no centro da estufa (`NOT VERIFIED`); arte autoral final e aprovação estética
+(`BLOCKED_OWNER_ASSET`); inspeção visual/input/sandbox do proprietário
+(`OWNER_VISUAL_REVIEW = NOT VERIFIED`); recarga de água da estufa; aquisição normal de
+fertilizantes/mudas; Speed-Gro contra calendários nomeados; benchmark de escala e
+perfil de 1.800 frames não repetido. A Fase 28 não está aceita e a Fase 29 não foi
+iniciada.
+
+---
+
+> As seções 1–13 abaixo preservam o relatório histórico do lote anterior
+> (HEAD `7136316`). Onde houver divergência de contagem, status ou pendência,
+> prevalece a seção do lote final acima.
 
 ## 1. Resumo e status
 
@@ -19,8 +242,8 @@ o plano detalhado de verificação está em
 | D. Nove fertilizantes | PARTIAL (implementação; aquisição/visual pendentes) | catálogo, aplicação, Speed-Gro, retenção, save e remoção sazonal; obtenção normal sem fonte (baú de teste em jogo novo contém os 9 fertilizantes); visual NOT VERIFIED |
 | E. Três aspersores | PASS (implementação; visual NOT VERIFIED) | catálogo, itens, colocação/remoção, irrigação diária, save, ícone e sprite mundial provisórios; grant sandbox |
 | F. Oito árvores frutíferas | PASS (implementação; visual NOT VERIFIED) | 16 itens, plantio/coleta/remoção integrados na cena, progresso, save global, atlas provisório e 18 posições periféricas da estufa; plantio em solo não arado corrigido no gate e na pegada 3x3; centro NOT VERIFIED |
-| G. Estufa 12x10 | PARTIAL / BLOCKED_OWNER_ASSET | domínio 120 tiles, mapa real 20x16, borda, portal com gate Unrestored/Restored, desbloqueio sandbox e saves legados; restauração narrativa F42, recarga de água e arte final pendentes |
-| H. Save e migração | PASS (schema/runtime) | árvores e estufa capturados/restaurados; saves legados sem o campo restauram a estufa; novos jogos começam Unrestored |
+| G. Estufa 12x10 | PARTIAL / BLOCKED_OWNER_ASSET | domínio 120 tiles, mapa real 20x16, borda, portal com gate Unrestored/Restored, desbloqueio sandbox e saves legados; recarga de água e arte final pendentes |
+| H. Save e migração | PASS (schema/runtime) | árvores e estufa capturados/restaurados; saves legados sem o campo restauram a estufa; no registro histórico novos jogos começavam Unrestored (desde 18/12/2026 `Default`/`FromNormalPlaySave` carregam `Restored` e `Unrestored` é fixture técnica) |
 | I. Integração/regressão | PASS (automatizado) | 1.424 testes; validação visual parcial |
 | J. Testes Debug/Release | PASS | 1.424/1.424 em cada configuração, 0 falhas/skips |
 | K. Visual/manual/assets | PARTIAL / BLOCKED_OWNER_ASSET | captura real da estufa; dois atlas provisórios novos; qualidade/fertilizante/aspersor/árvore/morte sazonal/baú/portas sem inspeção manual |
@@ -34,8 +257,7 @@ o plano detalhado de verificação está em
 **Status geral: PARTIAL.** Qualidade, fertilizantes, aspersores, árvores frutíferas e
 estufa têm implementação integrada e testada; a estufa tem domínio, mapa real, portal
 bidirecional com gate Unrestored/Restored, desbloqueio isolado no sandbox e migração de
-saves legados. A Fase 28 permanece aberta porque a restauração narrativa completa da
-Fase 42, a recarga de água da estufa, a aquisição normal de fertilizantes/mudas, a arte
+saves legados. A Fase 28 permanece aberta porque a recarga de água da estufa, a aquisição normal de fertilizantes/mudas, a arte
 autoral final, a inspeção visual manual, a divergência de árvores no centro, a validação
 de Speed-Gro contra calendários nomeados e o benchmark em escala ainda não estão
 fechados. Os dois bugs reportados pelo proprietário foram corrigidos e cobertos por
@@ -146,14 +368,21 @@ para o restante.
   Saves anteriores sem o campo usam `GreenhouseState.FromLegacySave()`, que restaura a
   estufa para não bloquear progresso legado. O sandbox `--dev-tools` oferece
   `Desbloquear estufa (sandbox)` e grava somente no save de teste selecionado.
-- A restauração narrativa completa da Fase 42 (Centro Comunitário/Joja) não foi
-  implementada; a recarga do regador no ponto de água da estufa ainda é apenas um
+- A recarga do regador no ponto de água da estufa ainda é apenas um
   marcador visual e não está integrada. O gate fica no portal; a troca diagnóstica de cena
   (F3) não consulta o estado e o plantio de cultura na cena não chama
   `GreenhouseRules.CanPlantCrop`.
 - Runtime carregou a estufa com 300/900 frames e descarte limpo; a captura
   `greenhouse2-0010.png` mostra a borda de madeira, o piso externo e o interior.
 - Divergência de árvores no centro da Wiki: **NOT VERIFIED**, não implementada.
+
+> **Nota de superação (18/12/2026):** registro histórico do lote anterior. O lote final
+> centralizou o gate em `GreenhouseRules.CanEnterInterior` (portal, F3 e
+> `DemoScene.PlantSeed`), e o ajuste do proprietário de 18/12/2026 moveu a estufa para
+> `x73..79,y6..11` a oeste da casa, tornou as portas `toGreenhouse`/`toFarm` interativas
+> (`requiresInteraction=true`) e passou a carregar `Default`/`FromNormalPlaySave` como
+> `Restored`, restando `Unrestored` como fixture técnica. Permanecem pendentes a
+> recarga de água e o centro da estufa.
 
 ### Ajuste de teste: baú em frente à casa e portas interativas
 
@@ -170,7 +399,9 @@ para o restante.
   legados/restaurados.
 - `MapAssets.Transition` ganhou o booleano opcional `requiresInteraction` (default
   `false`; valor de tipo inválido é rejeitado). `toFarmhouse` (Farm) e `toFarm`
-  (Farmhouse) declaram `true`; os portais da estufa permanecem automáticos.
+  (Farmhouse) declaram `true`; os portais da estufa permanecem automáticos neste
+  registro histórico (desde 18/12/2026 as portas da estufa também declaram
+  `requiresInteraction=true` e exigem `CheckAction`).
 - A região `toFarmhouse` encolheu de 32×32 para 32×16 na linha 12 (colunas 82–83),
   cobrindo só o vão visual da porta; `toFarm` mantém 32×16 no vão da casa (colunas
   15–16, linha 20).
@@ -240,8 +471,11 @@ para o restante.
   `RestoreLoadedData` capturam/restauram `_greenhouse` e `_fruitTrees`, e o
   `DayTransitionRunner` avança a coleção de árvores e publica o candidato.
 - `GreenhouseSaveData` é validado por versão, área e estado; ausência do bloco em save
-  legado resulta em `GreenhouseState.FromLegacySave()` (restaurado); jogo novo usa
-  `GreenhouseState.Default` (não restaurado).
+  legado resulta em `GreenhouseState.FromLegacySave()` (restaurado). Desde o ajuste de
+  18/12/2026, `GreenhouseState.Default` também nasce restaurado e
+  `DemoGame.RestoreLoadedData` usa `FromNormalPlaySave(data.Greenhouse)`, promovendo
+  qualquer save normal (inclusive `Unrestored` persistido) a `Restored`; `FromSaveData`
+  estrito permanece para a fixture técnica `CreateUnrestored()`.
 - `LastAdvancedDay` das árvores é persistido, validado e restaurado para impedir avanço
   duplicado do mesmo dia.
 - Nenhum save pessoal foi lido ou gravado nos testes; todas as provas usaram diretórios
@@ -311,21 +545,27 @@ Game. Contratos Engine-only (incluindo a acumulação do cursor) permanecem cobe
 
 ## 8. Conteúdo e assets
 
-Dois PNGs provisórios foram adicionados ao conteúdo pela continuidade da Fase 28, já
-registrados em `Content.mgcb`, `assets.json` (`state: "provisional"`) e validados por
-dimensão:
+Os assets provisórios da Fase 28 estão registrados em `Content.mgcb` e `assets.json`
+(`state: "provisional"`, 4 entradas entre 46) e validados por dimensão:
 
 | Asset | Estado | Especificação atual | Consumidor |
 |---|---|---|---|
 | `Sprites/Farming/Phase28Icons.png` | provisório, 128x64 | 8 colunas x 4 linhas de 16 px; 28 ícones de item (frames 0–27), 3 aspersores colocados (28–30) e planta morta (31) | hotbar, menu, cena |
 | `Sprites/Farming/FruitTrees.png` | provisório, 128x384 | 4 estágios x 8 espécies de 32x48 px | `DemoScene`/árvores |
+| `Tilesheets/FarmGreenhouse.png` | provisório, 112x96 | 7x6 tiles (42 tiles, `firstgid=193` no `Farm.tmj`); estufa exterior provisória | mapa/cena |
 | `Maps/Greenhouse.tmj` | provisório | mapa 20x16 com tilesets existentes e interior 12x10 | área/portal |
 
 Arte autoral final ainda necessária para: 9 ícones de fertilizante, 3 ícones e 3 sprites
 de aspersor colocado, 8 frutos, 8 mudas/estágios de árvore frutífera, estufa
 externa/interna final e portais, e eventual indicador visual de qualidade (hoje a
-qualidade é rótulo textual). Nenhum PNG/atlas existente foi gerado, recolorido ou
-alterado por este lote; os dois novos PNGs provisórios foram preservados como estavam.
+qualidade é rótulo textual). Nenhum PNG/atlas existente foi editado por este lote; os
+três PNGs provisórios e o mapa entram no pacote como arte provisória. Fora do conjunto
+provisório, os recortes de baú `(48,16,16,16)`, casa `(64,0,96,112)` e cama
+`(16,0,48,16)` do atlas legado `Props.png` foram refinados pelo agente em 18/12/2026
+sob autorização explícita e pontual do proprietário, mantendo dimensões, crops e os
+demais recortes; o manifesto e a entrada `sprite.objects.props` (`owner-authored`) não
+foram editados, e a aprovação estética segue pendente (`OWNER_VISUAL_REVIEW = NOT
+VERIFIED`).
 
 ## 9. Validação manual
 
@@ -373,9 +613,11 @@ o aceite estético são do proprietário.
    18 posições periféricas na estufa.
 4. ~~Integrar o estado Unrestored/Restored à abertura do portal e ao sandbox isolado.~~
    Concluído para o portal e para `Desbloquear estufa (sandbox)`, com `FromLegacySave`
-   para saves antigos. Permanecem pendentes: restauração narrativa completa da Fase 42,
-   bloqueio do atalho diagnóstico F3, validação de `CanPlantCrop` na cena e recarga de
-   água no ponto de água da estufa.
+   para saves antigos. O bloqueio do atalho diagnóstico F3 e a validação de
+   `CanPlantCrop`/`CanEnterInterior` no plantio foram concluídos no lote final, e o
+   ajuste de 18/12/2026 tornou `Default`/`FromNormalPlaySave` restaurados e as portas da
+   estufa interativas. Permanece pendente a
+   recarga de água no ponto de água da estufa.
 5. Decidir a divergência de árvores no centro da estufa com evidência da versão 1.6.15;
    hoje **NOT VERIFIED**, não implementada.
 6. ~~Implementar morte/sobrevivência sazonal de culturas externas e remoção sazonal de

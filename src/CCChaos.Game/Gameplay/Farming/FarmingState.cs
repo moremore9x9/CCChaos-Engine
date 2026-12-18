@@ -138,8 +138,11 @@ internal sealed class FarmingState
                 else
                 {
                     CropDefinition definition = crops.Get(crop.CropId);
+                    // Cultura pronta para colher não é preservada só porque a espécie aceita a
+                    // estação seguinte: na virada externa ela seca e o fertilizante expira.
                     bool survives = !crop.IsDead
-                        && definition.GrowsInSeason(nextSeason);
+                        && definition.GrowsInSeason(nextSeason)
+                        && !crop.IsMature(definition, next.FertilizerId);
                     if (!survives)
                     {
                         // A planta seca permanece removível; fertilizante sazonal não é

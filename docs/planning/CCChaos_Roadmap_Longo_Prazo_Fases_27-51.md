@@ -260,21 +260,6 @@
 
 **Critério de aceite:** reprodução respeita capacidade e instalações; automação não anula toda a relação com os animais; competições usam atributos reais e resultados reproduzíveis.
 
-## Fase 42 — Restauração da cidade e rotas de desenvolvimento
-
-**Objetivo:** fazer a evolução da fazenda impactar a comunidade e criar escolhas de progressão.
-
-**Escopo principal:**
-- Rota de restauração comunitária inspirada nos pacotes do Centro Comunitário.
-- Rota comercial alternativa inspirada na lógica Joja, mas com narrativa, personagens e consequências próprias.
-- Projetos públicos: reparar pontes, transporte, edifícios, serviços e áreas comuns.
-- Pedidos coletivos, contribuições de materiais e marcos de progresso.
-- Mudanças visíveis e funcionais na cidade conforme as obras terminam.
-- Desbloqueios de lojas, NPCs, serviços, festivais e regiões.
-- Garantir que rotas alternativas sejam completas e não apenas uma versão inferior ou um atalho sem consequências.
-
-**Critério de aceite:** cada rota tem estados persistentes, conteúdo e recompensas próprios; os desbloqueios são refletidos no mundo e nos dados; não há softlock por escolha irreversível mal explicada.
-
 ## Fase 43 — Museu, arqueologia, coleções e segredos
 
 **Objetivo:** dar valor à descoberta de itens raros e à exploração cuidadosa.
@@ -414,7 +399,6 @@
 - As Fases 37–38 dependem de agenda, diálogo, amizade e persistência social confiáveis.
 - A Fase 39 precede a pecuária porque celeiros, galinheiros e instalações precisam existir antes dos animais.
 - A Fase 40 precede reprodução, competições e automação avançada da Fase 41.
-- A Fase 42 depende de economia, missões, recursos, NPCs e construção.
 - A Fase 43 precisa de itens vindos de pesca, coleta, mineração e exploração.
 - A Fase 44 depende do calendário, NPCs, amizade, animais e minijogos/eventos.
 - A Fase 45 desbloqueia a base geográfica e o transporte necessários ao endgame da Fase 46.

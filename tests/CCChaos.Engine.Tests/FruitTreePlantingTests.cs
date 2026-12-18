@@ -181,7 +181,7 @@ public sealed class FruitTreePlantingTests
         GreenhouseState restored = GreenhouseState.CreateUnrestored().Unlock();
 
         Assert.False(FruitTreePlanting.TryPlant(farming, collection, apple, Greenhouse, slot,
-            greenhouse: true, GreenhouseState.Default, IsBlocked));
+            greenhouse: true, GreenhouseState.CreateUnrestored(), IsBlocked));
         Assert.Equal(2, farming.Inventory.Count(apple.SaplingItemId));
 
         Assert.False(FruitTreePlanting.TryPlant(farming, collection, apple, Greenhouse, origin,
@@ -198,5 +198,93 @@ public sealed class FruitTreePlantingTests
             greenhouse: true, restored, IsBlocked));
         Assert.Equal(0, farming.Inventory.Count(apple.SaplingItemId));
         Assert.Equal(2, collection.Count);
+    }
+
+    [Fact]
+    public void GreenhouseCoordinateMatrixAcceptsOnlyRestoredPeripheralSlots()
+    {
+        ItemCatalog items = FarmingTestData.Items();
+        CropCatalog crops = FarmingTestData.Crops();
+        FarmlandCatalog farmland = FarmingTestData.Farmland();
+        FarmingMessages messages = FarmingTestData.Messages();
+        FarmingSession farming = NewSession(items, crops, farmland, messages);
+        TileMap map = LoadMap("Greenhouse.tmj");
+        var origin = new Point(4, 3);
+        Assert.Contains(farmland.Regions, region =>
+            string.Equals(region.AreaId, Greenhouse, StringComparison.Ordinal)
+            && region.TileX == origin.X && region.TileY == origin.Y);
+        Assert.True(farming.IsFarmland(Greenhouse, origin.X, origin.Y));
+        GreenhouseState unrestored = GreenhouseState.CreateUnrestored();
+        GreenhouseState restored = unrestored.Unlock();
+
+        foreach (GreenhouseTile slot in GreenhouseDefinition.FruitTreeSlots)
+        {
+            var mapTile = new Point(origin.X + slot.X, origin.Y + slot.Y);
+            Assert.InRange(mapTile.X, 0, map.Width - 1);
+            Assert.InRange(mapTile.Y, 0, map.Height - 1);
+            Assert.True(GreenhouseDefinition.IsOuterStrip(slot.X, slot.Y));
+            Assert.True(FruitTreePlanting.IsSiteEligible(farming, Greenhouse, mapTile,
+                greenhouse: true, restored), $"Slot ({slot.X},{slot.Y}) deveria ser aceito.");
+            Assert.False(FruitTreePlanting.IsSiteEligible(farming, Greenhouse, mapTile,
+                greenhouse: true, unrestored), $"Slot ({slot.X},{slot.Y}) exige restauração.");
+        }
+
+        (string Label, int X, int Y)[] rejected =
+        [
+            ("centro", 4, 3),
+            ("centro-superior-esquerdo", 0, 0),
+            ("centro-inferior-direito", 11, 9),
+            ("borda-norte", 0, -1),
+            ("borda-oeste", -1, 0),
+            ("borda-sul", 11, 10),
+            ("borda-leste", 12, 9),
+            ("canto-externo-superior-esquerdo", -3, -3),
+            ("canto-externo-inferior-direito", 14, 12),
+            ("faixa-externa-esquerda", -3, 0),
+            ("faixa-externa-direita", 14, 0),
+            ("faixa-externa-superior", 0, -3),
+            ("faixa-externa-inferior", 12, 12),
+            ("ponto-de-agua", GreenhouseDefinition.WaterPointX, GreenhouseDefinition.WaterPointY),
+        ];
+        foreach ((string label, int x, int y) in rejected)
+        {
+            var mapTile = new Point(origin.X + x, origin.Y + y);
+            Assert.InRange(mapTile.X, 0, map.Width - 1);
+            Assert.InRange(mapTile.Y, 0, map.Height - 1);
+            Assert.False(FruitTreePlanting.IsSiteEligible(farming, Greenhouse, mapTile,
+                greenhouse: true, restored), $"Local {label} ({x},{y}) não pode receber árvore.");
+        }
+    }
+
+    [Fact]
+    public void GreenhouseDynamicObstacleBlocksPlantingAndRemovalReleasesTheSlot()
+    {
+        ItemCatalog items = FarmingTestData.Items();
+        CropCatalog crops = FarmingTestData.Crops();
+        FarmlandCatalog farmland = FarmingTestData.Farmland();
+        FarmingMessages messages = FarmingTestData.Messages();
+        FarmingSession farming = NewSession(items, crops, farmland, messages);
+        FruitTreeCollection collection = FruitTreeCollection.Create();
+        FruitTreeDefinition apple = FruitTreeCatalog.Default.Get("apple");
+        TileMap map = LoadMap("Greenhouse.tmj");
+        var grid = new DynamicObstacleGrid(map);
+        var origin = new Point(4, 3);
+        Point slot = new(origin.X + 1, origin.Y - 3);
+        GreenhouseState restored = GreenhouseState.CreateUnrestored().Unlock();
+        Assert.Equal(2, farming.Inventory.Add(apple.SaplingItemId, 2, items));
+        bool IsOccupied(int x, int y) => x >= 0 && y >= 0 && x < map.Width && y < map.Height
+            && grid.IsOccupied(x, y);
+
+        grid.AddObstacle(slot.X, slot.Y);
+        Assert.False(FruitTreePlanting.TryPlant(farming, collection, apple, Greenhouse, slot,
+            greenhouse: true, restored, IsOccupied));
+        Assert.Equal(2, farming.Inventory.Count(apple.SaplingItemId));
+        Assert.Empty(collection.Trees);
+
+        Assert.True(grid.RemoveObstacle(slot.X, slot.Y));
+        Assert.True(FruitTreePlanting.TryPlant(farming, collection, apple, Greenhouse, slot,
+            greenhouse: true, restored, IsOccupied));
+        Assert.Equal(1, farming.Inventory.Count(apple.SaplingItemId));
+        Assert.Single(collection.Trees);
     }
 }

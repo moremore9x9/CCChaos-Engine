@@ -1,6 +1,6 @@
 # Arquitetura
 
-## Snapshot atual (17/12/2026)
+## Snapshot atual (18/12/2026)
 
 Este documento descreve a arquitetura implementada e preserva o histórico de decisões de cada fase. O snapshot abaixo orienta a leitura; os capítulos seguintes detalham contratos e a evolução.
 
@@ -8,8 +8,8 @@ Este documento descreve a arquitetura implementada e preserva o histórico de de
 - **Produtos:** `CCChaos.Engine` é a biblioteca de mecanismos reutilizáveis; `CCChaos.Game` é o jogo DesktopGL que a exercita. Os dois evoluem juntos.
 - **Runtime:** .NET 10 (`net10.0`) e MonoGame DesktopGL 3.8.6. A Engine referencia o pacote MonoGame para compilação; o Game seleciona e inicializa o backend.
 - **Dependências:** `Game → Engine`, `Tests → Engine` e `Tests → Game`; `CCChaos.Engine.Contracts.Tests → Engine` somente. A Engine **não referencia** o Game. Testes usam xUnit v3/Microsoft Testing Platform e são executáveis, não pacotes redistribuíveis.
-- **Estado automatizado:** **1.424 testes** aprovados em Debug e Release, 0 falhas/0 skips; builds 0 warnings/0 erros; validação de conteúdo 0/0 na Release; smoke isolado de 180 frames com descarte limpo (`190 updates`, `drawAllocated=0` no trecho estável) após a correção do crash da devtools. O baú da Fase 28 fica em frente à casa e semeia 28 itens de teste só em jogo novo; as portas da casa exigem `requiresInteraction` via `CheckAction`, enquanto o portal da estufa continua automático. O plantio de árvores frutíferas usa `FruitTreePlanting` (solo não arado, estufa restaurada e consumo de 1 muda) e o clique direito acumula retiradas unitárias no `ContainerCursor` da Engine via política. O override de data da devtools sincroniza `WorldTime`, `Farming.LastProcessedDay` e `FruitTrees.LastAdvancedDay`, usa clima determinístico e rejeita alvos inválidos sem fechar o jogo; a transição diária recebe a coleção candidata de árvores frutíferas na cena de despertar. A preferência "Dicas e diagnósticos" (`DemoUiState.ShowDiagnosticsAndHints`) inicia desligada no modo interativo e só é ativada por escolha do jogador; os modos scripted mantêm a baseline diagnóstica visível. A evidência visual das fases anteriores está em `docs/art/25/`; a estufa tem captura de runtime com borda de madeira, enquanto qualidade, fertilizante, aspersores, árvores frutíferas, baú externo e portas ainda não têm inspeção visual/manual completa; o perfil isolado pós-integração de 1.800 frames (anterior ao ajuste de baú/portas, não reexecutado) concluiu com exit 0 (22.995 updates / 1.800 frames), descarte limpo e `drawAllocated=0`, mas sob throttling próximo de 1 FPS em três cenários, sem validar 60 FPS estáveis.
-- **Escopo atual:** fases 0–27 têm implementação e registros; a Fase 28 tem qualidade, fertilizantes, aspersores, árvores frutíferas, estufa jogável, morte sazonal externa e gate Unrestored/Restored implementados, com arte provisória (`Phase28Icons.png`, `FruitTrees.png`, mapa/tiles da estufa) e pendências de restauração narrativa F42, recarga de água e validação visual/benchmark. Co-op/multiplayer foi removido; Android/macOS estão fora do escopo. Windows x64 foi cross-published, mas não executado.
+- **Estado automatizado:** **1.467 testes** aprovados em Debug e Release, 0 falhas/0 skips (1.433 na baseline da Fase 28 + 34 do lote pré-Fase 29); builds 0 warnings/0 erros; validação de conteúdo 0/0 na Release; smoke isolado de 180 frames no lote pré-Fase 29 com descarte limpo (`199 updates`, `drawAllocated=0` no trecho estável) e pacote de **15 capturas reais** da Fase 28 (resolução do destino, ex. 960×540 RGBA na janela padrão 960×540 `Integer` 2×, `--phase28-capture` com save temporário isolado; cenário 7 `07-greenhouse-accessible-farm.png` com a estufa à esquerda da casa). O baú da Fase 28 fica em frente à casa e semeia 28 itens de teste só em jogo novo; a estufa fica imediatamente a oeste da casa (`x73..79,y6..11`, 7×6) e as portas da casa e da estufa exigem `requiresInteraction` via `CheckAction` (não entram por contato). `GreenhouseState.Default` e `FromNormalPlaySave` entregam a estufa `Restored` em jogo novo e saves normais; `Unrestored` permanece fixture técnica explícita (`CreateUnrestored`/`FromSaveData`), e o gate `GreenhouseRules.CanEnterInterior` é aplicado ao portal, à troca de cena por F3 e ao plantio de cultura em `DemoScene.PlantSeed`. Na virada sazonal externa, cultura incompatível ou pronta para colher morre, o fertilizante é limpo e o solo preparado permanece; cultura multiestação em crescimento sobrevive com progresso/fertilizante e a estufa preserva ambos. O plantio de árvores frutíferas usa `FruitTreePlanting` (solo não arado, estufa restaurada e consumo de 1 muda), é validado em 8 slots periféricos não sobrepostos e o centro da estufa permanece `NOT VERIFIED`; o clique direito acumula retiradas unitárias no `ContainerCursor` da Engine via política. O override de data da devtools sincroniza `WorldTime`, `Farming.LastProcessedDay` e `FruitTrees.LastAdvancedDay`, usa clima determinístico e rejeita alvos inválidos sem fechar o jogo; a transição diária recebe a coleção candidata de árvores frutíferas na cena de despertar. A preferência "Dicas e diagnósticos" (`DemoUiState.ShowDiagnosticsAndHints`) inicia desligada no modo interativo e só é ativada por escolha do jogador; os modos scripted mantêm a baseline diagnóstica visível, exceto o modo de captura, que oculta cabeçalho/dicas e marcadores demonstrativos para registrar os estados. A evidência visual das fases anteriores está em `docs/art/25/`; a Fase 28 tem 15 capturas reais com arte provisória (dois atlas, ícones, tilesheet da estufa e mapa) em `artifacts/phase28-owner-review/`, mas a revisão visual/manual do proprietário permanece `OWNER_VISUAL_REVIEW = NOT VERIFIED` e a arte autoral final `BLOCKED_OWNER_ASSET`. Em 18/12/2026, sob autorização explícita do proprietário, apenas os recortes de baú, casa e cama em `Sprites/Objects/Props.png` foram refinados visualmente pelo agente com crops e dimensões preservados (demais recortes intactos; exceção registrada em `docs/ART_PRODUCTION.md`); uma nova captura Release em diretório temporário (58 updates / 15 frames) confirmou o cenário 07 com casa e baú refinados, e a cama não integra os 15 cenários (verificada por atlas/preview e conteúdo). O perfil isolado de 1.800 frames repetido no lote pré-Fase 29 concluiu com exit 0 e `drawAllocatedBytes=0` nos quatro cenários, sob throttling histórico próximo de 1 FPS registrado; não valida 60 FPS estáveis.
+- **Escopo atual:** fases 0–27 têm implementação e registros; a Fase 28 tem qualidade, fertilizantes, aspersores, árvores frutíferas, estufa jogável a oeste da casa com porta interativa, morte sazonal externa, gate técnico `Unrestored/Restored` centralizado (portal, F3 e plantio) e 15 capturas reais de runtime, com arte provisória (`Phase28Icons.png`, `FruitTrees.png`, `FarmGreenhouse.png` e mapa/tiles da estufa). Permanecem pendentes o plantio no centro da estufa (`NOT VERIFIED`), a recarga de água, a aquisição normal de fertilizantes/mudas, a arte autoral final (`BLOCKED_OWNER_ASSET`), a revisão visual/manual (`OWNER_VISUAL_REVIEW = NOT VERIFIED`) e o benchmark de escala. Co-op/multiplayer foi removido; Android/macOS estão fora do escopo. Windows x64 foi cross-published, mas não executado.
 - **Publicação:** o pipeline local self-contained da Fase 23 gera arquivos e somas, sem upload. Não há release publicado nem licença principal aprovada.
 
 ### Mapa de dependências e inicialização
@@ -34,7 +34,7 @@ O `Game` possui o `GraphicsDevice`, o `ContentManager`, o renderer e o gerenciad
 - **Mapas de produção:** apenas `Farm` (100×75, outdoor) e `Farmhouse` (32×22, indoor). `Courtyard`, `Room` e `Arena` não são registrados; fixtures genéricas de teste não pertencem ao conteúdo publicado.
 - **Engine / contêineres:** `ItemStack`, `ItemContainer`, `ContainerTransfer`, `ContainerCursor` e `IContainerPolicy` são genéricos, sem catálogo ou regra de farming. `ContainerCursor` aceita uma `IContainerPolicy` opcional para acumular retiradas unitárias compatíveis até `MaxStack` e pré-valida a capacidade inteira em `TryPlace`/`TryReturn` (recusa atômica, sem movimento parcial). O Game injeta a política do `ItemCatalog`; o baú usa 36 slots e a mochila continua com 12.
 - **Engine / áreas:** `AreaGraph` registra áreas e links por IDs opacos, valida destinos e alcançabilidade. O Game resolve os links de `MapAssets` e mantém spawns, clima, recursos e política de transição.
-- **Casa, baú e portas:** a casa é uma cena real sem baú, com cama, mesa, cadeira, planta, previsão e porta interativa para a Fazenda. O baú de 36 slots fica em frente à fachada na Fazenda, tile `(84,12)`, mantendo o ID `farmhouse.chest`; em jogo novo recebe 28 itens de teste da Fase 28 (`Phase28TestChest`), e saves restaurados preservam o conteúdo salvo. As portas da casa (`toFarmhouse`/`toFarm`) exigem `CheckAction` porque declaram `requiresInteraction`; o portal da estufa e demais transições sem a flag continuam por contato. A sessão do baú mantém um único cursor transacional; fechar, F5, sono e F9 não podem omitir ou duplicar uma pilha.
+- **Casa, baú e portas:** a casa é uma cena real sem baú, com cama, mesa, cadeira, planta, previsão e porta interativa para a Fazenda. O baú de 36 slots fica em frente à fachada na Fazenda, tile `(84,12)`, mantendo o ID `farmhouse.chest`; em jogo novo recebe 28 itens de teste da Fase 28 (`Phase28TestChest`), e saves restaurados preservam o conteúdo salvo. As portas da casa (`toFarmhouse`/`toFarm`) e as portas da estufa (`toGreenhouse` em `(76,11)` e `toFarm` em `(9..10,14)`) exigem `CheckAction` porque declaram `requiresInteraction`; as demais transições sem a flag continuam por contato. A estufa fica imediatamente à esquerda (oeste) da casa, em `x73..79,y6..11`, com spawn externo `greenhouseDoor` em `(76,14)`; jogo novo e saves normais carregam a estufa `Restored`, restando `Unrestored` como fixture técnica do gate. A sessão do baú mantém um único cursor transacional; fechar, F5, sono e F9 não podem omitir ou duplicar uma pilha.
 - **Revisão de conteúdo:** o save carrega `contentRevision` (`phase25-1`). Saves legados sem revisão são reconhecidos e migrados uma vez; antes da primeira gravação é preservada uma cópia `.phase25-recovery`. Revisão desconhecida e bloco de baú ausente no formato atual são rejeitados.
 - **Demonstração:** o NPC `farm.neighbor` usa agenda/patrulha local; o combate com gel é opt-in por sessão diagnóstica na clareira de treino, nunca no jogo novo normal.
 
@@ -141,13 +141,13 @@ Extensibilidade será demonstrada por uma cena e comportamento definidos no proj
 
 A engine mantém `WindowSettings`, os tipos numéricos de `Diagnostics/` e os tipos de renderização em `Rendering/`; a Fase 3 acrescenta `Input/` e `Scenes/`. `FrameDiagnostics` recebe durações, bytes e intervalo real do chamador, sem relógio próprio ou gráficos. O jogo aplica opções, mede callbacks e fornece comandos de desenho pela API pública. O startup localiza JSON e assets a partir de `AppContext.BaseDirectory`.
 
-`SpriteRenderer` possui um `RenderTarget2D` fixo, um `SpriteBatch` e um pixel branco. O device, fontes e texturas recebidas são emprestados. `BeginFrame` prepara o target; passes de mundo devem seguir `Background → World → Foreground`, podendo omitir camadas, e cada passe usa `Deferred` para preservar a ordem de chamadas. `BeginUi` desenha depois do mundo, sem a câmera. `EndFrame` restaura o backbuffer, limpa as barras e compõe o target com `PointClamp` e blend opaco. O renderer rejeita sequências inválidas e troca de escala dentro de um frame.
+`SpriteRenderer` possui um único `RenderTarget2D`, um `SpriteBatch` e um pixel branco. O device, fontes e texturas recebidas são emprestados. `BeginFrame` garante o alvo dimensionado a `Layout.Destination` (raster físico do destino; recriado e descartado somente quando o tamanho muda, sem alocação por frame estável) e limpa o fundo; passes de mundo devem seguir `Background → World → Foreground`, podendo omitir camadas, e cada passe usa `Deferred` para preservar a ordem de chamadas. Os passes de mundo e overlay usam `Camera2D.GetRasterViewMatrix(Layout.DestinationScale)`, compondo a escala física depois do zoom e da origem alinhada da câmera. `BeginUi` desenha depois do mundo, sem a câmera, compondo a escala lógica da UI com `Layout.DestinationScale`. `ComposeLighting` multiplica a máscara interna 480×270 sobre o raster do destino. `EndFrame` restaura o backbuffer, limpa as barras e desenha o alvo 1:1 em `Destination` com `PointClamp` e blend opaco; `CaptureFrame` salva o alvo na resolução do destino. O renderer rejeita sequências inválidas e troca de escala dentro de um frame.
 
-A seam de display é o valor `DisplayMetrics`, com dimensões físicas do backbuffer fornecidas pelo host a cada frame. `PresentationLayout` calcula a área centralizada e converte backbuffer↔interno sem gráficos; `TryWindowToInternal` também ajusta posições da área cliente ao tamanho do backbuffer e rejeita letterboxing. `MouseInputSource` lê coordenadas da janela, e `Camera2D.InternalToWorld` usa a mesma origem mundial quantizada após zoom que matriz e `WorldToInternal`.
+A seam de display é o valor `DisplayMetrics`, com dimensões físicas do backbuffer fornecidas pelo host a cada frame. `PresentationLayout` calcula a área centralizada, expõe `DestinationScale` (pixels físicos do destino por unidade interna; `Vector2.Zero` quando não desenhável) e converte backbuffer↔interno sem gráficos; `TryWindowToInternal` também ajusta posições da área cliente ao tamanho do backbuffer e rejeita letterboxing. `MouseInputSource` lê coordenadas da janela, e `Camera2D.InternalToWorld` usa a mesma origem mundial quantizada após zoom que matriz e `WorldToInternal`.
 
-O zoom do mundo é uma propriedade de `Camera2D`, não do layout de apresentação. `Zoom` (finito e positivo; 1 = 100%) entra na matriz do passe de mundo e na inversa usada pelo targeting, de modo que a área visível é `InternalSize / Zoom`. A origem contínua é arredondada em pixels internos depois do zoom (`round(Position × Zoom) / Zoom`); matriz, conversões de coordenadas, culling e targeting compartilham essa origem. Isso evita que um passo de câmera com zoom fracionário mude a fase de amostragem por uma fração de pixel interno. `GetVisibleWorldSize` alimenta o culling de tiles e `ClampToWorld` impede bordas expostas em mapas maiores, centralizando mapas menores sem intervalo invertido. Sprites móveis usam `SnapWorldPosition` para arredondar a posição projetada em pixel interno somente no desenho; a posição autoritativa de física/colisão continua contínua e não há um segundo arredondamento em pixels do mundo. O passe de UI não recebe câmera e usa a viewport lógica multiplicada pela escala da interface; o zoom do mundo não o afeta. Como o layout do frame é publicado no draw, o host compara o layout desenhado com o atual antes de aceitar ponteiro: em resize/`F2` o primeiro ciclo com layout defasado não seleciona alvo nem aciona `UseTool`/`CheckAction`. O zoom não altera `WorldState`, farming, calendário, roster de NPCs nem o save.
+O zoom do mundo é uma propriedade de `Camera2D`, não do layout de apresentação. `Zoom` (finito e positivo; 1 = 100%) entra na matriz do passe de mundo e na inversa usada pelo targeting, de modo que a área visível é `InternalSize / Zoom`. A origem contínua é arredondada em pixels internos depois do zoom (`round(Position × Zoom) / Zoom`); matriz, conversões de coordenadas, culling e targeting compartilham essa origem. `GetRasterViewMatrix(pixelScale)` compõe `GetViewMatrix() * Scale(pixelScale)` para levar o mundo ao raster físico do destino; validar a escala finita e positiva. Isso evita que um passo de câmera com zoom fracionário mude a fase de amostragem por uma fração de pixel interno. `GetVisibleWorldSize` alimenta o culling de tiles e `ClampToWorld` impede bordas expostas em mapas maiores, centralizando mapas menores sem intervalo invertido. Sprites móveis usam `SnapWorldPosition` para arredondar a posição projetada em pixel interno somente no desenho; a posição autoritativa de física/colisão continua contínua e não há um segundo arredondamento em pixels do mundo. O passe de UI não recebe câmera e compõe a viewport lógica e a escala da interface com `DestinationScale`; o zoom do mundo não o afeta. Como o layout do frame é publicado no draw, o host compara o layout desenhado com o atual antes de aceitar ponteiro: em resize/`F2` o primeiro ciclo com layout defasado não seleciona alvo nem aciona `UseTool`/`CheckAction`. O zoom não altera `WorldState`, farming, calendário, roster de NPCs nem o save. Em zooms/escalas reduzidos, a rasterização no destino preserva os texels quando a escala física efetiva do estágio é pelo menos 1 (por exemplo, 75% × destino 2× = 1,5 pixel físico por unidade); em `Integer` com janela mínima 480×270 (1×) e 75% a escala efetiva ainda é 0,75 e o `PointClamp` continua minificando por nearest. `Fit` pode produzir `DestinationScale` fracionário e não uniforme, mantendo pixels físicos de larguras variáveis sem blur.
 
-O host desktop lê métricas do `GraphicsDevice`, impõe o mínimo da janela em `ClientSizeChanged` com proteção contra reentrada e não tenta criar targets zero. A mudança do tamanho da janela não muda o tamanho interno. Em `DeviceReset`, o renderer marca recursos para recriação no próximo frame válido; novos recursos são construídos com limpeza em caso de falha antes de substituir os antigos. `Dispose` remove a inscrição do evento e é idempotente. Para uma nova resolução interna, criar um renderer novo entre frames.
+O host desktop lê métricas do `GraphicsDevice`, impõe o mínimo da janela em `ClientSizeChanged` com proteção contra reentrada e não tenta criar targets zero. A mudança do tamanho da janela não muda o tamanho interno, mas atualiza o alvo rasterizado do renderer ao tamanho do novo destino no próximo `BeginFrame`. Em `DeviceReset`, o renderer marca recursos para recriação no próximo frame válido; novos recursos são construídos com limpeza em caso de falha antes de substituir os antigos, e o alvo do destino é descartado/anulado para ser recriado sob demanda. `Dispose` remove a inscrição do evento e é idempotente. Para uma nova resolução interna, criar um renderer novo entre frames.
 
 `Game.Content` carrega e descarta a SpriteFont. `DemoGame` possui o renderer e o gerenciador de cenas; cada `DemoScene` possui sua textura procedural de teste e a recria após reset. O `GraphicsDeviceManager` é descartado pelo `Game`, conforme fonte MonoGame v3.8.6. Nenhum asset de `Content` é descartado separadamente, e o README com os avisos da fonte acompanha a saída. A fonte usa tamanho 8 para a UI interna; o arquivo TTF e sua cobertura permanecem iguais.
 
@@ -428,7 +428,7 @@ O primeiro lote da Fidelidade 5.0 aproximou o esquema de PC da demo do padrão d
 | Colocar/remover objeto | `P` / `Delete` |
 | Sair | `F10` com gameplay liberado |
 
-`Tab`, `F` e `M` ficam sem binding enquanto inventário multi-linha, diário e mapa não existirem. A troca manual de área passou de `Tab` para `F3`; os portais sem `requiresInteraction` (incluindo a estufa) continuam automáticos, enquanto as portas da casa só respondem a `CheckAction`. Durante diálogo, `Esc` cancela e `E`/`Enter`/`Espaço`/cliques avançam.
+`Tab`, `F` e `M` ficam sem binding enquanto inventário multi-linha, diário e mapa não existirem. A troca manual de área passou de `Tab` para `F3`; os portais sem `requiresInteraction` (incluindo a estufa) continuam automáticos, enquanto as portas da casa só respondem a `CheckAction` (registro histórico; desde 18/12/2026 as portas da estufa também exigem `requiresInteraction`/`CheckAction` e a estufa fica a oeste da casa). Durante diálogo, `Esc` cancela e `E`/`Enter`/`Espaço`/cliques avançam.
 
 ### Resolução contextual
 
@@ -554,7 +554,7 @@ Props Tiled podem declarar `checkDialogueId` string opcional. `MapAssets.Definit
 
 `CheckAction` mantém a prioridade existente e determinística: NPC no alvo, cultivo/farmland, prop autorado com diálogo, ponto de sono e, por fim, o NPC mais próximo para o teclado. Cada ramo encerra a ação; uma entrada não executa duas ações incompatíveis. A placa reutiliza `TargetResolver`, a barreira de input e o diálogo existentes, sem criar um interpretador de ações, script engine ou reflexão por string.
 
-Portais sem `requiresInteraction` continuam sendo gatilhos de **contato** (interseção de área no Update), enquanto a placa e a cama usam **checagem contextual**. A exceção posterior são as portas da casa, marcadas com `requiresInteraction=true` e resolvidas pelo `CheckAction` via `TransitionInteraction.Find`; a estufa permanece automática. A distinção comportamental entre ação e contato foi preservada; não foi introduzido um sistema universal de `TouchAction`.
+Portais sem `requiresInteraction` continuam sendo gatilhos de **contato** (interseção de área no Update), enquanto a placa e a cama usam **checagem contextual**. A exceção posterior são as portas da casa, marcadas com `requiresInteraction=true` e resolvidas pelo `CheckAction` via `TransitionInteraction.Find`; no registro histórico a estufa permanecia automática (desde 18/12/2026 as portas da estufa também exigem `requiresInteraction`/`CheckAction` e a estufa fica a oeste da casa). A distinção comportamental entre ação e contato foi preservada; não foi introduzido um sistema universal de `TouchAction`.
 
 O fluxo de sono do Lote 2 não foi alterado: ponto `(19,11)`, pixel `(304,176)`, alcance de 24 px, cama `48×16` sobre as células sólidas `(19–21,12)`, spawn `wake` coincidente e confirmação modal. A interação da placa não interfere nesse ponto.
 
@@ -663,7 +663,7 @@ A agenda cobre os dois NPCs atuais, com orientação por compromisso, e é recor
 
 ## Fidelidade 5.0 — Lote 5C: escala independente da interface
 
-O quinto lote da Fidelidade 5.0 separou a escala da UI do zoom do mundo. A decisão está em D071 e o trabalho permanece **não commitado**; `HEAD` é `5d931bd`, `phase-17` continua sendo a última tag e nenhum commit, tag ou push foi criado. A resolução interna, o render target, a câmera e a composição final continuam iguais; nenhuma segunda câmera, renderer, UI manager ou target foi criada.
+O quinto lote da Fidelidade 5.0 separou a escala da UI do zoom do mundo. A decisão está em D071 e o trabalho permanece **não commitado**; `HEAD` é `5d931bd`, `phase-17` continua sendo a última tag e nenhum commit, tag ou push foi criado. A resolução interna, o render target, a câmera e a composição final continuam iguais; nenhuma segunda câmera, renderer, UI manager ou target foi criada. **Nota de superação (D091, 18/12/2026):** a resolução lógica/interna 480×270 e a independência mundo/UI permanecem, mas o target único do `SpriteRenderer` passou a ser dimensionado ao raster físico de `Layout.Destination` e a ser composto 1:1 no backbuffer; isso evita minificar glifos/ícones da UI em escala <100% dentro do alvo interno. Não há segundo target, renderer, câmera ou manager.
 
 ### Transformação e fluxos
 
@@ -671,10 +671,13 @@ O quinto lote da Fidelidade 5.0 separou a escala da UI do zoom do mundo. A decis
 
 Os fluxos ficam explícitos:
 
-- mundo: `world → Camera2D.Zoom → interno (480×270)`;
-- UI: `lógica → uiScale → interno`;
+- mundo: `world → Camera2D.Zoom → interno (480×270) → DestinationScale → raster do destino`;
+- UI: `lógica → uiScale → interno (480×270) → DestinationScale → raster do destino`;
+- overlay sem câmera: `interno → DestinationScale → raster do destino`;
 - ponteiro de UI: `janela → interno (apresentação) → lógico (UI)`;
 - ponteiro de mundo: `janela → interno → Camera2D.InternalToWorld`.
+
+`PresentationLayout.DestinationScale` fornece os pixels físicos do destino por unidade interna (vazio = zero); `Camera2D.GetRasterViewMatrix(pixelScale)` compõe `GetViewMatrix() * Scale(pixelScale)` para mundo/overlay com câmera, e `SpriteRenderer.BeginUi(scale)` usa `Scale(scale × DestinationScale)`; `EndFrame` desenha o único alvo 1:1 em `Destination`. `UiRasterSnap.SnapDrawScale` desconta a escala da UI no desenho de sprites em coordenadas lógicas, corrigindo a escala duplicada do overload posicional. `CaptureFrame` salva a resolução do destino (ex.: 960×540 na janela padrão, Integer 2×). Em `Integer` com janela mínima 480×270 (1×) e estágio a 75%, a escala efetiva ainda é 0,75 e há minificação nearest; não é um novo contrato de zoom mínimo nem de resolução de janela.
 
 Tamanhos lógicos: 640×360 (75%), 480×270 (100%), 384×216 (125%) e 320×180 (150%). A escala da UI não altera câmera, zoom do mundo, culling, alvos de ferramenta, farming, calendário, roster de NPCs ou save.
 
@@ -697,6 +700,11 @@ O rodapé “Escala da interface” do menu existente desenha `−`, valor e `+`
 | Geometria, reflow e hit testing | Game (`DemoUiState`, `DemoHudLayout`) | EXTEND | HUD/menu/tooltip pertencem ao jogo |
 | Rodapé e consumo do clique | Game (`DemoMenuView`, `DemoGame`) | EXTEND | reutiliza menu modal e gate existentes |
 | Câmera, zoom, culling, save | Engine/Game existentes | KEEP | nenhum contrato novo necessário |
+| Rasterização no destino (`DestinationScale`) | Engine (`PresentationLayout`) | EXTEND | pixels físicos por unidade interna, inclusive Fit fracionário |
+| Matriz mundo/overlay no raster | Engine (`Camera2D.GetRasterViewMatrix`) | EXTEND | compõe a escala física depois do zoom e da origem alinhada |
+| Escala de desenho de sprite em UI | Engine (`UiRasterSnap.SnapDrawScale`) | EXTEND | desconta a escala da UI e corrige escala duplicada |
+| Alvo único dimensionado ao destino | Engine (`SpriteRenderer.EnsureFrameTarget`) | EXTEND | recria/descarta só em mudança de layout; sem alloc por frame estável |
+| Política de zoom/escala, persistência e composição | Game (`DemoConfiguration`, `DemoUiState`, `DemoGame`) | KEEP | limites 75–200% / 75–150%, passos de 5% e cena inalterados |
 
 ### Verificação e limites
 
@@ -970,16 +978,25 @@ mudas), plantio/coleta/remoção em `DemoScene`, desenho pelo `FruitTreeAtlas` p
 (8 espécies × 4 estágios, 32×48), persistência global em `DemoGame` e avanço no runner
 com `LastAdvancedDay` idempotente. Na estufa, `DemoScene.TryPlantFruitTree` aplica
 `GreenhouseRules.CanPlantFruitTree` (18 slots periféricos) e usa `allowEdgeOverhang`
-opcional para o plantio na borda sem relaxar a regra externa padrão. A estufa tem mapa
-real `Content/Maps/Greenhouse.tmj` (20x16, clima `protected`, interior farmable 12x10
-em (4,3), piso/parede de madeira e exterior de terra), portal bidirecional em
-`Farm.tmj` e captura de runtime `greenhouse2-0010.png`; usa tilesets existentes e
-entrou no manifesto como `provisional`. O portal é bloqueado enquanto a estufa está
-`Unrestored` (`DemoGame`), novos jogos começam não restaurados, saves antigos usam
-`GreenhouseState.FromLegacySave()` restaurado e o sandbox `--dev-tools` tem o botão
-`Desbloquear estufa (sandbox)`. A restauração narrativa completa da F42, a recarga de
-água pelo ponto da estufa e o bloqueio de entrada via F3 continuam pendentes; a
-representação visual final dos novos objetos continua `BLOCKED_OWNER_ASSET`.
+opcional para o plantio na borda sem relaxar a regra externa padrão. A estufa exterior
+ocupa 7×6 tiles (112×96 px) em `Farm.tmj` nas colunas `x73..79`, linhas `y6..11`,
+imediatamente a oeste da casa (`x80..85,y6..11`), com 42 tiles na camada/depth
+`FarmGreenhouse` (`FeetY=192`) e obstáculos correspondentes; o mapa interno real é
+`Content/Maps/Greenhouse.tmj` (20×16, clima `protected`, interior farmable 12×10 em
+(4,3), piso/parede de madeira e exterior de terra). O pacote de assets inclui
+`FarmGreenhouse.png` provisório (112×96) e `map.greenhouse` como `provisional` no
+manifesto. Os portais bidirecionais exigem `CheckAction` nas duas pontas:
+`Farm.tmj → greenhouse/start` em `(76,11)` 16×16 e `Greenhouse.tmj → farm/greenhouseDoor`
+em `(9..10,14)` 32×16, com spawn `greenhouseDoor` em `(76,14)` (px `1216,224`).
+`GreenhouseState.Default` nasce `Restored`, `FromLegacySave()` retorna restaurado e
+`FromNormalPlaySave()` promove qualquer save normal, inclusive um `Unrestored`
+persistido, a `Restored`; `CreateUnrestored()`/`FromSaveData()` permanecem fixtures
+técnicas explícitas do gate `GreenhouseRules.CanEnterInterior`, aplicado ao portal, à
+troca por F3 e a `DemoScene.PlantSeed`. O sandbox `--dev-tools` mantém o botão
+`Desbloquear estufa (sandbox)` de forma idempotente. A recarga de água pelo ponto da estufa e a arte
+autoral final dos novos objetos (`BLOCKED_OWNER_ASSET`) permanecem pendentes; as
+capturas atuais `07-greenhouse-accessible-farm.png` e `08-greenhouse-restored-interior.png`
+fazem parte do pacote de 15 PNGs em `artifacts/phase28-owner-review/`.
 
 ### Baú de teste e portas interativas
 
@@ -995,21 +1012,28 @@ semente em saves restaurados ou legados.
 
 `MapAssets.Definition.Read` interpreta `requiresInteraction` com `OptionalBool`
 (aceita apenas `true`/`false`, ausência = `false`) e `MapAssets.Transition` carrega o
-booleano. As portas da casa declaram `true`; a região `toFarmhouse` foi reduzida de
-32×32 para 32×16 na linha 12 (colunas 82–83, vão visual) e `toFarm` mantém 32×16 no vão
-da linha 20. `DemoScene.Update` pula transições `RequiresInteraction` no teste de
-contato automático; o `CheckAction` consulta `TransitionInteraction.Find` depois de
-NPC/coleta/colheita/baú/diálogo e antes de previsão/cama/NPC mais próximo, quando
-`!FreeCamera && !_toolAction.IsActive`, aceitando o jogador intersectando a região ou
-o tile alvo intersectando-a. Portais automáticos não são retornados pelo helper. A
-Engine não foi alterada; o parser de mapa e a interação continuam no Game.
+booleano. As portas da casa e da estufa declaram `true`: `toFarmhouse` (linha 12,
+colunas 82–83, 32×16, reduzida de 32×32 para cobrir só o vão visual), `toFarm` da casa
+(linha 20, colunas 15–16, 32×16), `toGreenhouse` da Fazenda em `(76,11)` 16×16 (alvo
+`greenhouse/start`) e `toFarm` da Estufa em `(9..10,14)` 32×16 (alvo
+`farm/greenhouseDoor`). `DemoScene.Update` pula transições `RequiresInteraction` no
+teste de contato automático; o `CheckAction` consulta `TransitionInteraction.Find`
+depois de NPC/coleta/colheita/baú/diálogo e antes de previsão/cama/NPC mais próximo,
+quando `!FreeCamera && !_toolAction.IsActive`, aceitando o jogador intersectando a
+região ou o tile alvo intersectando-a. Portais automáticos (sem a flag) não são
+retornados pelo helper; `TransitionInteractionTests` cobre as portas da casa e da
+estufa e rejeita as linhas vizinhas `(76,12)` e `(9,13)`. Neste ajuste a Engine não foi
+alterada; o parser de mapa e a interação continuam no Game.
 
 ### Persistência e ownership
 
 `DemoSaveData` aceita `Greenhouse` e `FruitTrees` opcionais, valida os blocos quando
 presentes e os grava em `Capture` quando fornecidos; saves antigos continuam válidos.
 `DemoGame.CaptureGameState`/`RestoreLoadedData` capturam e restauram `_greenhouse` e
-`_fruitTrees`; o `DayTransitionRunner` publica a coleção avançada e entrega a coleção
+`_fruitTrees`; `RestoreLoadedData` usa `GreenhouseState.FromNormalPlaySave(data.Greenhouse)`
+para promover qualquer save normal (inclusive um `Unrestored` persistido) a `Restored`,
+enquanto `GreenhouseState.Default`/`StartWorld` também iniciam restaurados. O
+`DayTransitionRunner` publica a coleção avançada e entrega a coleção
 candidata/restaurada como quinto argumento para `CreateScene` criar a cena de
 despertar. `CreateScene` aceita `FruitTreeCollection? fruitTrees = null` para evitar
 que a cena de despertar use uma coleção antiga do `DemoGame`. A qualidade e o
@@ -1031,22 +1055,40 @@ impede a transição canônica concluída.
 | Irrigação diária no runner | Game (`DayTransitionRunner`) | EXTEND |
 | `FarmingState`, `WorldState`, save e relógio | Game/Engine existentes | KEEP |
 | Interação de porta e semente do baú | Game (`TransitionInteraction`, `Phase28TestChest`, mapas) | NEW |
+| Posição/acesso da estufa (`x73..79,y6..11`), portas interativas, estado normal `Restored` e realocação de árvores | Game (`Farm.tmj`, `Greenhouse.tmj`, `resources.json`, `GreenhouseState`) | EXTEND |
 | `ContainerCursor` com política (acúmulo e colocação atômica) | Engine (`Containers/ContainerTransfer.cs`) | EXTEND |
 | Plantio de árvores e gate de `UseTool` | Game (`FruitTreePlanting`, `FarmingActions`) | NEW / EXTEND |
 | Override de data, validação de restore e vínculo de snapshot/transição | Game (`DemoGame.DeveloperTools`, `DemoGame`, `DayTransitionRunner`) | EXTEND |
 
-**Verificação:** 1.424 testes Debug/Release, 0/0; conteúdo 0/0; smoke isolado de 180
-frames após a correção da devtools com exit 0 e descarte limpo (`214 updates, 180 frames`,
-`drawAllocated=0`). O handler de override/avanço foi exercitado programaticamente sem
-exceção; o clique X11 real pós-correção ficou `NOT VERIFIED` no ambiente mutter/Wayland.
-A estufa foi carregada em runtime e capturada com a borda de
-madeira. O perfil isolado pós-integração de 1.800 frames (anterior ao ajuste de
-baú/portas, não reexecutado) concluiu com exit 0 (22.995 updates / 1.800 frames),
-descarte limpo e `drawAllocated=0` nos quatro cenários, mas sob throttling próximo de
-1 FPS em três cenários (`inactiveUpdates=503`; apenas `farmStable` em ~59 FPS / 60 UPS),
-logo não é evidência de 60 FPS estáveis. Qualidade, fertilizante, aspersores, árvores
-frutíferas, baú externo e portas permanecem sem inspeção visual/manual completa, em
-`NOT VERIFIED / BLOCKED_OWNER_ASSET`; o plano está em `docs/phases/28/PHASE28_TEST_PLAN.md`.
+**Verificação:** 1.433 testes Debug/Release, 0/0; conteúdo 0/0; smoke isolado de 180
+frames após o ajuste da estufa com exit 0 e descarte limpo (`187 updates, 180 frames`,
+`drawAllocated=0`). O lote final e o ajuste de 18/12/2026 centralizaram o gate
+`GreenhouseRules.CanEnterInterior` (portal, F3 e plantio), tornaram `Default` e
+`FromNormalPlaySave` restaurados, moveram a estufa para `x73..79,y6..11` a oeste da casa
+com portas interativas `CheckAction`, adicionaram a morte de cultura madura na virada
+sazonal externa, o skip de aspersores em `RebuildStaticDrawItems`, o tilesheet
+provisório `FarmGreenhouse.png` e o modo opt-in `--phase28-capture`. As 15 capturas
+reais em `artifacts/phase28-owner-review/` foram geradas em Release com save temporário
+isolado (57 updates / 15 frames) e incluem `07-greenhouse-accessible-farm.png` (estufa à
+esquerda da casa, `Default` restaurado e porta por `CheckAction`), inventários,
+aspersores, estágios de árvores, frutos, interior da estufa, gate técnico, morte/
+sobrevivência sazonal, fertilizante e 8 árvores periféricas. A revisão visual/manual do proprietário não foi
+executada (`OWNER_VISUAL_REVIEW = NOT VERIFIED`) e a arte final continua
+`BLOCKED_OWNER_ASSET`. O refinamento visual autorizado de baú, casa e cama em
+`Props.png` (18/12/2026) não alterou código, mapas, JSON nem a Engine (**KEEP**, somente
+Game/atlas): a nova captura Release em diretório temporário terminou com exit 0 (**58
+updates / 15 frames**) e 15 PNGs copiados ao pacote; o cenário 07 mudou apenas na região
+de casa/baú, e os cenários 01/02 variaram somente no texto de FPS. A cama não aparece
+nas capturas. O smoke isolado pós-refinamento saiu 0 com descarte limpo sob throttling
+(`3.589 updates / 180 frames`; contagem não é referência de FPS); o registro de `187
+updates / 180 frames` permanece do ajuste da estufa. Neste ajuste a Engine não foi alterada (KEEP): transição
+interativa, relógio, save e mapas existentes atendiam; posição, portais, estado normal e
+fixtures são política do Game. O perfil isolado anterior de 1.800 frames (não repetido
+porque o modo de captura é opt-in e fora do caminho normal) concluiu com exit 0
+(22.995 updates / 1.800 frames), descarte limpo e `drawAllocated=0` nos quatro cenários,
+mas sob throttling próximo de 1 FPS em três cenários (`inactiveUpdates=503`; apenas
+`farmStable` em ~59 FPS / 60 UPS), logo não é evidência de 60 FPS estáveis. O plano está
+em `docs/phases/28/PHASE28_TEST_PLAN.md`.
 
 ## Fase 27 — Colapso, pedras comuns, toco e cama
 

@@ -445,7 +445,11 @@ public sealed class ContentStructureTests
         Assert.Equal("start", toHouse.TargetSpawn);
         Assert.Equal(new Vector2(32, 16), toHouse.Region.Size);
         Assert.True(toHouse.RequiresInteraction);
-        Assert.False(Assert.Single(farm.Transitions, transition => transition.TargetMap == "greenhouse").RequiresInteraction);
+        MapAssets.Transition toGreenhouse = Assert.Single(farm.Transitions,
+            transition => transition.TargetMap == "greenhouse");
+        Assert.True(toGreenhouse.RequiresInteraction);
+        Assert.Equal(new Vector2(76 * 16, 11 * 16), toGreenhouse.Region.Position);
+        Assert.Equal(new Vector2(16, 16), toGreenhouse.Region.Size);
         Assert.Null(farm.SleepPoint);
         Assert.NotNull(farm.TrainingDummy);
         Assert.Equal(new Vector2(81 * 16, 64 * 16), farm.TrainingDummy!.Value.Position);
@@ -475,15 +479,24 @@ public sealed class ContentStructureTests
         Assert.True(farm.Map.IsSolid(80, 6));
         Assert.True(farm.Map.IsSolid(85, 11));
         Assert.False(farm.Map.IsSolid(86, 6));
+        Assert.True(farm.Map.IsSolid(73, 6));
+        Assert.False(farm.Map.IsSolid(76, 11));
+        Assert.False(farm.Map.IsSolid(85, 13));
 
         Assert.Equal(2, farm.Lights.Length);
-        Assert.Equal(82, farm.DepthElements.Count);
+        Assert.Equal(83, farm.DepthElements.Count);
         MapAssets.DepthElement tree = Assert.Single(farm.DepthElements, element => element.Id == "depth:FarmTree01");
         Assert.Equal(RenderLayer.World, tree.Layer.RenderLayer);
         Assert.True(tree.Layer.IsDepthSorted);
         Assert.NotEmpty(tree.Cells);
         Assert.True(farm.DepthElements.All(element => element.Id.StartsWith("depth:FarmTree", StringComparison.Ordinal)
-            || element.Id.StartsWith("depth:FarmRock", StringComparison.Ordinal)));
+            || element.Id.StartsWith("depth:FarmRock", StringComparison.Ordinal)
+            || element.Id == "depth:FarmGreenhouse"));
+        MapAssets.DepthElement greenhouseStructure = Assert.Single(farm.DepthElements,
+            element => element.Id == "depth:FarmGreenhouse");
+        Assert.Equal(new Rectangle(73 * 16, 6 * 16, 112, 96), greenhouseStructure.VisualBounds);
+        Assert.Equal(42, greenhouseStructure.Cells.Count);
+        Assert.Equal(192, greenhouseStructure.FeetY);
         Assert.Equal(RenderLayer.Background, farmMap.Layers.Single(layer => layer.Name == "Ground").RenderLayer);
         Assert.Equal(RenderLayer.World, farmMap.Layers.Single(layer => layer.Name == "Obstacles").RenderLayer);
 
@@ -523,7 +536,7 @@ public sealed class ContentStructureTests
         Assert.Single(greenhouse.Transitions);
         Assert.Equal("farm", greenhouse.Transitions[0].TargetMap);
         Assert.Equal("greenhouseDoor", greenhouse.Transitions[0].TargetSpawn);
-        Assert.False(greenhouse.Transitions[0].RequiresInteraction);
+        Assert.True(greenhouse.Transitions[0].RequiresInteraction);
         Assert.Empty(MapAssets.Definition.FindLinkErrors([farm, house, greenhouse], "start",
             requireSleepPoint: true));
         MapAssets.LinkError missingSleep = Assert.Single(

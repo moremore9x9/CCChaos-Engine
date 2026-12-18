@@ -27,7 +27,7 @@ public sealed class FarmMapTests
         Assert.Equal(new Point(1600, 1200), map.PixelSize);
         Assert.Equal("outdoor", PropertyText(map.Properties, "climate"));
         Assert.Equal("phase25-1", PropertyText(map.Properties, "contentRevision"));
-        Assert.Equal(2, map.TileSets.Count);
+        Assert.Equal(3, map.TileSets.Count);
 
         TileSet terrain = map.TileSets[0];
         Assert.Equal("FarmTerrain", terrain.Name);
@@ -45,6 +45,14 @@ public sealed class FarmMapTests
         Assert.EndsWith("FarmProps.png", props.Image, StringComparison.Ordinal);
         Assert.Equal("Sprites/Objects/FarmProps", PropertyText(props.Properties, "contentAsset"));
 
+        TileSet greenhouse = map.TileSets[2];
+        Assert.Equal("FarmGreenhouse", greenhouse.Name);
+        Assert.Equal(193u, greenhouse.FirstGlobalId);
+        Assert.Equal(42, greenhouse.TileCount);
+        Assert.Equal(7, greenhouse.Sheet.Columns);
+        Assert.EndsWith("FarmGreenhouse.png", greenhouse.Image, StringComparison.Ordinal);
+        Assert.Equal("Tilesheets/FarmGreenhouse", PropertyText(greenhouse.Properties, "contentAsset"));
+
         TileLayer ground = TerrainSemantics.RequireTerrainLayer(map);
         Assert.Equal("Ground", ground.Name);
         Assert.Equal(RenderLayer.Background, ground.RenderLayer);
@@ -61,18 +69,36 @@ public sealed class FarmMapTests
         TileLayer obstacles = Assert.Single(map.Layers, layer => layer.Name == "Obstacles");
         Assert.Equal(RenderLayer.World, obstacles.RenderLayer);
         Assert.False(obstacles.IsDepthSorted);
-        Assert.Equal(42, CountTiles(obstacles));
+        Assert.Equal(83, CountTiles(obstacles));
         for (int row = 0; row < obstacles.Height; row++)
             for (int column = 0; column < obstacles.Width; column++)
                 if (obstacles.GetTile(column, row) != 0)
                     Assert.Equal(192u, obstacles.GetTile(column, row));
 
+        // A estrutura da estufa ocupa 7x6 tiles à esquerda da casa; o portal em (76,11) e a aproximação abaixo ficam livres.
+        Assert.True(map.IsSolid(73, 6));
+        Assert.True(map.IsSolid(76, 10));
+        Assert.True(map.IsSolid(79, 11));
+        Assert.False(map.IsSolid(76, 11));
+        for (int row = 12; row <= 15; row++)
+            Assert.False(map.IsSolid(76, row));
+        // O local anterior (85..91,13..18) foi liberado.
+        Assert.False(map.IsSolid(85, 13));
+        Assert.False(map.IsSolid(88, 18));
+        Assert.False(map.IsSolid(91, 18));
+
         // Cada tronco/rocha tem uma camada própria; a arte nunca adiciona colisão estática.
-        Assert.Equal(82, map.Layers.Count(layer => layer.IsDepthSorted));
+        Assert.Equal(83, map.Layers.Count(layer => layer.IsDepthSorted));
         Assert.Equal(52, map.Layers.Count(layer => layer.IsDepthSorted
             && layer.Name.StartsWith("FarmTree", StringComparison.Ordinal)));
         Assert.Equal(30, map.Layers.Count(layer => layer.IsDepthSorted
             && layer.Name.StartsWith("FarmRock", StringComparison.Ordinal)));
+        TileLayer greenhouseLayer = Assert.Single(map.Layers, layer => layer.Name == "FarmGreenhouse");
+        Assert.True(greenhouseLayer.IsDepthSorted);
+        Assert.Equal(RenderLayer.World, greenhouseLayer.RenderLayer);
+        Assert.Equal(42, CountTiles(greenhouseLayer));
+        Assert.Equal(193u, greenhouseLayer.GetTile(73, 6));
+        Assert.Equal(234u, greenhouseLayer.GetTile(79, 11));
         Assert.All(map.Layers.Where(layer => layer.IsDepthSorted), layer =>
         {
             Assert.Equal(RenderLayer.World, layer.RenderLayer);
@@ -222,6 +248,7 @@ public sealed class FarmMapTests
         Assert.Equal(new Vector2(82 * 16, 15 * 16), definition.GetSpawn("houseDoor"));
         Assert.Equal(new Vector2(80 * 16, 61 * 16), definition.GetSpawn("training"));
         Assert.Equal(new Vector2(14 * 16, 17 * 16), definition.GetSpawn("npcCorner"));
+        Assert.Equal(new Vector2(76 * 16, 14 * 16), definition.GetSpawn("greenhouseDoor"));
         Assert.Equal(5, definition.Spawns.Count);
         Assert.Null(definition.SleepPoint);
 
@@ -235,7 +262,12 @@ public sealed class FarmMapTests
         Assert.True(exit.RequiresInteraction);
         MapAssets.Transition greenhousePortal = Assert.Single(definition.Transitions,
             transition => transition.TargetMap == "greenhouse");
-        Assert.False(greenhousePortal.RequiresInteraction);
+        Assert.Equal("toGreenhouse", greenhousePortal.Region.Name);
+        Assert.Equal("greenhouse", greenhousePortal.TargetMap);
+        Assert.Equal("start", greenhousePortal.TargetSpawn);
+        Assert.Equal(new Vector2(76 * 16, 11 * 16), greenhousePortal.Region.Position);
+        Assert.Equal(new Vector2(16, 16), greenhousePortal.Region.Size);
+        Assert.True(greenhousePortal.RequiresInteraction);
 
         MapAssets.NpcDefinition npc = Assert.Single(definition.Npcs);
         Assert.Equal("farm.neighbor", npc.Id);
@@ -267,8 +299,8 @@ public sealed class FarmMapTests
                 Assert.False(transition.Region.Intersects(spawn, new Vector2(TileSize, TileSize)),
                     $"Spawn '{name}' sobrepõe o portal '{transition.Region.Name}'.");
 
-        Assert.Equal(82, definition.DepthElements.Count);
-        Assert.Equal(82, definition.DepthElements.Select(element => element.Id).Distinct().Count());
+        Assert.Equal(83, definition.DepthElements.Count);
+        Assert.Equal(83, definition.DepthElements.Select(element => element.Id).Distinct().Count());
 
         MapAssets.DepthElement tree = Assert.Single(
             definition.DepthElements, element => element.Id == "depth:FarmTreeWestB");
@@ -285,12 +317,19 @@ public sealed class FarmMapTests
         Assert.Equal(new Rectangle(4 * TileSize, 26 * TileSize, 32, 32), rock.VisualBounds);
         Assert.Equal(4, rock.Cells.Count);
 
+        MapAssets.DepthElement greenhouse = Assert.Single(
+            definition.DepthElements, element => element.Id == "depth:FarmGreenhouse");
+        Assert.Equal((11 + 1) * TileSize, greenhouse.FeetY);
+        Assert.Equal(new Rectangle(73 * TileSize, 6 * TileSize, 112, 96), greenhouse.VisualBounds);
+        Assert.Equal(42, greenhouse.Cells.Count);
+
         Assert.All(definition.DepthElements, element =>
         {
             Assert.True(element.Layer.IsDepthSorted);
             Assert.Equal(RenderLayer.World, element.Layer.RenderLayer);
-            Assert.Equal(element.Layer.Name.StartsWith("FarmTree", StringComparison.Ordinal) ? 12 : 4,
-                element.Cells.Count);
+            int expectedCells = element.Layer.Name.StartsWith("FarmTree", StringComparison.Ordinal) ? 12
+                : element.Layer.Name == "FarmGreenhouse" ? 42 : 4;
+            Assert.Equal(expectedCells, element.Cells.Count);
         });
     }
 

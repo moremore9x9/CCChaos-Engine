@@ -33,6 +33,7 @@ internal static class Program
             string? saveDirectory = null;
             string? saveRoot = null;
             string? titleCaptureDirectory = null;
+            string? phase28CaptureDirectory = null;
             int? titleProfile = null;
             bool playerMenuTour = false;
             int? titleCycles = null;
@@ -100,6 +101,12 @@ internal static class Program
                     titleCaptureDirectory = args[i + 1];
                     continue;
                 }
+                if (i + 1 < args.Length && args[i] == "--phase28-capture" && phase28CaptureDirectory is null
+                    && Path.IsPathFullyQualified(args[i + 1]))
+                {
+                    phase28CaptureDirectory = Path.GetFullPath(args[i + 1]);
+                    continue;
+                }
                 if (i + 1 < args.Length && args[i] is "--title-profile" or "--title-cycles"
                     && titleProfile is null && titleCycles is null
                     && int.TryParse(args[i + 1], NumberStyles.None, CultureInfo.InvariantCulture, out int titleValue))
@@ -142,6 +149,39 @@ internal static class Program
 
             bool direct = frameLimit.HasValue || sceneCycles.HasValue || profileFrames.HasValue || combatDemo;
             bool titleDiagnostic = titleProfile.HasValue || titleCycles.HasValue || titleReopen || playerMenuTour;
+            string? phase28CaptureStore = null;
+            if (phase28CaptureDirectory is not null)
+            {
+                bool conflict = personal || developerTools || saveDirectory is not null || saveRoot is not null
+                    || frameLimit.HasValue || sceneCycles.HasValue || profileFrames.HasValue
+                    || titleProfile.HasValue || titleCycles.HasValue || titleReopen || playerMenuTour
+                    || titleAdvanceFixture || titleCaptureDirectory is not null || combatDemo
+                    || seasonPreview.HasValue;
+                if (conflict)
+                {
+                    Console.Error.WriteLine("--phase28-capture usa apenas um save temporário isolado e não combina com saves, perfis, título, combate, temporada ou --personal/--dev-tools.");
+                    return 2;
+                }
+                if (File.Exists(phase28CaptureDirectory)
+                    || Directory.Exists(phase28CaptureDirectory)
+                        && Directory.EnumerateFileSystemEntries(phase28CaptureDirectory).Any())
+                {
+                    Console.Error.WriteLine("O diretório de --phase28-capture precisa estar ausente ou vazio; capturas existentes não são sobrescritas.");
+                    return 2;
+                }
+                try
+                {
+                    Directory.CreateDirectory(phase28CaptureDirectory);
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
+                {
+                    Console.Error.WriteLine($"Não foi possível preparar o diretório de capturas: {exception.Message}");
+                    return 2;
+                }
+                phase28CaptureStore = CreatePhase28CaptureStoragePath();
+                direct = true;
+                titleDiagnostic = false;
+            }
             if (developerTools && personal)
             {
                 Console.Error.WriteLine("--dev-tools não pode usar --personal; use o sandbox isolado ou um --save-root dedicado.");
@@ -216,6 +256,8 @@ internal static class Program
             bool sceneCheckCompleted;
             DemoPerformanceRun? profile = profileFrames.HasValue ? new DemoPerformanceRun(profileFrames.Value, profileArena, profileAtmosphere ? seasonPreview ?? 0 : null) : null;
             string? directory = saveDirectory ?? saveRoot;
+            if (phase28CaptureStore is not null)
+                directory = phase28CaptureStore;
             if (directory is null && packaged && !personal)
                 directory = DesktopStorageLocation.ForDistribution().DirectoryPath;
             if (directory is null && !direct && !personal)
@@ -232,7 +274,8 @@ internal static class Program
                 Console.WriteLine($"Developer Tools habilitado; sandbox isolado: {directory ?? "temporário"}.");
             using (var game = new DemoGame(configuration, frameLimit, sceneCycles, inputSource: profile,
                 storageLocation: storage, performanceRun: profile, profiles: profiles, titleDiagnostics: titleRun,
-                combatDemo: combatDemo, developerToolsEnabled: developerTools))
+                combatDemo: combatDemo, developerToolsEnabled: developerTools,
+                phase28CaptureDirectory: phase28CaptureDirectory))
             {
                 game.Run();
                 draws = game.DrawCount;
@@ -251,6 +294,15 @@ internal static class Program
             {
                 Console.Error.WriteLine("A validação das transições foi interrompida antes de completar.");
                 return 1;
+            }
+            if (phase28CaptureDirectory is not null)
+            {
+                if (draws != 15 || updates < 15)
+                {
+                    Console.Error.WriteLine("As 15 capturas da Fase 28 não foram concluídas.");
+                    return 1;
+                }
+                Console.WriteLine($"Capturas Phase 28 gravadas em: {phase28CaptureDirectory}");
             }
             Console.WriteLine($"Encerramento normal: {updates} updates, {draws} frames; recursos descartados.");
             return 0;
@@ -306,6 +358,16 @@ internal static class Program
         return path;
     }
 
+    private static string CreatePhase28CaptureStoragePath()
+    {
+        string temporary = Path.GetTempPath();
+        if (IsPersonalStorageRoot(temporary)) temporary = "/tmp";
+        string path = Path.Combine(temporary, $"ccchaos-phase28-{Environment.ProcessId}-{Guid.NewGuid():N}");
+        if (IsPersonalStorageRoot(path))
+            throw new IOException("Não há diretório temporário isolado dos saves pessoais.");
+        return path;
+    }
+
     private static bool IsPersonalStorageRoot(string path)
     {
         string full = Path.GetFullPath(path);
@@ -343,6 +405,7 @@ internal static class Program
         Console.Error.WriteLine("     CCChaos.Game (--title-profile 1800–36000 | --title-cycles 100–1000) --save-root <raiz vazia> [--title-capture <pasta>]");
         Console.Error.WriteLine("     CCChaos.Game --title-reopen --save-root <raiz criada pelo roteiro de título> [--title-advance-fixture]");
         Console.Error.WriteLine("     CCChaos.Game --player-menu-tour --save-root <raiz vazia> [--title-capture <pasta>]");
+        Console.Error.WriteLine("     CCChaos.Game --phase28-capture <diretório absoluto novo/vazio>");
         Console.Error.WriteLine("     CCChaos.Game --version | --data-root");
         Console.Error.WriteLine("     CCChaos.Game --validate-content [<diretório de conteúdo>]");
         Console.Error.WriteLine("Perfil: 1800–36000 frames.");

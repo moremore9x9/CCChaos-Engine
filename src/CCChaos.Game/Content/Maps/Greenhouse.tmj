@@ -3529,6 +3529,11 @@
        "name": "targetSpawn",
        "type": "string",
        "value": "greenhouseDoor"
+      },
+      {
+       "name": "requiresInteraction",
+       "type": "bool",
+       "value": true
       }
      ]
     },

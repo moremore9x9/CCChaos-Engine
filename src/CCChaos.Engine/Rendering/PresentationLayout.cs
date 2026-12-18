@@ -13,6 +13,14 @@ public readonly record struct PresentationLayout
     public Point DisplaySize { get; }
     public bool IsDrawable => Destination.Width > 0 && Destination.Height > 0;
 
+    /// <summary>
+    /// Escala física do destino por unidade interna, usada ao rasterizar mundo e UI diretamente
+    /// na resolução de apresentação. Um layout vazio resulta em zero.
+    /// </summary>
+    public Vector2 DestinationScale => IsDrawable
+        ? new Vector2(Destination.Width / (float)InternalSize.X, Destination.Height / (float)InternalSize.Y)
+        : Vector2.Zero;
+
     private PresentationLayout(Rectangle destination, Point internalSize, Point displaySize)
     {
         Destination = destination;

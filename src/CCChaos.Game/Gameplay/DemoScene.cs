@@ -137,6 +137,8 @@ internal sealed class DemoScene : IScene
 
     public Camera2D Camera { get; } = new();
     public bool FreeCamera { get; private set; }
+    /// <summary>Oculta somente os marcadores visuais demonstrativos durante capturas de evidência.</summary>
+    internal bool HideDemoMarkers { get; set; }
     public string AreaId => _area.Id;
     public Vector2 PlayerPosition => _player.Entity.Position;
     public int EntityCount => _entities.Count;
@@ -726,7 +728,7 @@ internal sealed class DemoScene : IScene
                 {
                     FarmingActionResult result = item.Category switch
                     {
-                        ItemCategory.Seed => _farming.Plant(_area.Id, tile.X, tile.Y, itemId),
+                        ItemCategory.Seed => PlantSeed(tile, itemId),
                         ItemCategory.Fertilizer => _farming.ApplyFertilizer(_area.Id, tile.X, tile.Y, itemId),
                         _ => _farming.UseTool(_area.Id, tile.X, tile.Y, itemId,
                             OutdoorWeather is WeatherKind.Rain or WeatherKind.Storm),
@@ -959,6 +961,9 @@ internal sealed class DemoScene : IScene
             _staticDrawOrder[staticIndex++] = new DrawItem(null, _area.Props[i]);
         foreach (PlacedObjectState placed in _areaState.GetAll())
         {
+            // Aspersores são placeables desenhados por DrawPlaceables com o atlas de farming;
+            // não pertencem ao catálogo de props autorados e não entram na faixa estática.
+            if (PlaceableCatalog.IsSprinkler(placed.DefinitionId)) continue;
             PropAssets.PropDefinition def = _propAssets.Get(placed.DefinitionId);
             Vector2 pixelPos = new Vector2(placed.TileX * _configuration.TileSize,
                 placed.TileY * _configuration.TileSize);
@@ -1002,9 +1007,12 @@ internal sealed class DemoScene : IScene
         DrawFarmSelection();
         DrawPlaceables();
         DrawFruitTrees();
-        _renderer.DrawSprite(_markerTexture!, new Vector2(tileSize * 5 + 4, tileSize * 12 + 4), Color.White);
-        _renderer.DrawSprite(_markerTexture!, new Vector2(tileSize * 15 + 4, tileSize * 13 + 4), Color.White);
-        _renderer.DrawSprite(_markerTexture!, new Vector2(tileSize * 25 + 4, tileSize * 12 + 4), Color.White);
+        if (!HideDemoMarkers)
+        {
+            _renderer.DrawSprite(_markerTexture!, new Vector2(tileSize * 5 + 4, tileSize * 12 + 4), Color.White);
+            _renderer.DrawSprite(_markerTexture!, new Vector2(tileSize * 15 + 4, tileSize * 13 + 4), Color.White);
+            _renderer.DrawSprite(_markerTexture!, new Vector2(tileSize * 25 + 4, tileSize * 12 + 4), Color.White);
+        }
         _drawCount = _staticDrawCount;
         Array.Copy(_staticDrawOrder, _drawOrder, _staticDrawCount);
         for (int i = 0; i < _npcs.Length; i++)
@@ -1048,7 +1056,8 @@ internal sealed class DemoScene : IScene
         _renderer.EndPass();
         _renderer.BeginWorld(Camera, RenderLayer.Foreground);
         _mapRenderer.DrawLayer(_renderer, Camera, viewport, RenderLayer.Foreground);
-        _renderer.DrawRectangle(new Rectangle(tileSize * 5 + 8, tileSize * 11, 1, tileSize * 3), Color.Yellow);
+        if (!HideDemoMarkers)
+            _renderer.DrawRectangle(new Rectangle(tileSize * 5 + 8, tileSize * 11, 1, tileSize * 3), Color.Yellow);
         if (_collisionOverlay) DrawCollisionOverlay(tileSize, Camera.GetVisibleWorldBounds(viewport));
         _renderer.EndPass();
     }
@@ -1265,6 +1274,35 @@ internal sealed class DemoScene : IScene
         Array.Sort(_farmDrawOrder, 0, _farmDrawCount);
     }
 
+    internal bool CaptureTryPlaceSprinkler(Point tile, string itemId) =>
+        TryPlaceSprinkler(tile, itemId);
+
+    internal bool CaptureTryPlantFruitTree(Point tile, string saplingItemId) =>
+        TryPlantFruitTree(tile, saplingItemId);
+
+    internal FarmingActionResult CapturePlantSeed(Point tile, string itemId) =>
+        PlantSeed(tile, itemId);
+
+    internal bool CaptureTryRemoveFruitTree(FruitTreeState tree, string toolItemId) =>
+        TryRemoveFruitTree(tree, toolItemId);
+
+    internal bool CaptureIsSolid(int tileX, int tileY) => _collisionGrid.IsSolid(tileX, tileY);
+
+    internal bool CaptureIsOccupied(int tileX, int tileY) => _collisionGrid.IsOccupied(tileX, tileY);
+
+    internal bool CaptureCanPlace(Point tile, Point footprint) =>
+        _collisionGrid.CanPlace(tile, footprint);
+
+    internal FarmTileState CaptureGetTile(int tileX, int tileY) =>
+        _farming.State.GetTile(_area.Id, tileX, tileY);
+
+    internal void CaptureLookAt(Vector2 worldCenter, float anchorY = 150f)
+    {
+        Point internalSize = GetInternalSize();
+        Camera.Position = worldCenter - new Vector2(internalSize.X * 0.5f, anchorY) / Camera.Zoom;
+        Camera.ClampToWorld(_area.Map.PixelSize.ToVector2(), internalSize);
+    }
+
     private bool TryPlaceSprinkler(Point targetTile, string itemId)
     {
         if (!PlaceableCatalog.TryGetByItemId(itemId, out PlaceableDefinition? definition) || definition is null)
@@ -1321,6 +1359,25 @@ internal sealed class DemoScene : IScene
             _renderer.DrawSprite(_farmingIconTexture, new Vector2(x, y), Color.White,
                 FarmingIconAtlas.GetCell(FarmingIconAtlas.SprinklerWorldFrame(kind)));
         }
+    }
+
+    private FarmingActionResult PlantSeed(Point tile, string itemId)
+    {
+        if (!string.Equals(_area.Id, GreenhouseDefinition.AreaId, StringComparison.Ordinal))
+            return _farming.Plant(_area.Id, tile.X, tile.Y, itemId);
+
+        GreenhouseState state = _getGreenhouse?.Invoke() ?? GreenhouseState.Default;
+        FarmRegionDefinition? region = _farming.Farmland.FindRegion(_area.Id, tile.X, tile.Y);
+        if (region is null
+            || !GreenhouseRules.CanPlantCrop(state, tile.X - region.TileX, tile.Y - region.TileY))
+        {
+            string message = state.IsRestored
+                ? _farming.Messages.NotFarmland
+                : "A estufa está bloqueada até a restauração.";
+            return new FarmingActionResult(FarmingActionStatus.NotFarmland,
+                _farming.State.GetTile(_area.Id, tile.X, tile.Y), message);
+        }
+        return _farming.Plant(_area.Id, tile.X, tile.Y, itemId);
     }
 
     private bool TryPlantFruitTree(Point targetTile, string saplingItemId)

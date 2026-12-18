@@ -997,3 +997,75 @@ cobertos por `AtmosphereTests`. A suíte passou em Debug
 e Release: 1.202 testes, zero falhas e skips em cada configuração. Interação
 visual/input continua pendente de smoke manual; não há aceite do proprietário nesta
 decisão.
+
+## D091 — Rasterização de mundo e UI na resolução do destino (estabilização pré-Fase 29)
+
+O lote técnico de estabilização pré-Fase 29 corrigiu a degradação visual persistente
+quando `worldZoomPercent` e/ou `uiScalePercent` ficam abaixo de 100% (faixas mantidas:
+mundo 75–200%, UI 75–150%, passos de 5%, defaults 100%). A causa raiz foi comprovada
+com reprodução antes/depois: o `SpriteRenderer` rasterizava em um único
+`RenderTarget2D` fixo 480×270 e só depois o ampliava; em UI 75%, `BeginUi(0.75)` com
+`PointClamp` minificava glifos de 8 pt e ícones 16×16, descartando colunas/linhas
+(texto como “Inventário” ficava ilegível). Além disso,
+`SpriteRenderer.DrawSprite(Texture2D, Vector2, Color, Rectangle?)` no passe UI usava o
+resultado de `UiRasterSnap.SnapSize` (já em pixels internos: 16→12 em 75%) como escala
+lógica sob `Matrix.CreateScale(0.75)`, aplicando a escala duas vezes (ícone terminava
+com 9 px internos em vez de 12). O mesmo passe de mundo em zoom 75% também descartava
+texels por minificação nearest (treliça/janelas simplificadas nas capturas).
+
+**Decisão:** dentro do contrato lógico/interno existente 480×270, mundo e UI passam a
+ser rasterizados na resolução física do destino de apresentação, usando o mesmo único
+`RenderTarget2D` do `SpriteRenderer`, agora dimensionado a `PresentationLayout.Destination`
+e recriado/descartado apenas quando o tamanho do destino muda (`EnsureFrameTarget`, sem
+alocação por frame estável). `EndFrame` desenha esse alvo 1:1 em `Destination` e limpa as
+barras de letterbox no backbuffer; `CaptureFrame` salva a resolução do destino.
+`PresentationLayout.DestinationScale` expõe a escala física por unidade interna (inclusive
+fracionária/não uniforme em `Fit`); `Camera2D.GetRasterViewMatrix(pixelScale)` compõe
+`GetViewMatrix() * Scale(pixelScale)` para mundo/overlay com câmera; `BeginOverlay()` sem
+câmera aplica `Scale(DestinationScale)`; `BeginUi(scale)` aplica
+`Scale(scale × DestinationScale)`; e `UiRasterSnap.SnapDrawScale` desconta a escala lógica
+da UI na escala de desenho do overload posicional, eliminando a dupla aplicação. A
+máscara de luz interna 480×270 é multiplicada no raster do destino com `PointClamp`.
+Nenhum shader, filtro linear global, segunda câmera, segundo renderer, `UiManager` ou
+target adicional foram criados; a independência mundo/UI, os limites e a persistência
+permanecem no Game (`KEEP`), e a infraestrutura genérica ficou na Engine (`EXTEND`:
+`PresentationLayout`, `Camera2D`, `UiRasterSnap`, `SpriteRenderer`).
+
+**Alternativas rejeitadas:** manter o alvo fixo 480×270 e trocar globalmente os passes
+para `LinearClamp` (blur, halos alfa e sangramento de atlas); criar um segundo target
+de UI em 2× com downsample/box filter (complexidade e exceção desnecessária frente ao
+alvo único no destino); renderizar diretamente no backbuffer mudando os contratos de
+captura/apresentação; forçar zoom/escala inteiros ou ≥100%; impor resolução/janela
+fixa; alterar fontes, tamanhos de arte, contraste ou atlas; e pós-processamento/efeitos
+sem necessidade demonstrada. Em `Integer` com janela mínima 480×270 (fator 1×) e
+estágio a 75%, a escala física efetiva ainda é 0,75 e o `PointClamp` continua
+minificando por nearest; isso é limitação documentada, não um novo zoom mínimo. Em
+`Fit` fracionário, a rasterização no destino mantém pixels nítidos com larguras físicas
+variáveis, sem blur.
+
+**Análise de impacto:** mantém a API lógica/interna, `UiScaleTransform`, o snap
+lógico→interno, a origem quantizada da câmera, hit testing, culling, gameplay e saves;
+não altera schema nem conteúdo. O alvo do renderer passa de 480×270 para o raster do
+destino (960×540 na janela padrão 960×540, ~4× de área; 1920×1080 em tela 1080p) e é
+recriado apenas em resize/mudança de layout; capturas diagnósticas passam a ter a
+resolução do destino (15 PNGs 960×540 na janela padrão em vez de 480×270). A decisão
+estende o contrato de D071/D074 sobre alvo fixo/composição apenas no ponto do tamanho
+do único target e da composição 1:1, preservando suas demais regras.
+
+**Verificação:** build Debug/Release com 0 warnings/erros; **1.467/1.467** testes em
+cada configuração (0 falhas/skips), incluindo novos testes Engine-only em
+`Camera2DTests`, `PresentationLayoutTests` e `UiRasterSnapTests`;
+`--validate-content` 0 erros/0 avisos; smoke de 180 frames exit 0 com 0 bytes de
+alocação de draw no estado estável; perfil de 1.800 frames exit 0 com
+`drawAllocatedBytes=0` nos quatro cenários (throttling de 1 FPS registrado como
+histórico); `--scene-cycles 1000` exit 0 com 16 trocas de escala, 8 redimensionamentos
+e descarte 0. Capturas internas reais via `--phase28-capture` cobriram a matriz
+solicitada (100/100, 75/75, 75/100, 100/75, 75/150, 200/75, 200/150, 100/150 e
+200/100; 200/200 é inválido porque a UI máxima é 150%), mais `Fit` 960×700→960×540,
+`Fit` 803×487→803×451 e `Integer` 1280×720→960×540; a inspeção visual do agente
+confirmou UI 75% legível/nítida, ícones e slots alinhados, mundo 75% nítido e UI 150%
+sem clipping. O harness diagnóstico não rastreado `DemoGame.Phase28Capture.cs` passou a
+truncar a legenda com `...` em UI 150% para não lançar antes de capturar. A revisão
+estética/input físico/HiDPI do proprietário permanece **NOT VERIFIED**; Fase 28
+continua PARTIAL e não aceita, Fase 29 não iniciada e arte final
+`BLOCKED_OWNER_ASSET`. Sem commit, tag ou push nesta decisão.

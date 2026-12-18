@@ -4,7 +4,7 @@
 
 O projeto é inspirado funcionalmente em Stardew Valley, mas **não é afiliado, endossado ou patrocinado pela ConcernedApe ou pelo Stardew Valley**. Todo o código, arte, áudio e texto originais do projeto são próprios; a única fonte incorporada é DejaVu Sans, sob sua licença.
 
-> **Estado:** desenvolvimento ativo, sem promessa de estabilidade de API ou de jogo final. A versão atual é **0.2.7.2**. A Fase 25 é a baseline marcada; a Fase 28 permanece aberta em implementação parcial, com qualidade, fertilizantes, aspersores, árvores frutíferas, morte sazonal externa e uma estufa jogável com portal bloqueado até restauração, usando arte provisória/reutilizada (`Phase28Icons.png`, `FruitTrees.png`, mapa/tiles da estufa). O plantio de árvores frutíferas usa a muda no solo **não arado** da fazenda (3×3 livre) ou nas posições periféricas da estufa restaurada. O launcher de repositório `./play` habilita o painel por padrão em um sandbox temporário novo; execução direta do Game e pacotes públicos continuam desabilitados sem `--dev-tools`. Consulte o [progresso](docs/PROGRESS.md), o [relatório da Fase 28](docs/phases/28/PHASE28_REPORT.md), o [plano de testes da Fase 28](docs/phases/28/PHASE28_TEST_PLAN.md) e a [prontidão para GitHub](docs/operations/GITHUB_READINESS.md).
+> **Estado:** desenvolvimento ativo, sem promessa de estabilidade de API ou de jogo final. A versão atual é **0.2.7.2**. A Fase 25 é a baseline marcada; a Fase 28 permanece aberta em implementação parcial, com qualidade, fertilizantes, aspersores, árvores frutíferas, morte sazonal externa (inclusive cultura pronta para colher) e uma estufa jogável a oeste da casa — acessível por porta interativa (`CheckAction`) nos dois lados — com estado normal restaurado e gate técnico `Unrestored/Restored` no portal, na troca por F3 e no plantio, usando arte provisória/reutilizada (`Phase28Icons.png`, `FruitTrees.png`, `FarmGreenhouse.png`, mapa/tiles da estufa). Em 18/12/2026, a pedido explícito do proprietário, os recortes de baú, casa e cama em `Props.png` foram refinados visualmente pelo agente sem alterar dimensões, crops, mapas, JSON ou código (demais recortes preservados; aprovação estética continua pendente). O plantio de árvores frutíferas usa a muda no solo **não arado** da fazenda (3×3 livre) ou nas posições periféricas da estufa restaurada; o centro da estufa segue sem evidência e não há narrativa de restauração definida. O launcher de repositório `./play` habilita o painel por padrão em um sandbox temporário novo; execução direta do Game e pacotes públicos continuam desabilitados sem `--dev-tools`. As 15 capturas reais da Fase 28, com fixtures e limitações, estão em [`artifacts/phase28-owner-review/README.md`](artifacts/phase28-owner-review/README.md); a revisão visual do proprietário não foi executada (`OWNER_VISUAL_REVIEW = NOT VERIFIED`). Em 18/12/2026, o lote técnico de estabilização pré-Fase 29 passou a rasterizar mundo e UI na resolução do destino com um único `RenderTarget2D` redimensionável, corrigindo a minificação destrutiva da UI abaixo de 100% e a escala duplicada de ícones; a Fase 29 continua não iniciada. Consulte o [progresso](docs/PROGRESS.md), o [relatório da Fase 28](docs/phases/28/PHASE28_REPORT.md), o [plano de testes da Fase 28](docs/phases/28/PHASE28_TEST_PLAN.md) e a [prontidão para GitHub](docs/operations/GITHUB_READINESS.md).
 
 ## O que existe hoje
 
@@ -13,7 +13,7 @@ O projeto é inspirado funcionalmente em Stardew Valley, mas **não é afiliado,
 | Área | Capacidade |
 |---|---|
 | Ciclo de vida | `IScene`, `SceneManager`, transições e descarte de cena |
-| Renderização | Resolução interna 480×270, `SpriteRenderer`, `Camera2D`, layout de apresentação, zoom, ordenação determinística por profundidade e luz 2D |
+| Renderização | Rasterização na resolução do destino com `RenderTarget2D` único, `SpriteRenderer`, `Camera2D`, layout de apresentação, zoom do mundo 75–200%, escala de UI independente 75–150%, ordenação determinística por profundidade e luz 2D |
 | Mapas e colisão | Leitor/renderizador do subset Tiled JSON adotado, `TileCollision` e obstáculos dinâmicos |
 | Entidades e navegação | `Entity`, coleções, consultas, caminho BFS determinístico e seguimento de waypoints |
 | Entrada | Ações digitais, teclado/mouse, composição de fontes e barreira de gameplay modal |
@@ -27,7 +27,7 @@ As regras de fazenda, inventário, calendário, agenda de NPCs, combate concreto
 
 - Título com **Novo**, **Carregar** e **Sair**, idioma PT-BR/English e créditos.
 - Catálogo local de até 96 perfis, mais um save legado, com criação, carregamento e arquivamento.
-- Três áreas: Fazenda (100×75), casa da fazenda (32×22) e Estufa (20×16, interior cultivável 12×10), ligadas por transições bidirecionais; as portas da casa exigem `CheckAction` (não entram por contato) e o portal da estufa é automático por contato. Pátio, Sala e Arena foram retirados do fluxo e do conteúdo publicado.
+- Três áreas: Fazenda (100×75), casa da fazenda (32×22) e Estufa (20×16, interior cultivável 12×10), ligadas por transições bidirecionais; as portas da casa e da estufa exigem `CheckAction` (não entram por contato), e a estufa fica imediatamente à esquerda (oeste) da casa na Fazenda. Pátio, Sala e Arena foram retirados do fluxo e do conteúdo publicado.
 - Fazenda original com casa no nordeste, lago principal no sudoeste, segundo lago menor, cinco regiões agrícolas, **52 árvores** e **30 rochas** conversíveis, caminhos orgânicos e um vizinho com diálogo.
 - Dois cultivos, ferramentas, inventário real de 12 posições com qualidade, baú persistente de **36 posições** em frente à casa (jogo novo recebe nele os 28 itens de teste da Fase 28), coleta de recompensas e save.
 - Agricultura avançada em integração: qualidade Normal/Prata/Ouro/Irídio, nove fertilizantes, três aspersores colocáveis, oito árvores frutíferas e estufa com clima protegido.
@@ -84,7 +84,7 @@ O treino de combate opcional usa a mesma Fazenda, sem tornar a Gosma permanente 
 2. Percorra a Fazenda: margem do lago, colisão de água/casa/copa (o tronco bloqueia, a copa apenas oculta), clareiras, câmera/zoom/resize. Corte uma árvore com machado (`UseTool`, LMB/C), quebre uma rocha com picareta, colete os drops e are/plante/regue/colha em uma clareira.
 3. Fale com o vizinho no canto noroeste (`CheckAction`, RMB/X), confira retrato/diálogo/Social, abra inventário e Mapa pelo `E`, e observe o relógio.
 4. Abra o baú em frente à casa (à direita da porta): em jogo novo ele contém os 28 itens de teste da Fase 28. Guarde, retire, divida, combine e troque itens; o clique direito (`CheckAction`/botão direito no baú ou no inventário) retira 1 item por clique e acumula no cursor enquanto a pilha for compatível e houver espaço (`MaxStack`), sem depositar no slot. Feche com inventário cheio e item no cursor. Interaja com a porta da casa (`CheckAction`, RMB/X no vão): caminhar contra ou sobre a porta não entra automaticamente; dentro, interaja com o vão de saída para voltar. Use a cama (`CheckAction`), cancele uma vez e depois durma; acorde, saia pela porta interagindo e confira crescimento/chuva.
-5. Com `--dev-tools`, use o painel Fazenda para conceder os três aspersores e/ou desbloquear a estufa (novos jogos começam com o portal bloqueado até a restauração; saves antigos são restaurados). Fertilizantes e mudas não têm fonte normal nem grant sandbox: use os itens de teste do baú externo em jogo novo para exercitá-los. Use `UseTool` no tile; confira qualidade na colheita, cobertura do aspersor na manhã seguinte, plantio/coleta/remoção de árvore frutífera (18 slots periféricos na estufa) e a Estufa pelo portal ao norte da Fazenda. A estufa e os novos itens usam mapa/tiles/ícones/árvores provisórios; a restauração narrativa completa da F42, a recarga de água no ponto da estufa e a inspeção visual manual final ainda estão pendentes. O roteiro completo está em [`docs/phases/28/PHASE28_TEST_PLAN.md`](docs/phases/28/PHASE28_TEST_PLAN.md).
+5. Com `--dev-tools`, use o painel Fazenda para conceder os três aspersores; o botão `Desbloquear estufa (sandbox)` continua disponível e é idempotente (novos jogos e saves existentes carregam a estufa restaurada/acessível). Fertilizantes e mudas não têm fonte normal nem grant sandbox: use os itens de teste do baú externo em jogo novo para exercitá-los. Use `UseTool` no tile; confira qualidade na colheita, cobertura do aspersor na manhã seguinte, plantio/coleta/remoção de árvore frutífera (18 slots periféricos na estufa) e a Estufa à esquerda da casa na Fazenda, entrando e saindo pela porta com `CheckAction` (X/clique direito), não por contato. A estufa e os novos itens usam mapa/tiles/ícones/árvores provisórios; a recarga de água no ponto da estufa e a inspeção visual manual final ainda estão pendentes. O roteiro completo está em [`docs/phases/28/PHASE28_TEST_PLAN.md`](docs/phases/28/PHASE28_TEST_PLAN.md).
 6. Pressione F5, F9 e retorne ao título; abra o mesmo perfil em outro processo. Confira Fazenda, recursos, plantações, baú, HP e NPC. Repita colapso/resgate pelo modo de combate isolado abaixo e confirme que não há encontro nem itens diagnósticos no Novo jogo normal.
 
 Prévias do mapa e capturas reais estão em [`docs/art/25/`](docs/art/25/). A matriz de sistemas, testes e limites manuais está em [`docs/PROGRESS.md`](docs/PROGRESS.md#matriz-e1--sistemas-na-fazenda-e-na-casa).
@@ -122,6 +122,23 @@ dotnet run --project src/CCChaos.Game -c Debug --no-build -- --validate-content
 ```
 
 O primeiro comando valida a árvore de origem; o segundo valida a saída compilada. Código `0` indica sucesso, `1` erros de conteúdo e `2` uso inválido. A validação cobre JSON, mapas, referências de textura e vínculos semânticos; não cobre todo asset fixo em código, o manifesto `.mgcb`, dimensões de `.xnb`, glifos ou áudio.
+
+## Capturas de evidência da Fase 28
+
+```bash
+dotnet run --project src/CCChaos.Game -c Release --no-build -- \
+  --phase28-capture "$PWD/artifacts/phase28-owner-review"
+```
+
+O comando opt-in grava 15 PNGs na resolução física do destino do layout (por
+exemplo, 960×540 na janela padrão 960×540 com `integer` 2×; em `fit` 803×487 gera
+803×451) pelos passes reais do renderer em um diretório absoluto ausente ou vazio,
+usando save temporário isolado e recusando `--personal`, `--dev-tools`, saves/perfis,
+título, combate, temporada e modos scripted conflitantes. A captura contém somente
+`PresentationLayout.Destination`, sem as barras de letterbox do backbuffer. As fixtures, o perfil fixo, as anotações e as limitações de cada imagem
+estão em [`artifacts/phase28-owner-review/README.md`](artifacts/phase28-owner-review/README.md).
+O pacote é evidência de runtime para revisão do proprietário; não é aceite visual e não
+inicia a Fase 29.
 
 ## Controles principais
 

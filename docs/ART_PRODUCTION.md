@@ -63,3 +63,14 @@ O runtime foi restaurado aos atlas da Fase 25 por decisão do proprietário. A
 reforma visual da Fase 26 foi removida do jogo; seus artefatos não são fonte de
 arte. O proprietário adicionará as novas artes pessoalmente e solicitará a
 integração de cada arquivo explicitamente.
+
+### Exceção pontual autorizada — refinamento de `Props.png` (18/12/2026)
+
+Em 18/12/2026 o proprietário autorizou explicitamente, nesta sessão, o refinamento
+visual de três recortes do atlas legado `Content/Sprites/Objects/Props.png` pelo
+agente: baú (`48,16,16,16`), casa (`64,0,96,112`) e cama (`16,0,48,16`). Dimensões,
+posições, crops, footprints e o restante do atlas foram preservados; a edição foi
+somente de pixels desses três recortes, com alfa binário. Nenhum gerador bloqueado de
+`scripts/art/` foi executado. Esta é uma exceção registrada à autoria pessoal e não
+altera a regra para os demais assets; a aprovação estética continua exclusiva do
+proprietário e está pendente (`OWNER_VISUAL_REVIEW = NOT VERIFIED`).
