@@ -3722,6 +3722,11 @@
               "name": "propId",
               "type": "string",
               "value": "table"
+            },
+            {
+              "name": "commerceId",
+              "type": "string",
+              "value": "farm.itinerant"
             }
           ]
         },

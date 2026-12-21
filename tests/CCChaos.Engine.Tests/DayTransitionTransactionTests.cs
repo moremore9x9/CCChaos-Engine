@@ -1,3 +1,4 @@
+using CCChaos.Engine.Containers;
 using CCChaos.Engine.Entities;
 using CCChaos.Engine.Persistence;
 using CCChaos.Engine.Simulation;
@@ -5,6 +6,7 @@ using CCChaos.Engine.Scenes;
 using CCChaos.Game;
 using CCChaos.Game.Calendar;
 using CCChaos.Game.Combat;
+using CCChaos.Game.Economy;
 using CCChaos.Game.Farming;
 using CCChaos.Game.Resources;
 using Xunit;
@@ -286,6 +288,221 @@ public sealed class DayTransitionTransactionTests
             Assert.Equal(1, live.Disposals);
             Assert.Equal(2, scenes.TransitionCount);
             Assert.Equal(3, GameCalendar.DayIndex(store.Load().Value!.WorldTime.WorldTicks));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void DayTransitionCarriesWalletLedgerIntoPublishedCandidateAndSave()
+    {
+        var world = new DayTransitionTestWorld();
+        string directory = Path.Combine("/tmp/opencode", $"ccchaos-29c-day-wallet-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(directory);
+        try
+        {
+            var store = new JsonSaveStore<DemoSaveData>(new TestLocation(directory), "save.json", 1);
+            long ticks = 2 * GameCalendar.DayLengthTicks + 8 * TimeSpan.TicksPerHour;
+            var time = new SimulationClockState(ticks, 0,
+                DemoSaveData.SimulationRateNumerator, DemoSaveData.SimulationRateDenominator);
+            Assert.True(store.Save(world.CaptureBaseline(time)).Succeeded);
+            EconomyPricing pricing = EconomyTestData.ProductionPricing();
+            Wallet wallet = Wallet.Create(pricing);
+            Assert.True(wallet.TryApply(-80, "buy", out Wallet? afterBuy));
+            Assert.True(afterBuy!.TryApply(25, "sell", out Wallet? afterSell));
+            WalletSaveData expected = afterSell!.CaptureState();
+            DayTransitionPrepared<WakeScene>? prepared = null;
+            string? invalid = null;
+            SaveWriteResult? writeFailure = null;
+
+            bool result = DayTransitionRunner.TryRun(ticks, voluntarySleep: true,
+                world.Context(time) with { Wallet = expected },
+                AuthoredNpcStates, (_, _, _, _, _) => new WakeScene(), store.Save,
+                value => prepared = value, _ => { },
+                message => invalid = message, value => writeFailure = value);
+
+            Assert.True(result);
+            Assert.Null(invalid);
+            Assert.Null(writeFailure);
+            WalletSaveData candidateWallet = prepared!.Candidate.Wallet!;
+            Assert.Equal(expected.Gold, candidateWallet.Gold);
+            Assert.Equal(expected.Revision, candidateWallet.Revision);
+            Assert.Equal(expected.Entries, candidateWallet.Entries);
+            Assert.Equal(445, candidateWallet.Gold);
+            Assert.Equal(2, candidateWallet.Revision);
+
+            SaveLoadResult<DemoSaveData> loaded = store.Load();
+            Assert.Equal(SaveLoadStatus.Loaded, loaded.Status);
+            Wallet restored = Wallet.Restore(loaded.Value!.Wallet, pricing);
+            Assert.Equal(445, restored.Gold);
+            Assert.Equal(2, restored.Revision);
+            Assert.Equal("buy", restored.Entries[0].Reason);
+            Assert.Equal("sell", restored.Entries[1].Reason);
+            Assert.Equal(25, restored.Entries[1].Delta);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void DayTransitionSellsShippingBinAndCreditsPaymentExactlyOnceDespiteFailedWrite()
+    {
+        var world = new DayTransitionTestWorld();
+        string directory = Path.Combine("/tmp/opencode", $"ccchaos-29d-shipping-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(directory);
+        try
+        {
+            var store = new JsonSaveStore<DemoSaveData>(new TestLocation(directory), "save.json", 1);
+            long ticks = 2 * GameCalendar.DayLengthTicks + 8 * TimeSpan.TicksPerHour;
+            var time = new SimulationClockState(ticks, 0,
+                DemoSaveData.SimulationRateNumerator, DemoSaveData.SimulationRateDenominator);
+            Assert.True(store.Save(world.CaptureBaseline(time)).Succeeded);
+            string savePath = Path.Combine(directory, "save.json");
+            byte[] oldSave = File.ReadAllBytes(savePath);
+
+            EconomyPricing pricing = EconomyTestData.ProductionPricing();
+            ItemCatalog catalog = world.Farming.Items;
+            Wallet wallet = Wallet.Create(pricing);
+            Assert.True(wallet.TryApply(-80, "buy", out Wallet? afterBuy));
+            ShippingBin bin = ShippingBin.Create(catalog);
+            bin.Append(new ItemStack("cropAProduce", 2, InventoryQuality.ToAttributes(CropQuality.Silver)));
+            bin.Append(new ItemStack("wood", 3));
+            bin.Append(new ItemStack("cropASeed", 1));
+            ShippingBinSaveData binState = bin.Capture();
+            WalletSaveData walletState = afterBuy!.CaptureState();
+            DayTransitionContext context = world.Context(time) with
+            {
+                ShippingBin = binState,
+                Wallet = walletState,
+                Pricing = pricing,
+            };
+
+            DayTransitionPrepared<WakeScene>? prepared = null;
+            int published = 0;
+            int invalid = 0;
+            SaveWriteResult? writeFailure = null;
+            bool first = DayTransitionRunner.TryRun(ticks, voluntarySleep: true, context,
+                AuthoredNpcStates, (_, _, _, _, _) => new WakeScene(),
+                _ => new SaveWriteResult(false, "falha simulada de remessa"),
+                value => { published++; prepared = value; }, _ => { },
+                _ => invalid++, result => writeFailure = result);
+
+            Assert.False(first);
+            Assert.Equal(0, published);
+            Assert.Equal(0, invalid);
+            Assert.Null(prepared);
+            Assert.Equal("falha simulada de remessa", writeFailure?.Error);
+            Assert.True(oldSave.SequenceEqual(File.ReadAllBytes(savePath)));
+            Assert.Equal(420, walletState.Gold);
+            Assert.Equal(1, walletState.Revision);
+            Assert.Equal(2, binState.Items![0].Quantity);
+            Assert.Equal(3, binState.Items![1].Quantity);
+            Assert.Equal(1, binState.Items![2].Quantity);
+            Assert.Equal(2, bin.Items[0].Quantity);
+            Assert.Equal(3, bin.Items[1].Quantity);
+            Assert.Equal(1, bin.Items[2].Quantity);
+
+            writeFailure = null;
+            bool retry = DayTransitionRunner.TryRun(ticks, voluntarySleep: true, context,
+                AuthoredNpcStates, (_, _, _, _, _) => new WakeScene(), store.Save,
+                value => { published++; prepared = value; }, _ => { },
+                _ => invalid++, result => writeFailure = result);
+
+            Assert.True(retry);
+            Assert.Equal(1, published);
+            Assert.Equal(0, invalid);
+            Assert.Null(writeFailure);
+            DemoSaveData candidate = prepared!.Candidate;
+            // 420 + 43*2 (prata) + 10*3 (madeira) + 10*1 (semente) = 546.
+            Assert.NotNull(candidate.Wallet);
+            Assert.Equal(546, candidate.Wallet!.Gold);
+            Assert.Equal(2, candidate.Wallet.Revision);
+            Assert.Equal("shipping", candidate.Wallet.Entries[^1].Reason);
+            Assert.Equal(126, candidate.Wallet.Entries[^1].Delta);
+            Assert.Equal(546, candidate.Wallet.Entries[^1].BalanceAfter);
+            Assert.NotNull(candidate.ShippingSummary);
+            Assert.Equal(3, candidate.ShippingSummary!.Day);
+            Assert.Equal(126, candidate.ShippingSummary.TotalGold);
+            Assert.Equal(3, candidate.ShippingSummary.Items.Length);
+            candidate.ShippingSummary.Validate(pricing, catalog);
+            Assert.NotNull(candidate.ShippingBin);
+            Assert.Empty(candidate.ShippingBin!.Items!);
+
+            SaveLoadResult<DemoSaveData> loaded = store.Load();
+            Assert.Equal(SaveLoadStatus.Loaded, loaded.Status);
+            Wallet restored = Wallet.Restore(loaded.Value!.Wallet, pricing);
+            Assert.Equal(546, restored.Gold);
+            Assert.Equal(2, restored.Revision);
+            Assert.Equal("shipping", restored.Entries[^1].Reason);
+            Assert.NotNull(loaded.Value.ShippingSummary);
+            loaded.Value.ShippingSummary!.Validate(pricing, catalog);
+            ShippingBin restoredBin = ShippingBin.Restore(loaded.Value.ShippingBin, catalog, pricing);
+            Assert.True(restoredBin.IsEmpty);
+
+            // A manhã seguinte com a caixa já esvaziada e a carteira paga não credita de novo.
+            var nextWorld = new DayTransitionTestWorld();
+            Assert.True(store.Save(nextWorld.CaptureBaseline(time)).Succeeded);
+            DayTransitionPrepared<WakeScene>? nextPrepared = null;
+            DayTransitionContext nextContext = nextWorld.Context(time) with
+            {
+                ShippingBin = candidate.ShippingBin,
+                Wallet = candidate.Wallet,
+                Pricing = pricing,
+            };
+            bool next = DayTransitionRunner.TryRun(ticks, voluntarySleep: true, nextContext,
+                AuthoredNpcStates, (_, _, _, _, _) => new WakeScene(), store.Save,
+                value => nextPrepared = value, _ => { }, _ => { }, _ => { });
+
+            Assert.True(next);
+            Assert.Equal(546, nextPrepared!.Candidate.Wallet!.Gold);
+            Assert.Equal(2, nextPrepared.Candidate.Wallet.Revision);
+            Assert.Equal(candidate.Wallet.Entries, nextPrepared.Candidate.Wallet.Entries);
+            Assert.Null(nextPrepared.Candidate.ShippingSummary);
+            Assert.Empty(nextPrepared.Candidate.ShippingBin!.Items!);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void ShippingBinTransitionWithoutPricingIsRejectedBeforeWriteOrPublish()
+    {
+        var world = new DayTransitionTestWorld();
+        string directory = Path.Combine("/tmp/opencode", $"ccchaos-29d-shipping-invalid-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(directory);
+        try
+        {
+            var store = new JsonSaveStore<DemoSaveData>(new TestLocation(directory), "save.json", 1);
+            long ticks = 2 * GameCalendar.DayLengthTicks + 8 * TimeSpan.TicksPerHour;
+            var time = new SimulationClockState(ticks, 0,
+                DemoSaveData.SimulationRateNumerator, DemoSaveData.SimulationRateDenominator);
+            Assert.True(store.Save(world.CaptureBaseline(time)).Succeeded);
+            string savePath = Path.Combine(directory, "save.json");
+            byte[] oldSave = File.ReadAllBytes(savePath);
+            ShippingBin bin = ShippingBin.Create(world.Farming.Items);
+            bin.Append(new ItemStack("wood", 2));
+            int writes = 0;
+            int published = 0;
+            int invalid = 0;
+
+            bool result = DayTransitionRunner.TryRun(ticks, voluntarySleep: true,
+                world.Context(time) with { ShippingBin = bin.Capture() },
+                AuthoredNpcStates, (_, _, _, _, _) => new WakeScene(),
+                _ => { writes++; return new SaveWriteResult(true); },
+                _ => published++, _ => { }, _ => invalid++, _ => { });
+
+            Assert.False(result);
+            Assert.Equal(0, writes);
+            Assert.Equal(0, published);
+            Assert.Equal(1, invalid);
+            Assert.True(oldSave.SequenceEqual(File.ReadAllBytes(savePath)));
+            Assert.Equal(2, bin.Items[0].Quantity);
         }
         finally
         {

@@ -642874,8 +642874,8 @@
     0,
     0,
     0,
-    0,
-    0,
+    192,
+    192,
     192,
     192,
     0,
@@ -648732,6 +648732,11 @@
        "name": "responseText",
        "type": "string",
        "value": "Vizinho: A fazenda está quieta hoje. A casa fica ao nordeste."
+      },
+      {
+       "name": "commerceId",
+       "type": "string",
+       "value": "farm.buyer"
       }
      ]
     },
@@ -648763,7 +648768,7 @@
      "id": 8,
      "name": "toolRack",
      "type": "prop",
-     "x": 1184,
+     "x": 1152,
      "y": 272,
      "width": 32,
      "height": 16,
@@ -648785,6 +648790,11 @@
        "name": "checkDialogueId",
        "type": "string",
        "value": "farm.toolRack"
+      },
+      {
+       "name": "commerceId",
+       "type": "string",
+       "value": "farm.store"
       }
      ]
     },
@@ -649012,6 +649022,35 @@
        "name": "containerId",
        "type": "string",
        "value": "farmhouse.chest"
+      }
+     ]
+    },
+    {
+     "id": 18,
+     "name": "shippingBin",
+     "type": "prop",
+     "x": 1184,
+     "y": 272,
+     "width": 32,
+     "height": 16,
+     "visible": true,
+     "rotation": 0,
+     "opacity": 1,
+     "properties": [
+      {
+       "name": "entityId",
+       "type": "string",
+       "value": "shipping.farm"
+      },
+      {
+       "name": "propId",
+       "type": "string",
+       "value": "shippingBin"
+      },
+      {
+       "name": "shippingBinId",
+       "type": "string",
+       "value": "farmhouse.shipping"
       }
      ]
     }

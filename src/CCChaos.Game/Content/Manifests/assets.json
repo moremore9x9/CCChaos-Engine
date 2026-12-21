@@ -84,7 +84,7 @@
       "id": "sprite.objects.props",
       "path": "Sprites/Objects/Props.png",
       "category": "sprite",
-      "state": "owner-authored",
+      "state": "provisional",
       "consumer": "runtime"
     },
     {

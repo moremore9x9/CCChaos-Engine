@@ -77,6 +77,293 @@ public static class ContainerTransfer
     }
 }
 
+public enum ContainerTransactionFailure
+{
+    None,
+    InvalidSlot,
+    InvalidQuantity,
+    MissingStack,
+    RejectedItem,
+    IncompatibleStack,
+    InsufficientCapacity,
+    InsufficientQuantity,
+    StaleState,
+}
+
+public readonly record struct ContainerOperationResult(ContainerTransactionFailure Failure, int Quantity)
+{
+    public bool Succeeded => Failure == ContainerTransactionFailure.None;
+}
+
+public readonly record struct ContainerCommitResult(ContainerTransactionFailure Failure, int ContainersCommitted)
+{
+    public bool Succeeded => Failure == ContainerTransactionFailure.None;
+    public static ContainerCommitResult Success(int containersCommitted) =>
+        new(ContainerTransactionFailure.None, containersCommitted);
+    public static ContainerCommitResult Refused(ContainerTransactionFailure failure) =>
+        new(failure, 0);
+}
+
+/// <summary>
+/// Plano transacional de operações sobre um ou mais contêineres. As operações são preparadas
+/// em cópias de trabalho e validadas imediatamente; nenhum contêiner real muda até
+/// <see cref="Commit"/>. O commit valida todas as revisões esperadas e todos os candidatos
+/// antes de aplicar qualquer snapshot, recusando o plano inteiro se algum contêiner tiver
+/// mudado desde o preparo, se houver estado obsoleto ou se um candidato deixar de ser válido.
+/// </summary>
+public sealed class ContainerTransaction
+{
+    private sealed class Entry
+    {
+        public Entry(ItemContainer container)
+        {
+            Container = container;
+            ExpectedRevision = container.Revision;
+            Initial = new ItemStack?[container.Capacity];
+            for (int index = 0; index < container.Capacity; index++)
+                Initial[index] = container.Slots[index];
+            Working = (ItemStack?[])Initial.Clone();
+        }
+
+        public ItemContainer Container { get; }
+        public long ExpectedRevision { get; }
+        public ItemStack?[] Initial { get; }
+        public ItemStack?[] Working { get; set; }
+        public bool Changed => !SlotsEqual(Initial, Working);
+    }
+
+    private readonly List<Entry> _entries = new();
+    private readonly Dictionary<ItemContainer, Entry> _byContainer = new();
+    private bool _committed;
+
+    public static ContainerTransaction Begin() => new();
+
+    private ContainerTransaction()
+    {
+    }
+
+    /// <summary>Adiciona a pilha inteira em slots compatíveis e/ou vazios; não aceita adição parcial.</summary>
+    public ContainerOperationResult Add(ItemContainer container, ItemStack stack)
+    {
+        ArgumentNullException.ThrowIfNull(container);
+        ArgumentNullException.ThrowIfNull(stack);
+        if (!container.Policy.Accepts(stack.ItemId))
+            return new(ContainerTransactionFailure.RejectedItem, 0);
+        int maximum = container.Policy.MaxStack(stack.ItemId);
+        if (maximum <= 0) return new(ContainerTransactionFailure.RejectedItem, 0);
+
+        Entry entry = GetEntry(container);
+        var candidate = (ItemStack?[])entry.Working.Clone();
+        int remaining = stack.Quantity;
+        for (int index = 0; index < candidate.Length && remaining > 0; index++)
+        {
+            if (candidate[index] is not ItemStack existing
+                || !container.Policy.CanStack(existing, stack)) continue;
+            int room = maximum - existing.Quantity;
+            if (room <= 0) continue;
+            int take = Math.Min(remaining, room);
+            candidate[index] = existing.WithQuantity(existing.Quantity + take);
+            remaining -= take;
+        }
+        for (int index = 0; index < candidate.Length && remaining > 0; index++)
+        {
+            if (candidate[index] is not null) continue;
+            int take = Math.Min(remaining, maximum);
+            candidate[index] = stack.WithQuantity(take);
+            remaining -= take;
+        }
+        if (remaining > 0) return new(ContainerTransactionFailure.InsufficientCapacity, 0);
+
+        ContainerTransactionFailure failure = ValidateCandidate(container, candidate);
+        if (failure != ContainerTransactionFailure.None) return new(failure, 0);
+        entry.Working = candidate;
+        return new(ContainerTransactionFailure.None, stack.Quantity);
+    }
+
+    /// <summary>Remove uma quantidade exata de um slot; quantidade insuficiente recusa sem efeitos.</summary>
+    public ContainerOperationResult Remove(ItemContainer container, int index, int quantity,
+        out ItemStack? removed)
+    {
+        removed = null;
+        ArgumentNullException.ThrowIfNull(container);
+        if ((uint)index >= (uint)container.Capacity)
+            return new(ContainerTransactionFailure.InvalidSlot, 0);
+        if (quantity <= 0)
+            return new(ContainerTransactionFailure.InvalidQuantity, 0);
+
+        Entry entry = GetEntry(container);
+        ItemStack? stack = entry.Working[index];
+        if (stack is null) return new(ContainerTransactionFailure.MissingStack, 0);
+        if (quantity > stack.Quantity)
+            return new(ContainerTransactionFailure.InsufficientQuantity, 0);
+
+        var candidate = (ItemStack?[])entry.Working.Clone();
+        candidate[index] = quantity == stack.Quantity ? null : stack.WithQuantity(stack.Quantity - quantity);
+        ContainerTransactionFailure failure = ValidateCandidate(container, candidate);
+        if (failure != ContainerTransactionFailure.None) return new(failure, 0);
+        entry.Working = candidate;
+        removed = stack.WithQuantity(quantity);
+        return new(ContainerTransactionFailure.None, quantity);
+    }
+
+    /// <summary>
+    /// Move quantidade entre dois slots (inclusive entre slots do mesmo contêiner). A política
+    /// do destino decide empilhamento e capacidade; o movimento pode ser parcial até o limite.
+    /// </summary>
+    public ContainerOperationResult Transfer(ItemContainer source, int sourceIndex,
+        ItemContainer destination, int destinationIndex, int requestedQuantity)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(destination);
+        if ((uint)sourceIndex >= (uint)source.Capacity
+            || (uint)destinationIndex >= (uint)destination.Capacity)
+            return new(ContainerTransactionFailure.InvalidSlot, 0);
+        if (requestedQuantity <= 0)
+            return new(ContainerTransactionFailure.InvalidQuantity, 0);
+        if (ReferenceEquals(source, destination) && sourceIndex == destinationIndex)
+            return new(ContainerTransactionFailure.InvalidSlot, 0);
+
+        Entry sourceEntry = GetEntry(source);
+        Entry destinationEntry = GetEntry(destination);
+        ItemStack? from = sourceEntry.Working[sourceIndex];
+        if (from is null) return new(ContainerTransactionFailure.MissingStack, 0);
+        ItemStack? to = destinationEntry.Working[destinationIndex];
+        if (to is not null && !destination.Policy.CanStack(to, from))
+            return new(ContainerTransactionFailure.IncompatibleStack, 0);
+        if (!destination.Policy.Accepts(from.ItemId))
+            return new(ContainerTransactionFailure.RejectedItem, 0);
+        int maximum = destination.Policy.MaxStack(from.ItemId);
+        if (maximum <= 0) return new(ContainerTransactionFailure.RejectedItem, 0);
+        int available = maximum - (to?.Quantity ?? 0);
+        int moved = Math.Min(Math.Min(requestedQuantity, from.Quantity), available);
+        if (moved <= 0) return new(ContainerTransactionFailure.InsufficientCapacity, 0);
+
+        var sourceCandidate = (ItemStack?[])sourceEntry.Working.Clone();
+        sourceCandidate[sourceIndex] = from.Quantity == moved ? null : from.WithQuantity(from.Quantity - moved);
+        ItemStack destinationStack = to is null
+            ? from.WithQuantity(moved)
+            : to.WithQuantity(to.Quantity + moved);
+        bool sameContainer = ReferenceEquals(sourceEntry, destinationEntry);
+        var destinationCandidate = sameContainer
+            ? (ItemStack?[])sourceCandidate.Clone()
+            : (ItemStack?[])destinationEntry.Working.Clone();
+        destinationCandidate[destinationIndex] = destinationStack;
+        if (!sameContainer)
+        {
+            ContainerTransactionFailure failure = ValidateCandidate(source, sourceCandidate);
+            if (failure != ContainerTransactionFailure.None) return new(failure, 0);
+        }
+        ContainerTransactionFailure destinationFailure =
+            ValidateCandidate(destination, destinationCandidate);
+        if (destinationFailure != ContainerTransactionFailure.None)
+            return new(destinationFailure, 0);
+        if (sameContainer)
+        {
+            sourceEntry.Working = destinationCandidate;
+        }
+        else
+        {
+            sourceEntry.Working = sourceCandidate;
+            destinationEntry.Working = destinationCandidate;
+        }
+        return new(ContainerTransactionFailure.None, moved);
+    }
+
+    /// <summary>Indica se o preparo já produziria uma mudança observável neste contêiner.</summary>
+    public bool HasChangesFor(ItemContainer container)
+    {
+        ArgumentNullException.ThrowIfNull(container);
+        return _byContainer.TryGetValue(container, out Entry? entry) && entry.Changed;
+    }
+
+    /// <summary>Revalida revisões e candidatos sem aplicar nada; não consome o plano.</summary>
+    public ContainerCommitResult Validate()
+    {
+        if (_committed) return ContainerCommitResult.Refused(ContainerTransactionFailure.StaleState);
+        int changed = 0;
+        foreach (Entry entry in _entries)
+        {
+            if (!entry.Changed) continue;
+            if (entry.Container.Revision != entry.ExpectedRevision)
+                return ContainerCommitResult.Refused(ContainerTransactionFailure.StaleState);
+            ContainerTransactionFailure failure = ValidateCandidate(entry.Container, entry.Working);
+            if (failure != ContainerTransactionFailure.None)
+                return ContainerCommitResult.Refused(failure);
+            changed++;
+        }
+        return ContainerCommitResult.Success(changed);
+    }
+
+    /// <summary>
+    /// Aplica todos os snapshots explicitamente modificados somente se todas as revisões
+    /// esperadas ainda forem atuais e todos os candidatos forem válidos. Um plano já
+    /// confirmado não pode ser confirmado de novo.
+    /// </summary>
+    public ContainerCommitResult Commit()
+    {
+        ContainerCommitResult validation = Validate();
+        if (!validation.Succeeded) return validation;
+        foreach (Entry entry in _entries)
+        {
+            if (!entry.Changed) continue;
+            if (entry.Container.Revision != entry.ExpectedRevision)
+                return ContainerCommitResult.Refused(ContainerTransactionFailure.StaleState);
+        }
+        int committed = 0;
+        foreach (Entry entry in _entries)
+        {
+            if (!entry.Changed) continue;
+            entry.Container.ApplyValidatedSnapshot(entry.Working);
+            committed++;
+        }
+        _committed = true;
+        return ContainerCommitResult.Success(committed);
+    }
+
+    private Entry GetEntry(ItemContainer container)
+    {
+        if (!_byContainer.TryGetValue(container, out Entry? entry))
+        {
+            entry = new Entry(container);
+            _byContainer.Add(container, entry);
+            _entries.Add(entry);
+        }
+        return entry;
+    }
+
+    private static ContainerTransactionFailure ValidateCandidate(ItemContainer container, ItemStack?[] slots)
+    {
+        for (int index = 0; index < slots.Length; index++)
+        {
+            ItemStack? stack = slots[index];
+            if (stack is null) continue;
+            if (!container.Policy.Accepts(stack.ItemId))
+                return ContainerTransactionFailure.RejectedItem;
+            int maximum = container.Policy.MaxStack(stack.ItemId);
+            if (maximum <= 0) return ContainerTransactionFailure.RejectedItem;
+            if (stack.Quantity > maximum) return ContainerTransactionFailure.InsufficientCapacity;
+        }
+        return ContainerTransactionFailure.None;
+    }
+
+    private static bool SlotsEqual(ItemStack?[] left, ItemStack?[] right)
+    {
+        if (left.Length != right.Length) return false;
+        for (int index = 0; index < left.Length; index++)
+        {
+            ItemStack? a = left[index];
+            ItemStack? b = right[index];
+            if (a is null || b is null)
+            {
+                if (a is not null || b is not null) return false;
+                continue;
+            }
+            if (a.Quantity != b.Quantity || !a.HasSameKindAs(b)) return false;
+        }
+        return true;
+    }
+}
+
 /// <summary>
 /// Cursor de item único com compromisso atômico. A pilha em trânsito pertence ao cursor até
 /// ser colocada por inteiro; cancelar devolve a pilha à origem por operação explícita do host.

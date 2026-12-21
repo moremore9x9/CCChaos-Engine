@@ -24,6 +24,10 @@ internal sealed class DemoHudLayout
     public const int HintStripTextInsetY = 2;
     public const int HeaderTextInsetX = 4;
     public const int DiagnosticsBottomPadding = 24;
+    public const int WeatherIconSize = 16;
+    public const int GoldGapY = 2;
+    public const int GoldPaddingX = 3;
+    public const int GoldPaddingY = 2;
 
     private static readonly string[] DefaultInstructionLines = ["", "", ""];
 
@@ -195,6 +199,20 @@ internal sealed class DemoHudLayout
     public Rectangle GetHeaderBounds(bool diagnosticsVisible) => new(
         EdgeMargin, HeaderTop, LogicalSize.X - EdgeMargin * 2,
         diagnosticsVisible ? HeaderDiagnosticsHeight : HeaderCompactHeight);
+
+    /// <summary>
+    /// Retângulo do contador de ouro diretamente abaixo do relógio no canto superior direito,
+    /// como no HUD de Stardew Valley. Fica fora da hotbar e do bloco de energia.
+    /// </summary>
+    public Rectangle GetPlayerGoldBounds(int textWidth)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(textWidth);
+        int width = textWidth + GoldPaddingX * 2;
+        int height = LineSpacing + GoldPaddingY * 2;
+        int right = LogicalSize.X - EdgeMargin - HeaderTextInsetX;
+        int top = HeaderTop + HeaderTitleOffsetY + WeatherIconSize + GoldGapY;
+        return new Rectangle(right - width, top, width, height);
+    }
 
     /// <summary>Posição do texto da barra de dicas.</summary>
     public Rectangle GetPlayerHealthBounds(bool modalOpen) =>

@@ -4,6 +4,7 @@ using CCChaos.Engine.Maps;
 using CCChaos.Engine.Rendering;
 using CCChaos.Engine.World;
 using CCChaos.Game.Calendar;
+using CCChaos.Game.Farming;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Content;
 using Microsoft.Xna.Framework.Graphics;
@@ -192,6 +193,8 @@ internal sealed class MapAssets
             var npcs = new List<NpcDefinition>();
             var props = new List<PropPlacement>();
             var containerIds = new HashSet<string>(StringComparer.Ordinal);
+            var shippingBinIds = new HashSet<string>(StringComparer.Ordinal);
+            var commerceIds = new HashSet<string>(StringComparer.Ordinal);
             string? classification = requireClimate
                 ? RequiredText(map.Properties, "climate") : OptionalText(map.Properties, "climate");
             AreaClimate climate = classification switch
@@ -238,8 +241,11 @@ internal sealed class MapAssets
                         || !IsTileAligned(distance, expectedTileSize)
                         || TileCollision.IsBlocked(map, item.Position, new Vector2(playerSize.X + distance, playerSize.Y)))
                         throw new InvalidDataException($"NPC '{id}' precisa de ponto alinhado à grade, corredor de patrulha livre, distância não negativa múltipla do tile e velocidade positiva.");
+                    string? npcCommerceId = OptionalText(item.Properties, "commerceId");
+                    if (npcCommerceId is not null && (!FarmingIdentifier.IsValid(npcCommerceId, allowDot: true) || !commerceIds.Add(npcCommerceId)))
+                        throw new InvalidDataException($"commerceId inválido ou repetido no NPC '{id}': '{npcCommerceId}'.");
                     npcs.Add(new NpcDefinition(id, item.Position, distance, speed, RequiredText(item.Properties, "responseText"),
-                        RequiredText(item.Properties, "dialogueId")));
+                        RequiredText(item.Properties, "dialogueId"), npcCommerceId));
                 }
                 else if (item.Type == "prop")
                 {
@@ -266,10 +272,19 @@ internal sealed class MapAssets
                         || (double)visual.Y + definition.Size.Y > map.PixelSize.Y)
                         throw new InvalidDataException($"Área visual do prop '{id}' está fora do mapa.");
                     string? containerId = OptionalText(item.Properties, "containerId");
+                    string? shippingBinId = OptionalText(item.Properties, "shippingBinId");
+                    if (containerId is not null && shippingBinId is not null)
+                        throw new InvalidDataException(
+                            $"O prop '{id}' não pode declarar containerId e shippingBinId ao mesmo tempo.");
                     if (containerId is not null && !containerIds.Add(containerId))
                         throw new InvalidDataException($"containerId repetido: '{containerId}'.");
+                    if (shippingBinId is not null && !shippingBinIds.Add(shippingBinId))
+                        throw new InvalidDataException($"shippingBinId repetido: '{shippingBinId}'.");
+                    string? commerceId = OptionalText(item.Properties, "commerceId");
+                    if (commerceId is not null && (!FarmingIdentifier.IsValid(commerceId, allowDot: true) || !commerceIds.Add(commerceId)))
+                        throw new InvalidDataException($"commerceId inválido ou repetido no prop '{id}': '{commerceId}'.");
                     props.Add(new PropPlacement(id, item.Position, definition,
-                        OptionalText(item.Properties, "checkDialogueId"), containerId));
+                        OptionalText(item.Properties, "checkDialogueId"), containerId, shippingBinId, commerceId));
                 }
                 else if (item.Type is "light" or "weatherForecast")
                 {
@@ -554,9 +569,9 @@ internal sealed class MapAssets
     internal readonly record struct TrainingDummyPlacement(string Id, Vector2 Position, Vector2 Size);
     internal readonly record struct Transition(MapObject Region, string TargetMap, string TargetSpawn,
         bool RequiresInteraction = false);
-    internal sealed record NpcDefinition(string Id, Vector2 Position, float PatrolDistance, float PatrolSpeed, string ResponseText, string DialogueId);
+    internal sealed record NpcDefinition(string Id, Vector2 Position, float PatrolDistance, float PatrolSpeed, string ResponseText, string DialogueId, string? CommerceId = null);
     internal sealed record PropPlacement(string Id, Vector2 Position, PropAssets.PropDefinition Definition,
-        string? DialogueId = null, string? ContainerId = null);
+        string? DialogueId = null, string? ContainerId = null, string? ShippingBinId = null, string? CommerceId = null);
 
     /// <summary>Uma célula da composição, com bounds próprios para culling e ordem interna estável.</summary>
     internal readonly record struct DepthCell(int Column, int Row, Rectangle Bounds);

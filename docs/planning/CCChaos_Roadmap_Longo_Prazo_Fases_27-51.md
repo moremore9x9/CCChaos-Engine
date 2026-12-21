@@ -6,6 +6,8 @@
 
 **Referência de design:** Stardew Valley 1.6 como baseline funcional verificável. A atualização 1.7 está em desenvolvimento e não deve ser tratada como especificação até que seus recursos sejam oficialmente confirmados. Para a tradição Harvest Moon, considerar principalmente a série *Bokujō Monogatari*, que passou a ser publicada no Ocidente como *Story of Seasons*, e selecionar mecânicas relevantes dos jogos publicados pela Natsume sob a marca *Harvest Moon*.
 
+> **Nota de status (21/12/2026):** a Fase 27 foi consolidada em `7136316` e a Fase 28 foi aceita pelo proprietário em 18/12/2026 (`phase-28`, HEAD `4581f34`). A Fase 29 (economia, lojas, comprador, comerciante itinerante, remessa, HUD de dinheiro e ciclos de 28/112 dias) está implementada e verificada tecnicamente e foi consolidada em commit local em 21/12/2026, a pedido do proprietário, sem tag ou push, com aceite visual/manual do proprietário ainda pendente (`docs/phases/29/PHASE29_REPORT.md`). A Fase 30 permanece **NOT STARTED / NOT AUTHORIZED**; este roadmap é planejamento, não autorização automática.
+
 ---
 
 ## 1. Princípios permanentes

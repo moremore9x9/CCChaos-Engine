@@ -1,15 +1,16 @@
 # Arquitetura
 
-## Snapshot atual (18/12/2026)
+## Snapshot atual (21/12/2026)
 
 Este documento descreve a arquitetura implementada e preserva o histórico de decisões de cada fase. O snapshot abaixo orienta a leitura; os capítulos seguintes detalham contratos e a evolução.
 
-- **Estado local:** o runtime usa os assets da Fase 25, commitada em `7b778e7` e marcada `phase-25`. Este commit local restaura a apresentação da Fase 25 sobre `bf9223c`; não cria tag ou release novos.
+- **Estado local:** o runtime usa os assets da Fase 25, commitada em `7b778e7` e marcada `phase-25`. A Fase 28 foi aceita em 18/12/2026 (`phase-28`, HEAD `4581f34`). As alterações da Fase 29 foram consolidadas em commit local em 21/12/2026, a pedido do proprietário; não há tag, push ou release novos.
 - **Produtos:** `CCChaos.Engine` é a biblioteca de mecanismos reutilizáveis; `CCChaos.Game` é o jogo DesktopGL que a exercita. Os dois evoluem juntos.
 - **Runtime:** .NET 10 (`net10.0`) e MonoGame DesktopGL 3.8.6. A Engine referencia o pacote MonoGame para compilação; o Game seleciona e inicializa o backend.
 - **Dependências:** `Game → Engine`, `Tests → Engine` e `Tests → Game`; `CCChaos.Engine.Contracts.Tests → Engine` somente. A Engine **não referencia** o Game. Testes usam xUnit v3/Microsoft Testing Platform e são executáveis, não pacotes redistribuíveis.
-- **Estado automatizado:** **1.467 testes** aprovados em Debug e Release, 0 falhas/0 skips (1.433 na baseline da Fase 28 + 34 do lote pré-Fase 29); builds 0 warnings/0 erros; validação de conteúdo 0/0 na Release; smoke isolado de 180 frames no lote pré-Fase 29 com descarte limpo (`199 updates`, `drawAllocated=0` no trecho estável) e pacote de **15 capturas reais** da Fase 28 (resolução do destino, ex. 960×540 RGBA na janela padrão 960×540 `Integer` 2×, `--phase28-capture` com save temporário isolado; cenário 7 `07-greenhouse-accessible-farm.png` com a estufa à esquerda da casa). O baú da Fase 28 fica em frente à casa e semeia 28 itens de teste só em jogo novo; a estufa fica imediatamente a oeste da casa (`x73..79,y6..11`, 7×6) e as portas da casa e da estufa exigem `requiresInteraction` via `CheckAction` (não entram por contato). `GreenhouseState.Default` e `FromNormalPlaySave` entregam a estufa `Restored` em jogo novo e saves normais; `Unrestored` permanece fixture técnica explícita (`CreateUnrestored`/`FromSaveData`), e o gate `GreenhouseRules.CanEnterInterior` é aplicado ao portal, à troca de cena por F3 e ao plantio de cultura em `DemoScene.PlantSeed`. Na virada sazonal externa, cultura incompatível ou pronta para colher morre, o fertilizante é limpo e o solo preparado permanece; cultura multiestação em crescimento sobrevive com progresso/fertilizante e a estufa preserva ambos. O plantio de árvores frutíferas usa `FruitTreePlanting` (solo não arado, estufa restaurada e consumo de 1 muda), é validado em 8 slots periféricos não sobrepostos e o centro da estufa permanece `NOT VERIFIED`; o clique direito acumula retiradas unitárias no `ContainerCursor` da Engine via política. O override de data da devtools sincroniza `WorldTime`, `Farming.LastProcessedDay` e `FruitTrees.LastAdvancedDay`, usa clima determinístico e rejeita alvos inválidos sem fechar o jogo; a transição diária recebe a coleção candidata de árvores frutíferas na cena de despertar. A preferência "Dicas e diagnósticos" (`DemoUiState.ShowDiagnosticsAndHints`) inicia desligada no modo interativo e só é ativada por escolha do jogador; os modos scripted mantêm a baseline diagnóstica visível, exceto o modo de captura, que oculta cabeçalho/dicas e marcadores demonstrativos para registrar os estados. A evidência visual das fases anteriores está em `docs/art/25/`; a Fase 28 tem 15 capturas reais com arte provisória (dois atlas, ícones, tilesheet da estufa e mapa) em `artifacts/phase28-owner-review/`, mas a revisão visual/manual do proprietário permanece `OWNER_VISUAL_REVIEW = NOT VERIFIED` e a arte autoral final `BLOCKED_OWNER_ASSET`. Em 18/12/2026, sob autorização explícita do proprietário, apenas os recortes de baú, casa e cama em `Sprites/Objects/Props.png` foram refinados visualmente pelo agente com crops e dimensões preservados (demais recortes intactos; exceção registrada em `docs/ART_PRODUCTION.md`); uma nova captura Release em diretório temporário (58 updates / 15 frames) confirmou o cenário 07 com casa e baú refinados, e a cama não integra os 15 cenários (verificada por atlas/preview e conteúdo). O perfil isolado de 1.800 frames repetido no lote pré-Fase 29 concluiu com exit 0 e `drawAllocatedBytes=0` nos quatro cenários, sob throttling histórico próximo de 1 FPS registrado; não valida 60 FPS estáveis.
-- **Escopo atual:** fases 0–27 têm implementação e registros; a Fase 28 tem qualidade, fertilizantes, aspersores, árvores frutíferas, estufa jogável a oeste da casa com porta interativa, morte sazonal externa, gate técnico `Unrestored/Restored` centralizado (portal, F3 e plantio) e 15 capturas reais de runtime, com arte provisória (`Phase28Icons.png`, `FruitTrees.png`, `FarmGreenhouse.png` e mapa/tiles da estufa). Permanecem pendentes o plantio no centro da estufa (`NOT VERIFIED`), a recarga de água, a aquisição normal de fertilizantes/mudas, a arte autoral final (`BLOCKED_OWNER_ASSET`), a revisão visual/manual (`OWNER_VISUAL_REVIEW = NOT VERIFIED`) e o benchmark de escala. Co-op/multiplayer foi removido; Android/macOS estão fora do escopo. Windows x64 foi cross-published, mas não executado.
+- **Fase 29 (Lotes A, B, C e D):** o proprietário aceitou a Fase 28 em 18/12/2026. O Lote A concluiu a auditoria/baseline e o Lote B adicionou `ContainerTransaction` à Engine (`Begin`, `Add`, `Remove`, `Transfer`, `Validate`, `Commit`; revisão esperada, recusa de plano obsoleto e commit atômico único), com call site `ChestSession` no Game e 9 testes Engine-only. O Lote C adicionou no Game a fundação de economia (`EconomyPricing`/`economy.json`, `Wallet` e `EconomyTrading` atômico sobre o inventário e a carteira, com integração a save, validação de conteúdo e transição diária) e 61 testes novos; a Engine permaneceu **KEEP**. O Lote D acrescentou no Game a remessa diária, pagamento via `Wallet` motivo "shipping", resumo persistido/modal paginado e o prop `shipping.farm`/`farmhouse.shipping`. A correção D095 substituiu a grade de 36 slots por uma sequência ordenada sem limite fixo, sessão `ShippingSession`, retirada somente do último envio no mesmo dia e migração do save anterior; acrescentou pixel art própria no atlas; a correção D096 refinou retirada/contagem/posição/arte. A Fase 29 foi então completada (Lotes E–H): `Content/Data/economy.json` (40 itens), `Wallet` imutável com ledger e idempotência, `CommerceCatalog`/`commerce.json`, `CommerceState`/`CommerceService` transacionais (loja com horário/dia/estoque/limites, comprador NPC e comerciante itinerante determinístico persistido), UI/HUD do dinheiro conforme o Stardew Valley, save v1 aditivo/migrável, validação de conteúdo/bindings em `Farm.tmj`/`Farmhouse.tmj`, ciclos econômicos de 28/112 dias e documentação. A Fase 30 não foi iniciada nem autorizada; o trabalho da Fase 29 foi consolidado em commit local em 21/12/2026, a pedido do proprietário, sem tag ou push.
+- **Estado automatizado (21/12/2026, Fase 29):** **1.719 testes** aprovados em Debug e Release, 0 falhas/0 skips; validação de conteúdo Release 0 erros/0 avisos; smoke Release isolado exit 0 (`257 updates, 180 frames`, descarte limpo); ciclos econômicos reais de 28 e 112 dias com save/load e auditoria contábil; revisão visual/manual da Fase 29 `NOT VERIFIED` e sem capturas novas da UI comercial. Histórico D096: **1.616 testes** aprovados em Debug e Release, 0 falhas/0 skips (1.600 antes dos 16 novos casos da correção D096); builds 0 warnings/0 erros; validação de conteúdo 0/0 na Release; smoke isolado de 180 frames na D096 com descarte 0/0/0 e iluminação 0 (`239 updates, 180 frames`, sem prova de 60 FPS estáveis) e captura Release isolada de 15 PNGs (`147 updates, 15 frames`, `/tmp/opencode/ccchaos-d096-capture-1797757751`, sem quadro enquadrando a caixa; preview de atlas confirma a nova arte) e pacote de **15 capturas reais** da Fase 28 (resolução do destino, ex. 960×540 RGBA na janela padrão 960×540 `Integer` 2×, `--phase28-capture` com save temporário isolado; cenário 7 `07-greenhouse-accessible-farm.png` com a estufa à esquerda da casa). O baú da Fase 28 fica em frente à casa e semeia 28 itens de teste só em jogo novo; a estufa fica imediatamente a oeste da casa (`x73..79,y6..11`, 7×6) e as portas da casa e da estufa exigem `requiresInteraction` via `CheckAction` (não entram por contato). `GreenhouseState.Default` e `FromNormalPlaySave` entregam a estufa `Restored` em jogo novo e saves normais; `Unrestored` permanece fixture técnica explícita (`CreateUnrestored`/`FromSaveData`), e o gate `GreenhouseRules.CanEnterInterior` é aplicado ao portal, à troca de cena por F3 e ao plantio de cultura em `DemoScene.PlantSeed`. Na virada sazonal externa, cultura incompatível ou pronta para colher morre, o fertilizante é limpo e o solo preparado permanece; cultura multiestação em crescimento sobrevive com progresso/fertilizante e a estufa preserva ambos. O plantio de árvores frutíferas usa `FruitTreePlanting` (solo não arado, estufa restaurada e consumo de 1 muda), é validado em 8 slots periféricos não sobrepostos e o centro da estufa permanece `NOT VERIFIED`; o clique direito acumula retiradas unitárias no `ContainerCursor` da Engine via política. O override de data da devtools sincroniza `WorldTime`, `Farming.LastProcessedDay` e `FruitTrees.LastAdvancedDay`, usa clima determinístico e rejeita alvos inválidos sem fechar o jogo; a transição diária recebe a coleção candidata de árvores frutíferas na cena de despertar. A preferência "Dicas e diagnósticos" (`DemoUiState.ShowDiagnosticsAndHints`) inicia desligada no modo interativo e só é ativada por escolha do jogador; os modos scripted mantêm a baseline diagnóstica visível, exceto o modo de captura, que oculta cabeçalho/dicas e marcadores demonstrativos para registrar os estados. A evidência visual das fases anteriores está em `docs/art/25/`; a Fase 28 tem 15 capturas reais com arte provisória (dois atlas, ícones, tilesheet da estufa e mapa) em `artifacts/phase28-owner-review/`, mas a revisão visual/manual do proprietário permanece `OWNER_VISUAL_REVIEW = NOT VERIFIED` e a arte autoral final `BLOCKED_OWNER_ASSET`. Em 18/12/2026, sob autorização explícita do proprietário, apenas os recortes de baú, casa e cama em `Sprites/Objects/Props.png` foram refinados visualmente pelo agente com crops e dimensões preservados (demais recortes intactos; exceção registrada em `docs/ART_PRODUCTION.md`); em 20/12/2026 o proprietário autorizou a nova pixel art própria da caixa de remessa, substituindo o recorte anterior por uma caixa de madeira aberta original (11 cores opacas, alfa binário, bbox `(2,3,30,30)`) e mantendo os demais recortes. A captura Release isolada da D096 cobriu 15 PNGs sem enquadrar a caixa; a arte foi conferida por preview de atlas em ampliação nearest-neighbor, com aprovação estética ainda do proprietário. O perfil isolado de 1.800 frames repetido no lote pré-Fase 29 concluiu com exit 0 e `drawAllocatedBytes=0` nos quatro cenários, sob throttling histórico próximo de 1 FPS registrado; não valida 60 FPS estáveis.
+- **Escopo atual:** a Fase 28 foi aceita pelo proprietário em 18/12/2026. Registros técnicos ainda anotados: plantio no centro da estufa (`NOT VERIFIED`), recarga de água, aquisição comercial de fertilizantes/mudas/aspersores coberta pela Fase 29, arte final (`BLOCKED_OWNER_ASSET`), revisão visual/manual (`OWNER_VISUAL_REVIEW = NOT VERIFIED`) e benchmark de escala. As fases 0–27 têm implementação e registros; a Fase 28 tem qualidade, fertilizantes, aspersores, árvores frutíferas, estufa jogável a oeste da casa com porta interativa, morte sazonal externa, gate técnico `Unrestored/Restored` centralizado (portal, F3 e plantio) e 15 capturas reais de runtime, com arte provisória (`Phase28Icons.png`, `FruitTrees.png`, `FarmGreenhouse.png` e mapa/tiles da estufa). A Fase 29 está implementada e verificada tecnicamente até o Lote H: além da transação de contêineres, o Game tem a economia (preços, carteira, ledger, trocas atômicas), lojas/comércio (Armazém da Fazenda, Vizinho comprador e Comerciante Itinerante determinístico persistido), a remessa com envios ordenados sem limite de slots fixos, retirada apenas do último grupo no mesmo dia, pagamento D+1 e resumo paginado, e a UI do dinheiro (HUD `{0}g` abaixo do relógio no topo direito; saldo/fazenda/data no inventário, sem Remessa/Ganhos). O prop usa pixel art própria de 32×32 adicionada a `Props.png` sob autorização explícita. O aceite visual/manual do proprietário permanece pendente (`PARTIAL`), sem remessa por NPC ou profissões; a Fase 30 não foi iniciada nem autorizada. Co-op/multiplayer foi removido; Android/macOS estão fora do escopo. Windows x64 foi cross-published, mas não executado.
 - **Publicação:** o pipeline local self-contained da Fase 23 gera arquivos e somas, sem upload. Não há release publicado nem licença principal aprovada.
 
 ### Mapa de dependências e inicialização
@@ -32,9 +33,9 @@ O `Game` possui o `GraphicsDevice`, o `ContentManager`, o renderer e o gerenciad
 ### Fase 25: hub Farm/Farmhouse, contêineres e revisão de conteúdo
 
 - **Mapas de produção:** apenas `Farm` (100×75, outdoor) e `Farmhouse` (32×22, indoor). `Courtyard`, `Room` e `Arena` não são registrados; fixtures genéricas de teste não pertencem ao conteúdo publicado.
-- **Engine / contêineres:** `ItemStack`, `ItemContainer`, `ContainerTransfer`, `ContainerCursor` e `IContainerPolicy` são genéricos, sem catálogo ou regra de farming. `ContainerCursor` aceita uma `IContainerPolicy` opcional para acumular retiradas unitárias compatíveis até `MaxStack` e pré-valida a capacidade inteira em `TryPlace`/`TryReturn` (recusa atômica, sem movimento parcial). O Game injeta a política do `ItemCatalog`; o baú usa 36 slots e a mochila continua com 12.
+- **Engine / contêineres:** `ItemStack`, `ItemContainer`, `ContainerTransfer`, `ContainerTransaction`, `ContainerCursor` e `IContainerPolicy` são genéricos, sem catálogo ou regra de farming. `ContainerCursor` aceita uma `IContainerPolicy` opcional para acumular retiradas unitárias compatíveis até `MaxStack` e pré-valida a capacidade inteira em `TryPlace`/`TryReturn` (recusa atômica, sem movimento parcial). `ContainerTransaction` prepara operações em cópias de trabalho, captura `ExpectedRevision`, mantém `Validate` sem consumir o plano e aplica todos os snapshots alterados somente em `Commit`; plano obsoleto ou segundo commit é recusado com `StaleState` sem mutar nenhum contêiner, e transferências no mesmo contêiner validam o candidato final. O Game injeta a política do `ItemCatalog`; o baú usa 36 slots e a mochila continua com 12.
 - **Engine / áreas:** `AreaGraph` registra áreas e links por IDs opacos, valida destinos e alcançabilidade. O Game resolve os links de `MapAssets` e mantém spawns, clima, recursos e política de transição.
-- **Casa, baú e portas:** a casa é uma cena real sem baú, com cama, mesa, cadeira, planta, previsão e porta interativa para a Fazenda. O baú de 36 slots fica em frente à fachada na Fazenda, tile `(84,12)`, mantendo o ID `farmhouse.chest`; em jogo novo recebe 28 itens de teste da Fase 28 (`Phase28TestChest`), e saves restaurados preservam o conteúdo salvo. As portas da casa (`toFarmhouse`/`toFarm`) e as portas da estufa (`toGreenhouse` em `(76,11)` e `toFarm` em `(9..10,14)`) exigem `CheckAction` porque declaram `requiresInteraction`; as demais transições sem a flag continuam por contato. A estufa fica imediatamente à esquerda (oeste) da casa, em `x73..79,y6..11`, com spawn externo `greenhouseDoor` em `(76,14)`; jogo novo e saves normais carregam a estufa `Restored`, restando `Unrestored` como fixture técnica do gate. A sessão do baú mantém um único cursor transacional; fechar, F5, sono e F9 não podem omitir ou duplicar uma pilha.
+- **Casa, baú e portas:** a casa é uma cena real sem baú, com cama, mesa, cadeira, planta, previsão e porta interativa para a Fazenda. O baú de 36 slots fica em frente à fachada na Fazenda, tile `(84,12)`, mantendo o ID `farmhouse.chest`; em jogo novo recebe 28 itens de teste da Fase 28 (`Phase28TestChest`), e saves restaurados preservam o conteúdo salvo. A caixa de remessa (`farmhouse.shipping`) fica no tile `(74,17)` (px `1184,272`), com footprint sólido de 32×16 em `x74..75,y17` e prop `shipping.farm`; seu `propId` `shippingBin` usa o recorte próprio 32×32 em `Props.png`, com footprint 32×16 e offset visual `(0,-16)`. A caixa de ferramentas (`rack.farm`) foi movida para a esquerda, no tile `(72,17)` (px `1152,272`, footprint 32×16 em `x72..73,y17`), e a antiga célula `(87,12)` ficou livre. A remessa guarda um grupo recuperável correspondente ao último item/qualidade enviado (inclusive repetidos unitários acumulados); retirar o grupo zera o contador e bloqueia os envios anteriores, que continuam pendentes para venda noturna. As portas da casa (`toFarmhouse`/`toFarm`) e as portas da estufa (`toGreenhouse` em `(76,11)` e `toFarm` em `(9..10,14)`) exigem `CheckAction` porque declaram `requiresInteraction`; as demais transições sem a flag continuam por contato. A estufa fica imediatamente à esquerda (oeste) da casa, em `x73..79,y6..11`, com spawn externo `greenhouseDoor` em `(76,14)`; jogo novo e saves normais carregam a estufa `Restored`, restando `Unrestored` como fixture técnica do gate. A sessão do baú (`ChestSession`) usa `ContainerTransaction` e cursor de 1 slot para retirada, depósito, troca e resolução; cada commit confere a revisão do inventário e compensa snapshots se a publicação falhar. A remessa usa `ShippingSession`: prepara a alteração dos slots do inventário e da lista de envios, valida a revisão e publica ambos; a sessão não tem cursor de troca nem capacidade de 36 slots. Fechar, F5, sono e F9 não podem omitir ou duplicar uma pilha.
 - **Revisão de conteúdo:** o save carrega `contentRevision` (`phase25-1`). Saves legados sem revisão são reconhecidos e migrados uma vez; antes da primeira gravação é preservada uma cópia `.phase25-recovery`. Revisão desconhecida e bloco de baú ausente no formato atual são rejeitados.
 - **Demonstração:** o NPC `farm.neighbor` usa agenda/patrulha local; o combate com gel é opt-in por sessão diagnóstica na clareira de treino, nunca no jogo novo normal.
 
@@ -963,7 +964,8 @@ ativa. A remoção do objeto interrompe a cobertura futura; a água já existent
 apagada. `PlaceableCatalog` mapeia os três itens para IDs `sprinkler.*`, e `DemoScene`
 coloca/retira pelo fluxo contextual (item de aspersor e picareta/machado), consumindo
 ou devolvendo o item e persistindo em `AreaWorldState`. O desenho no mundo usa os
-quadros 28–30 do `FarmingIconAtlas` provisório; a aquisição normal existe apenas como
+quadros 28–30 do `FarmingIconAtlas` provisório; a aquisição normal desses itens passou a
+ser coberta pelo Armazém/Comerciante Itinerante na Fase 29; anteriormente existia apenas como
 grant de sandbox.
 
 ### Árvores frutíferas e estufa
@@ -1048,6 +1050,42 @@ preserva o estado atual em vez de propagar exceção até o loop do jogo. O snap
 anterior à transição é validado e a falha ao adicionar o snapshot pós-transição não
 impede a transição canônica concluída.
 
+`DemoSaveData.Wallet` (Lote C) é opcional e aditivo no envelope v1: save sem o campo é
+legado e restaura 500 de ouro/revisão 0 via `Wallet.Restore(null, pricing)`; um `"wallet"` presente mas `null` é inválido, e o DTO valida a estrutura da cadeia antes de
+`Wallet.Restore` conferir limites, âncora inicial e preços. `CaptureGameState` inclui a
+carteira; `RestoreLoadedData` a restaura após validação; `DayTransitionContext.Wallet`
+opcional propaga a carteira capturada ao candidato e `DemoGame` restaura a nova instância
+após publicar. `ContentValidator` lê `economy.json` com schema estrito e cruza todos os
+itens com o catálogo via `EconomyContentValidator`.
+
+`DemoSaveData.ShippingBin` e `DemoSaveData.ShippingSummary` (Lote D) também são opcionais
+e aditivos no envelope v1: ausência é save legado (caixa vazia e resumo nulo), enquanto
+`"shippingBin": null` ou `"shippingSummary": null` explícito é rejeitado. `ShippingBin`
+guarda `Items` em ordem de envio sem grade fixa e `RetrievableCount` (tamanho do sufixo
+final recuperável de mesmo item/qualidade; sempre gravado, inclusive 0; `null` explícito
+rejeitado). Saves D095 sem o campo inferem o sufixo final homogêneo como recuperável (ou 0
+se vazios); saves do Lote D inicial com `Slots` de 36 posições são migrados para `Items` em
+ordem de índice e rejeitam contador explícito. `ShippingBin.Restore` valida catálogo, preço
+`Sellable`, quantidade, regra de qualidade (não Normal somente em `ItemCategory.Produce`),
+limites e homogeneidade do sufixo. `LastItem` agrega as quantidades do sufixo ou é nulo
+quando `RetrievableCount=0`, mesmo com pendentes antigos bloqueados;
+`PrepareAppend`/`PrepareRemoveLast`/`Publish(ShippingBinState)` mantêm a atomicidade e
+estendem o grupo atual somente quando a chave coincide. O resumo valida linhas
+agregadas por item/qualidade, preços, totais e dia em `ShippingSummarySaveData.Validate`.
+`DemoGame.CaptureGameState` inclui caixa e resumo; `RestoreLoadedData` valida ambos antes
+de publicar. Em `DayTransitionRunner`, a venda integral da remessa — inclusive envios
+bloqueados para retirada — ocorre sobre o candidato
+antes de `Validate`/`write`, usa `Wallet.TryApply(..., "shipping")`, preenche
+`ShippingSummary.Day = plan.FarmingDay` e atribui a caixa limpa/resumo ao candidato somente
+quando há linhas; falha de validação ou de save não altera estado vivo, save anterior nem
+duplica pagamento. `DemoGame.TryStartDayTransition` envia `ShippingBin`/`Pricing` no
+contexto e, após publicar, restaura caixa e resumo do candidato. O resumo é exibido no modal
+`DemoGame.Shipping`/`ShippingSummaryLayout` (9 linhas por página, sem teto de 36 linhas); dispensar
+limpa apenas o estado em memória (não há acknowledgment persistido, então recarregar antes
+de um novo save reexibe o resumo sem pagar de novo). A UI de remessa mostra o `LastItem`
+agregado no slot/tooltip, avisa quando há envios antigos irrecuperáveis e `DrawMenuItem`
+formata quantidades acima de 999 sem acessar fora de `MenuNumbers`.
+
 | Responsabilidade | Dono | Classificação |
 |---|---|---|
 | Qualidade, fertilizante, aspersores, árvores e estufa | Game (`Farming/`) | NEW |
@@ -1057,8 +1095,83 @@ impede a transição canônica concluída.
 | Interação de porta e semente do baú | Game (`TransitionInteraction`, `Phase28TestChest`, mapas) | NEW |
 | Posição/acesso da estufa (`x73..79,y6..11`), portas interativas, estado normal `Restored` e realocação de árvores | Game (`Farm.tmj`, `Greenhouse.tmj`, `resources.json`, `GreenhouseState`) | EXTEND |
 | `ContainerCursor` com política (acúmulo e colocação atômica) | Engine (`Containers/ContainerTransfer.cs`) | EXTEND |
+| `ContainerTransaction` (plano, revisões esperadas, validação e commit atômico único) | Engine (`Containers/ContainerTransfer.cs`, `ItemContainer.cs`) | EXTEND |
+| `ChestSession` sobre transação, revisão de inventário e compensação de publicação | Game (`Gameplay/Containers/ChestSession.cs`) | EXTEND |
 | Plantio de árvores e gate de `UseTool` | Game (`FruitTreePlanting`, `FarmingActions`) | NEW / EXTEND |
 | Override de data, validação de restore e vínculo de snapshot/transição | Game (`DemoGame.DeveloperTools`, `DemoGame`, `DayTransitionRunner`) | EXTEND |
+| Preços estritos, compra/venda com piso por etapa e conteúdo `economy.json` (40 itens) | Game (`Gameplay/Economy/EconomyPricing.cs`, `Content/Data/economy.json`, `ContentValidator`) | NEW / EXTEND |
+| Carteira imutável, histórico limitado a 64 lançamentos, save opcional e restauração legada | Game (`Gameplay/Economy/Wallet.cs`, `DemoSaveData`, `DemoGame`, `DayTransitionRunner`) | NEW / EXTEND |
+| Trocas atômicas de compra/venda e plano de uso único sobre inventário/carteira | Game (`Gameplay/Economy/EconomyTrading.cs`) usando `ContainerTransaction`/`Inventory` | NEW |
+| Transação, contêiner, save versionado e relógio usados pela economia | Engine (`ContainerTransaction`, `ItemContainer`, `JsonSaveStore`, `SimulationClock`) | KEEP |
+| Lista ordenada de envios sem limite fixo, grupo recuperável atual, contagem agregada e venda diária | Game (`ShippingBin`, `ShippingSession`, `DemoSaveData`, `DayTransitionRunner`) | NEW / EXTEND |
+| Modais de remessa e resumo paginado | Game (`Presentation/UI/DemoGame.Shipping.cs`, `ShippingSummaryLayout.cs`) | NEW |
+| Declaração/leitura do prop de remessa no mapa e catálogo de props | Game (`MapAssets.cs`, `Content/Maps/Farm.tmj`, `Content/Data/props.json`) | EXTEND |
+| Execução transacional, save, relógio e carteira reutilizados na remessa | Engine (`ContainerTransaction`, `ItemContainer`, `JsonSaveStore`, `SimulationClock`) e Game (`Wallet`, `EconomyPricing`) | KEEP |
+
+### Fase 29 completa — economia, comércio e UI do dinheiro
+
+`EconomyPricing` (`Gameplay/Economy/EconomyPricing.cs`) lê estritamente
+`Content/Data/economy.json` (40 itens, `startingGold=500`, `buyPricePercent=200`,
+`sellPricePercent=100`, qualidades Normal/Prata/Ouro/Irídio 100/125/150/200, categorias
+100, `maxGold=int.MaxValue`) e centraliza `GetBuyPrice`/`GetSellPrice` com piso 1 por
+etapa. `Wallet` é imutável e transacional: `TryApply`/`TryRecord` validam delta, motivo,
+limite de ouro, revisão e idempotência; o ledger retém 64 lançamentos e 256 chaves;
+`LifetimeEarnings` soma apenas `DirectSale` e `ShippingPayment`; `ReversalRecovery` tem
+delta zero. `EconomyTrading` e `CommerceService` usam `ContainerTransaction` para o
+inventário e `Wallet.TryRecord`/`TryApply` para a carteira; `CommercePlan.Commit`
+revalida identidades e revisões e devolve `StaleState` sem mutação parcial.
+
+`CommerceCatalog` lê `Content/Data/commerce.json` (tipos `building`, `npc`, `service`,
+`itinerant`; agenda `[start,end)` com virada de meia-noite; dias/estações/anos/flag;
+ofertas com estoque diário/infinito e limite; aceitação por categoria/itens) e
+`EvaluateAvailability` cruza `worldTicks`/dia atual com as regras. `CommerceState` persiste
+estoques, flags, oferta itinerante e `LastRestockDay`; `Restock` é idempotente por dia;
+`EnsureItinerantOffer` usa `DeterministicRandom` (seed do clima/dia/hash estável do
+comércio), pool autoral, embaralhamento e percentuais 120–300, fixando preço, estoque 2 e
+máximo 1 por transação, e persiste a oferta/consumo. `CommerceService.TryBuy`/`TrySell`
+validam comércio, disponibilidade, oferta/aceitação, qualidade, quantidade, estoque,
+saldo, espaço e overflow antes de preparar o plano; chaves padrão de idempotência incluem
+comércio/item/qualidade/ticks/revisões e ficam no ledger. `DayTransitionRunner` integra
+`Wallet`, `ShippingBin.SellAll`, `Commerce.Restock` e `EnsureItinerantOffer` no candidato
+antes de validar/gravar/publicar.
+
+`DemoSaveData` permanece v1 com campos opcionais/aditivos `Wallet`, `ShippingBin`,
+`ShippingSummary` e `Commerce`; ausência restaura padrões e `null` explícito é inválido.
+`ContentValidator` valida `economy.json`, `commerce.json`, referências de itens e preços,
+`ValidateDocument` e `ValidateBindings` contra props/NPCs de `Farm.tmj`/`Farmhouse.tmj`;
+`MapAssets` lê `commerceId` e rejeita conflito com `containerId`/`shippingBinId` ou IDs
+duplicados. Os bindings reais: `rack.farm`→`farm.store`, `farm.neighbor`→`farm.buyer`,
+`table.farmhouse`→`farm.itinerant`.
+
+Na apresentação, `DemoHudLayout.GetPlayerGoldBounds` posiciona o HUD `{0}g` no topo
+direito abaixo do calendário/relógio, fora de hotbar/saúde/energia; `DemoGame` atualiza o
+texto somente com `_wallet.Gold` e desenha fora de modais; `PlayerMenu` mostra fazenda,
+saldo e data no canto inferior direito (sem Pendente/Ganhos). `CommerceMenuLayout` (até
+452×244, 2–7 linhas visíveis, paginação adaptativa), `ShippingMenuLayout` e
+`ShippingSummaryLayout` são geometria pura compartilhada por desenho e hit testing;
+`DemoScene` despacha `CheckAction` em NPC/prop com `commerceId` para `DemoGame` abrir o
+modal correspondente. `DemoGame.Commerce.cs` mapeia falhas para chaves de `TitleKey`
+(pt-BR/en) e preserva as chaves de `title-text.json`; os formatos de HUD/menu/último envio
+são `{0}g`/`Último envio: {0} ouro` (en: `Last shipment: {0} gold`).
+
+| Responsabilidade | Dono | Classificação |
+|---|---|---|
+| `ContainerTransaction` estendido para plano/revisão/commit único | Engine (`Containers/ContainerTransfer.cs`, `ItemContainer.cs`) | EXTEND |
+| `DeterministicRandom` SplitMix64 | Engine (`Randomness/DeterministicRandom.cs`) | NEW |
+| Preços, carteira/ledger, trocas atômicas e idempotência | Game (`Gameplay/Economy/EconomyPricing.cs`, `Wallet.cs`, `EconomyTrading.cs`) | NEW |
+| Catálogo comercial, disponibilidade, estoque, restock e itinerante | Game (`CommerceCatalog.cs`, `CommerceState.cs`, `CommerceService.cs`, `Content/Data/commerce.json`) | NEW |
+| UI de comércio, HUD de ouro e saldo no inventário | Game (`DemoGame.Commerce.cs`, `CommerceMenuLayout.cs`, `DemoHudLayout.cs`, `PlayerMenu.View.cs`) | NEW / EXTEND |
+| Save/migração, validação de conteúdo e bindings de mapa | Game (`DemoSaveData.cs`, `ContentValidator.cs`, `MapAssets.cs`, `Farm.tmj`, `Farmhouse.tmj`) | EXTEND |
+| Transição diária com pagamento, restock e oferta | Game (`DayTransitionRunner.cs`) | EXTEND |
+| Relógio, save JSON, contêiner/inventário e MonoGame | Engine / MonoGame | KEEP |
+
+Ciclos reais de 28 e 112 dias (`EconomyCycleSimulationTests`, saves temporários apagados
+no `Dispose`) cobrem compras, vendas diretas, remessas/pagamento D+1, restock, ofertas
+itinerantes persistidas, save/load, morte sazonal externa, sobrevivência/produção da
+estufa e auditoria contábil: em 28 dias saldo 3774/ganhos 3938 (`500-664+288+3650`); em
+112 dias saldo 19591/ganhos 20139 (`500-1048+2305+17834`). Evidências completas em
+`docs/phases/29/PHASE29_REPORT.md`; aceite visual/manual do proprietário pendente e
+Fase 30 não autorizada.
 
 **Verificação:** 1.433 testes Debug/Release, 0/0; conteúdo 0/0; smoke isolado de 180
 frames após o ajuste da estufa com exit 0 e descarte limpo (`187 updates, 180 frames`,

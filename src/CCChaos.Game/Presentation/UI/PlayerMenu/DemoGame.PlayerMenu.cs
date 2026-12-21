@@ -446,6 +446,7 @@ internal sealed partial class DemoGame
         _menuPreferences = next;
         _interfaceText.SetLanguage(language);
         RefreshPlayerMenuDate();
+        RefreshEconomyHud();
         ApplyMenuPreferences(next);
         if (audio != next.Audio && next.Audio is not null && current.Audio != next.Audio) _audio.Apply(next.Audio);
         _optionTextCache = null;

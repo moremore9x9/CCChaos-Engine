@@ -1066,6 +1066,290 @@ solicitada (100/100, 75/75, 75/100, 100/75, 75/150, 200/75, 200/150, 100/150 e
 confirmou UI 75% legível/nítida, ícones e slots alinhados, mundo 75% nítido e UI 150%
 sem clipping. O harness diagnóstico não rastreado `DemoGame.Phase28Capture.cs` passou a
 truncar a legenda com `...` em UI 150% para não lançar antes de capturar. A revisão
-estética/input físico/HiDPI do proprietário permanece **NOT VERIFIED**; Fase 28
-continua PARTIAL e não aceita, Fase 29 não iniciada e arte final
+estética/input físico/HiDPI do proprietário permanece **NOT VERIFIED**; na data desta
+decisão registrava-se Fase 28 PARTIAL e não aceita, Fase 29 não iniciada e arte final
 `BLOCKED_OWNER_ASSET`. Sem commit, tag ou push nesta decisão.
+
+## D092 — Transação atômica de contêineres (Fase 29, Lote B)
+
+A Fase 28 foi aceita pelo proprietário em 18/12/2026. Após o Gate A do Lote A da Fase 29,
+o proprietário autorizou somente o Lote B. A lacuna era arquitetural na Engine:
+`ContainerTransfer.Transfer` alterava origem e destino em sequência, com tentativa de
+reversão best-effort, sem plano multi-container, revisão esperada ou commit atômico.
+
+**Decisão:** estender a Engine com `ContainerTransaction` (`Begin`, `Add`, `Remove`,
+`Transfer`, `HasChangesFor`, `Validate`, `Commit`) em `Containers/ContainerTransfer.cs`,
+mantendo `ContainerTransfer` e `ContainerCursor` compatíveis. O plano mantém snapshots
+inicial/trabalho por contêiner e `ExpectedRevision`; operações mutam apenas a cópia de
+trabalho e validam o candidato. `Validate` não consome o plano; `Commit` revalida todas as
+revisões esperadas e candidatos e só então aplica os snapshots alterados via rotina interna
+de `ItemContainer`, incrementando a revisão uma vez por contêiner. Estado obsoleto, plano
+já confirmado ou segundo commit retorna `StaleState` sem mutar contêineres. Transferências no
+mesmo contêiner validam o candidato final, não o intermediário. Permanece **EXTEND** na
+Engine; o Game mantém **KEEP** de catálogo/política/save. O call site real `ChestSession`
+foi estendido para preparar `Take`, `Place` (incluindo troca) e `Resolve` como planos
+transacionais de cursor de 1 slot, conferindo a revisão esperada do inventário e publicando
+via `Inventory.PublishMenuEdit`; em falha de publicação, snapshots de baú/cursor são
+compensados. A API interna e o fluxo de UI/save não mudaram.
+
+**Alternativas rejeitadas:** duplicar lógica transacional no Game; manter rollback manual
+best-effort após mutações visíveis; introduzir moeda, loja, remessa ou schema de save neste
+lote; fazer a Engine conhecer catálogo, qualidade ou inventário do jogo.
+
+**Impacto e compatibilidade:** API aditiva, sem alteração de schema, save, conteúdo, mapas,
+arte, comandos ou regras econômicas. Testes novos são Engine-only em
+`tests/CCChaos.Engine.Contracts.Tests/ContainerTransactionContractTests.cs` (9 testes).
+
+**Verificação:** `dotnet build CCChaos.sln` em Debug e Release com 0 warnings/0 erros;
+`dotnet test --solution CCChaos.sln` em Debug e Release com **1.476/1.476** testes
+(0 falhas/0 skips; baseline anterior 1.467); `--validate-content src/CCChaos.Game` em
+Release com 0 erros/0 avisos; smoke Release isolado de 180 frames com save temporário,
+exit 0 (`236 updates, 180 frames`, descarte 0/0/0, `drawAllocatedBytes=0` no trecho
+estável; primeira amostra com atraso inicial e depois ~59,7 FPS — sem prova de 60 FPS ou
+aceite visual). A Fase 29 permanece incompleta: apenas Lotes A/B autorizados; Lotes C e
+seguintes e a Fase 30 não foram autorizados. Sem commit, tag ou push nesta decisão.
+
+## D093 — Economia base: preços, carteira e trocas atômicas (Fase 29, Lote C)
+
+A Fase 28 foi aceita pelo proprietário em 18/12/2026. Após os Lotes A e B da Fase 29, o
+proprietário autorizou somente o Lote C: fundação de economia no Game, sem lojas, UI de
+ouro, remessa, profissões ou agenda comercial.
+
+**Decisão:** **NEW** no Game para `Gameplay/Economy/{EconomyPricing,Wallet,EconomyTrading}.cs`
+e **KEEP** na Engine. `EconomyPricing` lê `Content/Data/economy.json` em schema estrito
+(`UnmappedMemberHandling.Disallow`, sem duplicados, todas as propriedades obrigatórias) com
+saldo inicial 500, limite `int.MaxValue`, percentuais de 1 a 1000 por qualidade/categoria e
+preço base de 1 a 1e9; o catálogo de produção tem 40 itens (fixture legada, 12). Compra
+aplica `base × buy% × progressão%`; venda aplica `base × qualidade% × categoria% × sell% ×
+progressão%`, com `Int128`, truncamento e piso 1 em cada etapa; qualidade não `Normal` só é
+válida em `ItemCategory.Produce`. `EconomyContentValidator` cruza preços e catálogo e o
+`ContentValidator` o executa sobre `economy.json`.
+
+`Wallet` é imutável, com saldo, limite, revisão monotônica e no máximo 64 lançamentos mais
+novos (`Sequence`, `Delta`, `BalanceAfter`, `Reason`). `TryApply` recusa delta zero, motivo
+inválido, excesso de limite e revisão saturada; `Restore` aceita `null` legado (cria saldo
+inicial, revisão 0), valida a estrutura/cadeia, a âncora `startingGold + primeiro delta` e
+os limites do pricing. `DemoSaveData.Wallet` é opcional e omitido quando ausente; um campo
+presente com `null` explícito é inválido. `EconomyTrading` prepara compra e venda em
+contêiner de staging com `ContainerTransaction`, confere a revisão esperada do inventário,
+publica via `Inventory.PublishMenuEdit` em plano de uso único e devolve nova carteira;
+compra usa motivo `"buy"`, venda `"sell"` e `UsesSingleSlot` exige quantidade 1 e item
+ausente. Qualquer falha ou plano obsoleto/segundo commit não muta inventário nem carteira.
+`DemoGame` carrega o pricing, cria a carteira no mundo novo, captura/restaura em save,
+snapshots/overrides e transição diária (`DayTransitionContext.Wallet` → candidato).
+
+**Alternativas rejeitadas:** mover preços, qualidade, carteira ou comércio para a Engine
+(regras específicas do jogo; a Engine já fornece contêiner transacional e save genérico);
+mutar inventário e saldo em sequência com rollback best-effort; tornar carteira obrigatória
+ou criar schema v2 (save v1 aditivo preserva legado); implementar lojas/UI de ouro/remessa/
+profissões neste lote.
+
+**Impacto e compatibilidade:** nenhuma alteração na Engine, arte, mapas, controles ou schema
+versionado; save sem `wallet` continua válido e restaura 500 de ouro. Novos testes em
+`tests/CCChaos.Engine.Tests`: `EconomyTestData`, `EconomyPricingTests` (39 casos),
+`WalletTests` (5), `EconomyTradingTests` (12), `EconomyPersistenceTests` (4) e um caso de
+transição diária em `DayTransitionTransactionTests`; a fixture legada recebeu `economy.json`
+de 12 itens.
+
+**Verificação:** builds Debug e Release com 0 warnings/0 erros; **1.537/1.537** testes em
+Debug e Release (0 falhas/skips; baseline 1.476, 61 novos); `--validate-content
+src/CCChaos.Game` em Release com 0 erros/0 avisos; smoke Release isolado de 180 frames com
+save temporário, exit 0 (`243 updates, 180 frames`, descarte 0/0/0; primeira amostra com
+atraso inicial — sem prova de 60 FPS ou revisão visual). A Fase 29 permanece incompleta:
+apenas Lotes A, B e C autorizados; lotes seguintes e Fase 30 não autorizados. Sem commit,
+tag ou push nesta decisão.
+
+## D094 — Remessa e pagamento diário (Fase 29, Lote D)
+
+Esta decisão descreve a primeira implementação do Lote D. A interface de 36 slots e o
+filtro `canStore` foram substituídos pela correção funcional registrada em D095.
+
+O proprietário, após os Lotes A, B e C, autorizou somente o Lote D: caixa de remessa de 36
+slots, venda integral dos itens na transição diária, pagamento na manhã seguinte pela
+carteira existente com resumo persistido/exibido, reutilizando `EconomyPricing`, `Wallet` e
+`EconomyTrading`. Lojas, HUD geral de ouro, remessa por NPC, profissões, Lote E+, Fase 30,
+arte nova e operações Git mutáveis continuam fora do escopo.
+
+**Decisão:** **NEW** no Game em `Gameplay/Economy/ShippingBin.cs` (DTOs `ShippingBinSaveData`,
+`ShippingSlotSaveData`, `ShippingSummarySaveData`/`ShippingSummaryLineSaveData`, validação
+estrutural e de conteúdo, `Capture`/`Restore`/`SellAll` com agregação por item e qualidade,
+`EconomyPricing.GetSellPrice`, `Int128`, limite/overflow, `Wallet.TryApply(total, "shipping")`,
+`ShippingSale` com caixa limpa e resumo `Day = plan.FarmingDay`), `Presentation/UI/ShippingSummaryLayout.cs`
+e `Presentation/UI/DemoGame.Shipping.cs`. **EXTEND** no Game: `ChestSession` com 4º parâmetro
+opcional `Func<string, bool>? canStore` (filtra somente depósito/retorno para `Chest`, sem
+filtrar política do inventário, retirada ou `Organize`); `DemoSaveData.ShippingBin`/`ShippingSummary`
+opcionais (`WhenWritingNull`, `null` explícito inválido, `Validate` estrutural); `DayTransitionRunner`
+com `DayTransitionContext.ShippingBin`/`Pricing` opcionais, venda no candidato antes de
+`Validate`/gravação/publicação (publicação só depois do save bem-sucedido, sem duplicar
+pagamento em retry); `MapAssets`/`PropPlacement` com `shippingBinId` (conflito com
+`containerId` e duplicidade rejeitados); `DemoScene.TryOpenContainer`; `props.json`/`Farm.tmj`
+com prop `shippingBin` em `(85,12)`, objeto `shipping.farm`/`shippingBin`/`farmhouse.shipping`,
+célula sólida (84 sólidos/7 props) reusando provisoriamente o sprite `chest` (arte final
+autoral ausente); `DemoGame` integra início, captura, save, restauração, transição, UI e
+resumo modal. **KEEP** na Engine: `ContainerTransaction`, `ItemContainer`, `JsonSaveStore` e
+`SimulationClock` foram reutilizados sem alteração de API no Lote D.
+
+**Compatibilidade e alternativas:** save v1 aditivo; legado sem os campos restaura caixa
+vazia/summary ausente; `null` explícito rejeitado. O resumo dispensado é limpo apenas em
+memória e não há ack persistido: recarregar um save anterior sem novo pagamento reexibe o
+resumo sem duplicar crédito. `ShippingSummary` tem até 36 linhas, medição 9/página, botões
+Anterior/Próxima/Fechar e fecha por controles/clique, pausando `SimulationClock`. Alternativas
+rejeitadas: lojas/HUD de ouro/profissões neste lote; filtro na política do inventário
+(bloquearia itens não vendáveis do inventário); mutar estado vivo antes do save; arte nova ou
+substituta; mover o domínio específico de remessa para a Engine.
+
+**Verificação:** builds Debug e Release com 0 warnings/0 erros; **1.585/1.585** testes em
+Debug e Release (0 falhas/skips; baseline 1.537, **48 novos** em `ShippingBinTests`,
+`ShippingPersistenceTests`, `ShippingMapTests`, `ShippingSummaryLayoutTests`, ampliações
+`ChestTests`, `FarmMapTests`/`MapTestData` e `DayTransitionTransactionTests`);
+`--validate-content src/CCChaos.Game` em Release com 0 erros/0 avisos; smoke Release isolado
+`/tmp/opencode/ccchaos-shipping-smoke-1797621424`, 180 frames, exit 0 (`1462 updates, 180 frames`,
+descarte 0/0/0, iluminação 0; primeira amostra lenta ~1 FPS e depois ~59,7 FPS, sem prova de
+60 FPS ou revisão visual). Lotes B, C e D permanecem não commitados; Fase 29 incompleta e
+próximos lotes/Fase 30 não autorizados. Sem commit, tag ou push nesta decisão.
+
+## D095 — Fluxo e sprite próprios da caixa de remessa (correção do Lote D)
+
+Após experimentar a primeira interface, o proprietário rejeitou a grade de 36 slots e
+autorizou substituir o armazenamento/apresentação da remessa pelo fluxo de Stardew Valley,
+além de criar uma pixel art própria com Python. A referência consultada foi a página
+[Shipping](https://stardewvalleywiki.com/Shipping) da Stardew Valley Wiki (consultada em
+18/12/2026): usar a caixa abre o inventário; clicar numa pilha envia a pilha; só o último
+envio pode ser recuperado no mesmo dia; o pagamento chega depois de dormir. A página
+[Controls](https://stardewvalleywiki.com/Controls) documenta que clique direito seleciona
+uma unidade de uma pilha.
+
+**Decisão:** no Game, **EXTEND** `ShippingBin` para representar uma sequência ordenada,
+sem limite de slots, e **NEW** `ShippingSession` para coordenar envio/retirada com o
+inventário. Clique esquerdo envia uma pilha completa; clique direito envia uma unidade;
+clicar a única posição do último envio devolve a pilha inteira se o inventário tiver
+capacidade. Envios anteriores permanecem pendentes até a transição diária. A validação de
+vendabilidade, o cursor da lista, o modal e a venda noturna permanecem política do Game.
+`ContainerTransaction`/`ItemContainer` foram analisados e ficam **KEEP** para o baú e suas
+operações por slots; a Engine não ganha uma fila de envios específica. `Inventory.PublishMenuEdit`
+publica a revisão do inventário após preparar ambos os candidatos em memória, e a sessão
+modal pausa o `SimulationClock` existente. O filtro opcional `canStore` sai de `ChestSession`
+porque era necessário apenas para a UI de armazenamento anterior.
+
+**Compatibilidade:** `ShippingBinSaveData.Items` grava a sequência atual. `Restore` aceita
+o `Slots` de 36 posições produzido pelo Lote D inicial, valida todos os itens e converte as
+posições ocupadas para a sequência em ordem crescente de índice. O envelope de save v1 e os
+campos opcionais existentes são preservados; save antigo sem `shippingBin` continua vazio.
+`SellAll` permanece puro e a transição só publica carteira, resumo e caixa limpa depois
+que o candidato inteiro valida e o save é escrito. O resumo aceita quantidade de linhas
+independente de 36 e mantém a paginação de nove linhas.
+
+**Arte autorizada:** `Props.png` recebeu pixels apenas no recorte transparente
+`(32,112,32,32)`. O sprite original de caixa aberta foi desenhado à mão em clusters de
+pixel via Python, com 14 cores opacas, transparência binária, footprint 16×16 e offset
+visual `(-8,-16)` no tile `(87,12)` (px `1392,192`), com célula sólida correspondente, para
+não sobrepor o baú em `(84,12)` nem a fachada. Não copia pixels, composição ou paleta
+identificável de Stardew Valley; a aprovação estética permanece do proprietário.
+Proveniência em `docs/ART_PRODUCTION.md`.
+
+**Verificação desta correção:** builds Debug e Release com 0 warnings/0 erros;
+**1.600/1.600** testes em Debug e Release (0 falhas/skips; 16 novos casos em
+`ShippingMenuLayoutTests`, `ShippingSummaryLayoutTests`, `ShippingSessionTests` e
+`ShippingStorageMigrationTests`, mais expectativas ajustadas ao novo modelo);
+`--validate-content src/CCChaos.Game` em Release com 0 erros/0 avisos; smoke Release
+isolado de 180 frames (`/tmp/opencode/ccchaos-d095b-smoke-1797672684`, exit 0,
+`191 updates, 180 frames`, descarte 0/0/0 e iluminação 0) e captura Release isolada de 15
+PNGs (`/tmp/opencode/ccchaos-d095b-capture-1797672621`, exit 0, `195 updates, 15 frames`).
+A captura confirmou o sprite no atlas e o posicionamento sem sobreposição; não substitui
+aprovação estética nem inspeção manual do fluxo interativo. Nenhum arquivo foi staged; sem
+commit, tag ou push. O próximo passo fora deste ajuste de remessa continua dependendo de
+autorização explícita.
+
+## D096 — Retirada restrita ao último grupo, contagem acumulada, realocação e nova arte da remessa
+
+O proprietário rejeitou a estética da arte D095 e pediu quatro ajustes: nova pixel art
+original inspirada na caixa de Stardew Valley, retirada limitada ao último tipo/qualidade
+enviado (envios anteriores ficam irrecuperáveis no mesmo dia, mas continuam pendentes até a
+venda), troca da posição da remessa com a caixa de ferramentas (ferramentas à esquerda) e
+contagem visual acumulada ao enviar itens de um em um. A referência
+[Shipping](https://stardewvalleywiki.com/Shipping) (consultada em 19/12/2026) registra que
+somente o último item enviado pode ser recuperado no mesmo dia. A decisão D095 de lista
+ordenada e migração permanece; esta decisão substitui a retirada ilimitada de entradas
+antigas, a posição e a arte.
+
+**Decisão:** no Game, `ShippingBin` mantém `_items` e `_retrievableCount` (tamanho do sufixo
+final recuperável com mesmo `ItemId` e qualidade). `PrepareAppend` estende o grupo somente
+se `_retrievableCount>0` e a chave coincide; caso contrário abre grupo novo de count 1 e
+bloqueia os anteriores. `PrepareRemoveLast` remove todo o sufixo recuperável e zera count;
+`LastItem` agrega as quantidades do sufixo (ou é nulo com count 0, mesmo com pendentes
+antigos). `ShippingBinState` e `Publish(ShippingBinState)` preservam a atomicidade, e
+`ShippingSession.RetrieveLast` só publica se o grupo agregado couber no inventário. O modal
+avisa quando existem envios antigos irrecuperáveis; `DrawMenuItem` usa fallback de
+formatação para agregados acima da tabela `MenuNumbers` (999).
+
+**Compatibilidade:** `ShippingBinSaveData.RetrievableCount` é `int?` com rejeição de `null`
+explícito e é sempre gravado por `Capture` (inclusive 0). Save D095 sem o campo infere o
+sufixo final homogêneo como recuperável (ou 0 se vazio); `Restore` rejeita contagem fora de
+0..entradas, sufixo não homogêneo, mistura com `Slots` e `Slots` legado com contador
+explícito. A venda noturna (`SellAll`) continua agregando e pagando todos os pendentes,
+bloqueados ou não. Nenhuma API da Engine foi adicionada (**KEEP**).
+
+**Mapa e arte:** `Farm.tmj` move `shippingBin` para `(74..75,17)` (px `1184,272`, footprint
+32×16) e `toolRack` para `(72..73,17)` (px `1152,272`), resultando em 85 células sólidas
+(87,12 liberada; 72,17/73,17 adicionadas; 74,17/75,17 mantidas). `props.json` usa footprint
+32×16 e offset `(0,-16)` para a remessa. O recorte `Props.png` `(32,112,32,32)` foi refeito
+com pixel art original de caixa de madeira aberta, 32×32, 11 cores opacas, alfa binário e
+bbox `(2,3,30,30)`, sem copiar Stardew Valley, sem geradores bloqueados e preservando os
+demais recortes; proveniência em `docs/ART_PRODUCTION.md`. A aprovação estética permanece do
+proprietário.
+
+**Verificação:** builds Debug/Release 0 warnings/0 erros; **1.616/1.616** testes em Debug e
+Release; `--validate-content` 0 erros/0 avisos; smoke Release isolado
+`/tmp/opencode/ccchaos-d096-smoke-1797757714` (exit 0, `239 updates, 180 frames`, descarte
+0/0/0) e captura Release isolada `/tmp/opencode/ccchaos-d096-capture-1797757751` (exit 0,
+15 PNGs, `147 updates, 15 frames`, descarte 0/0/0), porém nenhum quadro fixo enquadrou a
+caixa de remessa — a captura não comprova a nova posição; previews do atlas foram
+inspecionados. Sem commit, tag, push ou autorização de lotes seguintes/Fase 30.
+
+## D097 — Comércio, carteira/remessa e HUD de dinheiro da Fase 29 (21/12/2026)
+
+**Contexto e decisão do proprietário:** depois dos Lotes B/C/D e das correções D095/D096, o
+proprietário pediu explicitamente que a interface do dinheiro seguisse o Stardew Valley,
+pesquisando o layout real na Wiki: dinheiro (`{0}g`) no topo direito logo abaixo do relógio,
+saldo dentro do menu de inventário (fazenda, saldo atual e data) e remoção dos textos de
+Remessa/Ganhos que poluíam a tela. A decisão também consolida a arquitetura comercial que
+completa a Fase 29 (lojas, comprador, comerciante itinerante, estoque, agenda, UI e save).
+
+**Decisão:** `CCChaos.Game` mantém toda a política de economia e comércio:
+`EconomyPricing`/`economy.json` (40 itens, compra base×200%, venda base×qualidade, piso 1 por
+etapa), `Wallet` imutável (500g iniciais, ledger de 64 lançamentos/256 chaves, `LifetimeEarnings`
+= vendas diretas + pagamentos de remessa, nunca negativo/overflow), `ShippingBin`/`ShippingSession`
+(lista ordenada, último grupo homogêneo recuperável no mesmo dia, pagamento D+1 idempotente,
+resumo com saldo antes/depois e vendas diretas do dia anterior), `CommerceCatalog`/
+`CommerceState`/`CommerceService`/`commerce.json` (loja 06–18h fechada aos domingos, comprador
+NPC 06–20h, itinerante 08–20h em dias 4/6 com oferta determinística persistida, estoque 2 e
+limite 1) e `DayTransitionRunner` (valida candidato antes de gravar/publicar; exige `Pricing`
+e `Weather`/`Pricing` para comércio). Filtros de horário/dia/estação/desbloqueio, estoque
+e limites são avaliados antes de preparar a transação; `CommercePlan.Commit` revalida revisões
+e devolve `StaleState` sem mutação parcial. Chaves padrão de compra/venda incluem comércio,
+item, qualidade, ticks, revisão do inventário e do estado; repetição devolve `Duplicate`.
+A Engine permanece genérica: `ContainerTransaction` (EXTEND em
+`Containers/ContainerTransfer.cs`/`ItemContainer.cs`) serve baú, economia e comércio;
+`DeterministicRandom` (NEW em `Randomness/DeterministicRandom.cs`, SplitMix64) é usado pelas
+ofertas itinerantes e testado apenas em Contracts. A Engine não referencia o Game nem contém
+regras de preço, item, loja, remessa ou cultura.
+
+**UI e idioma:** `DemoHudLayout.GetPlayerGoldBounds` posiciona o HUD `{0}g` no topo direito
+abaixo do calendário, fora da hotbar/saúde/energia; o `PlayerMenu` mostra fazenda/saldo/data no
+canto inferior direito sem Pendente/Ganhos; `CommerceMenuLayout`/`ShippingSummaryLayout` mantêm
+geometria pura compartilhada entre desenho e hit testing. Somente valores/chaves de formatação
+foram ajustados em `title-text.json` e no fixture legado, preservando as chaves `TitleKey`.
+
+**Save e transição:** `DemoSaveData` mantém o envelope v1 e adiciona campos opcionais
+`Wallet`, `ShippingBin`, `ShippingSummary` e `Commerce`; ausência restaura padrões e `null`
+explícito é inválido. Save/load, retry e repetição não duplicam pagamento, compra, venda ou
+consumo de estoque; `CommerceState.Restock` e a oferta itinerante são idempotentes por dia.
+
+**Verificação observada:** builds Debug/Release exit 0/0 warnings/0 erros; **1719/1719** testes
+em Debug e Release (0 falhas/skips); `--validate-content src/CCChaos.Game` 0 erros/0 avisos;
+smoke Release isolado `/tmp/opencode/ccchaos-29-smoke-6bRCC1` exit 0 (`257 updates, 180 frames`,
+descarte limpo); ciclos reais de 28 e 112 dias passaram (métricas e auditoria contábil em
+`docs/phases/29/PHASE29_REPORT.md`). **Aceite visual/manual do proprietário permanece
+NOT VERIFIED/pendente**; nenhuma arte nova foi gerada e a Fase 30 continua `NOT STARTED /
+NOT AUTHORIZED`. O trabalho foi consolidado em commit local em 21/12/2026, a pedido do
+proprietário; sem tag ou push.

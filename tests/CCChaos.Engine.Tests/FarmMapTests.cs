@@ -69,7 +69,7 @@ public sealed class FarmMapTests
         TileLayer obstacles = Assert.Single(map.Layers, layer => layer.Name == "Obstacles");
         Assert.Equal(RenderLayer.World, obstacles.RenderLayer);
         Assert.False(obstacles.IsDepthSorted);
-        Assert.Equal(83, CountTiles(obstacles));
+        Assert.Equal(85, CountTiles(obstacles));
         for (int row = 0; row < obstacles.Height; row++)
             for (int column = 0; column < obstacles.Width; column++)
                 if (obstacles.GetTile(column, row) != 0)
@@ -105,11 +105,11 @@ public sealed class FarmMapTests
             Assert.True(layer.Visible);
         });
 
-        Assert.Equal(17, map.Objects.Count);
+        Assert.Equal(18, map.Objects.Count);
         Assert.Equal(5, map.Objects.Count(obj => obj.Type == "spawn" && obj.IsPoint));
         Assert.Equal(2, map.Objects.Count(obj => obj.Type == "transition"));
         Assert.Single(map.Objects, obj => obj.Type == "npc" && obj.IsPoint);
-        Assert.Equal(6, map.Objects.Count(obj => obj.Type == "prop"));
+        Assert.Equal(7, map.Objects.Count(obj => obj.Type == "prop"));
         Assert.Equal(2, map.Objects.Count(obj => obj.Type == "light" && obj.IsPoint));
         Assert.Single(map.Objects, obj => obj.Type == "trainingDummy");
     }
@@ -161,8 +161,10 @@ public sealed class FarmMapTests
         Assert.Equal("stone", stone.Id);
         Assert.False(stone.Passable);
 
-        // A casa, o rack e as cercas de expansão são props autorados sólidos.
+        // A casa, a caixa de remessa, a caixa de ferramentas e as cercas de expansão são props autorados sólidos.
         Assert.True(map.IsSolid(82, 9));
+        Assert.True(map.IsSolid(72, 17));
+        Assert.True(map.IsSolid(73, 17));
         Assert.True(map.IsSolid(74, 17));
         Assert.True(map.IsSolid(75, 17));
         Assert.True(map.IsSolid(96, 22));
@@ -276,16 +278,32 @@ public sealed class FarmMapTests
         Assert.Equal(12, npc.PatrolSpeed);
         Assert.Equal("farm.neighbor", npc.DialogueId);
 
-        Assert.Equal(6, definition.Props.Count);
+        Assert.Equal(7, definition.Props.Count);
         MapAssets.PropPlacement house = Assert.Single(definition.Props, prop => prop.Id == "house.farm");
         Assert.Equal(new Vector2(80 * 16, 6 * 16), house.Position);
         MapAssets.PropPlacement chest = Assert.Single(definition.Props, prop => prop.Id == "chest.farmhouse");
         Assert.Equal("farmhouse.chest", chest.ContainerId);
+        Assert.Null(chest.ShippingBinId);
         Assert.Equal(new Vector2(84 * 16, 12 * 16), chest.Position);
         Assert.Equal(chest, definition.FindPropAt(new Point(84, 12)));
         Assert.True(map.IsSolid(84, 12));
+        MapAssets.PropPlacement shipping = Assert.Single(definition.Props, prop => prop.Id == "shipping.farm");
+        Assert.Null(shipping.ContainerId);
+        Assert.Equal("farmhouse.shipping", shipping.ShippingBinId);
+        Assert.Equal(new Vector2(74 * 16, 17 * 16), shipping.Position);
+        Assert.Equal(shipping, definition.FindPropAt(new Point(74, 17)));
+        Assert.Equal(shipping, definition.FindPropAt(new Point(75, 17)));
+        Assert.True(map.IsSolid(74, 17));
+        Assert.True(map.IsSolid(75, 17));
+        Assert.False(map.IsSolid(87, 12));
+        Assert.False(map.IsSolid(85, 12));
         MapAssets.PropPlacement rack = Assert.Single(definition.Props, prop => prop.Id == "rack.farm");
         Assert.Equal("farm.toolRack", rack.DialogueId);
+        Assert.Equal(new Vector2(72 * 16, 17 * 16), rack.Position);
+        Assert.Equal(rack, definition.FindPropAt(new Point(72, 17)));
+        Assert.Equal(rack, definition.FindPropAt(new Point(73, 17)));
+        Assert.True(map.IsSolid(72, 17));
+        Assert.True(map.IsSolid(73, 17));
         MapAssets.PropPlacement sign = Assert.Single(definition.Props, prop => prop.Id == "sign.farm");
         Assert.Equal("farm.sign", sign.DialogueId);
         Assert.Equal(2, definition.Props.Count(prop => prop.Id.StartsWith("fence.farm.", StringComparison.Ordinal)));

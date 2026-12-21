@@ -1,0 +1,263 @@
+{
+  "startingGold": 500,
+  "maxGold": 2147483647,
+  "buyPricePercent": 200,
+  "sellPricePercent": 100,
+  "qualitySellPercents": {
+    "normal": 100,
+    "silver": 125,
+    "gold": 150,
+    "iridium": 200
+  },
+  "categorySellPercents": {
+    "tool": 100,
+    "seed": 100,
+    "produce": 100,
+    "weapon": 100,
+    "fertilizer": 100,
+    "sprinkler": 100,
+    "sapling": 100
+  },
+  "items": [
+    {
+      "id": "hoe",
+      "basePrice": 1,
+      "buyable": false,
+      "sellable": false
+    },
+    {
+      "id": "wateringCan",
+      "basePrice": 1,
+      "buyable": false,
+      "sellable": false
+    },
+    {
+      "id": "axe",
+      "basePrice": 1,
+      "buyable": false,
+      "sellable": false
+    },
+    {
+      "id": "pickaxe",
+      "basePrice": 1,
+      "buyable": false,
+      "sellable": false
+    },
+    {
+      "id": "cropASeed",
+      "basePrice": 10,
+      "buyable": true,
+      "sellable": true
+    },
+    {
+      "id": "cropBSeed",
+      "basePrice": 15,
+      "buyable": true,
+      "sellable": true
+    },
+    {
+      "id": "cropAProduce",
+      "basePrice": 35,
+      "buyable": false,
+      "sellable": true
+    },
+    {
+      "id": "cropBProduce",
+      "basePrice": 50,
+      "buyable": false,
+      "sellable": true
+    },
+    {
+      "id": "wood",
+      "basePrice": 10,
+      "buyable": true,
+      "sellable": true
+    },
+    {
+      "id": "stone",
+      "basePrice": 20,
+      "buyable": true,
+      "sellable": true
+    },
+    {
+      "id": "starterSword",
+      "basePrice": 1,
+      "buyable": false,
+      "sellable": false
+    },
+    {
+      "id": "slime",
+      "basePrice": 10,
+      "buyable": false,
+      "sellable": true
+    },
+    {
+      "id": "fertilizerQualityBasic",
+      "basePrice": 30,
+      "buyable": true,
+      "sellable": true
+    },
+    {
+      "id": "fertilizerQualityQuality",
+      "basePrice": 60,
+      "buyable": true,
+      "sellable": true
+    },
+    {
+      "id": "fertilizerQualityDeluxe",
+      "basePrice": 100,
+      "buyable": true,
+      "sellable": true
+    },
+    {
+      "id": "fertilizerSpeedBasic",
+      "basePrice": 25,
+      "buyable": true,
+      "sellable": true
+    },
+    {
+      "id": "fertilizerSpeedQuality",
+      "basePrice": 50,
+      "buyable": true,
+      "sellable": true
+    },
+    {
+      "id": "fertilizerSpeedDeluxe",
+      "basePrice": 80,
+      "buyable": true,
+      "sellable": true
+    },
+    {
+      "id": "fertilizerRetainingBasic",
+      "basePrice": 35,
+      "buyable": true,
+      "sellable": true
+    },
+    {
+      "id": "fertilizerRetainingQuality",
+      "basePrice": 70,
+      "buyable": true,
+      "sellable": true
+    },
+    {
+      "id": "fertilizerRetainingDeluxe",
+      "basePrice": 110,
+      "buyable": true,
+      "sellable": true
+    },
+    {
+      "id": "sprinklerBasic",
+      "basePrice": 100,
+      "buyable": true,
+      "sellable": true
+    },
+    {
+      "id": "sprinklerQuality",
+      "basePrice": 300,
+      "buyable": true,
+      "sellable": true
+    },
+    {
+      "id": "sprinklerIridium",
+      "basePrice": 900,
+      "buyable": true,
+      "sellable": true
+    },
+    {
+      "id": "apricot",
+      "basePrice": 50,
+      "buyable": false,
+      "sellable": true
+    },
+    {
+      "id": "apricotSapling",
+      "basePrice": 200,
+      "buyable": true,
+      "sellable": true
+    },
+    {
+      "id": "cherry",
+      "basePrice": 80,
+      "buyable": false,
+      "sellable": true
+    },
+    {
+      "id": "cherrySapling",
+      "basePrice": 250,
+      "buyable": true,
+      "sellable": true
+    },
+    {
+      "id": "banana",
+      "basePrice": 150,
+      "buyable": false,
+      "sellable": true
+    },
+    {
+      "id": "bananaSapling",
+      "basePrice": 350,
+      "buyable": true,
+      "sellable": true
+    },
+    {
+      "id": "mango",
+      "basePrice": 130,
+      "buyable": false,
+      "sellable": true
+    },
+    {
+      "id": "mangoSapling",
+      "basePrice": 330,
+      "buyable": true,
+      "sellable": true
+    },
+    {
+      "id": "orange",
+      "basePrice": 100,
+      "buyable": false,
+      "sellable": true
+    },
+    {
+      "id": "orangeSapling",
+      "basePrice": 300,
+      "buyable": true,
+      "sellable": true
+    },
+    {
+      "id": "peach",
+      "basePrice": 140,
+      "buyable": false,
+      "sellable": true
+    },
+    {
+      "id": "peachSapling",
+      "basePrice": 320,
+      "buyable": true,
+      "sellable": true
+    },
+    {
+      "id": "apple",
+      "basePrice": 100,
+      "buyable": false,
+      "sellable": true
+    },
+    {
+      "id": "appleSapling",
+      "basePrice": 300,
+      "buyable": true,
+      "sellable": true
+    },
+    {
+      "id": "pomegranate",
+      "basePrice": 140,
+      "buyable": false,
+      "sellable": true
+    },
+    {
+      "id": "pomegranateSapling",
+      "basePrice": 380,
+      "buyable": true,
+      "sellable": true
+    }
+  ]
+}

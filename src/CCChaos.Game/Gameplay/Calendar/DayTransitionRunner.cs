@@ -4,6 +4,7 @@ using CCChaos.Engine.Simulation;
 using CCChaos.Engine.World;
 using CCChaos.Game.Combat;
 using CCChaos.Game.Containers;
+using CCChaos.Game.Economy;
 using CCChaos.Game.Farming;
 using CCChaos.Game.Farming.FruitTrees;
 using CCChaos.Game.Farming.Greenhouse;
@@ -32,7 +33,12 @@ internal sealed record DayTransitionContext(
     PlayerProfile? Profile = null,
     ChestCollectionSaveData? Chests = null,
     GreenhouseState? Greenhouse = null,
-    FruitTreeCollection? FruitTrees = null);
+    FruitTreeCollection? FruitTrees = null,
+    WalletSaveData? Wallet = null,
+    ShippingBinSaveData? ShippingBin = null,
+    EconomyPricing? Pricing = null,
+    CommerceState? Commerce = null,
+    CommerceCatalog? CommerceCatalog = null);
 
 /// <summary>Candidato validado, entregue para publicação somente após a gravação bem-sucedida.</summary>
 internal sealed record DayTransitionPrepared<TScene>(
@@ -141,6 +147,39 @@ internal static class DayTransitionRunner
             };
             if (context.Profile is not null) candidate = candidate with { Profile = context.Profile };
             if (wakeWeather is not null) candidate = candidate with { Weather = wakeWeather };
+            if (context.Wallet is not null) candidate = candidate with { Wallet = context.Wallet };
+            if (context.Commerce is not null) candidate = candidate with { Commerce = context.Commerce.Capture() };
+            if (context.ShippingBin is not null)
+            {
+                if (context.Pricing is null)
+                    throw new InvalidDataException("A remessa diária requer a tabela de preços da economia.");
+                ShippingBin bin = ShippingBin.Restore(context.ShippingBin, context.Farming.Items,
+                    context.Pricing);
+                Wallet activeWallet = context.Wallet is null
+                    ? Wallet.Create(context.Pricing)
+                    : Wallet.Restore(context.Wallet, context.Pricing);
+                ShippingSale sale = ShippingBin.SellAll(bin, activeWallet, context.Pricing,
+                    context.Farming.Items, plan.FarmingDay);
+                candidate = candidate with
+                {
+                    Wallet = sale.Wallet.CaptureState(),
+                    ShippingBin = sale.ClearedBin,
+                };
+                if (sale.Summary is not null)
+                    candidate = candidate with { ShippingSummary = sale.Summary };
+            }
+            if (context.CommerceCatalog is not null && context.Commerce is not null)
+            {
+                if (context.Pricing is null || context.Weather is null)
+                    throw new InvalidDataException(
+                        "O comércio diário requer preços, clima e catálogo comercial.");
+                CommerceState commerce = context.Commerce.Restock(context.CommerceCatalog,
+                    plan.FarmingDay);
+                commerce = commerce.EnsureItinerantOffer(context.CommerceCatalog,
+                    context.Farming.Items, context.Pricing, context.Weather.Seed,
+                    plan.WakeWorldTicks);
+                candidate = candidate with { Commerce = commerce.Capture() };
+            }
             // A validação usa a sessão de recursos ativa e confere colisão restaurada antes de
             // player, NPCs e objetos persistidos, preservando posições liberadas por recursos.
             candidate.Validate(context.Maps, context.PlayerSize, context.GetProp,

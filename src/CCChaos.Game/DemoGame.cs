@@ -14,6 +14,7 @@ using CCChaos.Engine.World;
 using CCChaos.Game.Calendar;
 using CCChaos.Game.Combat;
 using CCChaos.Game.Containers;
+using CCChaos.Game.Economy;
 using CCChaos.Game.Farming;
 using CCChaos.Game.Farming.FruitTrees;
 using CCChaos.Game.Farming.Greenhouse;
@@ -65,6 +66,10 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
     private PlayerAssets? _playerAssets;
     private PropAssets? _propAssets;
     private FarmingAssets? _farmingAssets;
+    private EconomyPricing? _economyPricing;
+    private CommerceCatalog? _commerceCatalog;
+    private CommerceState? _commerceState;
+    private Wallet _wallet = null!;
     private Texture2D? _combatTexture;
     private Texture2D? _effectsAtlas;
     private Texture2D? _posesAtlas;
@@ -238,6 +243,8 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
         _dialogues = DialogueCatalog.Load(_font!, _dialogue);
         _propAssets ??= PropAssets.Load(Content);
         _farmingAssets ??= FarmingAssets.Load(Content);
+        _economyPricing ??= EconomyPricing.Load(_farmingAssets.Items);
+        _commerceCatalog ??= CommerceCatalog.Load(_farmingAssets.Items, _economyPricing);
         _effectsAtlas = Content.Load<Texture2D>(EffectArt.ParticleAsset);
         _posesAtlas = Content.Load<Texture2D>(EffectArt.PoseAsset);
         if (_effectsAtlas.Width != 144 || _effectsAtlas.Height != 16 || _posesAtlas.Width != 128 || _posesAtlas.Height != 480)
@@ -257,6 +264,7 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
             _maps[i] = MapAssets.Load(Content, _configuration.MapFiles[i], _configuration.TileSize,
                 _playerAssets!.Sheet.FrameSize.ToVector2(), _propAssets);
         MapAssets.ValidateLinks(_maps, _configuration.InitialSpawn, requireSleepPoint: true);
+        CommerceCatalog.ValidateBindings(_commerceCatalog, _maps.Select(map => map.Data).ToArray());
         PlayerMenuMap.Validate(MapDefinitions());
         _ = _dialogues.Get(ArenaVisit.SwordOfferDialogueId);
         _enemyCatalog = EnemyCatalog.Load();
@@ -330,6 +338,9 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
         _greenhouse = GreenhouseState.Default;
         _fruitTrees = FruitTreeCollection.Create();
         InitializeChests(assets.Items);
+        _wallet = Wallet.Create(_economyPricing!);
+        InitializeShipping(assets.Items);
+        ResetCommerceModalState();
         _uiState.RefreshInventory(_farming.Inventory, assets.Items);
         _worldResources = ResourceSession.CreateStarting(_resourceCatalog!);
         _weather = ValleyWeather.Create((uint)System.Security.Cryptography.RandomNumberGenerator.GetInt32(1, int.MaxValue));
@@ -354,6 +365,10 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
             _simulationClock.RestoreState(_simulationClock.CaptureState() with { WorldTicks = fixtureTicks });
             _farming.AdvanceToDay(_weather.Day);
         }
+        _commerceState = CommerceState.Create(_commerceCatalog!,
+            GameCalendar.DayIndex(_simulationClock.WorldTicks)).EnsureItinerantOffer(
+                _commerceCatalog!, assets.Items, _economyPricing!, _weather.Seed,
+                _simulationClock.WorldTicks);
         _npcRoster = new NpcRoster(MapDefinitions(), _schedules!, _playerAssets!,
             _configuration.InteractionRange, TimeSpan.FromSeconds(_configuration.InteractionResponseSeconds),
             _simulationClock.WorldTicks);
@@ -390,6 +405,7 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
         }
         if (!loadedSavedScene) ResetSimulationScheduler();
         RefreshCalendarText(force: true);
+        RefreshEconomyHud();
         _diagnosticsText.Clear();
         _diagnosticsText.Append(_configuration.Text.WarmingUp);
         _diagnosticsLines = [_diagnosticsText.ToString()];
@@ -464,6 +480,36 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
             _sceneCheck.Resizes++;
         }
 
+        if (_commerceModal is not null)
+        {
+            UpdateCommerce(gameTime);
+            RefreshCalendarText(force: false);
+            UpdateCount++;
+            base.Update(gameTime);
+            long commerceAllocated = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
+            _diagnostics.RecordUpdate(Stopwatch.GetElapsedTime(started), commerceAllocated);
+            return;
+        }
+        if (_shippingSummary is not null)
+        {
+            UpdateShippingSummary();
+            RefreshCalendarText(force: false);
+            UpdateCount++;
+            base.Update(gameTime);
+            long summaryAllocated = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
+            _diagnostics.RecordUpdate(Stopwatch.GetElapsedTime(started), summaryAllocated);
+            return;
+        }
+        if (_shippingSession is not null)
+        {
+            UpdateShipping(gameTime);
+            RefreshCalendarText(force: false);
+            UpdateCount++;
+            base.Update(gameTime);
+            long shippingAllocated = GC.GetAllocatedBytesForCurrentThread() - allocatedBefore;
+            _diagnostics.RecordUpdate(Stopwatch.GetElapsedTime(started), shippingAllocated);
+            return;
+        }
         if (_chestSession is not null)
         {
             UpdateChest(gameTime);
@@ -490,7 +536,8 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
         }
         bool menuOpen = _uiState.IsMenuOpen;
         bool modalActive = dialogueOpen || menuWasOpen || menuOpen || sleepPromptOpen || _collapseBlocked
-            || _dayFade.BlocksGameplay || _chestSession is not null
+            || _dayFade.BlocksGameplay || _chestSession is not null || _shippingSession is not null
+            || _shippingSummary is not null || _commerceModal is not null
             || _playerCombat.Health.IsDefeated || (!IsActive && _performanceRun is null && _sceneCheck is null && _titleDiagnostics is null);
         if (modalActive && _scenes.Current is DemoScene modalScene) modalScene.CancelToolAction();
 
@@ -715,6 +762,10 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
                 Chests = _chestStore!.Capture(),
                 Greenhouse = _greenhouse.CaptureState(),
                 FruitTrees = _fruitTrees.CaptureState().ToEmbeddedSaveData(),
+                Wallet = _wallet.CaptureState(),
+                ShippingBin = _shippingBin!.Capture(),
+                ShippingSummary = _shippingSummary,
+                Commerce = _commerceState!.Capture(),
             };
         if (_playerProfile is not null) state = state with { Profile = _playerProfile };
         using (Measure(ProfileStage.Validate))
@@ -826,7 +877,11 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
                 }
             }
 
-            if (!_uiState.IsMenuOpen && !_developerPanel.IsOpen) DrawCalendarText(renderer, hud);
+            if (!_uiState.IsMenuOpen && !_developerPanel.IsOpen)
+            {
+                DrawCalendarText(renderer, hud);
+                DrawEconomyHud(renderer, hud);
+            }
 
             DemoScene? scene = _scenes.Current as DemoScene;
             bool dialogueOpen = _dialogue!.IsOpen;
@@ -865,6 +920,9 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
             _dialogue.Draw(renderer);
             if (_uiState.IsMenuOpen) DrawPlayerMenu(renderer);
             if (_chestSession is not null) DrawChest(renderer);
+            if (_shippingSession is not null) DrawShipping(renderer);
+            if (_shippingSummary is not null) DrawShippingSummary(renderer);
+            if (_commerceModal is not null) DrawCommerce(renderer);
             if (_developerPanel.IsOpen) DrawDeveloperPanel(renderer);
             if (_dayFade.Opacity > 0)
             {
@@ -958,7 +1016,8 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
     {
         if (_calendarText.Length == 0) return;
         SpriteFont font = _font!;
-        float right = hud.LogicalBounds.Right - DemoHudLayout.EdgeMargin - DemoHudLayout.HeaderTextInsetX - 17;
+        float right = hud.LogicalBounds.Right - DemoHudLayout.EdgeMargin - DemoHudLayout.HeaderTextInsetX
+            - (DemoHudLayout.WeatherIconSize + 1);
         float textWidth = font.MeasureString(_calendarText).X;
         float left = right - textWidth;
         Point title = hud.GetHeaderTextPosition(DemoHudLayout.HeaderTitleOffsetY);
@@ -1101,7 +1160,8 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
             _effectsAtlas!, _posesAtlas!, _damageText, _pickupText, state,
             state is null && _maps[index].Id == _arenaVisit?.AreaId ? _arenaVisit : null, initialPosition,
             state is null ? _playerProfile : state.Profile,
-            _combatDemo || _performanceRun?.UsesArena == true, TryOpenChest, () => _greenhouse);
+            _combatDemo || _performanceRun?.UsesArena == true, TryOpenContainer, () => _greenhouse,
+            TryOpenCommerce);
     }
 
     private void InitializeWorldAreas(WorldState world)
@@ -1240,7 +1300,9 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
                 _simulationClock, _farmingAssets!.Farmland, _playerCombat.Health.CurrentHealth,
                 _playerEnergy.CurrentEnergy, _playerEnergy.MaximumEnergy, _playerEnergy.IsExhausted,
                 _weather, _playerProfile, Chests: _chestStore!.Capture(),
-                Greenhouse: _greenhouse, FruitTrees: _fruitTrees);
+                Greenhouse: _greenhouse, FruitTrees: _fruitTrees, Wallet: _wallet.CaptureState(),
+                ShippingBin: _shippingBin!.Capture(), Pricing: _economyPricing!,
+                Commerce: _commerceState, CommerceCatalog: _commerceCatalog);
             NpcRoster? candidateRoster = null;
             bool transitioned = DayTransitionRunner.TryRun(worldTicks, voluntarySleep, context,
                 (wakeMap, wakeTicks) =>
@@ -1270,6 +1332,15 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
                     _weather = prepared.Candidate.Weather!;
                     _playerEnergy.RestoreState(prepared.Candidate.SavedPlayerEnergy,
                         prepared.Candidate.SavedPlayerMaximumEnergy, prepared.Candidate.SavedPlayerExhausted);
+                    _wallet = Wallet.Restore(prepared.Candidate.Wallet, _economyPricing!);
+                    _shippingBin = ShippingBin.Restore(prepared.Candidate.ShippingBin,
+                        _farmingAssets!.Items, _economyPricing!);
+                    _shippingSummary = prepared.Candidate.ShippingSummary;
+                    _commerceState = CommerceState.Restore(prepared.Candidate.Commerce,
+                        _commerceCatalog!, _economyPricing!, _farmingAssets!.Items,
+                        GameCalendar.DayIndex(prepared.Candidate.WorldTime.WorldTicks));
+                    ResetShippingModalState();
+                    ResetCommerceModalState();
                     _collapseBlocked = false;
                     _energyCollapsePending = false;
                     _collapseRetryRemaining = TimeSpan.Zero;
@@ -1278,6 +1349,7 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
                     PublishScene(prepared.WakeScene, prepared.SleepIndex, prepared.Candidate.SavedPlayerHealth,
                         alreadyPrepared: true);
                     RefreshCalendarText(force: true);
+                    RefreshEconomyHud();
                     Notify(voluntarySleep
                         ? _configuration.Text.SleepSucceeded
                         : _configuration.Text.CollapseSucceeded);
@@ -1444,6 +1516,10 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
         DemoSaveData data;
         ChestStore restoredChests;
         PlayerEnergyState restoredEnergy;
+        Wallet restoredWallet;
+        ShippingBin restoredShipping;
+        CommerceState restoredCommerce;
+        ValleyWeather restoredWeather;
         GreenhouseState restoredGreenhouse;
         FruitTreeCollection restoredFruitTrees;
         bool legacyContent;
@@ -1462,11 +1538,22 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
                 index = data.Validate(_maps, _playerAssets!.Sheet.FrameSize.ToVector2(), _propAssets!,
                     _simulationClock, _farmingAssets!.Farmland, _worldResources!.Catalog,
                     out restoredResources);
+                restoredWallet = Wallet.Restore(data.Wallet, _economyPricing!);
+                restoredShipping = ShippingBin.Restore(data.ShippingBin, _farmingAssets!.Items,
+                    _economyPricing!);
+                data.ShippingSummary?.Validate(_economyPricing!, _farmingAssets!.Items);
             }
             using (Measure(ProfileStage.Restore))
             {
                 restoredState = data.CreateRestoredState(_simulationClock);
                 InitializeWorldAreas(restoredState.World);
+                restoredWeather = data.Weather
+                    ?? ValleyWeather.FromLegacy(GameCalendar.DayIndex(data.WorldTime.WorldTicks));
+                restoredCommerce = CommerceState.Restore(data.Commerce, _commerceCatalog!,
+                    _economyPricing!, _farmingAssets!.Items,
+                    GameCalendar.DayIndex(data.WorldTime.WorldTicks)).EnsureItinerantOffer(
+                        _commerceCatalog!, _farmingAssets!.Items, _economyPricing!,
+                        restoredWeather.Seed, data.WorldTime.WorldTicks);
                 restoredFarming = RestoreFarming(data);
                 restoredRoster = new NpcRoster(MapDefinitions(), _schedules!, _playerAssets!,
                     _configuration.InteractionRange,
@@ -1505,6 +1592,12 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
 
         PublishScene(nextScene, index, data.SavedPlayerHealth, alreadyPrepared: true);
         _playerEnergy = restoredEnergy;
+        _wallet = restoredWallet;
+        _shippingBin = restoredShipping;
+        _shippingSummary = data.ShippingSummary;
+        _commerceState = restoredCommerce;
+        ResetShippingModalState();
+        ResetCommerceModalState();
         _worldResources = restoredResources;
         _chestStore = restoredChests;
         _legacyMigrationBackupPending = legacyContent;
@@ -1513,7 +1606,7 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
         _farming = restoredFarming;
         _greenhouse = restoredGreenhouse;
         _fruitTrees = restoredFruitTrees;
-        _weather = data.Weather ?? ValleyWeather.FromLegacy(GameCalendar.DayIndex(data.WorldTime.WorldTicks));
+        _weather = restoredWeather;
         _playerProfile = data.Profile;
         _npcRoster = restoredRoster;
         ResetSimulationScheduler();
@@ -1524,6 +1617,7 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
         _audio!.Apply(useSavedAudio ? data.Audio : _menuPreferences?.Audio ?? data.Audio);
         RefreshAudioText();
         RefreshCalendarText(force: true);
+        RefreshEconomyHud();
         ApplyDeveloperVisualState(nextScene);
         if (clearDeveloperHistory)
         {

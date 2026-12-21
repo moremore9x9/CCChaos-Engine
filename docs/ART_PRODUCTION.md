@@ -74,3 +74,38 @@ somente de pixels desses três recortes, com alfa binário. Nenhum gerador bloqu
 `scripts/art/` foi executado. Esta é uma exceção registrada à autoria pessoal e não
 altera a regra para os demais assets; a aprovação estética continua exclusiva do
 proprietário e está pendente (`OWNER_VISUAL_REVIEW = NOT VERIFIED`).
+
+### Exceção pontual autorizada — pixel art da caixa de remessa (18/12/2026, substituída em 20/12/2026)
+
+O proprietário autorizou criar uma pixel art original para a caixa de remessa e
+especificou que ela deveria ser pixel art legítima; autorizou explicitamente o uso
+de Python. O recorte `Props.png` em `(32,112,32,32)` foi desenhado em grade nativa
+32×32 com 14 cores opacas mais transparência, alfa binário, contorno marrom-violeta, tábuas de madeira,
+ferragens e uma marca de folha criada para o projeto. O script rasterizou formas e
+clusters em coordenadas inteiras, sem filtragem, reamostragem, suavização ou cópia
+de sprite de referência. A fonte ocupa o recorte antes transparente; os demais
+pixels do atlas foram preservados. `props.json` usava o crop 32×32 com footprint
+16×16 e deslocamento visual (-8,-16) no tile `(87,12)` (px `1392,192`). O proprietário
+rejeitou essa estética e autorizou a substituição registrada abaixo; este parágrafo
+permanece como histórico da primeira exceção.
+
+### Exceção pontual autorizada — nova pixel art da caixa de remessa (20/12/2026)
+
+O proprietário rejeitou explicitamente a arte anterior e pediu refazer a pixel art da
+caixa de remessa inspirada na de Stardew Valley, em arte própria e sem copiar pixels,
+composição ou paleta reconhecível de terceiros. O recorte `(32,112,32,32)` de
+`Content/Sprites/Objects/Props.png` foi substituído por uma caixa de madeira aberta
+original, desenhada à mão em grade nativa 32×32 e rasterizada por script Python inline em
+coordenadas inteiras, sem filtragem, reamostragem, suavização ou gerador bloqueado de
+`scripts/art/` (`CCCHAOS_OWNER_ART_GENERATION` não foi usada). A arte tem 11 cores opacas
+próprias (contorno, tons de madeira, interior escuro e metais cinza-azulados) mais
+transparência, alfa binário `{0,255}` e bbox `(2,3,30,30)`; representa uma caixa/baú de
+madeira robusto com abertura escura em perspectiva, borda iluminada, tábuas horizontais,
+grãos, postes laterais, cantoneiras metálicas com rebites e base. Os demais pixels do
+atlas foram preservados. O crop `shippingBin` em `Content/Data/props.json` usa footprint
+32×16 e offset visual `(0,-16)`; o objeto foi movido para o tile `(74,17)` (px
+`1184,272`, tiles 74–75,17), com a caixa de ferramentas em `(72,17)` (px `1152,272`, tiles
+72–73,17) e ambos os footprints sólidos. Previews de inspeção em
+`/tmp/opencode/shipping-d096-preview.png` e `/tmp/opencode/props-atlas-after-d096.png`.
+A aprovação estética final continua reservada ao proprietário
+(`OWNER_VISUAL_REVIEW = NOT VERIFIED`).

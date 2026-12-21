@@ -38,6 +38,7 @@ internal sealed class DemoScene : IScene
     private readonly Func<string, bool> _tryOpenDialogue;
     private readonly Func<bool> _requestSleep;
     private readonly Func<MapAssets.PropPlacement, bool>? _openContainer;
+    private readonly Func<string, bool>? _openCommerce;
     private readonly EntityCollection _entities = new();
     private readonly DemoCharacter _player;
     private readonly DemoNpc[] _npcs;
@@ -208,7 +209,8 @@ internal sealed class DemoScene : IScene
         FruitTreeCollection fruitTrees, Func<string?> getSelectedItemId, ValleyWeather weather, Texture2D effectsAtlas, Texture2D posesAtlas,
         string[] damageText, string[] pickupText, DemoSaveData? state = null, ArenaVisit? retainedVisit = null,
         Vector2? initialPosition = null, PlayerProfile? profile = null, bool diagnosticCombat = false,
-        Func<MapAssets.PropPlacement, bool>? openContainer = null, Func<GreenhouseState>? greenhouseState = null)
+        Func<MapAssets.PropPlacement, bool>? openContainer = null, Func<GreenhouseState>? greenhouseState = null,
+        Func<string, bool>? openCommerce = null)
     {
         _graphicsDevice = graphicsDevice;
         _renderer = renderer;
@@ -236,6 +238,7 @@ internal sealed class DemoScene : IScene
         _requestSleep = requestSleep;
         _diagnosticCombat = diagnosticCombat;
         _openContainer = openContainer;
+        _openCommerce = openCommerce;
         _areaState = areaState;
         _farmingTexture = farmingTexture;
         _farmingIconTexture = iconTexture;
@@ -799,6 +802,12 @@ internal sealed class DemoScene : IScene
             for (int i = 0; i < _npcs.Length; i++)
             {
                 if (!ReferenceEquals(_npcs[i].Character.Entity, target.Entity)) continue;
+                if (_npcs[i].Definition.CommerceId is string npcCommerceId
+                    && _openCommerce?.Invoke(npcCommerceId) == true)
+                {
+                    _npcs[i].Interact();
+                    return;
+                }
                 if (_tryOpenDialogue(_npcs[i].DialogueId))
                 {
                     _npcs[i].Interact();
@@ -842,11 +851,14 @@ internal sealed class DemoScene : IScene
                 return;
             }
 
-            // Props com contêiner abrem o modal próprio antes de qualquer diálogo.
-            if (_area.FindPropAt(target.TilePosition) is MapAssets.PropPlacement containerProp
-                && containerProp.ContainerId is not null && _openContainer?.Invoke(containerProp) == true)
+            // Props comerciais, contêiner e caixa de remessa abrem o modal próprio antes do diálogo.
+            if (_area.FindPropAt(target.TilePosition) is MapAssets.PropPlacement actionProp)
             {
-                return;
+                if (actionProp.CommerceId is string commerceId && _openCommerce?.Invoke(commerceId) == true)
+                    return;
+                if ((actionProp.ContainerId is not null || actionProp.ShippingBinId is not null)
+                    && _openContainer?.Invoke(actionProp) == true)
+                    return;
             }
 
             // Placas e outros props autorados usam o mesmo alvo de tile do TargetResolver.
@@ -878,11 +890,20 @@ internal sealed class DemoScene : IScene
         if (!_toolAction.IsActive && _nearBed && _requestSleep()) return;
 
         // Teclado preserva a conversa com o NPC mais próximo mesmo sem mirar exatamente nele.
-        if (!fromMouse && _interactionTarget is not null && _tryOpenDialogue(_interactionTarget.DialogueId))
+        if (!fromMouse && _interactionTarget is not null)
         {
-            _interactionTarget.Interact();
-            _respondingNpc = _interactionTarget;
-            return;
+            if (_interactionTarget.Definition.CommerceId is string nearbyCommerceId
+                && _openCommerce?.Invoke(nearbyCommerceId) == true)
+            {
+                _interactionTarget.Interact();
+                return;
+            }
+            if (_tryOpenDialogue(_interactionTarget.DialogueId))
+            {
+                _interactionTarget.Interact();
+                _respondingNpc = _interactionTarget;
+                return;
+            }
         }
 
         if (_defeatPending || !HasCombatArea || _combat.IsAttacking || _playerCombat.IsRecoiling

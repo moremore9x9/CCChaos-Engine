@@ -119,8 +119,8 @@ internal sealed partial class DemoGame
         }
         int infoX = detail.X + 116;
         MenuText(renderer, _playerProfile?.Farm ?? _interfaceText[TitleKey.MenuFarm], infoX, detail.Y);
-        MenuText(renderer, _playerMenuDate, infoX, detail.Y + 13);
-        MenuText(renderer, _interfaceText[TitleKey.MenuFunds], infoX, detail.Y + 26, MutedInk);
+        MenuText(renderer, _economyMenuText, infoX, detail.Y + 13);
+        MenuText(renderer, _playerMenuDate, infoX, detail.Y + 26, MutedInk);
         if (detail.Height >= 50)
         {
             MenuText(renderer, _playerProfile?.Name ?? _interfaceText[TitleKey.MenuFarmer], detail.X + 26, detail.Y + 44);
@@ -436,7 +436,9 @@ internal sealed partial class DemoGame
                 new Rectangle(cell.X, cell.Y, cell.Width, cell.Height));
         }
         if (entry.Quantity <= 1) return;
-        string count = MenuNumbers[entry.Quantity];
+        string count = (uint)entry.Quantity < (uint)MenuNumbers.Length
+            ? MenuNumbers[entry.Quantity]
+            : entry.Quantity.ToString(CultureInfo.InvariantCulture);
         int width = (int)MathF.Ceiling(_font!.MeasureString(count).X);
         renderer.DrawRectangle(new Rectangle(slot.Right - width - 2, slot.Bottom - 9, width + 1, 8), Ink);
         MenuText(renderer, count, slot.Right - width - 2, slot.Bottom - 10, LightPaper);

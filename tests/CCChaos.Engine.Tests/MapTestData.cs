@@ -31,7 +31,7 @@ internal static class MapTestData
                     tileheight = tileHeight,
                     columns = 2,
                     tilecount = 2,
-                    tiles = new[] { new { id = 1, properties = new[] { new { name = "solid", type = "bool", value = true } } } },
+                    tiles = new[] { new { id = 1, properties = new object[] { new { name = "solid", type = "bool", value = true }, new { name = "terrain", type = "string", value = "dirt" } } } },
                 },
             },
             layers = new[]

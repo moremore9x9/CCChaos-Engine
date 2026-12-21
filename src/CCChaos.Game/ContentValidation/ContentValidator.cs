@@ -3,6 +3,7 @@ using System.Text.Json;
 using CCChaos.Engine.Maps;
 using CCChaos.Game.Calendar;
 using CCChaos.Game.Combat;
+using CCChaos.Game.Economy;
 using CCChaos.Game.Farming;
 using CCChaos.Game.Farming.FruitTrees;
 using CCChaos.Game.Resources;
@@ -123,12 +124,34 @@ internal static class ContentValidator
         _ = ReadJsonFile(report, localizationDirectory, "farming-messages.json",
             "as mensagens devem ser não vazias e ter placeholders compatíveis com a ação.",
             FarmingMessages.ReadDocument, "Content/Localization");
+        EconomyPricing? economy = ReadJsonFile(report, dataDirectory, "economy.json",
+            "cada item do catálogo deve ter preço base positivo e percentuais entre 1 e 1000.",
+            EconomyPricing.ReadDocument);
+        CommerceDocument? commerce = ReadJsonFile(report, dataDirectory, "commerce.json",
+            "o catálogo comercial deve declarar lojas/compradores/itinerante com agenda, estoque e itens reais.",
+            CommerceCatalog.ReadDocument);
+
+        CommerceCatalog? catalog = null;
+        if (items is not null && economy is not null)
+        {
+            foreach (EconomyContentError error in EconomyContentValidator.Validate(economy, items))
+                report.Error(error.Path, null, error.Name, error.Message, error.Requirement);
+            if (commerce is not null)
+            {
+                List<EconomyContentError> commerceErrors =
+                    CommerceCatalog.ValidateDocument(commerce, items, economy);
+                foreach (EconomyContentError error in commerceErrors)
+                    report.Error(error.Path, null, error.Name, error.Message, error.Requirement);
+                if (commerceErrors.Count == 0)
+                    catalog = CommerceCatalog.Create(commerce, items, economy);
+            }
+        }
 
         if (items is not null && crops is not null && farmland is not null)
         {
             foreach (FarmingContentError error in FarmingContentValidator.Validate(items, crops, farmland))
                 report.Error(error.Path, null, error.Name, error.Message, error.Requirement);
-            return new FarmingReadResult(items, crops, farmland);
+            return new FarmingReadResult(items, crops, farmland, catalog);
         }
         return null;
     }
@@ -495,6 +518,16 @@ internal static class ContentValidator
                             "todo checkDialogueId de prop deve existir no catálogo.");
             }
 
+        if (farming?.Commerce is CommerceCatalog commerce)
+        {
+            try { CommerceCatalog.ValidateBindings(commerce, definitions); }
+            catch (InvalidDataException exception)
+            {
+                report.Error("Content/Data/commerce.json", null, "bindings", exception.Message,
+                    "cada comércio deve apontar para um prop ou NPC real com o mesmo commerceId e todo commerceId autorado deve ter definição correspondente.");
+            }
+        }
+
         if (farming is not null && complete)
             ValidateFarmland(report, farming.Farmland, definitions, tilesBySource, configuration.TileSize, playerSize);
 
@@ -822,7 +855,8 @@ internal static class ContentValidator
 
     private sealed record PlayerReadResult(PlayerAssets.Definition Definition, Point FrameSize);
 
-    private sealed record FarmingReadResult(ItemCatalog Items, CropCatalog Crops, FarmlandCatalog Farmland);
+    private sealed record FarmingReadResult(ItemCatalog Items, CropCatalog Crops, FarmlandCatalog Farmland,
+        CommerceCatalog? Commerce = null);
 
     private sealed record MapDocument(string DisplayPath, TileMap Map, bool TileSizeValid);
 

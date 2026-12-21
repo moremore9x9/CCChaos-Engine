@@ -1,0 +1,77 @@
+{
+  "commerces": [
+    {
+      "id": "farm.store",
+      "name": "Armazém da Fazenda",
+      "kind": "building",
+      "mapId": "farm",
+      "pointId": "rack.farm",
+      "schedule": [
+        { "startMinute": 360, "endMinute": 1080 }
+      ],
+      "closedDays": [6],
+      "offers": [
+        { "itemId": "cropASeed", "stock": 12, "stockRule": "daily", "maxPerTransaction": 5, "pricePercent": 100 },
+        { "itemId": "cropBSeed", "stock": 8, "stockRule": "daily", "maxPerTransaction": 5, "pricePercent": 100 },
+        { "itemId": "fertilizerQualityBasic", "stock": 6, "stockRule": "daily", "maxPerTransaction": 3, "pricePercent": 100 },
+        { "itemId": "fertilizerSpeedBasic", "stock": 4, "stockRule": "daily", "maxPerTransaction": 2, "pricePercent": 100 },
+        { "itemId": "sprinklerBasic", "stock": 2, "stockRule": "daily", "maxPerTransaction": 1, "pricePercent": 100 },
+        { "itemId": "wood", "stock": -1, "stockRule": "infinite", "maxPerTransaction": 10, "pricePercent": 100 }
+      ],
+      "accepts": [
+        {
+          "categories": ["produce"],
+          "items": ["wood", "stone", "slime"],
+          "pricePercent": 100,
+          "maxPerTransaction": 99
+        }
+      ]
+    },
+    {
+      "id": "farm.buyer",
+      "name": "Vizinho da Fazenda",
+      "kind": "npc",
+      "mapId": "farm",
+      "pointId": "farm.neighbor",
+      "schedule": [
+        { "startMinute": 360, "endMinute": 1200 }
+      ],
+      "accepts": [
+        {
+          "categories": ["produce"],
+          "items": ["wood", "stone", "slime"],
+          "pricePercent": 100,
+          "maxPerTransaction": 99
+        }
+      ]
+    },
+    {
+      "id": "farm.itinerant",
+      "name": "Comerciante Itinerante",
+      "kind": "itinerant",
+      "mapId": "farmhouse",
+      "pointId": "table.farmhouse",
+      "schedule": [
+        { "startMinute": 480, "endMinute": 1200 }
+      ],
+      "itinerantPool": [
+        "cropASeed",
+        "cropBSeed",
+        "fertilizerQualityBasic",
+        "fertilizerSpeedBasic",
+        "sprinklerBasic",
+        "sprinklerQuality",
+        "apricotSapling",
+        "cherrySapling",
+        "wood",
+        "stone"
+      ],
+      "itinerantOfferCount": 3,
+      "itinerantStock": 2,
+      "itinerantPriceMinPercent": 120,
+      "itinerantPriceMaxPercent": 300,
+      "itinerantVisitDays": [4, 6],
+      "itinerantMaxPerTransaction": 1
+    }
+  ]
+}

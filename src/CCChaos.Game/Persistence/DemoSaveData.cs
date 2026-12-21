@@ -12,6 +12,7 @@ using System.Text.Json.Serialization;
 using CCChaos.Game.Farming;
 using CCChaos.Game.Farming.FruitTrees;
 using CCChaos.Game.Farming.Greenhouse;
+using CCChaos.Game.Economy;
 using CCChaos.Game.Resources;
 using Microsoft.Xna.Framework;
 
@@ -62,6 +63,46 @@ internal sealed record DemoSaveData
 
     /// <summary>Baús persistidos por ID. Ausente só é aceitável em save legado reconhecido.</summary>
     public ChestCollectionSaveData? Chests { get; init; }
+
+    private readonly WalletSaveData? _wallet;
+
+    /// <summary>Carteira persistida; ausência é save legado e restaura o ouro inicial. Nulo explícito é inválido.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public WalletSaveData? Wallet
+    {
+        get => _wallet;
+        init => _wallet = value ?? throw new JsonException("O estado da carteira presente não pode ser nulo.");
+    }
+
+    private readonly ShippingBinSaveData? _shippingBin;
+
+    /// <summary>Caixa de remessa persistida; ausência restaura uma caixa vazia. Nulo explícito é inválido.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ShippingBinSaveData? ShippingBin
+    {
+        get => _shippingBin;
+        init => _shippingBin = value ?? throw new JsonException("O estado da remessa presente não pode ser nulo.");
+    }
+
+    private readonly ShippingSummarySaveData? _shippingSummary;
+
+    /// <summary>Resumo da última remessa paga, exibido ao despertar até ser dispensado.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ShippingSummarySaveData? ShippingSummary
+    {
+        get => _shippingSummary;
+        init => _shippingSummary = value ?? throw new JsonException("O resumo da remessa presente não pode ser nulo.");
+    }
+
+    private readonly CommerceStateSaveData? _commerce;
+
+    /// <summary>Estado comercial persistido; ausência indica save anterior à Fase 29 e restaura o estado inicial do dia.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public CommerceStateSaveData? Commerce
+    {
+        get => _commerce;
+        init => _commerce = value ?? throw new JsonException("O estado comercial presente não pode ser nulo.");
+    }
 
     private readonly PlayerProfile? _profile;
 
@@ -279,6 +320,10 @@ internal sealed record DemoSaveData
         ArgumentException.ThrowIfNullOrWhiteSpace(AreaId);
         Combat?.Validate(AreaId);
         Energy?.Validate();
+        Wallet?.Validate();
+        ShippingBin?.ValidateStructure();
+        ShippingSummary?.ValidateStructure();
+        Commerce?.ValidateStructure();
         Profile?.Validate();
         ArgumentNullException.ThrowIfNull(maps);
         ArgumentNullException.ThrowIfNull(Player);

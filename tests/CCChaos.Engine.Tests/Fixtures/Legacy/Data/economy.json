@@ -1,0 +1,95 @@
+{
+  "startingGold": 500,
+  "maxGold": 2147483647,
+  "buyPricePercent": 200,
+  "sellPricePercent": 100,
+  "qualitySellPercents": {
+    "normal": 100,
+    "silver": 125,
+    "gold": 150,
+    "iridium": 200
+  },
+  "categorySellPercents": {
+    "tool": 100,
+    "seed": 100,
+    "produce": 100,
+    "weapon": 100,
+    "fertilizer": 100,
+    "sprinkler": 100,
+    "sapling": 100
+  },
+  "items": [
+    {
+      "id": "hoe",
+      "basePrice": 1,
+      "buyable": false,
+      "sellable": false
+    },
+    {
+      "id": "wateringCan",
+      "basePrice": 1,
+      "buyable": false,
+      "sellable": false
+    },
+    {
+      "id": "axe",
+      "basePrice": 1,
+      "buyable": false,
+      "sellable": false
+    },
+    {
+      "id": "pickaxe",
+      "basePrice": 1,
+      "buyable": false,
+      "sellable": false
+    },
+    {
+      "id": "cropASeed",
+      "basePrice": 10,
+      "buyable": true,
+      "sellable": true
+    },
+    {
+      "id": "cropBSeed",
+      "basePrice": 15,
+      "buyable": true,
+      "sellable": true
+    },
+    {
+      "id": "cropAProduce",
+      "basePrice": 35,
+      "buyable": false,
+      "sellable": true
+    },
+    {
+      "id": "cropBProduce",
+      "basePrice": 50,
+      "buyable": false,
+      "sellable": true
+    },
+    {
+      "id": "wood",
+      "basePrice": 10,
+      "buyable": true,
+      "sellable": true
+    },
+    {
+      "id": "stone",
+      "basePrice": 20,
+      "buyable": true,
+      "sellable": true
+    },
+    {
+      "id": "starterSword",
+      "basePrice": 1,
+      "buyable": false,
+      "sellable": false
+    },
+    {
+      "id": "slime",
+      "basePrice": 10,
+      "buyable": false,
+      "sellable": true
+    }
+  ]
+}

@@ -468,8 +468,15 @@ public sealed class ContentStructureTests
         Assert.True(farm.Map.IsSolid(84, 12));
         Assert.All(farm.Props.Where(p => p.Id != "house.farm"), prop =>
             Assert.NotEmpty(prop.Id));
+        MapAssets.PropPlacement shipping = Assert.Single(farm.Props, candidate => candidate.Id == "shipping.farm");
+        Assert.Equal(new Vector2(74 * 16, 17 * 16), shipping.Position);
+        Assert.Equal(shipping, farm.FindPropAt(new Point(74, 17)));
+        Assert.Equal(shipping, farm.FindPropAt(new Point(75, 17)));
         MapAssets.PropPlacement rack = Assert.Single(farm.Props, candidate => candidate.Id == "rack.farm");
         Assert.Equal("farm.toolRack", rack.DialogueId);
+        Assert.Equal(new Vector2(72 * 16, 17 * 16), rack.Position);
+        Assert.Equal(rack, farm.FindPropAt(new Point(72, 17)));
+        Assert.Equal(rack, farm.FindPropAt(new Point(73, 17)));
         MapAssets.PropPlacement sign = Assert.Single(farm.Props, candidate => candidate.Id == "sign.farm");
         Assert.Equal("farm.sign", sign.DialogueId);
         Assert.Equal(sign, farm.FindPropAt(new Point(63, 31)));

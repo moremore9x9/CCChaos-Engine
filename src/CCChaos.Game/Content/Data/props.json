@@ -33,6 +33,16 @@
       "footprintWidth": 16,
       "footprintHeight": 16
     },
+    "shippingBin": {
+      "sourceX": 32,
+      "sourceY": 112,
+      "width": 32,
+      "height": 32,
+      "footprintWidth": 32,
+      "footprintHeight": 16,
+      "visualOffsetX": 0,
+      "visualOffsetY": -16
+    },
     "house": {
       "sourceX": 64,
       "sourceY": 0,

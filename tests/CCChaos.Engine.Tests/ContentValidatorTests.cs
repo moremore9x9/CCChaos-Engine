@@ -1701,4 +1701,196 @@ public sealed class ContentValidatorTests
             DeleteFixture(root);
         }
     }
+
+    private static string CopyCurrentContentFixture()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "ccchaos-current-content-" + Guid.NewGuid().ToString("N"));
+        CopyDirectory(Path.Combine(CurrentContentRoot(), "Content"), Path.Combine(root, "Content"));
+        return root;
+    }
+
+    [Fact]
+    public void LegacyEmptyCommerceCatalogAndCompleteEconomyPassValidation()
+    {
+        string root = CreateFixture();
+        try
+        {
+            ContentValidationReport report = ValidateFixture(root);
+
+            Assert.False(report.HasErrors);
+            Assert.Equal(0, report.ErrorCount);
+            Assert.Equal(0, report.WarningCount);
+        }
+        finally
+        {
+            DeleteFixture(root);
+        }
+    }
+
+    [Fact]
+    public void MissingEconomyAndCommerceFilesAreReported()
+    {
+        string root = CreateFixture();
+        try
+        {
+            File.Delete(FixturePath(root, "Content/Data/economy.json"));
+            File.Delete(FixturePath(root, "Content/Data/commerce.json"));
+            ContentValidationReport report = ValidateFixture(root);
+
+            Assert.Contains(report.Diagnostics, item => item.Path == "Content/Data/economy.json"
+                && item.Message.Contains("ausente", StringComparison.Ordinal));
+            Assert.Contains(report.Diagnostics, item => item.Path == "Content/Data/commerce.json"
+                && item.Message.Contains("ausente", StringComparison.Ordinal));
+        }
+        finally
+        {
+            DeleteFixture(root);
+        }
+    }
+
+    [Fact]
+    public void MissingEconomyEntryAndUnknownEconomyReferenceAreReported()
+    {
+        string root = CreateFixture();
+        try
+        {
+            JsonObject economy = ReadJsonFixture(root, "Content/Data/economy.json");
+            JsonArray items = economy["items"]!.AsArray();
+            JsonNode removed = items.First(item => (string?)item?["id"] == "cropASeed")!;
+            items.Remove(removed);
+            WriteFixture(root, "Content/Data/economy.json", economy.ToJsonString());
+
+            ContentValidationReport report = ValidateFixture(root);
+
+            Assert.Contains(report.Diagnostics, item => item.Path == "Content/Data/economy.json"
+                && item.Message.Contains("cropASeed", StringComparison.Ordinal)
+                && item.Message.Contains("preço base", StringComparison.Ordinal));
+
+            JsonObject unknown = ReadJsonFixture(root, "Content/Data/economy.json");
+            unknown["items"]!.AsArray().Add(new JsonObject
+            {
+                ["id"] = "neverAuthoredItem",
+                ["basePrice"] = 10,
+                ["buyable"] = true,
+                ["sellable"] = true,
+            });
+            WriteFixture(root, "Content/Data/economy.json", unknown.ToJsonString());
+            report = ValidateFixture(root);
+
+            Assert.Contains(report.Diagnostics, item => item.Path == "Content/Data/economy.json"
+                && item.Message.Contains("neverAuthoredItem", StringComparison.Ordinal)
+                && item.Message.Contains("desconhecido", StringComparison.Ordinal));
+        }
+        finally
+        {
+            DeleteFixture(root);
+        }
+    }
+
+    [Theory]
+    [InlineData("buyPricePercent", 0)]
+    [InlineData("startingGold", -1)]
+    [InlineData("qualitySellPercents", 0)]
+    public void InvalidEconomyDocumentIsReported(string field, int value)
+    {
+        string root = CreateFixture();
+        try
+        {
+            JsonObject economy = ReadJsonFixture(root, "Content/Data/economy.json");
+            if (field == "qualitySellPercents")
+                economy["qualitySellPercents"]!["silver"] = value;
+            else
+                economy[field] = value;
+            WriteFixture(root, "Content/Data/economy.json", economy.ToJsonString());
+
+            ContentValidationReport report = ValidateFixture(root);
+
+            Assert.Contains(report.Diagnostics, item => item.Path == "Content/Data/economy.json"
+                && item.Severity == ContentDiagnosticSeverity.Error);
+        }
+        finally
+        {
+            DeleteFixture(root);
+        }
+    }
+
+    [Fact]
+    public void MalformedCommerceJsonIsReported()
+    {
+        string root = CreateFixture();
+        try
+        {
+            File.WriteAllText(FixturePath(root, "Content/Data/commerce.json"),
+                """{"commerces":[],"unknown":1}""");
+            ContentValidationReport report = ValidateFixture(root);
+
+            Assert.Contains(report.Diagnostics, item => item.Path == "Content/Data/commerce.json"
+                && item.Message.Contains("inválido", StringComparison.OrdinalIgnoreCase));
+        }
+        finally
+        {
+            DeleteFixture(root);
+        }
+    }
+
+    [Fact]
+    public void CommerceUnknownOfferItemScheduleAndEmptyAcceptAreReported()
+    {
+        string root = CopyCurrentContentFixture();
+        try
+        {
+            JsonObject commerce = ReadJsonFixture(root, "Content/Data/commerce.json");
+            JsonArray entries = commerce["commerces"]!.AsArray();
+            JsonObject store = entries.Select(entry => entry!.AsObject())
+                .First(entry => (string?)entry["id"] == "farm.store");
+            store["offers"]![0]!["itemId"] = "notAnItem";
+            store["offers"]![0]!["stockRule"] = "sometimes";
+            store["offers"]![1]!["stockRule"] = "sometimes";
+            store["schedule"]![0]!["startMinute"] = 100;
+            store["accepts"]![0]!["categories"] = new JsonArray();
+            store["accepts"]![0]!["items"] = new JsonArray();
+            WriteFixture(root, "Content/Data/commerce.json", commerce.ToJsonString());
+
+            ContentValidationReport report = ValidateFixture(root);
+
+            Assert.Contains(report.Diagnostics, item => item.Path == "Content/Data/commerce.json"
+                && item.Message.Contains("Oferta inválida em 'farm.store'", StringComparison.Ordinal));
+            Assert.Contains(report.Diagnostics, item => item.Path == "Content/Data/commerce.json"
+                && item.Message.Contains("Regra de estoque inválida em 'farm.store'", StringComparison.Ordinal));
+            Assert.Contains(report.Diagnostics, item => item.Path == "Content/Data/commerce.json"
+                && item.Message.Contains("Janela inválida em 'farm.store'", StringComparison.Ordinal));
+            Assert.Contains(report.Diagnostics, item => item.Path == "Content/Data/commerce.json"
+                && item.Message.Contains("Aceite vazio em 'farm.store'", StringComparison.Ordinal));
+        }
+        finally
+        {
+            DeleteFixture(root);
+        }
+    }
+
+    [Fact]
+    public void CommercePointNotBoundToAuthoredMapPointIsReported()
+    {
+        string root = CopyCurrentContentFixture();
+        try
+        {
+            JsonObject commerce = ReadJsonFixture(root, "Content/Data/commerce.json");
+            JsonObject itinerant = commerce["commerces"]!.AsArray()
+                .Select(entry => entry!.AsObject())
+                .First(entry => (string?)entry["id"] == "farm.itinerant");
+            itinerant["pointId"] = "table.unknown";
+            WriteFixture(root, "Content/Data/commerce.json", commerce.ToJsonString());
+
+            ContentValidationReport report = ValidateFixture(root);
+
+            ContentDiagnostic diagnostic = Assert.Single(report.Diagnostics);
+            Assert.Equal("bindings", diagnostic.Name);
+            Assert.Contains("farm.itinerant", diagnostic.Message, StringComparison.Ordinal);
+            Assert.Contains("table.farmhouse", diagnostic.Message, StringComparison.Ordinal);
+        }
+        finally
+        {
+            DeleteFixture(root);
+        }
+    }
 }

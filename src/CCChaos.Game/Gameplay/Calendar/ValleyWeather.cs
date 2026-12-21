@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using CCChaos.Engine.Randomness;
 using CCChaos.Game.Farming;
 using Microsoft.Xna.Framework;
 
@@ -78,11 +79,9 @@ internal sealed record ValleyWeather
 
     public static WeatherKind Forecast(uint seed, long day)
     {
-        // Mistura inteira SplitMix64 com domínio próprio, independente do RNG cosmético.
-        ulong bits = unchecked(((ulong)seed << 32) ^ (ulong)day ^ 0xC42237DFC5F11389UL);
-        bits = unchecked((bits ^ (bits >> 30)) * 0xBF58476D1CE4E5B9UL);
-        bits = unchecked((bits ^ (bits >> 27)) * 0x94D049BB133111EBUL);
-        bits ^= bits >> 31;
+        // Mistura inteira determinística com domínio próprio, independente do RNG cosmético.
+        ulong bits = DeterministicRandom.Mix(
+            unchecked(((ulong)seed << 32) ^ (ulong)day ^ 0xC42237DFC5F11389UL));
         return Resolve(GameDate.FromDayIndex(day), (bits >> 11) * (1.0 / (1UL << 53)));
     }
 

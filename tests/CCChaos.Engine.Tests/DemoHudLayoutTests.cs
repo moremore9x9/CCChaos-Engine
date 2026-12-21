@@ -60,6 +60,22 @@ public sealed class DemoHudLayoutTests
     }
 
     [Fact]
+    public void GoldCounterStaysAtTopRightBelowCalendarAndSeparateFromHotbar()
+    {
+        DemoHudLayout layout = DemoHudLayout.Create(InternalSize);
+        Rectangle gold = layout.GetPlayerGoldBounds(42);
+
+        Assert.Equal(new Rectangle(424, 48, 48, 16), gold);
+        Assert.True(layout.LogicalBounds.Contains(gold));
+        Assert.True(gold.X > layout.LogicalBounds.Center.X);
+        Assert.True(gold.Y > layout.HeaderTop + DemoHudLayout.HeaderTitleOffsetY);
+        Assert.False(gold.Intersects(layout.HotbarBounds));
+        Assert.False(gold.Intersects(layout.PlayerEnergyBounds));
+        Assert.False(gold.Intersects(layout.PlayerHealthBounds));
+        Assert.Throws<ArgumentOutOfRangeException>(() => layout.GetPlayerGoldBounds(-1));
+    }
+
+    [Fact]
     public void TextPositionsMatchLayoutSpecifications()
     {
         DemoHudLayout layout = DemoHudLayout.Create(InternalSize);

@@ -85,6 +85,18 @@ public sealed class ItemContainer
         return true;
     }
 
+    /// <summary>
+    /// Aplica um snapshot inteiro já validado pela transação. A cópia é feita por inteiro e a
+    /// revisão avança uma única vez; falhas são decididas antes desta chamada.
+    /// </summary>
+    internal void ApplyValidatedSnapshot(ItemStack?[] snapshot)
+    {
+        if (snapshot.Length != Capacity)
+            throw new ArgumentException($"O snapshot precisa ter {Capacity} slots.", nameof(snapshot));
+        Array.Copy(snapshot, _slots, Capacity);
+        Revision++;
+    }
+
     private void ValidateAll()
     {
         for (int index = 0; index < _slots.Length; index++) ValidateStack(_slots[index], index);
