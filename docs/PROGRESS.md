@@ -1,5 +1,26 @@
 # Progresso
 
+## Build de distribuição 0.2.9 (21/12/2026)
+
+A pedido do proprietário, a identidade central em `Directory.Build.props` foi atualizada de
+`0.2.7.2` para **`0.2.9`** (`Version`, `PackageVersion`, `AssemblyVersion`, `FileVersion`,
+`InformationalVersion`), junto do literal do painel Developer Tools e das referências de
+versão no `README.md`. O verificador de pacote passou a conferir `Content/Data/*.json` no
+layout atual do publish (antes aceitava apenas `Data/` na raiz). Builds Debug/Release e a
+suíte .NET passaram (1719/1719 em ambas, 0 warnings/erros); os 7 testes Python do pipeline
+passaram; o binário Linux extraído reportou `CCChaos.Game 0.2.9 (linux-x64, ...)` e o
+`--validate-content` dos pacotes Linux/Windows retornou 0 erros/0 avisos.
+
+Artefatos em `artifacts/release/0.2.9/` (gerados por
+`scripts/publish.sh --version 0.2.9 --target both`, base `6233aa3` + alterações de versão
+na árvore, runtime 10.0.14, SDK 10.0.403): `CCChaos-0.2.9-linux-x64.tar.gz` (SHA-256
+`61839be4843e4638c485ab2a18e14282ccb8376fbacab6912bd3b23a76eefb6f`),
+`CCChaos-0.2.9-win-x64.zip` (SHA-256
+`14f9a02ee931e8dc512b7cb376586948f41027670ff83eeb62ebc3d55d9b9a78`) e `SHA256SUMS`.
+O smoke isolado do binário Linux publicado terminou com código 0 (`255 updates, 180
+frames`, descarte limpo, sem save). Windows foi empacotado e validado estruturalmente, não
+executado. Sem commit, tag ou push dessas alterações de versão.
+
 ## Fase 29 — Economia, remessas e comércio (21/12/2026)
 
 A Fase 29 foi implementada e verificada tecnicamente até o Lote H e consolidada em

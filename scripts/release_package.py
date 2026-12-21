@@ -240,7 +240,7 @@ def verify(archive):
                     and asset.rsplit("/", 1)[-1] in all_files,
                     f"Artefato nativo ausente ou de outro RID: {asset}")
     require(any(name.startswith("Content/") and name.endswith(".xnb") for name in records)
-            and any(name.startswith("Data/") and name.endswith(".json") for name in records), "Conteúdo ausente.")
+            and any(name.startswith("Content/Data/") and name.endswith(".json") for name in records), "Conteúdo ausente.")
     return info
 
 
