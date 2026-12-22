@@ -11,6 +11,24 @@
       ]
     },
     {
+      "id": "farm.traveler",
+      "speaker": "Viajante da estrada",
+      "lines": [
+        "Olá! Sou viajante e parei aqui para descansar um pouco antes de seguir estrada afora. Sua casa fica logo acima, e a estufa ao lado dela.",
+        "O vizinho a oeste compra o que você colher. Já o suporte de ferramentas perto da casa vende sementes e outros suprimentos durante o dia, exceto aos domingos.",
+        "Quando chover, o solo já amanhece regado. Nos dias secos, encha o regador no lago a sudoeste e cuide das plantas uma por uma.",
+        "Deixe a colheita na caixa de remessa ao lado da casa: o pagamento cai na manhã seguinte. Boa sorte na fazenda!"
+      ]
+    },
+    {
+      "id": "farm.itinerant",
+      "speaker": "Comerciante Itinerante",
+      "lines": [
+        "Passo pela estrada às sextas e aos domingos, das 8h às 20h. Trago sementes, fertilizantes e alguns suprimentos raros.",
+        "Minhas ofertas mudam a cada visita e a quantidade é limitada. Se precisar de algo, não deixe para depois!"
+      ]
+    },
+    {
       "id": "farm.sign",
       "speaker": "Placa da fazenda",
       "lines": [

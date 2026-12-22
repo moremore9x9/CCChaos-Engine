@@ -251,9 +251,9 @@ internal sealed partial class DemoGame
                 ChangeCommercePage(modal, _commerceLayout.CurrentPage - 1);
             else if (_commerceLayout.CanGoNext && _commerceLayout.Next.Contains(point))
                 ChangeCommercePage(modal, _commerceLayout.CurrentPage + 1);
-            else if (_commerceLayout.Minus.Contains(point)) AdjustCommerceQuantity(modal, -1);
-            else if (_commerceLayout.Plus.Contains(point)) AdjustCommerceQuantity(modal, 1);
-            else if (_commerceLayout.Action.Contains(point)) ExecuteCommerceAction(modal);
+            else if (_commerceLayout.HasAction && _commerceLayout.Minus.Contains(point)) AdjustCommerceQuantity(modal, -1);
+            else if (_commerceLayout.HasAction && _commerceLayout.Plus.Contains(point)) AdjustCommerceQuantity(modal, 1);
+            else if (_commerceLayout.HasAction && _commerceLayout.Action.Contains(point)) ExecuteCommerceAction(modal);
             else
             {
                 int entry = _commerceLayout.EntryAt(point);
@@ -269,12 +269,7 @@ internal sealed partial class DemoGame
     private void ExecuteCommerceAction(CommerceModal modal)
     {
         CommerceEntry? entry = modal.Selected;
-        if (entry is null)
-        {
-            _commerceFeedback = _interfaceText[TitleKey.CommerceErrorNotOffered];
-            _commerceFeedbackError = true;
-            return;
-        }
+        if (entry is null) return;
         long ticks = _simulationClock.WorldTicks;
         Wallet? updatedWallet;
         CommerceState? updatedState;
@@ -469,29 +464,29 @@ internal sealed partial class DemoGame
                 layout.DetailSecond.X, layout.DetailSecond.Y, Ink);
         }
 
-        bool controlsEnabled = selectedEntry is not null;
-        for (int button = 0; button < 3; button++)
+        if (layout.HasAction && selectedEntry is not null)
         {
-            Rectangle rectangle = button switch
+            for (int button = 0; button < 3; button++)
             {
-                0 => layout.Minus,
-                1 => layout.Quantity,
-                _ => layout.Plus,
-            };
-            bool hovered = _commercePointer is Point buttonPoint && rectangle.Contains(buttonPoint);
-            bool isAdjust = button != 1;
-            MenuFrame(renderer, rectangle,
-                !isAdjust ? TintPaper : !controlsEnabled ? DarkPaper : hovered ? LightPaper : TintPaper,
-                false);
-            string label = button == 0 ? "-" : button == 1
-                ? modal.Quantity.ToString(CultureInfo.InvariantCulture) : "+";
-            CenterMenuText(renderer, label, rectangle, controlsEnabled || !isAdjust ? Ink : MutedInk);
+                Rectangle rectangle = button switch
+                {
+                    0 => layout.Minus,
+                    1 => layout.Quantity,
+                    _ => layout.Plus,
+                };
+                bool hovered = _commercePointer is Point buttonPoint && rectangle.Contains(buttonPoint);
+                bool isAdjust = button != 1;
+                MenuFrame(renderer, rectangle,
+                    !isAdjust ? TintPaper : hovered ? LightPaper : TintPaper, false);
+                string label = button == 0 ? "-" : button == 1
+                    ? modal.Quantity.ToString(CultureInfo.InvariantCulture) : "+";
+                CenterMenuText(renderer, label, rectangle, Ink);
+            }
+            bool actionHovered = _commercePointer is Point actionPoint && layout.Action.Contains(actionPoint);
+            MenuFrame(renderer, layout.Action, actionHovered ? LightPaper : TintPaper, true);
+            TitleKey actionKey = selectedEntry.Buy ? TitleKey.CommerceBuy : TitleKey.CommerceSell;
+            CenterMenuText(renderer, _interfaceText[actionKey], layout.Action, Ink);
         }
-        bool actionHovered = _commercePointer is Point actionPoint && layout.Action.Contains(actionPoint);
-        MenuFrame(renderer, layout.Action, actionHovered ? LightPaper : TintPaper, true);
-        TitleKey actionKey = selectedEntry is null ? TitleKey.CommerceClose
-            : selectedEntry.Buy ? TitleKey.CommerceBuy : TitleKey.CommerceSell;
-        CenterMenuText(renderer, _interfaceText[actionKey], layout.Action, Ink);
 
         string feedback = _commerceFeedback ?? _interfaceText[TitleKey.CommerceHelp];
         MenuText(renderer, FitSingleLine(feedback, Math.Max(8, layout.Panel.Width - 20)),
@@ -515,7 +510,7 @@ internal sealed partial class DemoGame
         MenuFrame(renderer, layout.FooterClose, footerHovered ? LightPaper : TintPaper, false);
         CenterMenuText(renderer, _interfaceText[TitleKey.CommerceClose], layout.FooterClose, Ink);
 
-        if (_commercePointer is Point tooltipPoint && selectedEntry is not null
+        if (_commercePointer is Point tooltipPoint && layout.HasAction && selectedEntry is not null
             && layout.Action.Contains(tooltipPoint) is false)
         {
             int hoveredIndex = layout.EntryAt(tooltipPoint);

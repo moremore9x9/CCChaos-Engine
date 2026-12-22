@@ -47,6 +47,9 @@ internal readonly record struct CommerceMenuLayout(Point Size, int EntryCount, i
     public bool CanGoPrevious => CurrentPage > 0;
     public bool CanGoNext => CurrentPage < PageCount - 1;
 
+    /// <summary>Sem seleção não há ação comercial; o fechamento fica só no X e no rodapé.</summary>
+    public bool HasAction => EntryCount > 0 && (uint)SelectedIndex < (uint)EntryCount;
+
     /// <summary>Seleção segura ao trocar de página: nunca aponta para uma linha fora da página visível.</summary>
     public int SelectionForPage(int page)
     {

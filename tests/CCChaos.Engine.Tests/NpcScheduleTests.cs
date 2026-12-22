@@ -277,7 +277,9 @@ public sealed class NpcScheduleTests
         Assert.Equal("farmhouse", actor.CurrentAreaId);
         Assert.Equal(new Vector2(15 * 16, 14 * 16), actor.Position);
         Assert.False(actor.Character.Entity.IsActive);
-        Assert.Single(roster.Actors);
+        Assert.Single(roster.Actors, npc => npc.Id == "farm.neighbor");
+        Assert.Contains(roster.Actors, npc => npc.Id == "farm.traveler");
+        Assert.Contains(roster.Actors, npc => npc.Id == "farm.itinerant");
         Assert.Equal(3, actor.CaptureState("farm").InteractionCount);
     }
 
@@ -291,9 +293,10 @@ public sealed class NpcScheduleTests
 
         roster.RestoreStates([state], "farm", 0);
         var entities = new EntityCollection();
-        var entity = roster.Actors.Single().Character.Entity;
+        DemoNpc neighbor = roster.Actors.Single(npc => npc.Id == "farm.neighbor");
+        var entity = neighbor.Character.Entity;
         entities.Add(entity);
-        roster.Actors.Single().Activate(new DynamicObstacleGrid(maps[0].Map));
+        neighbor.Activate(new DynamicObstacleGrid(maps[0].Map));
 
         Assert.True(entity.IsActive);
         Assert.Equal(12 * 16, entity.Position.X);

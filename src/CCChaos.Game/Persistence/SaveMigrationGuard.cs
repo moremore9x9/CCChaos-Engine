@@ -11,11 +11,17 @@ internal static class SaveMigrationGuard
     /// <summary>A ausência do marcador identifica um save legado reconhecido.</summary>
     public static bool IsLegacyRevision(string? contentRevision) => contentRevision is null;
 
+    /// <summary>Revisões anteriores reconhecidas, reconciliadas na carga conforme os NPCs adicionados depois.</summary>
+    public static bool IsPreviousRevision(string? contentRevision) =>
+        string.Equals(contentRevision, DemoSaveData.PreviousContentRevision, StringComparison.Ordinal)
+        || string.Equals(contentRevision, DemoSaveData.EarlierContentRevision, StringComparison.Ordinal);
+
     /// <summary>Valida o marcador de conteúdo e a presença do bloco de baús no formato atual.</summary>
     public static void ValidateRevision(string? contentRevision, bool hasChests)
     {
         if (IsLegacyRevision(contentRevision)) return;
-        if (!string.Equals(contentRevision, DemoSaveData.CurrentContentRevision, StringComparison.Ordinal))
+        if (!string.Equals(contentRevision, DemoSaveData.CurrentContentRevision, StringComparison.Ordinal)
+            && !IsPreviousRevision(contentRevision))
             throw new InvalidDataException($"Revisão de conteúdo desconhecida: '{contentRevision}'.");
         if (!hasChests)
             throw new InvalidDataException("O save atual não contém o bloco obrigatório de baús.");

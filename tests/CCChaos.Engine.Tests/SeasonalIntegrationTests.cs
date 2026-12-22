@@ -104,7 +104,8 @@ public sealed class SeasonalIntegrationTests
                     string activeArea = day % 2 == 0 ? Farm : Garden;
                     roster.Advance(clock.WorldTicks, activeArea);
                     DemoNpc.State[] beforeDuplicate = roster.CaptureStates(activeArea);
-                    Assert.Single(beforeDuplicate.Select(npc => npc.Entity.Id).Distinct());
+                    Assert.Equal(beforeDuplicate.Length,
+                        beforeDuplicate.Select(npc => npc.Entity.Id).Distinct().Count());
                     roster.Advance(clock.WorldTicks, activeArea);
                     Assert.Equal(beforeDuplicate, roster.CaptureStates(activeArea));
                     if (day == 27)

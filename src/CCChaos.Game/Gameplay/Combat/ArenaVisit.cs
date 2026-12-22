@@ -130,7 +130,7 @@ internal sealed class ArenaVisit
         {
             if (enemy.Pickup is not ArenaPickup pickup
                 || Vector2.DistanceSquared(center, pickup.Center) > PickupReach * PickupReach
-                || !CombatActionExecutor.HasLineOfSight(collision, center, pickup.Center)
+                || !TileCollision.HasLineOfSight(collision, center, pickup.Center)
                 || !inventory.CanAdd(pickup.ItemId, pickup.Quantity, items)) continue;
             AddExact(inventory, items, pickup.ItemId, pickup.Quantity);
             enemy.Pickup = null;

@@ -21,7 +21,7 @@ internal enum TitleKey
     MenuProtected, MenuExitNote, MenuPreferencesFailed, MenuReturnError, MenuCategoryTool, MenuCategorySeed, MenuCategoryProduce,
     MenuCategoryWeapon, MenuToolDescription, MenuSeedDescription, MenuProduceDescription, MenuWeaponDescription, MenuQuantity,
     MenuDamage, MenuClose, MenuDragHelp, MenuLanguage, MenuSchedule, MenuDisabled,
-    MenuNpcCourtyard, MenuNpcRoom, MenuHat, MenuShirt, MenuPants, MenuBoots,
+    MenuNpcCourtyard, MenuNpcTraveler, MenuNpcItinerant, MenuNpcRoom, MenuHat, MenuShirt, MenuPants, MenuBoots,
     MenuRing, MenuHoe, MenuWateringCan, MenuAxe, MenuPickaxe, MenuCropASeed,
     MenuCropBSeed, MenuCropAProduce, MenuCropBProduce, MenuWood, MenuStone, MenuStarterSword,
     MenuSlime,

@@ -44,6 +44,80 @@
           "facing": "down"
         }
       ]
+    },
+    {
+      "npcId": "farm.traveler",
+      "default": [
+        {
+          "time": "06:00",
+          "commitment": "stay",
+          "areaId": "farm",
+          "tileX": 88,
+          "tileY": 18,
+          "facing": "left"
+        },
+        {
+          "time": "10:00",
+          "commitment": "visit",
+          "areaId": "farm",
+          "tileX": 84,
+          "tileY": 18,
+          "facing": "left"
+        },
+        {
+          "time": "14:00",
+          "commitment": "visit",
+          "areaId": "farm",
+          "tileX": 88,
+          "tileY": 21,
+          "facing": "down"
+        },
+        {
+          "time": "18:00",
+          "commitment": "stay",
+          "areaId": "farm",
+          "tileX": 88,
+          "tileY": 18,
+          "facing": "left"
+        }
+      ]
+    },
+    {
+      "npcId": "farm.itinerant",
+      "default": [
+        {
+          "time": "06:00",
+          "commitment": "stay",
+          "areaId": "farm",
+          "tileX": 48,
+          "tileY": 18,
+          "facing": "left"
+        },
+        {
+          "time": "10:00",
+          "commitment": "visit",
+          "areaId": "farm",
+          "tileX": 54,
+          "tileY": 18,
+          "facing": "right"
+        },
+        {
+          "time": "14:00",
+          "commitment": "visit",
+          "areaId": "farm",
+          "tileX": 46,
+          "tileY": 18,
+          "facing": "down"
+        },
+        {
+          "time": "18:00",
+          "commitment": "stay",
+          "areaId": "farm",
+          "tileX": 48,
+          "tileY": 18,
+          "facing": "left"
+        }
+      ]
     }
   ]
 }

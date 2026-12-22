@@ -17,14 +17,24 @@ namespace CCChaos.Engine.Tests;
 public sealed class SaveMigrationTests
 {
     [Fact]
-    public void LegacyRevisionIsAcceptedButCurrentRequiresChests()
+    public void LegacyAndPreviousRevisionsAreAcceptedButCurrentRequiresChests()
     {
         SaveMigrationGuard.ValidateRevision(null, hasChests: false);
+        SaveMigrationGuard.ValidateRevision(DemoSaveData.EarlierContentRevision, hasChests: true);
+        SaveMigrationGuard.ValidateRevision(DemoSaveData.PreviousContentRevision, hasChests: true);
         SaveMigrationGuard.ValidateRevision(DemoSaveData.CurrentContentRevision, hasChests: true);
 
         InvalidDataException missing = Assert.Throws<InvalidDataException>(() =>
             SaveMigrationGuard.ValidateRevision(DemoSaveData.CurrentContentRevision, hasChests: false));
         Assert.Contains("baús", missing.Message, StringComparison.Ordinal);
+
+        InvalidDataException missingPrevious = Assert.Throws<InvalidDataException>(() =>
+            SaveMigrationGuard.ValidateRevision(DemoSaveData.PreviousContentRevision, hasChests: false));
+        Assert.Contains("baús", missingPrevious.Message, StringComparison.Ordinal);
+
+        InvalidDataException missingEarlier = Assert.Throws<InvalidDataException>(() =>
+            SaveMigrationGuard.ValidateRevision(DemoSaveData.EarlierContentRevision, hasChests: false));
+        Assert.Contains("baús", missingEarlier.Message, StringComparison.Ordinal);
 
         InvalidDataException unknown = Assert.Throws<InvalidDataException>(() =>
             SaveMigrationGuard.ValidateRevision("phase99-2", hasChests: true));
@@ -152,6 +162,8 @@ public sealed class SaveMigrationTests
         Assert.Contains(migrated.Npcs, state => state.Entity.Id == "farm.neighbor");
         Assert.DoesNotContain(migrated.Npcs, state => state.Entity.Id == "courtyard.greeter");
         Assert.DoesNotContain(migrated.Npcs, state => state.Entity.Id == "removed.npc");
+        Assert.Contains(migrated.Npcs, state => state.Entity.Id == "farm.traveler");
+        Assert.Contains(migrated.Npcs, state => state.Entity.Id == "farm.itinerant");
         Assert.Equal(["farm"], migrated.Areas!.Select(area => area.AreaId));
         Assert.Equal(123, migrated.Areas![0].LastProcessedWorldTicks);
         ResourceInstanceSaveData resource = Assert.Single(migrated.Resources!.Instances);
@@ -178,6 +190,71 @@ public sealed class SaveMigrationTests
         Assert.Equal(legacy.WorldTime, migrated.WorldTime);
         Assert.Equal(legacy.Farming, migrated.Farming);
         Assert.Equal(legacy.Audio, migrated.Audio);
+    }
+
+    [Fact]
+    public void PreviousRevisionAddsNewNpcAndPreservesExistingState()
+    {
+        (MapAssets.Definition[] maps, ResourceCatalog resources) = LoadWorld();
+        DemoSaveData previous = LegacySave("farm", 32, 18) with
+        {
+            ContentRevision = DemoSaveData.PreviousContentRevision,
+            Npcs =
+            [
+                new DemoNpc.State(new EntityState("farm.neighbor", 13 * 16, 18 * 16), 5)
+                {
+                    AreaId = "farm",
+                },
+                new DemoNpc.State(new EntityState("farm.traveler", 88 * 16, 18 * 16), 2)
+                {
+                    AreaId = "farm",
+                },
+            ],
+        };
+
+        DemoSaveData migrated = previous.MigrateContentRevision(maps);
+
+        Assert.Equal(DemoSaveData.CurrentContentRevision, migrated.ContentRevision);
+        DemoNpc.State neighbor = Assert.Single(migrated.Npcs, state => state.Entity.Id == "farm.neighbor");
+        Assert.Equal(new Vector2(13 * 16, 18 * 16), new Vector2(neighbor.Entity.X, neighbor.Entity.Y));
+        Assert.Equal(5, neighbor.InteractionCount);
+        DemoNpc.State traveler = Assert.Single(migrated.Npcs, state => state.Entity.Id == "farm.traveler");
+        Assert.Equal(2, traveler.InteractionCount);
+        DemoNpc.State itinerant = Assert.Single(migrated.Npcs, state => state.Entity.Id == "farm.itinerant");
+        Assert.Equal(new Vector2(48 * 16, 18 * 16), new Vector2(itinerant.Entity.X, itinerant.Entity.Y));
+        Assert.Equal("farm", itinerant.AreaId);
+        Assert.Equal(0, itinerant.InteractionCount);
+        Assert.Same(migrated, migrated.MigrateContentRevision(maps));
+    }
+
+    [Fact]
+    public void EarlierRevisionAddsTravelerAndItinerantAndPreservesExistingState()
+    {
+        (MapAssets.Definition[] maps, ResourceCatalog resources) = LoadWorld();
+        DemoSaveData earlier = LegacySave("farm", 32, 18) with
+        {
+            ContentRevision = DemoSaveData.EarlierContentRevision,
+            Npcs =
+            [
+                new DemoNpc.State(new EntityState("farm.neighbor", 13 * 16, 18 * 16), 5)
+                {
+                    AreaId = "farm",
+                },
+            ],
+        };
+
+        DemoSaveData migrated = earlier.MigrateContentRevision(maps);
+
+        Assert.Equal(DemoSaveData.CurrentContentRevision, migrated.ContentRevision);
+        DemoNpc.State neighbor = Assert.Single(migrated.Npcs, state => state.Entity.Id == "farm.neighbor");
+        Assert.Equal(5, neighbor.InteractionCount);
+        DemoNpc.State traveler = Assert.Single(migrated.Npcs, state => state.Entity.Id == "farm.traveler");
+        Assert.Equal(new Vector2(88 * 16, 18 * 16), new Vector2(traveler.Entity.X, traveler.Entity.Y));
+        Assert.Equal("farm", traveler.AreaId);
+        DemoNpc.State itinerant = Assert.Single(migrated.Npcs, state => state.Entity.Id == "farm.itinerant");
+        Assert.Equal(new Vector2(48 * 16, 18 * 16), new Vector2(itinerant.Entity.X, itinerant.Entity.Y));
+        Assert.Equal("farm", itinerant.AreaId);
+        Assert.Same(migrated, migrated.MigrateContentRevision(maps));
     }
 
     [Fact]

@@ -2,10 +2,12 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using CCChaos.Engine.Animation;
+using CCChaos.Engine.Collision;
 using CCChaos.Engine.Maps;
 using CCChaos.Engine.Rendering;
 using CCChaos.Game;
 using CCChaos.Game.Calendar;
+using CCChaos.Game.Combat;
 using CCChaos.Game.ContentValidation;
 using Microsoft.Xna.Framework;
 using Xunit;
@@ -432,7 +434,7 @@ public sealed class ContentStructureTests
 
         Assert.Equal("farm", farm.Id);
         Assert.Equal("Outdoor", farm.Climate.ToString());
-        Assert.Equal("phase25-1", farm.ContentRevision);
+        Assert.Equal("phase29-2", farm.ContentRevision);
         Assert.Equal(new Point(100, 75), new Point(farmMap.Width, farmMap.Height));
         Assert.Equal(new Vector2(78 * 16, 18 * 16), farm.GetSpawn("start"));
         Assert.Equal(new Vector2(82 * 16, 15 * 16), farm.GetSpawn("houseDoor"));
@@ -454,10 +456,19 @@ public sealed class ContentStructureTests
         Assert.NotNull(farm.TrainingDummy);
         Assert.Equal(new Vector2(81 * 16, 64 * 16), farm.TrainingDummy!.Value.Position);
 
-        MapAssets.NpcDefinition npc = Assert.Single(farm.Npcs);
-        Assert.Equal("farm.neighbor", npc.Id);
+        Assert.Equal(3, farm.Npcs.Count);
+        MapAssets.NpcDefinition npc = Assert.Single(farm.Npcs, candidate => candidate.Id == "farm.neighbor");
         Assert.Equal("farm.neighbor", npc.DialogueId);
+        Assert.Equal("farm.buyer", npc.CommerceId);
         Assert.Equal(new Vector2(12 * 16, 18 * 16), npc.Position);
+        MapAssets.NpcDefinition traveler = Assert.Single(farm.Npcs, candidate => candidate.Id == "farm.traveler");
+        Assert.Equal("farm.traveler", traveler.DialogueId);
+        Assert.Null(traveler.CommerceId);
+        Assert.Equal(new Vector2(88 * 16, 18 * 16), traveler.Position);
+        MapAssets.NpcDefinition itinerant = Assert.Single(farm.Npcs, candidate => candidate.Id == "farm.itinerant");
+        Assert.Equal("farm.itinerant", itinerant.DialogueId);
+        Assert.Equal("farm.itinerant", itinerant.CommerceId);
+        Assert.Equal(new Vector2(48 * 16, 18 * 16), itinerant.Position);
 
         MapAssets.PropPlacement houseProp = Assert.Single(farm.Props, candidate => candidate.Id == "house.farm");
         Assert.Equal(new Vector2(80 * 16, 6 * 16), houseProp.Position);
@@ -521,10 +532,28 @@ public sealed class ContentStructureTests
         Assert.Equal(new Vector2(32, 16), toFarm.Region.Size);
         Assert.True(toFarm.RequiresInteraction);
         Assert.NotNull(house.ForecastPoint);
+        Vector2 forecastPoint = house.ForecastPoint.Value;
+        Assert.Equal(new Vector2(152, 248), forecastPoint);
+        Assert.True(house.Map.IsSolid(9, 15));
+        Assert.False(house.Map.IsSolid(8, 15));
+        Assert.False(house.Map.IsSolid(10, 15));
+        Assert.False(house.Map.IsSolid(9, 14));
+        Assert.False(house.Map.IsSolid(9, 16));
+        var forecastCollision = new DynamicObstacleGrid(house.Map);
+        Vector2 forecastApproach = new(11 * 16 + 8, 15 * 16 + 8);
+        Assert.False(TileCollision.HasLineOfSight(forecastCollision, forecastApproach, forecastPoint));
+        Assert.True(TileCollision.HasLineOfSight(forecastCollision, forecastApproach, forecastPoint,
+            allowSolidTarget: true));
+        forecastCollision.AddObstacle(10, 15);
+        Assert.False(TileCollision.HasLineOfSight(forecastCollision, forecastApproach, forecastPoint,
+            allowSolidTarget: true));
         Assert.Empty(house.Npcs);
         Assert.Null(house.TrainingDummy);
         Assert.Equal(4, house.Props.Count);
         Assert.DoesNotContain(house.Props, candidate => candidate.Id == "chest.farmhouse");
+        Assert.DoesNotContain(house.Props, candidate => candidate.CommerceId is not null);
+        MapAssets.PropPlacement houseTable = Assert.Single(house.Props, candidate => candidate.Id == "table.farmhouse");
+        Assert.Null(houseTable.CommerceId);
         MapAssets.PropPlacement bed = Assert.Single(house.Props, candidate => candidate.Id == "bed.farmhouse");
         Assert.Equal(new Vector2(5 * 16, 4 * 16), bed.Position);
         for (int column = 5; column <= 7; column++)

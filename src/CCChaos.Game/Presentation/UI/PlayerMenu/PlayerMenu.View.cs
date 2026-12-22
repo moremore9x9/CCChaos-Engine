@@ -1,6 +1,7 @@
 using CCChaos.Engine.Maps;
 using System.Globalization;
 using CCChaos.Engine.Rendering;
+using CCChaos.Engine.UI;
 using CCChaos.Game.Calendar;
 using CCChaos.Game.Farming;
 using Microsoft.Xna.Framework;
@@ -202,6 +203,8 @@ internal sealed partial class DemoGame
             string name = npc.Id switch
             {
                 "farm.neighbor" => _interfaceText[TitleKey.MenuNpcCourtyard],
+                "farm.traveler" => _interfaceText[TitleKey.MenuNpcTraveler],
+                "farm.itinerant" => _interfaceText[TitleKey.MenuNpcItinerant],
                 _ => npc.Id,
             };
             MenuText(renderer, name, row.X + 22, row.Y + 2);
@@ -487,7 +490,7 @@ internal sealed partial class DemoGame
         if (third is not null) width = Math.Max(width, TextWidth(third));
         if (finalLabel is not null) width = Math.Max(width, TextWidth(finalLabel) + 6 + TextWidth(finalValue!));
         int count = 1 + (second is not null ? 1 : 0) + (third is not null ? 1 : 0) + (finalLabel is not null ? 1 : 0);
-        Rectangle box = DemoTooltipPlacement.Calculate(anchor, new Point(width + 12, line * count + 9),
+        Rectangle box = TooltipPlacement.Calculate(anchor, new Point(width + 12, line * count + 9),
             _uiState.LogicalBounds, new Point(9, 9));
         MenuFrame(renderer, box, LightPaper, true);
         MenuText(renderer, title, box.X + 6, box.Y + 4);

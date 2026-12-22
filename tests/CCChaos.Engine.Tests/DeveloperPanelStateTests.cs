@@ -53,6 +53,55 @@ public sealed class DeveloperPanelStateTests
     }
 
     [Fact]
+    public void FocusRevealsVisibleWindowAndScrollClampsWithinControls()
+    {
+        var state = new DeveloperPanelState();
+        state.Open();
+
+        state.SetFocusedControl(4, 10, 3);
+        Assert.Equal(4, state.FocusedControl);
+        Assert.Equal(2, state.ScrollOffset);
+
+        state.SetFocusedControl(1, 10, 3);
+        Assert.Equal(1, state.ScrollOffset);
+
+        state.MoveFocus(-1, 10, 3);
+        Assert.Equal(0, state.FocusedControl);
+        Assert.Equal(0, state.ScrollOffset);
+
+        state.MoveScroll(1, 10, 3);
+        Assert.Equal(0, state.ScrollOffset);
+
+        state.SetFocusedControl(-1, 10, 3);
+        state.MoveScroll(1, 10, 3);
+        Assert.Equal(1, state.ScrollOffset);
+        for (int step = 0; step < 10; step++) state.MoveScroll(1, 10, 3);
+        Assert.Equal(7, state.ScrollOffset);
+        state.MoveScroll(-1, 10, 3);
+        Assert.Equal(6, state.ScrollOffset);
+    }
+
+    [Fact]
+    public void SelectingPageResetsFocusAndScrollAndInvalidInputIsRejected()
+    {
+        var state = new DeveloperPanelState();
+        state.Open();
+        state.SetFocusedControl(4, 10, 3);
+        state.SelectPage(DeveloperPanelPage.Time);
+
+        Assert.Equal(DeveloperPanelPage.Time, state.Page);
+        Assert.Equal(-1, state.FocusedControl);
+        Assert.Equal(0, state.ScrollOffset);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => state.SetFocusedControl(10, 10, 3));
+        Assert.Throws<ArgumentOutOfRangeException>(() => state.SetFocusedControl(-2, 10, 3));
+        Assert.Throws<ArgumentOutOfRangeException>(() => state.SetFocusedControl(0, -1, 3));
+        Assert.Throws<ArgumentOutOfRangeException>(() => state.SetFocusedControl(-1, 10, 0));
+        state.MoveFocus(1, 0, 3);
+        Assert.Equal(-1, state.FocusedControl);
+    }
+
+    [Fact]
     public void SnapshotCopiesSerializableNpcNavigationAndScheduleRuntime()
     {
         Guid session = Guid.NewGuid();

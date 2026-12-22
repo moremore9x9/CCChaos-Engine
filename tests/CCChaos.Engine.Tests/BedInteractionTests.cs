@@ -55,7 +55,7 @@ public sealed class BedInteractionTests
         DynamicObstacleGrid grid = FarmhouseGrid(farmhouse);
 
         Assert.True(BedInteraction.CanInteract(farmhouse, new Vector2(x, y), new Vector2(16, 32), 16, 40,
-            (from, to) => CombatActionExecutor.HasLineOfSight(grid, from, to)));
+            (from, to) => TileCollision.HasLineOfSight(grid, from, to)));
     }
 
     [Fact]

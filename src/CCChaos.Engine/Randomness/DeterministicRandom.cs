@@ -35,6 +35,9 @@ public sealed class DeterministicRandom
     /// <summary>Double em [0, 1) com 53 bits de mantissa.</summary>
     public double NextUnitDouble() => (NextUInt64() >> 11) * (1.0 / (1UL << 53));
 
+    /// <summary>Float em [0, 1) com 24 bits de mantissa.</summary>
+    public float NextSingle() => (NextUInt64() >> 40) * (1f / 16777216);
+
     /// <summary>Fisher–Yates determinístico usando somente este fluxo.</summary>
     public void Shuffle<T>(IList<T> items)
     {

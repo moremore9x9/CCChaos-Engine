@@ -109,3 +109,36 @@ atlas foram preservados. O crop `shippingBin` em `Content/Data/props.json` usa f
 `/tmp/opencode/shipping-d096-preview.png` e `/tmp/opencode/props-atlas-after-d096.png`.
 A aprovação estética final continua reservada ao proprietário
 (`OWNER_VISUAL_REVIEW = NOT VERIFIED`).
+
+### Exceção pontual autorizada — armazém `rack` em `Props.png` (22/12/2026)
+
+Em 22/12/2026 o proprietário autorizou explicitamente refinar a pixel art do armazém
+da fazenda. O recorte `rack` de `Content/Sprites/Objects/Props.png` em
+`(0,112,32,16)` foi redesenhado por script Python inline em grade nativa 32×16, sem
+filtragem, reamostragem, suavização ou gerador bloqueado de `scripts/art/`
+(`CCCHAOS_OWNER_ART_GENERATION` não foi usada). A arte representa uma lojinha/armazém
+rural original com telhado de duas águas alaranjado, toldo listrado, janela de vidro
+teal com mercadorias, porta de madeira e contorno escuro; tem 16 cores opacas mais
+transparência, alfa binário `{0,255}`, bbox `(1,0,31,16)` e SHA-256 do arquivo
+`a9cccc12e6a27a85c59b3521b1e53a684f7d4505b29db8bb318e6be55c10c497`. Dimensões, crop,
+`props.json`, footprint 32×16 e todo o restante do atlas foram preservados. Backup e
+preview de inspeção em `/tmp/opencode/art_review/Props_before_edit.png` e
+`/tmp/opencode/art_review/rack_final_big.png`. A aprovação estética continua exclusiva
+do proprietário (`OWNER_VISUAL_REVIEW = NOT VERIFIED`).
+
+### Exceção pontual autorizada — previsão do vale como TV em `Atmosphere.png` (22/12/2026)
+
+Na mesma autorização de 22/12/2026, o frame `ForecastBoard` (índice 8) de
+`Content/Sprites/Effects/Atmosphere.png`, recorte `(128,0,16,16)`, foi redesenhado por
+script Python inline em grade nativa 16×16 sem filtragem/reamostragem nem gerador
+bloqueado. A placa de previsão virou uma TV CRT retrô original: antena conectada ao
+gabinete, moldura de madeira, tela teal com sol e nuvem, botões, grade de alto-falante
+e pés; tem 12 cores opacas mais transparência, alfa binário `{0,255}`, bbox
+`(1,0,15,16)` e SHA-256 do arquivo
+`ee212aacbe9aa8b212443838529ebca371d1b4a9cb2b061a99bfc12e76c3f2f0`. Os frames 0..7
+(partículas) e todo o restante do atlas foram preservados; o contrato
+`EffectArt.ParticleFrame(EffectFrame.ForecastBoard)` continua apontando para
+`(128,0,16,16)`. Backup e preview de inspeção em
+`/tmp/opencode/art_review/Atmosphere_before_edit.png` e
+`/tmp/opencode/art_review/tv_final_big.png`. A aprovação estética continua exclusiva do
+proprietário (`OWNER_VISUAL_REVIEW = NOT VERIFIED`).

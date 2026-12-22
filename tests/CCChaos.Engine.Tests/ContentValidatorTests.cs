@@ -45,6 +45,10 @@ public sealed class ContentValidatorTests
         JsonObject titleText = ReadJsonFixture(root, "Content/Localization/title-text.json");
         titleText["pt-BR"]!["MenuGreenhouse"] = "Estufa";
         titleText["en"]!["MenuGreenhouse"] = "Greenhouse";
+        titleText["pt-BR"]!["MenuNpcTraveler"] = "Viajante da Estrada";
+        titleText["en"]!["MenuNpcTraveler"] = "Road traveler";
+        titleText["pt-BR"]!["MenuNpcItinerant"] = "Comerciante Itinerante";
+        titleText["en"]!["MenuNpcItinerant"] = "Traveling merchant";
         WriteFixture(root, "Content/Localization/title-text.json", titleText.ToJsonString());
 
         void LegacyTexture(string name, string relative) =>
@@ -1886,7 +1890,8 @@ public sealed class ContentValidatorTests
             ContentDiagnostic diagnostic = Assert.Single(report.Diagnostics);
             Assert.Equal("bindings", diagnostic.Name);
             Assert.Contains("farm.itinerant", diagnostic.Message, StringComparison.Ordinal);
-            Assert.Contains("table.farmhouse", diagnostic.Message, StringComparison.Ordinal);
+            Assert.Contains("farm", diagnostic.Message, StringComparison.Ordinal);
+            Assert.DoesNotContain("table.farmhouse", diagnostic.Message, StringComparison.Ordinal);
         }
         finally
         {

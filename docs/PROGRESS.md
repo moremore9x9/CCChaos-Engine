@@ -1,5 +1,153 @@
 # Progresso
 
+## Aceite formal da Fase 29 e tag `phase-29` (22/12/2026)
+
+O proprietário declarou **"fase 29 aprovada"** em 22/12/2026 e autorizou criar a tag
+da fase. O aceite formal encerra a condição `PARTIAL` da Fase 29, incluindo os ajustes
+de arte/UI/NPC itinerante, a correção de colisão da TV da previsão, a extração Engine
+(LOS, tooltip, RNG e scroll) e a documentação correspondente.
+
+- **Git:** o conjunto aprovado foi consolidado em commit local sobre `fdc4218` e
+  marcado com a tag anotada `phase-29`; sem push ou release. Commits e tags anteriores
+  foram preservados.
+- **Verificação observada antes do fechamento:** builds Debug/Release 0 warnings/0
+  erros; **1.736/1.736** testes em Debug e Release (0 falhas/0 skips);
+  `--validate-content src/CCChaos.Game` 0 erros/0 avisos; smoke Release isolado de 180
+  frames exit 0 (`854 updates, 180 frames`, descarte limpo); `git diff --check` limpo.
+  Logs em `/tmp/opencode/engine_extraction_*.log`. O smoke não prova colisão, visual ou
+  áudio em runtime; execução Windows/Android continua não verificada.
+- **Escopo:** nenhum sistema da Fase 30 foi iniciado. As seções históricas abaixo
+  preservam o estado técnico anterior ao aceite formal.
+
+## Extração Engine de LOS, tooltip, RNG e scroll (22/12/2026)
+
+Após uma revisão somente leitura de `CCChaos.Engine` × `CCChaos.Game`, o proprietário
+autorizou executar as correções apontadas rumo a uma engine mais completa. A mudança
+permanece dentro da Fase 29 (`PARTIAL`; sem iniciar a Fase 30) e não altera saves,
+conteúdo, mapas ou o comportamento de gameplay.
+
+- **Linha de visão em grade (`MOVE/EXTEND` para `Engine.Collision`):**
+  `TileCollision.HasLineOfSight(ICollisionSource, Vector2 from, Vector2 to, bool
+  allowSolidTarget = false)` e a sobrecarga `TileMap` percorrem as células cruzadas pelo
+  segmento (DDA/Bresenham, inclusive junto aos cantos), rejeitando origem sólida e
+  células intermediárias; `allowSolidTarget` permite atingir uma célula-alvo sólida
+  (usado pela previsão/TV), mas valida que o alvo está dentro da grade. Foram adicionadas
+  validações de fonte nula, coordenadas não finitas e dimensões de tile/mapa inválidas.
+  O método foi removido de `CombatActionExecutor` e substituído por chamadas diretas em
+  combate, `ArenaVisit`, `DemoScene` (inclusive a previsão) e testes. A Engine não
+  conhece combate, itens ou cenas; o Game mantém a política de alvo sólido permitido.
+- **Geometria de tooltip (`MOVE` para `Engine.UI`):** `DemoTooltipPlacement` virou
+  `CCChaos.Engine.UI.TooltipPlacement` (`public static`, mesmas assinaturas e validações
+  de `Calculate`/`CalculateAbove`, margem 4). `DemoTooltipView` e `PlayerMenu.View`
+  passaram a consumir a API da Engine; o arquivo do Game foi removido.
+- **RNG determinístico (`EXTEND`/reuso):** `DeterministicRandom.NextSingle()` foi
+  adicionado (float em `[0,1)` com 24 bits, derivado de `NextUInt64`). `SceneEffects`
+  deixou o xorshift local e passou a usar `DeterministicRandom` com a mesma seed
+  (`0x127CB31D`) para partículas e clima. O teste de atmosfera que comparava posições
+  com 3 casas foi ajustado para tolerância absoluta de `0.001` porque a nova sequência
+  muda um arredondamento de borda em ~3e-5; o comportamento visual é equivalente.
+- **Scroll do painel de desenvolvedor (reuso):** `DeveloperPanelState` delega
+  `ScrollOffset`, `Reveal` e clamp a `Engine.UI.ScrollWindow`, preservando a API pública
+  e as chamadas existentes do `DemoGame.DeveloperTools`; `Open`/`SelectPage` resetam a
+  janela. Nenhuma regra de snapshot, página ou avanço de dia mudou.
+- **Mantido no Game (`KEEP`):** `ContentValidationReport`/`ContentValidationCommand`
+  seguem no Game por não haver segundo consumidor real; layouts de HUD/menus, regras de
+  combate/recursos/economia, agenda de NPCs, perfis, saves e o painel de desenvolvedor
+  continuam sendo política do jogo. A Engine não referencia o Game.
+- **Testes:** novo `TileCollisionLineOfSightTests` (7 casos, somente Engine),
+  `TooltipPlacementTests` (10 casos puros, somente Engine), 3 testes de integração de
+  layout em `TooltipPlacementLayoutTests`, `NextSingle` em
+  `DeterministicRandomContractTests` e 2 testes de foco/scroll em
+  `DeveloperPanelStateTests`.
+- **Verificação observada:** build Debug 0 warnings/0 erros; **1.736/1.736** testes
+  em Debug; build Release 0 warnings/0 erros; **1.736/1.736** testes em Release (0
+  falhas/0 skips); `--validate-content src/CCChaos.Game` 0 erros/0 avisos; smoke Release
+  isolado com 180 frames exit 0 (`854 updates, 180 frames`, descarte limpo
+  `cenas=0; texturas=0; entidades=0; iluminação=0`); `git diff --check` limpo. Logs em
+  `/tmp/opencode/engine_extraction_*.log`. O smoke não prova colisão, visual ou áudio em
+  runtime; o aceite visual/manual e o teste Windows/Android permanecem `NOT VERIFIED`.
+  Fase 29 segue `PARTIAL`; sem commit, tag ou push; Fase 30 `NOT STARTED / NOT AUTHORIZED`.
+
+## Ajustes da Fase 29: arte do armazém/previsão, modal comercial e itinerante (22/12/2026)
+
+A pedido do proprietário, ainda na Fase 29 (`PARTIAL`, sem Fase 30), foram feitos três
+ajustes: refinamento autorizado de duas artes, correção do modal comercial sem itens e
+mudança do comerciante itinerante para um NPC real na Fazenda.
+
+- **Arte autorizada pelo proprietário:** o recorte `rack` (armazém) em
+  `Content/Sprites/Objects/Props.png` `(0,112,32,16)` virou uma lojinha rural original
+  (16 cores opacas + transparência, alfa binário, bbox `(1,0,31,16)`, SHA-256 do arquivo
+  `a9cccc12e6a27a85c59b3521b1e53a684f7d4505b29db8bb318e6be55c10c497`); o frame
+  `ForecastBoard` em `Content/Sprites/Effects/Atmosphere.png` `(128,0,16,16)` virou uma
+  TV CRT retrô com a previsão na tela (12 cores opacas + transparência, alfa binário,
+  bbox `(1,0,15,16)`, SHA-256 do arquivo
+  `ee212aacbe9aa8b212443838529ebca371d1b4a9cb2b061a99bfc12e76c3f2f0`). Dimensões,
+  crops, footprints e o restante dos atlas foram preservados; nenhuma outra arte foi
+  tocada e nenhum gerador bloqueado foi executado. Exceções registradas em
+  `docs/ART_PRODUCTION.md`; aprovação estética segue `NOT VERIFIED`.
+- **Botão \"Fechar\" duplicado no modal comercial:** a causa era `DrawCommerce` exibir
+  sempre o botão `Action` e usar `TitleKey.CommerceClose` como rótulo quando não havia
+  entrada selecionada (vizinho sem itens ou itinerante fechado/sem oferta). Foi adicionada
+  `CommerceMenuLayout.HasAction`; desenho, clique e `ExecuteCommerceAction` só reagem à
+  ação quando há entrada selecionada, e o rótulo de ação nunca é `CommerceClose`. O X
+  superior e o `FooterClose` continuam fechando o modal; sem seleção, o modal vazio mostra
+  o status e a mensagem de indisponível, sem segundo \"Fechar\" nem feedback enganoso.
+- **Comerciante itinerante (`farm.itinerant`):** deixou de ser a mesa `table.farmhouse`
+  dentro da casa; agora é o NPC Tiled `farm.itinerant` na Fazenda em `(48,18)`
+  (px `768,288`), com `patrolDistance=32`, `patrolSpeed=12`, `commerceId=farm.itinerant`,
+  agenda em `schedules.json` (06:00/18:00 `(48,18)`, 10:00 `(54,18)`, 14:00 `(46,18)`),
+  diálogo em `dialogue.json` e nome no Social via `TitleKey.MenuNpcItinerant`
+  (\"Comerciante Itinerante\"/\"Traveling merchant\"). A mesa da casa permanece apenas
+  decorativa (sem `commerceId`). `commerce.json` aponta `mapId=farm` /
+  `pointId=farm.itinerant`; o atendimento continua só sextas/domingos 08:00–20:00, com
+  ofertas determinísticas persistidas, estoque 2 e limite 1. Fora desses dias/horários o
+  modal abre fechado sem o botão duplicado. Engine **KEEP**: nenhum arquivo da Engine foi
+  alterado; roster, agenda/BFS, patrulha, diálogo, comércio, UI, save e migração
+  reutilizaram mecanismos existentes.
+- **Revisão e save:** `Farm.tmj` e `DemoSaveData.CurrentContentRevision` passaram a
+  `phase29-2`. `SaveMigrationGuard` aceita `phase29-2` (atual), `phase29-1` e `phase25-1`
+  anteriores (todos exigem baús) e legado `null`; `MigrateContentRevision` adiciona
+  somente `farm.itinerant` ausente em `phase29-1`, adiciona `farm.traveler` e
+  `farm.itinerant` ausentes em `phase25-1`, preserva estados existentes e promove a
+  revisão; não sintetiza NPCs anteriores ausentes (`farm.neighbor` continua obrigatório).
+- **Verificação:** build Debug 0 warnings/0 erros; **1.724/1.724** testes em Debug e
+  Release (0 falhas/0 skips); build Release 0 warnings/0 erros; `--validate-content
+  src/CCChaos.Game` 0 erros/0 avisos; smoke Release isolado com 180 frames exit 0 (`236
+  updates, 180 frames`, descarte limpo, 4 entidades na cena Fazenda). Logs em
+  `/tmp/opencode/task29_*.log`. A revisão visual/manual do proprietário, inclusive das
+  duas artes refinadas e dos modais, permanece `NOT VERIFIED`; sem teste Windows/Android;
+  sem commit, tag ou push.
+
+## Segundo NPC interativo: viajante da estrada (22/12/2026)
+
+A pedido do proprietário, a Fazenda ganhou um segundo NPC interativo, `farm.traveler`, sem
+comércio e com diálogo próprio; `farm.neighbor`/`farm.buyer` foi preservado. A mudança
+permanece dentro da Fase 29 (`PARTIAL`, aceite visual/manual pendente); a Fase 30 não foi
+iniciada nem autorizada.
+
+- **Conteúdo:** `Farm.tmj` recebeu o objeto Tiled `traveler` (id 19, point em `(88,18)`,
+  `entityId=farm.traveler`, `patrolDistance=32`, `patrolSpeed=12`,
+  `dialogueId=farm.traveler`, sem `commerceId`) e passou a `contentRevision=phase29-1`;
+  `Content/Data/schedules.json` ganhou a rotina de `farm.traveler` (06:00/18:00 em
+  `(88,18)`, 10:00 em `(84,18)`, 14:00 em `(88,21)`); `dialogue.json` ganhou
+  `farm.traveler` ("Viajante da estrada", 4 falas originais). `title-text.json`/`TitleKey`
+  e o Social do `PlayerMenu` mostram "Viajante da Estrada" (en: "Road traveler").
+- **Engine — KEEP:** roster, agenda/BFS, diálogo, patrulha, proteção de posicionamento e
+  save store existentes bastaram; nenhuma API da Engine foi alterada.
+- **Save/migração:** `DemoSaveData.CurrentContentRevision` passou a `phase29-1` (anterior
+  `phase25-1`); `SaveMigrationGuard` aceita legado `null` e a revisão anterior com baús, e
+  rejeita revisão desconhecida. `MigrateContentRevision` reconcilia apenas `farm.traveler`
+  ausente em saves `phase25-1` na posição autorada, preservando os estados existentes;
+  `farm.neighbor` ausente continua sendo erro de validação. `DemoGame.RestoreLoadedData`
+  aplica a migração antes de `Validate`.
+- **Arte:** nenhuma arte nova ou editada; o NPC reutiliza o sprite/tint existente de
+  `PlayerAssets` (limitação visual conhecida, sem sprite dedicado).
+- **Verificação:** builds Debug/Release exit 0, 0 warnings/erros; **1.721/1.721** testes em
+  Debug e Release, 0 falhas/skips; `--validate-content src/CCChaos.Game` 0 erros/0 avisos;
+  smoke Release isolado com 180 frames terminou com exit 0 (`203 updates, 180 frames`,
+  descarte limpo). Aceite visual/manual do NPC e dos textos permanece `NOT VERIFIED`; sem
+  teste Windows/Android; sem commit, tag ou push nesta alteração.
+
 ## Build de distribuição 0.2.9 (21/12/2026)
 
 A pedido do proprietário, a identidade central em `Directory.Build.props` foi atualizada de

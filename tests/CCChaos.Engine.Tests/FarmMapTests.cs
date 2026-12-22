@@ -26,7 +26,7 @@ public sealed class FarmMapTests
         Assert.Equal(new Point(TileSize, TileSize), map.TileSize);
         Assert.Equal(new Point(1600, 1200), map.PixelSize);
         Assert.Equal("outdoor", PropertyText(map.Properties, "climate"));
-        Assert.Equal("phase25-1", PropertyText(map.Properties, "contentRevision"));
+        Assert.Equal("phase29-2", PropertyText(map.Properties, "contentRevision"));
         Assert.Equal(3, map.TileSets.Count);
 
         TileSet terrain = map.TileSets[0];
@@ -105,10 +105,10 @@ public sealed class FarmMapTests
             Assert.True(layer.Visible);
         });
 
-        Assert.Equal(18, map.Objects.Count);
+        Assert.Equal(20, map.Objects.Count);
         Assert.Equal(5, map.Objects.Count(obj => obj.Type == "spawn" && obj.IsPoint));
         Assert.Equal(2, map.Objects.Count(obj => obj.Type == "transition"));
-        Assert.Single(map.Objects, obj => obj.Type == "npc" && obj.IsPoint);
+        Assert.Equal(3, map.Objects.Count(obj => obj.Type == "npc" && obj.IsPoint));
         Assert.Equal(7, map.Objects.Count(obj => obj.Type == "prop"));
         Assert.Equal(2, map.Objects.Count(obj => obj.Type == "light" && obj.IsPoint));
         Assert.Single(map.Objects, obj => obj.Type == "trainingDummy");
@@ -245,7 +245,7 @@ public sealed class FarmMapTests
 
         Assert.Equal("farm", definition.Id);
         Assert.Equal(CCChaos.Game.Calendar.AreaClimate.Outdoor, definition.Climate);
-        Assert.Equal("phase25-1", definition.ContentRevision);
+        Assert.Equal("phase29-2", definition.ContentRevision);
         Assert.Equal(new Vector2(78 * 16, 18 * 16), definition.GetSpawn("start"));
         Assert.Equal(new Vector2(82 * 16, 15 * 16), definition.GetSpawn("houseDoor"));
         Assert.Equal(new Vector2(80 * 16, 61 * 16), definition.GetSpawn("training"));
@@ -271,12 +271,29 @@ public sealed class FarmMapTests
         Assert.Equal(new Vector2(16, 16), greenhousePortal.Region.Size);
         Assert.True(greenhousePortal.RequiresInteraction);
 
-        MapAssets.NpcDefinition npc = Assert.Single(definition.Npcs);
-        Assert.Equal("farm.neighbor", npc.Id);
+        Assert.Equal(3, definition.Npcs.Count);
+        MapAssets.NpcDefinition npc = Assert.Single(definition.Npcs, candidate => candidate.Id == "farm.neighbor");
         Assert.Equal(new Vector2(12 * 16, 18 * 16), npc.Position);
         Assert.Equal(32, npc.PatrolDistance);
         Assert.Equal(12, npc.PatrolSpeed);
         Assert.Equal("farm.neighbor", npc.DialogueId);
+        Assert.Equal("farm.buyer", npc.CommerceId);
+
+        MapAssets.NpcDefinition traveler = Assert.Single(definition.Npcs, candidate => candidate.Id == "farm.traveler");
+        Assert.Equal(new Vector2(88 * 16, 18 * 16), traveler.Position);
+        Assert.Equal(32, traveler.PatrolDistance);
+        Assert.Equal(12, traveler.PatrolSpeed);
+        Assert.Equal("farm.traveler", traveler.DialogueId);
+        Assert.Null(traveler.CommerceId);
+        Assert.False(string.IsNullOrWhiteSpace(traveler.ResponseText));
+
+        MapAssets.NpcDefinition itinerant = Assert.Single(definition.Npcs, candidate => candidate.Id == "farm.itinerant");
+        Assert.Equal(new Vector2(48 * 16, 18 * 16), itinerant.Position);
+        Assert.Equal(32, itinerant.PatrolDistance);
+        Assert.Equal(12, itinerant.PatrolSpeed);
+        Assert.Equal("farm.itinerant", itinerant.DialogueId);
+        Assert.Equal("farm.itinerant", itinerant.CommerceId);
+        Assert.False(string.IsNullOrWhiteSpace(itinerant.ResponseText));
 
         Assert.Equal(7, definition.Props.Count);
         MapAssets.PropPlacement house = Assert.Single(definition.Props, prop => prop.Id == "house.farm");

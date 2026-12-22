@@ -99,7 +99,7 @@ internal sealed class CombatActionExecutor
                 if (target.IsDefeated) continue;
                 CombatBox hurtbox = target.Hurtbox;
                 if (!hitbox.Intersects(hurtbox)
-                    || !HasLineOfSight(_collision, attackerCenter, hurtbox.Center)
+                    || !TileCollision.HasLineOfSight(_collision, attackerCenter, hurtbox.Center)
                     || !_hits.TryRegisterHit(target.Id)) continue;
 
                 CombatHitResult result = target.ApplyAttack(weapon.Damage, attackerCenter);
@@ -159,34 +159,5 @@ internal sealed class CombatActionExecutor
         }
 
         return CombatGeometry.IsCardinal(facing) ? facing : new Point(0, 1);
-    }
-
-    /// <summary>Percorre as células cruzadas pelo segmento, inclusive junto aos cantos.</summary>
-    internal static bool HasLineOfSight(ICollisionSource collision, Vector2 from, Vector2 to)
-    {
-        Point tile = collision.TileSize;
-        int x = (int)MathF.Floor(from.X / tile.X);
-        int y = (int)MathF.Floor(from.Y / tile.Y);
-        int targetX = (int)MathF.Floor(to.X / tile.X);
-        int targetY = (int)MathF.Floor(to.Y / tile.Y);
-        double dx = (double)to.X - from.X;
-        double dy = (double)to.Y - from.Y;
-        int stepX = Math.Sign(dx);
-        int stepY = Math.Sign(dy);
-        double strideX = stepX == 0 ? double.PositiveInfinity : tile.X / Math.Abs(dx);
-        double strideY = stepY == 0 ? double.PositiveInfinity : tile.Y / Math.Abs(dy);
-        double nextX = stepX == 0 ? double.PositiveInfinity : ((x + (stepX > 0 ? 1 : 0)) * tile.X - from.X) / dx;
-        double nextY = stepY == 0 ? double.PositiveInfinity : ((y + (stepY > 0 ? 1 : 0)) * tile.Y - from.Y) / dy;
-        while (true)
-        {
-            if (collision.IsSolid(x, y)) return false;
-            if (x == targetX && y == targetY) return true;
-            if (x == targetX) nextX = double.PositiveInfinity;
-            if (y == targetY) nextY = double.PositiveInfinity;
-            bool crossX = nextX <= nextY;
-            bool crossY = nextY <= nextX;
-            if (crossX) { x += stepX; nextX += strideX; }
-            if (crossY) { y += stepY; nextY += strideY; }
-        }
     }
 }

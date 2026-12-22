@@ -157,10 +157,10 @@ public sealed class AtmosphereTests
             Vector2 zoomedPosition = zoomedCamera.WorldToInternal(zoomedParticles[i].Position);
             Vector2 normalVelocity = normalParticles[i].Velocity * normalCamera.Zoom;
             Vector2 zoomedVelocity = zoomedParticles[i].Velocity * zoomedCamera.Zoom;
-            Assert.Equal(normalPosition.X, zoomedPosition.X, 3);
-            Assert.Equal(normalPosition.Y, zoomedPosition.Y, 3);
-            Assert.Equal(normalVelocity.X, zoomedVelocity.X, 3);
-            Assert.Equal(normalVelocity.Y, zoomedVelocity.Y, 3);
+            Assert.InRange(MathF.Abs(normalPosition.X - zoomedPosition.X), 0f, .001f);
+            Assert.InRange(MathF.Abs(normalPosition.Y - zoomedPosition.Y), 0f, .001f);
+            Assert.InRange(MathF.Abs(normalVelocity.X - zoomedVelocity.X), 0f, .001f);
+            Assert.InRange(MathF.Abs(normalVelocity.Y - zoomedVelocity.Y), 0f, .001f);
         }
     }
 

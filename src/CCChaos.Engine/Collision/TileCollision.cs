@@ -42,6 +42,55 @@ public static class TileCollision
     public static Vector2 Move(TileMap map, Vector2 position, Vector2 size, Vector2 displacement) =>
         Move((ICollisionSource)map, position, size, displacement);
 
+    /// <summary>
+    /// Percorre as células cruzadas pelo segmento, inclusive junto aos cantos, e retorna falso se
+    /// alguma célula atravessada for sólida. Com <paramref name="allowSolidTarget"/> verdadeiro, a
+    /// célula de destino pode ser sólida (desde que dentro da grade), mas obstáculos intermediários
+    /// continuam bloqueando. Os pontos finais e intermediários usam coordenadas em pixels do mundo.
+    /// </summary>
+    public static bool HasLineOfSight(ICollisionSource collision, Vector2 from, Vector2 to,
+        bool allowSolidTarget = false)
+    {
+        ArgumentNullException.ThrowIfNull(collision);
+        if (!float.IsFinite(from.X) || !float.IsFinite(from.Y))
+            throw new ArgumentOutOfRangeException(nameof(from));
+        if (!float.IsFinite(to.X) || !float.IsFinite(to.Y))
+            throw new ArgumentOutOfRangeException(nameof(to));
+        Point tile = collision.TileSize;
+        if (tile.X <= 0 || tile.Y <= 0 || collision.PixelSize.X <= 0 || collision.PixelSize.Y <= 0)
+            throw new InvalidOperationException("A fonte de colisão precisa de dimensões positivas.");
+        int x = (int)MathF.Floor(from.X / tile.X);
+        int y = (int)MathF.Floor(from.Y / tile.Y);
+        int targetX = (int)MathF.Floor(to.X / tile.X);
+        int targetY = (int)MathF.Floor(to.Y / tile.Y);
+        if (allowSolidTarget && (targetX < 0 || targetY < 0
+            || targetX >= collision.PixelSize.X / tile.X || targetY >= collision.PixelSize.Y / tile.Y))
+            return false;
+        double dx = (double)to.X - from.X;
+        double dy = (double)to.Y - from.Y;
+        int stepX = Math.Sign(dx);
+        int stepY = Math.Sign(dy);
+        double strideX = stepX == 0 ? double.PositiveInfinity : tile.X / Math.Abs(dx);
+        double strideY = stepY == 0 ? double.PositiveInfinity : tile.Y / Math.Abs(dy);
+        double nextX = stepX == 0 ? double.PositiveInfinity : ((x + (stepX > 0 ? 1 : 0)) * tile.X - from.X) / dx;
+        double nextY = stepY == 0 ? double.PositiveInfinity : ((y + (stepY > 0 ? 1 : 0)) * tile.Y - from.Y) / dy;
+        while (true)
+        {
+            if (allowSolidTarget && x == targetX && y == targetY) return true;
+            if (collision.IsSolid(x, y)) return false;
+            if (x == targetX && y == targetY) return true;
+            if (x == targetX) nextX = double.PositiveInfinity;
+            if (y == targetY) nextY = double.PositiveInfinity;
+            bool crossX = nextX <= nextY;
+            bool crossY = nextY <= nextX;
+            if (crossX) { x += stepX; nextX += strideX; }
+            if (crossY) { y += stepY; nextY += strideY; }
+        }
+    }
+
+    public static bool HasLineOfSight(TileMap map, Vector2 from, Vector2 to, bool allowSolidTarget = false) =>
+        HasLineOfSight((ICollisionSource)map, from, to, allowSolidTarget);
+
     private static float Sweep(ICollisionSource collision, float start, float crossStart, float length, float crossLength, float distance, bool horizontal)
     {
         if (distance == 0) return start;

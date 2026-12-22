@@ -9,7 +9,7 @@
  "tilewidth": 16,
  "tileheight": 16,
  "nextlayerid": 88,
- "nextobjectid": 18,
+ "nextobjectid": 21,
  "properties": [
   {
    "name": "mapId",
@@ -24,7 +24,7 @@
   {
    "name": "contentRevision",
    "type": "string",
-   "value": "phase25-1"
+   "value": "phase29-2"
   }
  ],
  "tilesets": [
@@ -648737,6 +648737,91 @@
        "name": "commerceId",
        "type": "string",
        "value": "farm.buyer"
+      }
+     ]
+    },
+    {
+     "id": 19,
+     "name": "traveler",
+     "type": "npc",
+     "x": 1408,
+     "y": 288,
+     "width": 0,
+     "height": 0,
+     "visible": true,
+     "rotation": 0,
+     "opacity": 1,
+     "point": true,
+     "properties": [
+      {
+       "name": "entityId",
+       "type": "string",
+       "value": "farm.traveler"
+      },
+      {
+       "name": "patrolDistance",
+       "type": "float",
+       "value": 32
+      },
+      {
+       "name": "patrolSpeed",
+       "type": "float",
+       "value": 12
+      },
+      {
+       "name": "dialogueId",
+       "type": "string",
+       "value": "farm.traveler"
+      },
+      {
+       "name": "responseText",
+       "type": "string",
+       "value": "Viajante: A estrada está tranquila hoje. A estufa fica ao lado da casa."
+      }
+     ]
+    },
+    {
+     "id": 20,
+     "name": "itinerant",
+     "type": "npc",
+     "x": 768,
+     "y": 288,
+     "width": 0,
+     "height": 0,
+     "visible": true,
+     "rotation": 0,
+     "opacity": 1,
+     "point": true,
+     "properties": [
+      {
+       "name": "entityId",
+       "type": "string",
+       "value": "farm.itinerant"
+      },
+      {
+       "name": "patrolDistance",
+       "type": "float",
+       "value": 32
+      },
+      {
+       "name": "patrolSpeed",
+       "type": "float",
+       "value": 12
+      },
+      {
+       "name": "dialogueId",
+       "type": "string",
+       "value": "farm.itinerant"
+      },
+      {
+       "name": "responseText",
+       "type": "string",
+       "value": "Comerciante: Passo por aqui às sextas e aos domingos, das 8h às 20h."
+      },
+      {
+       "name": "commerceId",
+       "type": "string",
+       "value": "farm.itinerant"
       }
      ]
     },

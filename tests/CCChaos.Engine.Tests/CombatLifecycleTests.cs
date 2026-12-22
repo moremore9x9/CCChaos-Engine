@@ -227,7 +227,11 @@ public sealed class CombatLifecycleTests
         {
             var store = new JsonSaveStore<DemoSaveData>(new TestLocation(directory), "save.json", 1);
             DemoSaveData Snapshot() => DemoSaveData.Capture("farm", new EntityState("player", 80, 224),
-                [new DemoNpc.State(new EntityState("farm.neighbor", 12 * 16, 18 * 16), 0) { AreaId = "farm" }],
+                [
+                    new DemoNpc.State(new EntityState("farm.neighbor", 12 * 16, 18 * 16), 0) { AreaId = "farm" },
+                    new DemoNpc.State(new EntityState("farm.traveler", 88 * 16, 18 * 16), 0) { AreaId = "farm" },
+                    new DemoNpc.State(new EntityState("farm.itinerant", 48 * 16, 18 * 16), 0) { AreaId = "farm" },
+                ],
                 world.Audio, world.World, new SimulationClockState(2 * TimeSpan.TicksPerDay, 0,
                     DemoSaveData.SimulationRateNumerator, DemoSaveData.SimulationRateDenominator),
                 world.Farming.State.CaptureState(), world.Resources.CaptureState(), 1)

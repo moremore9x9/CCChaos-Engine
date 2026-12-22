@@ -1,4 +1,5 @@
 using CCChaos.Engine.Animation;
+using CCChaos.Engine.Randomness;
 using CCChaos.Engine.Rendering;
 using CCChaos.Game.Calendar;
 using CCChaos.Game.Farming;
@@ -40,7 +41,7 @@ internal sealed class SceneEffects
     private readonly AnimationPlayer _pose = new(ToolClip);
     private ToolPose? _tool;
     private Point _facing;
-    private uint _rng = 0x127CB31D;
+    private readonly DeterministicRandom _rng = new(0x127CB31D);
     private float _weatherEmission;
     private float _splashes;
     private WeatherKind? _lastWeather;
@@ -333,13 +334,7 @@ internal sealed class SceneEffects
         if (_textCount < _text.Length) _text[_textCount++] = new FloatingText(position, text, color, 0);
     }
 
-    private float Next()
-    {
-        _rng ^= _rng << 13;
-        _rng ^= _rng >> 17;
-        _rng ^= _rng << 5;
-        return (_rng >> 8) * (1f / 16777216);
-    }
+    private float Next() => _rng.NextSingle();
 
     private readonly record struct FloatingText(Vector2 Position, string Text, Color Color, float Age);
 }

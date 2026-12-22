@@ -627,7 +627,7 @@ internal sealed class DemoScene : IScene
     }
 
     private bool HasLineOfSight(Vector2 from, Vector2 to) =>
-        CombatActionExecutor.HasLineOfSight(_collisionGrid, from, to);
+        TileCollision.HasLineOfSight(_collisionGrid, from, to);
 
     private void InvalidateEnemyNavigation()
     {
@@ -881,7 +881,8 @@ internal sealed class DemoScene : IScene
 
         if (!FreeCamera && _area.Data.ForecastPoint is Vector2 forecast
             && Vector2.DistanceSquared(PlayerCenter, forecast) <= 28 * 28
-            && HasLineOfSight(PlayerCenter, forecast)
+            && TileCollision.HasLineOfSight(_collisionGrid, PlayerCenter, forecast,
+                allowSolidTarget: true)
             && (!fromMouse || actionTarget is TileTarget at && Vector2.DistanceSquared(at.WorldCenter, forecast) <= 16 * 16)
             && _tryOpenDialogue("weather.forecast")) return;
 

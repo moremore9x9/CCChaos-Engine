@@ -1,4 +1,5 @@
 using CCChaos.Engine.Rendering;
+using CCChaos.Engine.UI;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 
@@ -42,7 +43,7 @@ internal static class DemoTooltipView
         int quantityWidth = (int)MathF.Ceiling(quantitySize.X);
         int textHeight = (int)MathF.Ceiling(MathF.Max(labelSize.Y, quantitySize.Y));
         var size = new Point(labelWidth + Gap + quantityWidth + Padding * 2, textHeight + Padding * 2);
-        Rectangle bounds = DemoTooltipPlacement.CalculateAbove(state.HotbarLayout.GetBounds(index), size,
+        Rectangle bounds = TooltipPlacement.CalculateAbove(state.HotbarLayout.GetBounds(index), size,
             state.HotbarBounds, state.LogicalBounds);
         if (reservedBounds is Rectangle reserved && bounds.Intersects(reserved))
             bounds.Y = reserved.Top - bounds.Height - Padding;

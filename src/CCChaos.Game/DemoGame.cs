@@ -1533,6 +1533,7 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
                 legacyContent = SaveMigrationGuard.IsLegacyRevision(data.ContentRevision);
                 SaveMigrationGuard.ValidateRevision(data.ContentRevision, data.Chests is not null);
                 data = data.MigrateLegacyContent(_maps.Select(map => map.Data).ToArray(), _worldResources!.Catalog);
+                data = data.MigrateContentRevision(_maps.Select(map => map.Data).ToArray());
                 restoredChests = ChestStore.Restore(data.Chests, _farmingAssets!.Items);
                 ValidateChestDeclarations(restoredChests, requireAll: !legacyContent);
                 index = data.Validate(_maps, _playerAssets!.Sheet.FrameSize.ToVector2(), _propAssets!,

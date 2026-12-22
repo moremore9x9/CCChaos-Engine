@@ -90,12 +90,14 @@ public sealed class DemoSaveValidationTests
     }
 
     [Fact]
-    public void AcceptsFullRosterAndExplicitAreaForAnInactiveNpc()
+    public void AcceptsFullRosterForTheActiveArea()
     {
         (MapAssets.Definition[] maps, Func<string, PropAssets.PropDefinition> getProp) = LoadWorld();
         DemoSaveData data = CreateDataWithNpcs(
         [
             new DemoNpc.State(new EntityState("farm.neighbor", 12 * 16, 18 * 16), 2),
+            new DemoNpc.State(new EntityState("farm.traveler", 88 * 16, 18 * 16), 1) { AreaId = "farm" },
+            new DemoNpc.State(new EntityState("farm.itinerant", 48 * 16, 18 * 16), 1) { AreaId = "farm" },
         ]);
 
         int index = data.Validate(maps, PlayerSize, getProp, Clock());
@@ -104,17 +106,73 @@ public sealed class DemoSaveValidationTests
     }
 
     [Fact]
-    public void AcceptsLegacyActiveAreaOnlyStateAndLeavesInactiveNpcToAuthoredDefault()
+    public void MigratesPreviousRevisionMissingNewNpcBeforeValidation()
     {
         (MapAssets.Definition[] maps, Func<string, PropAssets.PropDefinition> getProp) = LoadWorld();
-        DemoSaveData legacy = CreateDataWithNpcs(
+        DemoSaveData previous = CreateDataWithNpcs(
         [
-            new DemoNpc.State(new EntityState("farm.neighbor", 12 * 16, 18 * 16), 0),
-        ]);
+            new DemoNpc.State(new EntityState("farm.neighbor", 12 * 16, 18 * 16), 3),
+            new DemoNpc.State(new EntityState("farm.traveler", 88 * 16, 18 * 16), 2) { AreaId = "farm" },
+        ]) with { ContentRevision = DemoSaveData.PreviousContentRevision };
 
-        int index = legacy.Validate(maps, PlayerSize, getProp, Clock());
+        InvalidDataException missing = Assert.Throws<InvalidDataException>(
+            () => previous.Validate(maps, PlayerSize, getProp, Clock()));
+        Assert.Contains("farm.itinerant", missing.Message, StringComparison.Ordinal);
 
-        Assert.Equal(0, index);
+        DemoSaveData migrated = previous.MigrateContentRevision(maps);
+
+        Assert.Equal(DemoSaveData.CurrentContentRevision, migrated.ContentRevision);
+        DemoNpc.State neighbor = Assert.Single(migrated.Npcs, state => state.Entity.Id == "farm.neighbor");
+        Assert.Equal(3, neighbor.InteractionCount);
+        DemoNpc.State traveler = Assert.Single(migrated.Npcs, state => state.Entity.Id == "farm.traveler");
+        Assert.Equal(2, traveler.InteractionCount);
+        DemoNpc.State itinerant = Assert.Single(migrated.Npcs, state => state.Entity.Id == "farm.itinerant");
+        Assert.Equal(new Vector2(48 * 16, 18 * 16), new Vector2(itinerant.Entity.X, itinerant.Entity.Y));
+        Assert.Equal("farm", itinerant.AreaId);
+        Assert.Equal(0, itinerant.InteractionCount);
+        Assert.Equal(0, migrated.Validate(maps, PlayerSize, getProp, Clock()));
+    }
+
+    [Fact]
+    public void MigratesEarlierRevisionAddingTravelerAndItinerantBeforeValidation()
+    {
+        (MapAssets.Definition[] maps, Func<string, PropAssets.PropDefinition> getProp) = LoadWorld();
+        DemoSaveData earlier = CreateDataWithNpcs(
+        [
+            new DemoNpc.State(new EntityState("farm.neighbor", 12 * 16, 18 * 16), 4),
+        ]) with { ContentRevision = DemoSaveData.EarlierContentRevision };
+
+        DemoSaveData migrated = earlier.MigrateContentRevision(maps);
+
+        Assert.Equal(DemoSaveData.CurrentContentRevision, migrated.ContentRevision);
+        DemoNpc.State neighbor = Assert.Single(migrated.Npcs, state => state.Entity.Id == "farm.neighbor");
+        Assert.Equal(4, neighbor.InteractionCount);
+        DemoNpc.State traveler = Assert.Single(migrated.Npcs, state => state.Entity.Id == "farm.traveler");
+        Assert.Equal(new Vector2(88 * 16, 18 * 16), new Vector2(traveler.Entity.X, traveler.Entity.Y));
+        Assert.Equal("farm", traveler.AreaId);
+        DemoNpc.State itinerant = Assert.Single(migrated.Npcs, state => state.Entity.Id == "farm.itinerant");
+        Assert.Equal(new Vector2(48 * 16, 18 * 16), new Vector2(itinerant.Entity.X, itinerant.Entity.Y));
+        Assert.Equal("farm", itinerant.AreaId);
+        Assert.Equal(0, migrated.Validate(maps, PlayerSize, getProp, Clock()));
+    }
+
+    [Fact]
+    public void PreviousRevisionDoesNotSynthesizeMissingExistingNpc()
+    {
+        (MapAssets.Definition[] maps, Func<string, PropAssets.PropDefinition> getProp) = LoadWorld();
+        DemoSaveData previous = CreateDataWithNpcs(
+        [
+            new DemoNpc.State(new EntityState("farm.traveler", 88 * 16, 18 * 16), 0),
+        ]) with { ContentRevision = DemoSaveData.PreviousContentRevision };
+
+        DemoSaveData migrated = previous.MigrateContentRevision(maps);
+
+        Assert.Contains(migrated.Npcs, state => state.Entity.Id == "farm.traveler");
+        Assert.Contains(migrated.Npcs, state => state.Entity.Id == "farm.itinerant");
+        Assert.DoesNotContain(migrated.Npcs, state => state.Entity.Id == "farm.neighbor");
+        InvalidDataException missing = Assert.Throws<InvalidDataException>(
+            () => migrated.Validate(maps, PlayerSize, getProp, Clock()));
+        Assert.Contains("farm.neighbor", missing.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -335,7 +393,12 @@ public sealed class DemoSaveValidationTests
     {
         AreaId = "farm",
         Player = new EntityState("player", playerTile.X * 16, playerTile.Y * 16),
-        Npcs = [new DemoNpc.State(new EntityState("farm.neighbor", 12 * 16, 18 * 16), 0)],
+        Npcs =
+        [
+            new DemoNpc.State(new EntityState("farm.neighbor", 12 * 16, 18 * 16), 0),
+            new DemoNpc.State(new EntityState("farm.traveler", 88 * 16, 18 * 16), 0),
+            new DemoNpc.State(new EntityState("farm.itinerant", 48 * 16, 18 * 16), 0),
+        ],
         Audio = new DemoAudioSettings { MusicVolume = 0.1f, EffectsVolume = 0.35f, Muted = false },
         Areas =
         [
@@ -371,6 +434,8 @@ public sealed class DemoSaveValidationTests
             Npcs =
             [
                 new DemoNpc.State(new EntityState("farm.neighbor", 12 * 16, 18 * 16), 0),
+                new DemoNpc.State(new EntityState("farm.traveler", 88 * 16, 18 * 16), 0),
+                new DemoNpc.State(new EntityState("farm.itinerant", 48 * 16, 18 * 16), 0),
             ],
             Audio = new DemoAudioSettings { MusicVolume = 0.1f, EffectsVolume = 0.35f, Muted = false },
             Areas =

@@ -105,6 +105,16 @@ public sealed class CommerceMenuLayoutTests
         Assert.Equal(1, empty.PageCount);
         Assert.Equal(0, empty.VisibleEntries);
         Assert.Equal(-1, empty.EntryAt(Center(empty.Row(0))));
+        Assert.False(empty.HasAction);
+    }
+
+    [Fact]
+    public void ActionExistsOnlyWhenAnEntryIsSelected()
+    {
+        Assert.False(new CommerceMenuLayout(new Point(480, 270), 0, -1, 0).HasAction);
+        Assert.False(new CommerceMenuLayout(new Point(480, 270), 1, -1, 0).HasAction);
+        Assert.False(new CommerceMenuLayout(new Point(480, 270), 1, 1, 0).HasAction);
+        Assert.True(new CommerceMenuLayout(new Point(480, 270), 1, 0, 0).HasAction);
     }
 
     private static Point Center(Rectangle rectangle) =>

@@ -2653,7 +2653,7 @@
         0,
         0,
         0,
-        0,
+        64,
         0,
         0,
         0,
@@ -3722,11 +3722,6 @@
               "name": "propId",
               "type": "string",
               "value": "table"
-            },
-            {
-              "name": "commerceId",
-              "type": "string",
-              "value": "farm.itinerant"
             }
           ]
         },
@@ -3812,8 +3807,8 @@
           "id": 11,
           "name": "forecast",
           "type": "weatherForecast",
-          "x": 144,
-          "y": 240,
+          "x": 152,
+          "y": 248,
           "width": 0,
           "height": 0,
           "visible": true,

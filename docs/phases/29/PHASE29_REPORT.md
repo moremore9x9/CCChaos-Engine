@@ -1,9 +1,9 @@
 # Fase 29 — Economia, Remessas e Comércio — Relatório Final
 
-**Data:** 21/12/2026
-**Branch/HEAD de referência:** `main` / `4581f34` (`phase-28`), com as alterações da Fase 29 consolidadas em commit local nesta data
+**Data:** 21/12/2026 (relatório técnico original); aceite formal em 22/12/2026
+**Branch/HEAD de referência:** `main` / `4581f34` (`phase-28`) na abertura; corte aprovado consolidado em commit local e marcado com a tag anotada `phase-29` em 22/12/2026
 **SDK:** .NET 10.0.403, MonoGame DesktopGL 3.8.6
-**Status final honesto:** **PARTIAL** — implementação e verificações técnicas automatizadas concluídas com sucesso; o aceite visual/manual do proprietário (`§13.9` do prompt da fase) permanece **NOT VERIFIED**. Não há bloqueio técnico conhecido, mas a fase não é declarada aceita pelo proprietário neste relatório. A Fase 28 foi aceita pelo proprietário em 18/12/2026 (registro real no repositório e tag `phase-28` em `4581f34`; o prompt da Fase 29 foi preparado antes desse aceite e sua menção a `PARTIAL / NOT ACCEPTED` está superada). A Fase 30 permanece **NOT STARTED / NOT AUTHORIZED**.
+**Status final honesto:** **ACCEPTED** — implementação e verificações técnicas automatizadas concluídas com sucesso e aceite formal declarado pelo proprietário em 22/12/2026 ("fase 29 aprovada"), com a tag anotada `phase-29` no commit local de consolidação (ver §20). O relatório técnico original registrava `PARTIAL` enquanto o aceite estava pendente; as seções §1–§19 preservam essa evidência histórica. A Fase 28 foi aceita pelo proprietário em 18/12/2026 (`phase-28`, `4581f34`). A Fase 30 permanece **NOT STARTED / NOT AUTHORIZED**.
 
 > Este relatório separa deliberadamente **compilação**, **teste unitário/de integração em processo**, **validação headless**, **smoke gráfico**, **perfil/medição** e **aceite do proprietário**. Nenhuma execução de build, teste ou smoke substitui a inspeção visual e manual.
 
@@ -18,11 +18,11 @@
 | Validação de conteúdo (headless) | PASS | `--validate-content src/CCChaos.Game`: 0 erros, 0 avisos, exit 0 |
 | Smoke gráfico Release isolado | PASS (limitado) | exit 0, `257 updates, 180 frames`, descarte limpo; não prova visual, áudio nem FPS estáveis |
 | Ciclos econômicos 28 e 112 dias | PASS | 2/2 testes reais com save/load e métricas nas §11 |
-| Revisão visual/manual do proprietário | NOT VERIFIED | Nenhuma captura nova da UI da Fase 29 foi produzida; checklist em §13 |
-| Aceite formal do proprietário | PENDENTE | Fora do alcance do agente |
+| Revisão visual/manual do proprietário | APROVADA pelo proprietário em 22/12/2026 | Aceite formal declarado pelo proprietário; o agente não produziu capturas novas da UI da Fase 29 (checklist histórico em §13) |
+| Aceite formal do proprietário | ACEITO em 22/12/2026 | Tag anotada `phase-29` no commit local de consolidação (ver §20) |
 | Fase 30 | NOT STARTED / NOT AUTHORIZED | Nenhum arquivo ou sistema da Fase 30 iniciado |
 
-O status global é **PARTIAL** apenas pela pendência de aceite visual/manual; todos os critérios técnicos verificáveis nesta árvore passaram.
+No fechamento técnico original o status global era **PARTIAL** apenas pela pendência de aceite visual/manual; todos os critérios técnicos verificáveis nesta árvore passaram. Em 22/12/2026 o proprietário aprovou formalmente a Fase 29.
 
 ## 2. Matriz de sistemas implementados e fora do escopo
 
@@ -135,7 +135,7 @@ O status global é **PARTIAL** apenas pela pendência de aceite visual/manual; t
 |---|---|---|---|---|
 | `farm.store` — Armazém da Fazenda | `building` / `rack.farm` | 06:00–18:00 | fechado aos domingos (`day % 7 == 6`) | vende `cropASeed` (12/dia, máx. 5), `cropBSeed` (8/dia, máx. 5), `fertilizerQualityBasic` (6/dia, máx. 3), `fertilizerSpeedBasic` (4/dia, máx. 2), `sprinklerBasic` (2/dia, máx. 1), `wood` (infinito, máx. 10); aceita `produce` e madeira/pedra/gosma, 100%, máx. 99 |
 | `farm.buyer` — Vizinho da Fazenda | `npc` / `farm.neighbor` | 06:00–20:00 | — | aceita `produce` + madeira/pedra/gosma, 100%, máx. 99 |
-| `farm.itinerant` — Comerciante Itinerante | `itinerant` / `table.farmhouse` | 08:00–20:00 | sextas e domingos (`day % 7` 4 e 6) | 3 ofertas/dia de pool de 10 itens, estoque 2 por oferta, preço 120–300%, máx. 1 por transação, oferta persistida e determinística |
+| `farm.itinerant` — Comerciante Itinerante | `itinerant` / `farm.itinerant` (NPC na Fazenda em `(48,18)`; a mesa `table.farmhouse` ficou decorativa) | 08:00–20:00 | sextas e domingos (`day % 7` 4 e 6) | 3 ofertas/dia de pool de 10 itens, estoque 2 por oferta, preço 120–300%, máx. 1 por transação, oferta persistida e determinística |
 
 Pool itinerante: `cropASeed`, `cropBSeed`, `fertilizerQualityBasic`, `fertilizerSpeedBasic`, `sprinklerBasic`, `sprinklerQuality`, `apricotSapling`, `cherrySapling`, `wood`, `stone`.
 
@@ -252,10 +252,10 @@ Observações:
 
 ## 13. Inspeção visual e itens que dependem do proprietário
 
-Nenhuma captura nova foi gerada para a Fase 29 e nenhuma imagem foi editada. As 15 capturas da Fase 28/D096 existentes não enquadram HUD de ouro, inventário com saldo, modais de loja/comprador/itinerante nem o novo layout comercial. Portanto:
+A consolidação original da Fase 29 não gerou capturas novas nem editou imagens. Em 22/12/2026 o proprietário autorizou explicitamente ajustes pontuais de duas artes (armazém `rack` e previsão do vale `ForecastBoard` como TV, ver §19); ainda não há capturas runtime novas dessas artes nem dos ajustes de UI. As 15 capturas da Fase 28/D096 existentes não enquadram HUD de ouro, inventário com saldo, modais de loja/comprador/itinerante, o novo layout comercial, o armazém refinado, a TV nem o NPC `farm.itinerant`. Portanto:
 
-- **Revisão visual da Fase 29:** `NOT VERIFIED` (não executada pelo agente).
-- **Aceite estético/visual e manual:** pendente do proprietário.
+- **Revisão visual da Fase 29:** não executada pelo agente; o proprietário declarou a fase aprovada em 22/12/2026 (ver §20).
+- **Aceite estético/visual e manual:** formalizado pelo proprietário em 22/12/2026 (ver §20).
 
 Lista objetiva para o aceite manual em save isolado:
 
@@ -263,10 +263,10 @@ Lista objetiva para o aceite manual em save isolado:
 2. **Menu de inventário:** conferir saldo atual no canto inferior direito com nome da fazenda e data; sem textos de pendência/ganhos poluindo o layout.
 3. **Loja (`farm.store`):** abrir com `CheckAction` no prop `rack.farm`; confirmar janela 06:00–18:00, fechamento aos domingos, ofertas, preços, estoque diário, limites e compra real de sementes/fertilizantes/aspersores/madeira.
 4. **Erros de compra:** saldo insuficiente, estoque zerado, limite por transação, item não ofertado e inventário sem espaço.
-5. **Comprador (`farm.buyer`):** abrir conversando com o NPC `farm.neighbor` via `CheckAction`; vender produção com qualidade e confirmar preço/aceitação (incluindo madeira/pedra/gosma) e bloqueios.
+5. **Comprador (`farm.buyer`):** abrir conversando com o NPC `farm.neighbor` via `CheckAction`; vender produção com qualidade e confirmar preço/aceitação (incluindo madeira/pedra/gosma) e bloqueios. Sem itens vendáveis, conferir que o modal mostra apenas X e "Fechar" no rodapé (sem botão de ação "Fechar" duplicado), status e mensagem de erro; com item selecionado, o botão de ação volta a mostrar "Comprar".
 6. **Remessa:** depositar com clique esquerdo (pilha) e direito (unidade), acumular grupo, recuperar somente o último grupo no mesmo dia, bloquear envios antigos e conferir tooltips/avisos.
 7. **Resumo e pagamento D+1:** dormir, acordar, conferir resumo paginado (dia, itens, total, saldo antes/depois, vendas diretas), saldo atualizado e ausência de pagamento duplicado ao recarregar/repetir.
-8. **Comerciante itinerante (`farm.itinerant`):** comparecer à mesa da casa (`table.farmhouse`) em sexta/domingo entre 08:00 e 20:00, conferir três ofertas determinísticas, preço 120–300%, estoque 2, limite 1, persistência da oferta/estoque e fechamento fora do dia/horário.
+8. **Comerciante itinerante (`farm.itinerant`):** interagir com o NPC Comerciante Itinerante na Fazenda em `(48,18)` em sexta/domingo entre 08:00 e 20:00, conferir três ofertas determinísticas, preço 120–300%, estoque 2, limite 1, persistência da oferta/estoque e fechamento fora do dia/horário. Fora do dia/horário ou sem oferta, conferir que o modal não exibe botão de ação "Fechar" duplicado. Conferir que a mesa `table.farmhouse` dentro da casa ficou apenas decorativa, sem abrir comércio.
 9. **Save/load:** salvar/carregar (F5/F9 e sono), trocar de cena e reiniciar; conferir saldo, ledger, estoque, oferta itinerante, caixa/contador recuperável e resumo preservados.
 10. **Regressão visual:** conferir que os ajustes do dinheiro/UI não afetaram HUD do relógio, hotbar, menus existentes nem a estética da caixa de remessa D096.
 
@@ -295,15 +295,103 @@ Lista objetiva para o aceite manual em save isolado:
 
 | Pendência | Status | Impacto | Próxima ação |
 |---|---|---|---|
-| Aceite visual/manual do proprietário para HUD do dinheiro, inventário, lojas, comprador, itinerante, remessa/resumo e erros | NOT VERIFIED / PENDENTE | Impede declarar a Fase 29 aceita; não bloqueia funcionalidade técnica | Proprietário executar o roteiro da §13 em save isolado e aprovar/rejeitar visual e manualmente |
+| Aceite visual/manual do proprietário para HUD do dinheiro, inventário, lojas, comprador, itinerante, remessa/resumo e erros | ACEITO pelo proprietário em 22/12/2026 | Aceite formal registrado com a tag `phase-29` (ver §20) | Nenhuma ação pendente para o aceite da fase |
 | Capturas de tela da UI comercial/HUD de ouro | Não produzidas | Não há evidência visual nova da Fase 29 | Gerar capturas reais em etapa autorizada, se o proprietário desejar |
 | Teste em Windows ou Android | Não executado / fora do escopo | Publicação Windows não prova runtime; Android nem iniciado | Não iniciar sem autorização específica |
 | Arte final/estética de assets da Fase 28 e caixa D096 | BLOCKED_OWNER_ASSET / aprovação pendente | Sem impacto técnico desta fase | Decisão do proprietário |
 | Fases 30–35 | NOT STARTED / NOT AUTHORIZED | Nenhum sistema iniciado | Aguardar autorização explícita de lote/fase |
 
-**Próximo passo permitido:** revisão e aceite do proprietário; eventual correção de UI/visual apontada por ele ou outro lote somente com autorização explícita. A Fase 30 não está iniciada nem autorizada.
+**Próximo passo permitido:** eventual correção de UI/visual apontada pelo proprietário ou outro lote somente com autorização explícita. O aceite formal da Fase 29 foi concedido em 22/12/2026 (§20). A Fase 30 não está iniciada nem autorizada.
 
 ## 17. Status da Fase 28 e da Fase 30
 
 - **Fase 28:** **aceita pelo proprietário em 18/12/2026** (registro no repositório e tag `phase-28` em `4581f34`). O prompt da Fase 29 foi preparado antes desse aceite e mencionava `PARTIAL / NOT ACCEPTED`; o estado real atual é aceite, não havendo regressão da fase. Permanecem registros técnicos não relacionados (por exemplo, centro da estufa `NOT VERIFIED`, arte final `BLOCKED_OWNER_ASSET`, revisão visual/manual).
 - **Fase 30:** **NOT STARTED / NOT AUTHORIZED**. Nenhum código, conteúdo, teste ou documentação de implementação da Fase 30 foi criado.
+
+## 18. Adendo — segundo NPC interativo `farm.traveler` (22/12/2026)
+
+Ainda dentro da Fase 29, a pedido do proprietário, a Fazenda ganhou o segundo NPC
+interativo `farm.traveler`, apenas com diálogo e agenda (sem `commerceId`/comércio);
+`farm.neighbor`/`farm.buyer` foi preservado. O objeto Tiled `npc` id 19 fica em `(88,18)`
+(`patrolDistance=32`, `patrolSpeed=12`, `dialogueId=farm.traveler`), com agenda própria em
+`Content/Data/schedules.json`, quatro falas originais em `Content/Localization/dialogue.json`
+e nome no Social via `TitleKey.MenuNpcTraveler` ("Viajante da Estrada" / "Road traveler").
+Nenhuma arte nova foi criada; o NPC reutiliza o sprite/tint de `PlayerAssets`. Engine
+**KEEP**: roster, agenda/BFS, patrulha, diálogo e proteção de corredor existentes bastaram.
+
+`Farm.tmj` passou a `contentRevision=phase29-1` e `DemoSaveData.CurrentContentRevision`
+acompanha. Saves `phase25-1` (com baús) são aceitos uma vez por
+`DemoSaveData.MigrateContentRevision`, que reconcilia apenas `farm.traveler` ausente na
+posição autorada e preserva os demais estados; `farm.neighbor` ausente na área ativa
+continua inválido. Verificação após a mudança: builds Debug/Release 0 warnings/0 erros,
+**1.721/1.721** testes em Debug e Release, `--validate-content src/CCChaos.Game` 0/0 e smoke
+Release isolado exit 0 (`203 updates, 180 frames`, descarte limpo). O status global segue
+**PARTIAL** pelo aceite visual/manual pendente; sem commit, tag ou push; Fase 30
+`NOT STARTED / NOT AUTHORIZED`.
+
+## 19. Adendo — ajustes de arte, modal comercial e NPC itinerante (22/12/2026)
+
+Ainda na Fase 29, a pedido do proprietário, foram feitos três ajustes coordenados,
+mantendo o status global **PARTIAL** e o aceite visual/manual `NOT VERIFIED`:
+
+- **Arte autorizada:** sob autorização explícita, o recorte `rack` (armazém) em
+  `Content/Sprites/Objects/Props.png` foi refinado como lojinha rural 32×16 (crop
+  `(0,112,32,16)`, 17 cores, alfa binário, hash
+  `a9cccc12e6a27a85c59b3521b1e53a684f7d4505b29db8bb318e6be55c10c497`) e o frame
+  `ForecastBoard` (previsão do vale) em `Content/Sprites/Effects/Atmosphere.png` virou uma
+  TV CRT retrô 16×16 (crop `(128,0,16,16)`, 13 cores, alfa binário, hash
+  `ee212aacbe9aa8b212443838529ebca371d1b4a9cb2b061a99bfc12e76c3f2f0`). Demais recortes e
+  frames de partículas 0–7 preservados; nenhuma cópia em `Content/Textures/New/` foi
+  tocada. Exceções, dimensões e revisão estética pendente em `docs/ART_PRODUCTION.md`.
+- **Botão Fechar duplicado:** `CommerceMenuLayout.HasAction` só habilita os controles de
+  quantidade e ação quando há entrada selecionada; `DrawCommerce` nunca usa
+  `CommerceClose` como rótulo de `Action` (só `CommerceBuy`/`CommerceSell`), e
+  `ExecuteCommerceAction` sem seleção é no-op. O vizinho sem itens vendáveis e o
+  itinerante fechado/sem oferta passam a mostrar apenas X, `FooterClose` ("Fechar"),
+  status e mensagem de erro. `CommerceMenuLayoutTests` cobre `HasAction`.
+- **Comerciante itinerante fora da casa:** o comércio `farm.itinerant` agora aponta para
+  `mapId=farm`, `pointId=farm.itinerant` e o NPC Tiled `farm.itinerant` (objeto id 20 em
+  `(48,18)`, px `768,288`, `patrolDistance=32`, `patrolSpeed=12`,
+  `dialogueId=farm.itinerant`, `commerceId=farm.itinerant`). A mesa `table.farmhouse`
+  perdeu o `commerceId` e virou decoração; `Farmhouse.tmj` permanece em `phase25-1`.
+  Nova agenda em `schedules.json` (06:00 stay `(48,18)` left; 10:00 visit `(54,18)` right;
+  14:00 visit `(46,18)` down; 18:00 stay `(48,18)` left), diálogo `farm.itinerant`
+  ("Comerciante Itinerante") e Social via `TitleKey.MenuNpcItinerant` ("Comerciante
+  Itinerante"/"Traveling merchant"). O comércio continua só sextas/domingos 08–20h; o NPC
+  permanece na Fazenda todos os dias e reutiliza sprite/tint de `PlayerAssets`.
+- **Revisão/save:** `Farm.tmj` e `DemoSaveData.CurrentContentRevision` passam a
+  `phase29-2`. `SaveMigrationGuard` aceita `null` legado, `phase25-1`, `phase29-1` e
+  `phase29-2` (baús obrigatórios nas revisões não nulas) e recusa desconhecidas.
+  `MigrateContentRevision` adiciona ausentes `farm.traveler` + `farm.itinerant` em saves
+  `phase25-1` e apenas `farm.itinerant` em saves `phase29-1`, preservando estados e sem
+  sintetizar `farm.neighbor`/outros NPCs; `Validate` exige o roster completo. Engine
+  **KEEP**: nenhuma alteração foi necessária na Engine.
+
+**Verificação executada:** builds Debug e Release 0 warnings/0 erros; **1.724/1.724**
+testes em Debug e Release (0 falhas/0 skips); `--validate-content src/CCChaos.Game`
+Release com 0 erros/0 avisos; smoke Release isolado com 180 frames terminou com exit 0
+(`236 updates, 180 frames`, 4 entidades na Fazenda, descarte limpo); `git diff --check`
+limpo. Limitações: sem capturas runtime novas, sem validação visual/estética humana
+(`NOT VERIFIED`), sem teste Windows/Android; sem commit, tag ou push; Fase 30 `NOT
+STARTED / NOT AUTHORIZED`.
+
+## 20. Adendo — aceite formal e congelamento do corte aprovado (22/12/2026)
+
+Em 22/12/2026 o proprietário declarou **"fase 29 aprovada"** e autorizou a criação da
+tag da fase. O conjunto aprovado — Lotes A–H, ajustes de arte/UI/NPC itinerante,
+correção de colisão da TV da previsão, extração Engine (LOS em
+`TileCollision.HasLineOfSight`, `TooltipPlacement`, `DeterministicRandom.NextSingle`,
+reuso de `ScrollWindow`) e documentação — foi consolidado em commit local sobre
+`fdc4218` e marcado com a tag anotada `phase-29`; sem push ou release.
+
+- **Status da fase:** **ACCEPTED** pelo proprietário em 22/12/2026.
+- **Verificação final observada:** builds Debug/Release 0 warnings/0 erros;
+  **1.736/1.736** testes em Debug e Release (0 falhas/0 skips);
+  `--validate-content src/CCChaos.Game` 0 erros/0 avisos; smoke Release isolado de 180
+  frames exit 0 (`854 updates, 180 frames`, descarte limpo `cenas=0; texturas=0;
+  entidades=0; iluminação=0`); `git diff --check` limpo. Logs em
+  `/tmp/opencode/engine_extraction_*.log`.
+- **Limites preservados:** o smoke não prova colisão, visual ou áudio em runtime;
+  execução Windows/Android não foi testada; não há capturas novas da UI comercial.
+- **Escopo:** a Fase 30 permanece **NOT STARTED / NOT AUTHORIZED**. Nenhum save, mapa,
+  conteúdo ou regra de gameplay foi alterado por este adendo.

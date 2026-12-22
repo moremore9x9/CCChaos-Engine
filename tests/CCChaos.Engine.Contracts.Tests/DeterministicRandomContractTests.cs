@@ -64,6 +64,20 @@ public sealed class DeterministicRandomContractTests
     }
 
     [Fact]
+    public void SingleStaysInHalfOpenRangeAndMatchesSeededDoubleStream()
+    {
+        var first = new DeterministicRandom(7);
+        var second = new DeterministicRandom(7);
+        for (int index = 0; index < 500; index++)
+        {
+            float value = first.NextSingle();
+            Assert.True(value >= 0f && value < 1f);
+            double expected = (second.NextUInt64() >> 40) * (1.0 / 16777216);
+            Assert.Equal((float)expected, value);
+        }
+    }
+
+    [Fact]
     public void ShuffleIsDeterministicPermutationPerStream()
     {
         var first = new List<int> { 0, 1, 2, 3, 4, 5, 6, 7 };

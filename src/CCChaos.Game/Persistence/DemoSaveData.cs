@@ -27,8 +27,14 @@ internal sealed record DemoSaveData
     /// <summary>Versão do contrato de calendário embutida no save principal; não é a versão do envelope.</summary>
     public const int CurrentCalendarVersion = 1;
 
-    /// <summary>Revisão global dos mapas autorados da Fase 25. Ausente em saves reconhecidos como legado.</summary>
-    public const string CurrentContentRevision = "phase25-1";
+    /// <summary>Revisão global dos mapas autorados usada pelo formato atual; ausente em saves reconhecidos como legado.</summary>
+    public const string CurrentContentRevision = "phase29-2";
+
+    /// <summary>Revisão imediatamente anterior, com o viajante e sem o comerciante itinerante como NPC.</summary>
+    public const string PreviousContentRevision = "phase29-1";
+
+    /// <summary>Revisão anterior aos dois NPCs adicionados na Fase 29.</summary>
+    public const string EarlierContentRevision = "phase25-1";
 
     public required string AreaId { get; init; }
     public required EntityState Player { get; init; }
@@ -278,6 +284,41 @@ internal sealed record DemoSaveData
             Resources = migratedResources ?? Resources,
             ContentRevision = CurrentContentRevision,
         };
+    }
+
+    /// <summary>
+    /// Reconcilia saves das revisões anteriores com os NPCs autorados introduzidos depois.
+    /// `phase25-1` recebe `farm.traveler` e `farm.itinerant`; `phase29-1` recebe apenas
+    /// `farm.itinerant`. Estados existentes são preservados e outros NPCs ausentes não são
+    /// sintetizados. Saves de outras revisões não passam por esta rota.
+    /// </summary>
+    internal DemoSaveData MigrateContentRevision(IReadOnlyList<MapAssets.Definition> maps)
+    {
+        ArgumentNullException.ThrowIfNull(maps);
+        bool fromEarlier = string.Equals(ContentRevision, EarlierContentRevision, StringComparison.Ordinal);
+        bool fromPrevious = string.Equals(ContentRevision, PreviousContentRevision, StringComparison.Ordinal);
+        if (!fromEarlier && !fromPrevious) return this;
+        ArgumentNullException.ThrowIfNull(Npcs);
+
+        HashSet<string> additions = fromEarlier
+            ? new(StringComparer.Ordinal) { "farm.traveler", "farm.itinerant" }
+            : new(StringComparer.Ordinal) { "farm.itinerant" };
+        var npcStates = Npcs.ToList();
+        var present = new HashSet<string>(StringComparer.Ordinal);
+        foreach (DemoNpc.State state in npcStates)
+        {
+            if (state?.Entity is not null) present.Add(state.Entity.Id);
+        }
+        foreach (MapAssets.Definition map in maps)
+        {
+            foreach (MapAssets.NpcDefinition npc in map.Npcs)
+            {
+                if (!additions.Contains(npc.Id) || !present.Add(npc.Id)) continue;
+                npcStates.Add(new DemoNpc.State(
+                    new EntityState(npc.Id, npc.Position.X, npc.Position.Y), 0) { AreaId = map.Id });
+            }
+        }
+        return this with { Npcs = npcStates.ToArray(), ContentRevision = CurrentContentRevision };
     }
 
     public int Validate(MapAssets[] maps, Vector2 playerSize, PropAssets propAssets, SimulationClock clock,

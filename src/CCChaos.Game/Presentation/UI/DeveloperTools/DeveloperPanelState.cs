@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text.Json;
 using CCChaos.Engine.Simulation;
+using CCChaos.Engine.UI;
 using CCChaos.Game.Farming;
 
 namespace CCChaos.Game;
@@ -20,10 +21,12 @@ internal enum DeveloperPanelPage
 
 internal sealed class DeveloperPanelState
 {
+    private readonly ScrollWindow _scroll = new();
+
     public bool IsOpen { get; private set; }
     public DeveloperPanelPage Page { get; private set; }
     public int FocusedControl { get; private set; } = -1;
-    public int ScrollOffset { get; private set; }
+    public int ScrollOffset => _scroll.First;
     public int PendingDays { get; private set; }
     public int RequestedDays { get; private set; }
     public int CompletedDays { get; private set; }
@@ -38,7 +41,7 @@ internal sealed class DeveloperPanelState
         IsOpen = true;
         Page = DeveloperPanelPage.Overview;
         FocusedControl = -1;
-        ScrollOffset = 0;
+        _scroll.Reset();
         CancelAdvance();
     }
 
@@ -54,7 +57,7 @@ internal sealed class DeveloperPanelState
         if (!Enum.IsDefined(page)) throw new ArgumentOutOfRangeException(nameof(page));
         Page = page;
         FocusedControl = -1;
-        ScrollOffset = 0;
+        _scroll.Reset();
     }
 
     public void SetFocusedControl(int control, int controlCount, int visibleCount)
@@ -63,12 +66,8 @@ internal sealed class DeveloperPanelState
             throw new ArgumentOutOfRangeException(nameof(control));
         if (visibleCount <= 0) throw new ArgumentOutOfRangeException(nameof(visibleCount));
         FocusedControl = control;
-        if (control >= 0)
-        {
-            if (control < ScrollOffset) ScrollOffset = control;
-            else if (control >= ScrollOffset + visibleCount) ScrollOffset = control - visibleCount + 1;
-        }
-        ClampScroll(controlCount, visibleCount);
+        if (control >= 0) _scroll.Reveal(control, controlCount, visibleCount);
+        _scroll.Move(0, controlCount, visibleCount);
     }
 
     public void MoveFocus(int direction, int controlCount, int visibleCount)
@@ -83,12 +82,9 @@ internal sealed class DeveloperPanelState
     public void MoveScroll(int direction, int controlCount, int visibleCount)
     {
         if (direction == 0 || controlCount <= visibleCount) return;
-        ScrollOffset = Math.Clamp(ScrollOffset + Math.Sign(direction), 0, controlCount - visibleCount);
+        _scroll.Move(Math.Sign(direction), controlCount, visibleCount);
         if (FocusedControl >= 0) SetFocusedControl(FocusedControl, controlCount, visibleCount);
     }
-
-    private void ClampScroll(int controlCount, int visibleCount) =>
-        ScrollOffset = Math.Clamp(ScrollOffset, 0, Math.Max(0, controlCount - visibleCount));
 
     public bool StartAdvance(int days)
     {

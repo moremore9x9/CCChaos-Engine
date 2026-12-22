@@ -1,12 +1,12 @@
 using Microsoft.Xna.Framework;
 
-namespace CCChaos.Game;
+namespace CCChaos.Engine.UI;
 
 /// <summary>
 /// Geometria pura do tooltip. Coloca o retângulo ao lado do ponteiro, inverte o lado quando
 /// necessário e mantém uma margem interna em relação às bordas da tela interna.
 /// </summary>
-internal static class DemoTooltipPlacement
+public static class TooltipPlacement
 {
     public const int ScreenMargin = 4;
 

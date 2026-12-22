@@ -49,8 +49,8 @@
       "id": "farm.itinerant",
       "name": "Comerciante Itinerante",
       "kind": "itinerant",
-      "mapId": "farmhouse",
-      "pointId": "table.farmhouse",
+      "mapId": "farm",
+      "pointId": "farm.itinerant",
       "schedule": [
         { "startMinute": 480, "endMinute": 1200 }
       ],

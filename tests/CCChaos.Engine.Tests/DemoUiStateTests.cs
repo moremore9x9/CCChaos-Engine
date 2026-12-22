@@ -482,7 +482,7 @@ public sealed class DemoUiStateTests
         var screen = new Rectangle(Point.Zero, layout.Size);
         foreach (Point pointer in new[] { Point.Zero, new Point(319, 179), layout.Slot(11).Center })
         {
-            Rectangle tooltip = DemoTooltipPlacement.Calculate(pointer, new Point(245, 59), screen, new Point(9, 9));
+            Rectangle tooltip = TooltipPlacement.Calculate(pointer, new Point(245, 59), screen, new Point(9, 9));
             Assert.Equal(new Point(245, 59), tooltip.Size);
             Assert.True(screen.Contains(tooltip));
         }
