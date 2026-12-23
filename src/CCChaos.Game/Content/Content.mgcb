@@ -96,6 +96,12 @@
 /processorParam:ColorKeyEnabled=False
 /build:Sprites/UI/PlayerMenu.png
 
+#begin Sprites/UI/ShippingSummary.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/build:Sprites/UI/ShippingSummary.png
+
 #begin Sprites/UI/TitleAtlas.png
 /importer:TextureImporter
 /processor:TextureProcessor

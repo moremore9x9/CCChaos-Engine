@@ -4,7 +4,7 @@
 Metadados do Documento:
 - Projeto: CCChaos Engine
 - Finalidade: Guia técnico oficial para desenvolvimento de jogos 2D sobre a CCChaos Engine
-- Último lote implementado: Fase 29 completa (Lotes A–H) — economia, lojas/comércio, comerciante itinerante, remessa diária, HUD de dinheiro `{0}g` abaixo do relógio, saldo/fazenda/data no inventário, save v1 aditivo, ciclos de 28/112 dias e relatório em `docs/phases/29/PHASE29_REPORT.md`, seguida da extração Engine pós-revisão (LOS em `TileCollision`, `TooltipPlacement`, `DeterministicRandom.NextSingle`, reuso de `ScrollWindow`). Engine: `ContainerTransaction` (EXTEND), `DeterministicRandom` (NEW), `TileCollision.HasLineOfSight` (MOVE/EXTEND), `TooltipPlacement` (MOVE). Game: `EconomyPricing`/`Wallet`/`ShippingBin`/`CommerceCatalog`/`CommerceState`/`CommerceService`/UI/persistência. A Fase 28 foi aceita em 18/12/2026 e a Fase 29 em 22/12/2026 (tag `phase-29`); Fase 30 não iniciada nem autorizada
+- Último lote implementado: Fase 29-B — Resumo Noturno de Remessas (lote isolado complementar à Fase 29 aceita, tag `phase-29`; Engine **KEEP**; ver seção final e `docs/phases/29b/PHASE29B_REPORT.md`), sucedendo a Fase 29 completa (Lotes A–H) — economia, lojas/comércio, comerciante itinerante, remessa diária, HUD de dinheiro `{0}g` abaixo do relógio, saldo/fazenda/data no inventário, save v1 aditivo, ciclos de 28/112 dias e relatório em `docs/phases/29/PHASE29_REPORT.md`, seguida da extração Engine pós-revisão (LOS em `TileCollision`, `TooltipPlacement`, `DeterministicRandom.NextSingle`, reuso de `ScrollWindow`). Engine: `ContainerTransaction` (EXTEND), `DeterministicRandom` (NEW), `TileCollision.HasLineOfSight` (MOVE/EXTEND), `TooltipPlacement` (MOVE). Game: `EconomyPricing`/`Wallet`/`ShippingBin`/`CommerceCatalog`/`CommerceState`/`CommerceService`/UI/persistência. A Fase 28 foi aceita em 18/12/2026 e a Fase 29 em 22/12/2026 (tag `phase-29`); a Fase 30 não foi iniciada nem autorizada
 - Última tag local: `phase-29` no commit local de consolidação da Fase 29 aceita + extração Engine (tag anterior: `phase-28` em `4581f34`; tags históricas: `phase-24` etc.; fases 25–27 evoluíram localmente, Fase 27 em `7136316`)
 - Revisão Git de Referência: commit local de consolidação da Fase 29 (Lotes A–H, D095/D096, ajustes e extração Engine) marcado com a tag anotada `phase-29`; sem push
 - Data de Publicação: Dezembro de 2026
@@ -2963,7 +2963,7 @@ No perfil, `PROFILE_STAGE` informa contagem, soma e máximo por etapa. Em consul
 
 ### Autoria de páginas e slots do título
 
-As páginas em `Presentation/UI/Title` são Main, New, Load, Coop, Language e Credits. New dá acesso a FarmTypes e Advanced. Quit e Archive pedem confirmação. Loading publica uma cena de gameplay ou retorna à página de origem. O menu interno oferece retorno confirmado a Main. `TitleLayout` trabalha no espaço lógico de UI e a conversão de ponteiro usa o `PresentationLayout` apresentado. Conserve os rótulos nas duas tabelas de `Data/title-text.json`. O validador lê o mesmo parser do runtime. O carregamento gráfico valida a cobertura de glifos.
+As páginas em `Presentation/UI/Title` são Main, New, Load, Coop, Language e Credits. New dá acesso a FarmTypes e Advanced. Quit e Delete pedem confirmação; Delete apaga definitivamente o save selecionado. Loading publica uma cena de gameplay ou retorna à página de origem. O menu interno oferece retorno confirmado a Main. `TitleLayout` trabalha no espaço lógico de UI e a conversão de ponteiro usa o `PresentationLayout` apresentado. Conserve os rótulos nas duas tabelas de `Data/title-text.json`. O validador lê o mesmo parser do runtime. O carregamento gráfico valida a cobertura de glifos.
 
 A paisagem desenha em 480×270 com câmera de apresentação, seguida pelo passe de controles na escala UI. A placa e a linha de quatro botões derivam da largura lógica. Utilitários ficam no canto inferior direito. Os painéis compactam suas larguras e alturas e a lista pagina de acordo com o espaço. As duas texturas de título são do ContentManager.
 
@@ -3063,3 +3063,48 @@ no ambiente mutter/Wayland, enquanto o handler equivalente e a transação diár
 exercitados por testes e invocação programática. Consulte o roteiro reproduzível e a
 lista de capturas pendentes em
 [`PROGRESS.md`](PROGRESS.md#fase-27--developer-sandbox--runtime-control-panel).
+
+## Fase 29-B — resumo noturno de remessas
+
+Lote complementar à Fase 29 aceita (`main` / `918923d`, tag `phase-29`), sem
+alteração da Engine (**KEEP**) e sem iniciar a Fase 30. Documentação completa em
+[`docs/phases/29b/PHASE29B_REPORT.md`](phases/29b/PHASE29B_REPORT.md) e roteiro em
+[`docs/phases/29b/PHASE29B_TEST_PLAN.md`](phases/29b/PHASE29B_TEST_PLAN.md).
+
+- **Domínio:** `Gameplay/Economy/ShippingCategoryCatalog.cs` define a ordem e a
+  classificação determinística das categorias (`crops`, `seeds`, `fertilizers`,
+  `sprinklers`, `saplings`, `materials`, `other`; `other` é apenas fallback e
+  madeira/pedra/slime ficam em `materials`). `ShippingSummaryReport.Create` produz a
+  projeção imutável do snapshot persistido, agrupa mesma categoria/item/qualidade/
+  preço unitário e reconcilia os totais; não recebe preços atuais e nunca recalcula
+  valores.
+- **Snapshot/save:** `ShippingSummarySaveData` ganhou campos opcionais
+  (`SummaryId`, `ShipmentDate`, `PresentationDate`, `SettlementTransactionId`,
+  `Categories`, `PresentationState`) e `CategoryId` opcional por linha. `Day` é o dia
+  de apresentação; `ShipmentDate = max(0, day-1)`;
+  `SummaryId = shipping-summary:{day}`; `SettlementTransactionId = shipping-payment:{day}`
+  coincide com a chave de idempotência do crédito D+1. `Pending` sobrevive a reload;
+  `Dismissed` fica oculto no reload. Saves legados sem esses campos continuam válidos
+  e são classificados por fallback. `ValidateSummaryStructure` rejeita metadados,
+  datas, estados e totais incoerentes.
+- **UI e fluxo:** `DemoGame.Shipping.cs` exibe o resumo automaticamente depois da
+  transição canônica de sono/colapso, pausa o `SimulationClock` e bloqueia gameplay
+  atrás; mouse seleciona/abre e pagina, `Esc`/`E` volta do detalhe ou fecha,
+  `Confirm`/Enter/X confirma ou abre e o retorno após a dispensa evita duplo
+  fechamento. Sem gamepad no repositório. Centro de custo: `DismissShippingSummary`
+  persiste `Dismissed` via `CaptureGameState`/`WriteSave` sem pagar nem creditar; o
+  pagamento D+1 permanece responsabilidade do fluxo existente, e a UI só lê o
+  snapshot. Bin vazio não gera snapshot e não abre modal.
+- **Layout/conteúdo:** `ShippingSummaryLayout` centraliza painel de até 420×206
+  lógicas com paginação e `RowAt` idêntico ao desenho; o atlas original
+  `Sprites/UI/ShippingSummary.png` (128×64, 32 células 16×16) está no `Content.mgcb`,
+  no manifesto como `sprite.ui.shippingsummary` (`provisional`) e no
+  `ContentValidator`; 14 chaves `ShippingSummary*`/`ShippingCategory*` foram adicionadas
+  aos dois idiomas.
+- **Evidência:** `--phase29b-capture <diretório absoluto novo/vazio>` grava 8 PNGs
+  com save temporário isolado (recusa conflitos com `--personal`, `--dev-tools` e
+  outros modos); pacote em `docs/phases/29b/captures/`. Suíte atual:
+  **1.746/1.746** testes em Debug e Release, validação de conteúdo 0 erros/0 avisos,
+  smoke Release isolado e captura Release `91 updates, 8 frames`. A revisão
+  visual/estética e manual do proprietário permanece `NOT VERIFIED`; nenhuma operação
+  Git foi feita (`phase-29` e a Fase 30 não foram tocadas).

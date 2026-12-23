@@ -163,10 +163,12 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
     public DemoGame(DemoConfiguration configuration, int? frameLimit, int? sceneCycles, IInputSource<DemoAction>? inputSource = null,
         IStorageLocation? storageLocation = null, DemoPerformanceRun? performanceRun = null,
         LocalProfiles? profiles = null, TitleDiagnostics? titleDiagnostics = null, bool combatDemo = false,
-        bool developerToolsEnabled = false, string? phase28CaptureDirectory = null)
+        bool developerToolsEnabled = false, string? phase28CaptureDirectory = null,
+        string? phase29bCaptureDirectory = null)
     {
         _configuration = configuration;
         _phase28CaptureDirectory = phase28CaptureDirectory;
+        _phase29bCaptureDirectory = phase29bCaptureDirectory;
         _combatDemo = combatDemo;
         _developerToolsEnabled = developerToolsEnabled;
         _profiles = profiles;
@@ -180,16 +182,17 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
             : new KeyboardInputSource<DemoAction>(configuration.Bindings, ReadMenuKeyboard);
         _mouseSource = new MouseInputSource<DemoAction>(configuration.MouseBindings);
         bool scriptedMode = frameLimit.HasValue || sceneCycles.HasValue || performanceRun is not null
-            || phase28CaptureDirectory is not null;
+            || phase28CaptureDirectory is not null || phase29bCaptureDirectory is not null;
+        bool captureMode = phase28CaptureDirectory is not null || phase29bCaptureDirectory is not null;
         _uiState = new DemoUiState(
             new Point(configuration.Rendering.InternalWidth, configuration.Rendering.InternalHeight),
             configuration.UiScalePercent,
-            showDiagnosticsAndHints: scriptedMode && phase28CaptureDirectory is null);
+            showDiagnosticsAndHints: scriptedMode && !captureMode);
         // A fonte alternativa é emprestada e permite exercitar o host com input determinístico, sem simular teclas do desktop.
         var physicalInput = new CompositeInputSource<DemoAction>(_keyboardSource, _mouseSource);
         _input = new ActionInput<DemoAction>(inputSource ?? physicalInput);
         if (sceneCycles.HasValue) _sceneCheck = new SceneStressCheck(sceneCycles.Value);
-        _diagnosticsVisible = phase28CaptureDirectory is null && ResolveDiagnosticsVisible(scriptedMode);
+        _diagnosticsVisible = !captureMode && ResolveDiagnosticsVisible(scriptedMode);
         // Game possui o manager registrado em seus serviços e o descarta ao encerrar.
         _graphics = new GraphicsDeviceManager(this)
         {
@@ -454,6 +457,13 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
             base.Update(gameTime);
             return;
         }
+        if (_phase29bCaptureDirectory is not null)
+        {
+            UpdatePhase29bCapture();
+            UpdateCount++;
+            base.Update(gameTime);
+            return;
+        }
         if (UpdateDeveloperPanel(gameTime)) return;
         _audio!.SetActive(IsActive);
         bool audioChanged = false;
@@ -490,7 +500,7 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
             _diagnostics.RecordUpdate(Stopwatch.GetElapsedTime(started), commerceAllocated);
             return;
         }
-        if (_shippingSummary is not null)
+        if (HasPendingShippingSummary)
         {
             UpdateShippingSummary();
             RefreshCalendarText(force: false);
@@ -537,7 +547,7 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
         bool menuOpen = _uiState.IsMenuOpen;
         bool modalActive = dialogueOpen || menuWasOpen || menuOpen || sleepPromptOpen || _collapseBlocked
             || _dayFade.BlocksGameplay || _chestSession is not null || _shippingSession is not null
-            || _shippingSummary is not null || _commerceModal is not null
+            || HasPendingShippingSummary || _commerceModal is not null
             || _playerCombat.Health.IsDefeated || (!IsActive && _performanceRun is null && _sceneCheck is null && _titleDiagnostics is null);
         if (modalActive && _scenes.Current is DemoScene modalScene) modalScene.CancelToolAction();
 
@@ -764,9 +774,9 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
                 FruitTrees = _fruitTrees.CaptureState().ToEmbeddedSaveData(),
                 Wallet = _wallet.CaptureState(),
                 ShippingBin = _shippingBin!.Capture(),
-                ShippingSummary = _shippingSummary,
                 Commerce = _commerceState!.Capture(),
             };
+        state = AttachOptionalShippingSummary(state, _shippingSummary);
         if (_playerProfile is not null) state = state with { Profile = _playerProfile };
         using (Measure(ProfileStage.Validate))
         {
@@ -776,6 +786,14 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
         }
         return state;
     }
+
+    /// <summary>
+    /// Anexa o resumo apenas quando existe: ausência é representada pela omissão do campo,
+    /// pois o init setter do DTO reserva null explícito para JSON inválido.
+    /// </summary>
+    internal static DemoSaveData AttachOptionalShippingSummary(DemoSaveData state,
+        ShippingSummarySaveData? summary) =>
+        summary is null ? state : state with { ShippingSummary = summary };
 
     private DemoPerformanceRun.Measurement Measure(ProfileStage stage) => new(_performanceRun, stage);
 
@@ -921,7 +939,7 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
             if (_uiState.IsMenuOpen) DrawPlayerMenu(renderer);
             if (_chestSession is not null) DrawChest(renderer);
             if (_shippingSession is not null) DrawShipping(renderer);
-            if (_shippingSummary is not null) DrawShippingSummary(renderer);
+            if (HasPendingShippingSummary) DrawShippingSummary(renderer);
             if (_commerceModal is not null) DrawCommerce(renderer);
             if (_developerPanel.IsOpen) DrawDeveloperPanel(renderer);
             if (_dayFade.Opacity > 0)
@@ -933,6 +951,7 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
             renderer.EndPass();
             _titleDiagnostics?.PlayerMenu?.Capture(renderer);
             CapturePhase28Frame(renderer);
+            CapturePhase29bFrame(renderer);
             renderer.EndFrame();
         }
 
@@ -948,7 +967,7 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
 
         // Texto e log são atualizados fora dos trechos medidos; o intervalo real inclui esse custo.
         bool finished = (_frameLimit.HasValue && DrawCount >= _frameLimit.Value) || SceneCheckCompleted
-            || Phase28CaptureCompleted;
+            || Phase28CaptureCompleted || Phase29bCaptureCompleted;
         RefreshDiagnostics(finished);
         if (finished)
         {
@@ -1335,7 +1354,7 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
                     _wallet = Wallet.Restore(prepared.Candidate.Wallet, _economyPricing!);
                     _shippingBin = ShippingBin.Restore(prepared.Candidate.ShippingBin,
                         _farmingAssets!.Items, _economyPricing!);
-                    _shippingSummary = prepared.Candidate.ShippingSummary;
+                    SetShippingSummary(prepared.Candidate.ShippingSummary);
                     _commerceState = CommerceState.Restore(prepared.Candidate.Commerce,
                         _commerceCatalog!, _economyPricing!, _farmingAssets!.Items,
                         GameCalendar.DayIndex(prepared.Candidate.WorldTime.WorldTicks));
@@ -1595,7 +1614,7 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
         _playerEnergy = restoredEnergy;
         _wallet = restoredWallet;
         _shippingBin = restoredShipping;
-        _shippingSummary = data.ShippingSummary;
+        SetShippingSummary(data.ShippingSummary);
         _commerceState = restoredCommerce;
         ResetShippingModalState();
         ResetCommerceModalState();

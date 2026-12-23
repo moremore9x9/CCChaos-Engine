@@ -56,7 +56,13 @@ internal sealed record ShippingBinSaveData
     public void ValidateStructure() => ShippingBin.ValidateBinStructure(this);
 }
 
-/// <summary>Linha agregada do resumo de uma remessa vendida (item e qualidade).</summary>
+internal enum ShippingSummaryPresentationState
+{
+    Pending = 0,
+    Dismissed = 1,
+}
+
+/// <summary>Linha agregada do resumo de uma remessa vendida (item, qualidade e preço).</summary>
 internal sealed record ShippingSummaryLineSaveData
 {
     public required string ItemId { get; init; }
@@ -64,17 +70,53 @@ internal sealed record ShippingSummaryLineSaveData
     public required CropQuality Quality { get; init; }
     public required long UnitPrice { get; init; }
     public required long TotalPrice { get; init; }
+
+    /// <summary>Categoria fixada na liquidação; ausente apenas em saves anteriores à 29-B.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? CategoryId { get; init; }
+}
+
+internal sealed record ShippingSummaryCategorySaveData
+{
+    public required string CategoryId { get; init; }
+    public required long TotalGold { get; init; }
 }
 
 /// <summary>Resumo persistido da remessa paga no início do dia indicado.</summary>
 internal sealed record ShippingSummarySaveData
 {
+    /// <summary>Dia de apresentação/manhã seguinte (compatível com o campo histórico Day).</summary>
     public required long Day { get; init; }
     public required long TotalGold { get; init; }
     public required ShippingSummaryLineSaveData[] Items { get; init; }
     public long? BalanceBefore { get; init; }
     public long? BalanceAfter { get; init; }
     public long? DirectSaleGold { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? SummaryId { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public long? ShipmentDate { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public long? PresentationDate { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? SettlementTransactionId { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ShippingSummaryCategorySaveData[]? Categories { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public ShippingSummaryPresentationState PresentationState { get; init; }
+
+    public bool IsPendingPresentation => PresentationState == ShippingSummaryPresentationState.Pending;
+    public long ResolvePresentationDate() => PresentationDate ?? Day;
+    public long ResolveShipmentDate() => ShipmentDate ?? Math.Max(0, ResolvePresentationDate() - 1);
+    public string ResolveSummaryId() => SummaryId ?? $"shipping-summary:{ResolvePresentationDate()}";
+    public string ResolveSettlementTransactionId() =>
+        SettlementTransactionId ?? $"shipping-payment:{ResolvePresentationDate()}";
 
     public void ValidateStructure() => ShippingBin.ValidateSummaryStructure(this);
 
@@ -481,6 +523,7 @@ internal sealed class ShippingBin
             return new ShippingSale(wallet, EmptyState(), null);
 
         var lines = new ShippingSummaryLineSaveData[keys.Length];
+        var categoryTotals = new Dictionary<string, long>(StringComparer.Ordinal);
         Int128 totalGold = 0;
         for (int index = 0; index < keys.Length; index++)
         {
@@ -490,6 +533,7 @@ internal sealed class ShippingBin
             if (lineTotal > wallet.MaximumGold)
                 throw new InvalidDataException(
                     $"O total da linha de remessa de '{itemId}' excede o limite inteiro.");
+            string categoryId = ShippingCategoryCatalog.Classify(catalog.Get(itemId)).Id;
             lines[index] = new ShippingSummaryLineSaveData
             {
                 ItemId = itemId,
@@ -497,7 +541,10 @@ internal sealed class ShippingBin
                 Quality = quality,
                 UnitPrice = unitPrice,
                 TotalPrice = (long)lineTotal,
+                CategoryId = categoryId,
             };
+            categoryTotals.TryGetValue(categoryId, out long categoryTotal);
+            categoryTotals[categoryId] = checked(categoryTotal + (long)lineTotal);
             totalGold += lineTotal;
         }
         if (totalGold > wallet.MaximumGold)
@@ -540,6 +587,14 @@ internal sealed class ShippingBin
                 else directSaleGold += entry.Delta;
             }
         }
+        var categories = ShippingCategoryCatalog.Ordered
+            .Where(definition => categoryTotals.ContainsKey(definition.Id))
+            .Select(definition => new ShippingSummaryCategorySaveData
+            {
+                CategoryId = definition.Id,
+                TotalGold = categoryTotals[definition.Id],
+            })
+            .ToArray();
         var summary = new ShippingSummarySaveData
         {
             Day = day,
@@ -548,6 +603,12 @@ internal sealed class ShippingBin
             BalanceBefore = wallet.Gold,
             BalanceAfter = updated.Gold,
             DirectSaleGold = directSaleGold,
+            SummaryId = $"shipping-summary:{day}",
+            ShipmentDate = Math.Max(0, day - 1),
+            PresentationDate = day,
+            SettlementTransactionId = idempotencyKey,
+            Categories = categories,
+            PresentationState = ShippingSummaryPresentationState.Pending,
         };
         return new ShippingSale(updated, EmptyState(), summary);
     }
@@ -615,7 +676,21 @@ internal sealed class ShippingBin
         }
         if (data.DirectSaleGold is < 0)
             throw new InvalidDataException("O resumo de remessa tem venda direta negativa.");
+        if (data.PresentationState is not (ShippingSummaryPresentationState.Pending
+            or ShippingSummaryPresentationState.Dismissed))
+            throw new InvalidDataException("O resumo de remessa tem estado de apresentação inválido.");
+        if (data.SummaryId is not null && !IsValidMetadataId(data.SummaryId))
+            throw new InvalidDataException("O resumo de remessa tem identificador inválido.");
+        if (data.SettlementTransactionId is not null && !IsValidMetadataId(data.SettlementTransactionId))
+            throw new InvalidDataException("O resumo de remessa tem identificador de liquidação inválido.");
+        if (data.PresentationDate is long presentationDate
+            && (presentationDate < 0 || presentationDate != data.Day))
+            throw new InvalidDataException("A data de apresentação do resumo não corresponde ao dia.");
+        if (data.ShipmentDate is long shipmentDate
+            && (shipmentDate < 0 || shipmentDate != Math.Max(0, data.Day - 1)))
+            throw new InvalidDataException("A data de envio do resumo não corresponde ao dia anterior.");
         var seen = new HashSet<(string, CropQuality, long)>();
+        var lineCategoryTotals = new Dictionary<string, long>(StringComparer.Ordinal);
         Int128 total = 0;
         for (int index = 0; index < data.Items.Length; index++)
         {
@@ -634,11 +709,48 @@ internal sealed class ShippingBin
                 throw new InvalidDataException($"A linha {index} do resumo tem total inconsistente.");
             if (!seen.Add((line.ItemId, line.Quality, line.UnitPrice)))
                 throw new InvalidDataException($"A linha {index} do resumo está duplicada.");
+            if (line.CategoryId is not null)
+            {
+                if (!ShippingCategoryCatalog.IsKnown(line.CategoryId))
+                    throw new InvalidDataException($"A linha {index} do resumo tem categoria inválida.");
+                lineCategoryTotals.TryGetValue(line.CategoryId, out long categoryTotal);
+                lineCategoryTotals[line.CategoryId] = checked(categoryTotal + line.TotalPrice);
+            }
             total += line.TotalPrice;
         }
         if (total != data.TotalGold)
             throw new InvalidDataException("O total do resumo de remessa não corresponde às linhas.");
+        if (data.Categories is not null)
+        {
+            if (data.Categories.Length == 0)
+                throw new InvalidDataException("O resumo de remessa não pode declarar categorias vazias.");
+            var categories = new HashSet<string>(StringComparer.Ordinal);
+            Int128 categorySum = 0;
+            foreach (ShippingSummaryCategorySaveData? category in data.Categories)
+            {
+                if (category is null)
+                    throw new InvalidDataException("O resumo de remessa contém categoria nula.");
+                if (!ShippingCategoryCatalog.IsKnown(category.CategoryId))
+                    throw new InvalidDataException("O resumo de remessa contém categoria desconhecida.");
+                if (!categories.Add(category.CategoryId))
+                    throw new InvalidDataException("O resumo de remessa contém categoria duplicada.");
+                if (category.TotalGold < 1 || category.TotalGold > int.MaxValue)
+                    throw new InvalidDataException("O resumo de remessa contém total de categoria inválido.");
+                if (!lineCategoryTotals.TryGetValue(category.CategoryId, out long expected)
+                    || expected != category.TotalGold)
+                    throw new InvalidDataException(
+                        "O total da categoria não corresponde às linhas do resumo.");
+                categorySum += category.TotalGold;
+            }
+            if (lineCategoryTotals.Count != categories.Count)
+                throw new InvalidDataException("O resumo de remessa tem linhas sem categoria declarada.");
+            if (categorySum != data.TotalGold)
+                throw new InvalidDataException("As categorias do resumo não reconciliam com o total.");
+        }
     }
+
+    private static bool IsValidMetadataId(string value) =>
+        !string.IsNullOrWhiteSpace(value) && value.Length <= 128 && !value.Any(char.IsControl);
 
     private static int ResolveRetrievableCount(ShippingBinSaveData data,
         ShippingItemSaveData[] entries)

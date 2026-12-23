@@ -917,7 +917,7 @@ O host e o store continuam síncronos e sem backup automático. A renomeação �
 A Fase 22 passa a tratar a entrada jogável e a criação/abertura de partidas locais. Distribuição e empacotamento ficam adiados para uma etapa posterior sem numeração definida.
 
 - A execução interativa inicia no título. CLI diagnóstica histórica entra diretamente em gameplay. O renderer e os canais de clima são adquiridos na sessão. O Game usa o preparo de cena de D083 antes de trocar de estado e libera a sessão em um retorno confirmado.
-- A raiz de catálogo preserva `save.json` legado e acrescenta slots sob IDs opacos. Um caminho explícito continua representando um slot. O save mantém o envelope v1 e acrescenta `Profile` v1 opcional. A preferência de idioma é independente do save. Arquivar move o arquivo escolhido sem sobrescrever o destino.
+- A raiz de catálogo preserva `save.json` legado e acrescenta slots sob IDs opacos. Um caminho explícito continua representando um slot. O save mantém o envelope v1 e acrescenta `Profile` v1 opcional. A preferência de idioma é independente do save. A remoção na página de carregar apaga definitivamente o `save.json` escolhido sem criar cópia de arquivo e preserva arquivos vizinhos; o arquivamento anterior foi substituído por pedido do proprietário em 23/12/2026.
 - A fundação reutilizável fica na Engine. Conteúdo, traduções, layout autorado, políticas de perfil e fluxo das páginas ficam no Game. O mapa padrão e duas tonalidades expõem escolhas que têm efeito no mundo. Co-op expõe a navegação, com ações dependentes de rede indisponíveis.
 
 ## D085 — Publicação desktop repetível para desenvolvimento
@@ -1484,3 +1484,34 @@ não altera saves, conteúdo, mapas ou regras de gameplay. Não houve push nem r
 identifica o corte aprovado. A Fase 30 permanece **NOT STARTED / NOT AUTHORIZED**.
 Execução em Windows/Android continua não verificada. Nenhum novo sistema, arte ou
 mudança de save foi introduzido por esta decisão.
+
+## D102 — Fase 29-B: snapshot aditivo de resumo de remessas e dispensa persistida (22/12/2026)
+
+**Contexto:** a Fase 29 já liquidava a remessa no dia seguinte e persistia um resumo
+paginado simples. O lote isolado 29-B precisou exibir, após sono/colapso, um resumo
+noturno por categorias com detalhe, preços efetivamente aplicados, datas/identidade
+estáveis, estado despensável e persistência segura, sem alterar a economia, o
+pagamento D+1 ou o ledger da Fase 29 aceita.
+
+**Decisão:** estender aditivamente o save v1 (`ShippingSummarySaveData` e linhas) com
+`SummaryId`, `ShipmentDate`, `PresentationDate`, `SettlementTransactionId`,
+`Categories`, `PresentationState` (`Pending`/`Dismissed`) e `CategoryId` opcional;
+manter `Day` como dia de apresentação (`ShipmentDate = max(0, day-1)`,
+`SummaryId = shipping-summary:{day}`, `SettlementTransactionId = shipping-payment:{day}`);
+classificar e projetar o relatório no Game (`ShippingCategoryCatalog`/
+`ShippingSummaryReport`) a partir do snapshot persistido, sem consultar preços atuais
+e com fallback para saves legados; validar estrutura/reconciliação no domínio;
+persistir a dispensa (`Dismissed`) pelo fluxo normal de save sem pagar/creditar; exibir
+a UI somente como leitura do snapshot, com layout paginado do Game. A Engine
+permanece **KEEP** (mecanismos de relógio, gate modal, input, save, render e scroll
+existentes bastam).
+
+**Consequências:** saves legados continuam compatíveis; abrir/redesenhar/confirmar/
+recarregar/retry não duplica pagamento ou resumo; `Pending` sobrevive a reload e
+`Dismissed` não reaparece; categorias vazias/fictícias não são exibidas e `other` é
+apenas fallback; o lote traz 8 testes novos de domínio e layout reescrito (suíte
+**1.746/1.746** em Debug e Release), 8 capturas runtime e arte original 128×64
+provisória autorizada especificamente para a 29-B. A aprovação visual/manual do
+proprietário permanece `NOT VERIFIED`; gamepad não existe no repositório. Sem commit,
+tag ou push; a tag `phase-29` permanece preservada e a Fase 30 segue **NOT STARTED /
+NOT AUTHORIZED**.

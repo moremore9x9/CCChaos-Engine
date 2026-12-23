@@ -10,11 +10,11 @@ using Microsoft.Xna.Framework.Input;
 
 namespace CCChaos.Game;
 
-internal enum TitlePage { Main, New, Load, Language, Credits, FarmTypes, Advanced, Quit, Archive, Loading }
+internal enum TitlePage { Main, New, Load, Language, Credits, FarmTypes, Advanced, Quit, Delete, Loading }
 internal enum TitleAction
 {
     None, New, Load, Language, Credits, Quit, Back, Start, Appearance, FarmTypes, Advanced,
-    Portuguese, English, Yes, Previous, Next, Name, Farm, Favorite, OpenSlot, ArchiveSlot
+    Portuguese, English, Yes, Previous, Next, Name, Farm, Favorite, OpenSlot, DeleteSlot
 }
 internal sealed record TitleRequest(LocalProfiles.Slot Slot, PlayerProfile? Profile)
 {
@@ -64,7 +64,7 @@ internal sealed partial class TitleScreen
     private int _listPage;
     private int _pageSize = 3;
     private int _creditsPage;
-    private int _archiveIndex;
+    private int _deleteIndex;
     private Point _logical;
     private Rectangle _panel;
     private Rectangle _signBounds;
@@ -282,10 +282,10 @@ internal sealed partial class TitleScreen
             case TitleAction.Next: PageBy(1); break;
             case TitleAction.Start: NewGame(); break;
             case TitleAction.OpenSlot: Begin(new(_entries[control.Index].Slot, null)); break;
-            case TitleAction.ArchiveSlot: _archiveIndex = control.Index; Show(TitlePage.Archive); break;
+            case TitleAction.DeleteSlot: _deleteIndex = control.Index; Show(TitlePage.Delete); break;
             case TitleAction.Yes:
                 if (Page == TitlePage.Quit) ExitRequested = true;
-                else if (Page == TitlePage.Archive) Archive();
+                else if (Page == TitlePage.Delete) Delete();
                 break;
         }
     }
@@ -294,7 +294,7 @@ internal sealed partial class TitleScreen
     {
         if (Page == TitlePage.Main) return;
         Show(Page is TitlePage.Advanced or TitlePage.FarmTypes ? TitlePage.New
-            : Page == TitlePage.Archive ? TitlePage.Load : TitlePage.Main);
+            : Page == TitlePage.Delete ? TitlePage.Load : TitlePage.Main);
     }
 
     private void NewGame()
@@ -362,18 +362,18 @@ internal sealed partial class TitleScreen
         _message = TitleKey.LanguageFailed;
     }
 
-    private void Archive()
+    private void Delete()
     {
         try
         {
-            _profiles.Archive(_entries[_archiveIndex]);
+            _profiles.Delete(_entries[_deleteIndex]);
             Show(TitlePage.Load);
             ReadCatalog();
-            _message = TitleKey.Archived;
+            _message = TitleKey.Deleted;
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
         {
-            _message = TitleKey.ArchiveFailed;
+            _message = TitleKey.DeleteFailed;
         }
     }
 

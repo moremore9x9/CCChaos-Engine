@@ -35,6 +35,7 @@ internal sealed partial class DemoGame
     private readonly PlayerMenuState _playerMenu = new();
     private TitleText _interfaceText = null!;
     private Texture2D _playerMenuAtlas = null!;
+    private Texture2D _shippingSummaryAtlas = null!;
     private KeyboardState _playerMenuKeys;
     private bool _menuLeftDown;
     private bool _menuWaitForPointerRelease;
@@ -112,6 +113,10 @@ internal sealed partial class DemoGame
         _playerMenuAtlas = Content.Load<Texture2D>("Sprites/UI/PlayerMenu");
         if (_playerMenuAtlas.Width != 192 || _playerMenuAtlas.Height != 160)
             throw new InvalidDataException("Atlas do menu do jogador fora das dimensões esperadas.");
+        _shippingSummaryAtlas = Content.Load<Texture2D>(ShippingSummaryAtlas.TextureAsset);
+        if (_shippingSummaryAtlas.Width != ShippingSummaryAtlas.TextureWidth
+            || _shippingSummaryAtlas.Height != ShippingSummaryAtlas.TextureHeight)
+            throw new InvalidDataException("Atlas do resumo de remessas fora das dimensões esperadas.");
         _worldZoom = _configuration.WorldZoomPercent;
     }
 

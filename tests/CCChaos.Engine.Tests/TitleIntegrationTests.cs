@@ -14,7 +14,7 @@ public sealed class TitleIntegrationTests : IDisposable
     private readonly string _root = Directory.CreateTempSubdirectory("ccchaos-title-test-").FullName;
 
     [Fact]
-    public void LocalCatalogKeepsDistinctSlotsAndArchivesOnlyTheSelectedFile()
+    public void LocalCatalogKeepsDistinctSlotsAndDeletesOnlyTheSelectedFile()
     {
         var catalog = new LocalProfiles(_root, false);
         LocalProfiles.Slot first = catalog.Allocate();
@@ -37,11 +37,11 @@ public sealed class TitleIntegrationTests : IDisposable
 
         string unrelated = Path.Combine(second.Directory, "retain.txt");
         File.WriteAllText(unrelated, "preserve");
-        byte[] secondBytes = File.ReadAllBytes(secondStore.FilePath);
-        restart.Archive(restart.List().Single(entry => entry.Slot == second));
+        restart.Delete(restart.List().Single(entry => entry.Slot == second));
         Assert.Equal("preserve", File.ReadAllText(unrelated));
+        Assert.False(File.Exists(secondStore.FilePath));
         Assert.Equal(firstBytes, File.ReadAllBytes(firstStore.FilePath));
-        Assert.Equal(secondBytes, File.ReadAllBytes(Assert.Single(Directory.GetFiles(Path.Combine(_root, "archive")))));
+        Assert.False(Directory.Exists(Path.Combine(_root, "archive")));
         Assert.Equal(first.Id, Assert.Single(restart.List()).Slot.Id);
         Assert.Equal(SaveLoadStatus.Missing, restart.Open(second).Load().Status);
     }
@@ -55,14 +55,24 @@ public sealed class TitleIntegrationTests : IDisposable
         Assert.Equal(Path.Combine(_root, "save.json"), store.FilePath);
         Assert.True(store.Save(Snapshot()).Succeeded);
         byte[] original = File.ReadAllBytes(store.FilePath);
+        Assert.False(explicitCatalog.CanDelete);
         Assert.Throws<IOException>(explicitCatalog.Allocate);
-        Assert.Throws<IOException>(() => explicitCatalog.Archive(Assert.Single(explicitCatalog.List())));
-        Assert.Null(Assert.Single(new LocalProfiles(_root, false).List()).Profile);
+        Assert.Throws<IOException>(() => explicitCatalog.Delete(Assert.Single(explicitCatalog.List())));
         Assert.Equal(original, File.ReadAllBytes(store.FilePath));
+        var catalog = new LocalProfiles(_root, false);
+        Assert.True(catalog.CanDelete);
+        Assert.Null(Assert.Single(catalog.List()).Profile);
+        string options = Path.Combine(_root, "title-options.json");
+        File.WriteAllText(options, "{}");
+        catalog.Delete(Assert.Single(catalog.List()));
+        Assert.False(File.Exists(store.FilePath));
+        Assert.Null(store.Load().Value);
+        Assert.Equal("{}", File.ReadAllText(options));
+        Assert.Empty(catalog.List());
     }
 
     [Fact]
-    public void CorruptAndRemovedSlotsCannotBeLoadedOrArchivedAndValidNeighborSurvives()
+    public void CorruptAndRemovedSlotsCannotBeLoadedOrDeletedAndValidNeighborSurvives()
     {
         var catalog = new LocalProfiles(_root, false);
         LocalProfiles.Slot valid = catalog.Allocate();
@@ -73,7 +83,7 @@ public sealed class TitleIntegrationTests : IDisposable
         File.WriteAllText(badPath, "{");
         Assert.Contains(catalog.List(), item => item.Slot == bad && item.Status == SaveLoadStatus.Invalid);
         Assert.Contains(catalog.List(), item => item.Slot == valid && item.Status == SaveLoadStatus.Loaded);
-        Assert.Throws<IOException>(() => catalog.Archive(catalog.List().Single(entry => entry.Slot == bad)));
+        Assert.Throws<IOException>(() => catalog.Delete(catalog.List().Single(entry => entry.Slot == bad)));
         Assert.Equal("{", File.ReadAllText(badPath));
         File.Delete(badPath);
         Assert.Equal(SaveLoadStatus.Missing, catalog.Open(bad).Load().Status);
@@ -94,7 +104,7 @@ public sealed class TitleIntegrationTests : IDisposable
         File.WriteAllText(protectedFile, "outside");
         File.CreateSymbolicLink(Path.Combine(slot.Directory, "save.json"), protectedFile);
         Assert.Throws<IOException>(() => catalog.Open(slot));
-        Assert.Throws<IOException>(() => catalog.Archive(catalog.List().Single(entry => entry.Slot == slot)));
+        Assert.Throws<IOException>(() => catalog.Delete(catalog.List().Single(entry => entry.Slot == slot)));
         Assert.Equal("outside", File.ReadAllText(protectedFile));
 
         LocalProfiles.Slot linked = catalog.Allocate();
@@ -120,13 +130,13 @@ public sealed class TitleIntegrationTests : IDisposable
         Assert.Single(new LocalProfiles(_root, true).List());
         Directory.Delete(Path.Combine(_root, "profiles", "excedente"));
         var selected = catalog.List().First(entry => entry.Slot.Id != "legacy");
-        catalog.Archive(selected);
+        catalog.Delete(selected);
         Assert.False(Directory.Exists(selected.Slot.Directory));
         Assert.NotNull(catalog.Allocate());
     }
 
     [Fact]
-    public void ArchiveRefusesAChangedIdentityAfterTheListWasRead()
+    public void DeleteRefusesAChangedIdentityAfterTheListWasRead()
     {
         var catalog = new LocalProfiles(_root, false);
         LocalProfiles.Slot slot = catalog.Allocate();
@@ -134,8 +144,9 @@ public sealed class TitleIntegrationTests : IDisposable
         Assert.True(store.Save(Snapshot(0, "A")).Succeeded);
         LocalProfiles.Summary selection = Assert.Single(catalog.List());
         Assert.True(store.Save(Snapshot(1, "B")).Succeeded);
-        Assert.Throws<IOException>(() => catalog.Archive(selection));
+        Assert.Throws<IOException>(() => catalog.Delete(selection));
         Assert.Equal("B", store.Load().Value!.Profile!.Name);
+        Assert.True(File.Exists(store.FilePath));
         Assert.False(Directory.Exists(Path.Combine(_root, "archive")));
     }
 
@@ -171,8 +182,10 @@ public sealed class TitleIntegrationTests : IDisposable
         string resource = Path.Combine(FarmingTestData.ContentRoot(), "Content", "Localization", "title-text.json");
         var text = new TitleText(resource);
         Assert.Equal("CARREGAR", text[TitleKey.Load]);
+        Assert.Equal("Apagar", text[TitleKey.Delete]);
         text.SetLanguage("en");
         Assert.Equal("Return to title", text[TitleKey.Return]);
+        Assert.Equal("Delete", text[TitleKey.Delete]);
         text.SetLanguage("invalid");
         Assert.Equal("pt-BR", text.Language);
         using var duplicate = new MemoryStream("""{"en": {}, "en": {}}"""u8.ToArray());

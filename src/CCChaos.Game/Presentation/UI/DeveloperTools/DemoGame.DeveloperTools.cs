@@ -199,7 +199,7 @@ internal sealed partial class DemoGame
         {
             bool modalOpen = _uiState.IsMenuOpen || _uiState.IsSleepPromptOpen || _dialogue!.IsOpen
                 || _chestSession is not null || _shippingSession is not null
-                || _shippingSummary is not null || _collapseBlocked;
+                || HasPendingShippingSummary || _collapseBlocked;
             bool eligible = DeveloperPanelState.CanOpen(_developerToolsEnabled,
                 activeSession: !_showTitle && _scenes.Current is DemoScene,
                 applicationActive: IsActive,

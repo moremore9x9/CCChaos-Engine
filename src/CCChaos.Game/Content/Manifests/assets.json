@@ -95,6 +95,13 @@
       "consumer": "runtime"
     },
     {
+      "id": "sprite.ui.shippingsummary",
+      "path": "Sprites/UI/ShippingSummary.png",
+      "category": "sprite",
+      "state": "provisional",
+      "consumer": "runtime"
+    },
+    {
       "id": "sprite.ui.titleatlas",
       "path": "Sprites/UI/TitleAtlas.png",
       "category": "sprite",

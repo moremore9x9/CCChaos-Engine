@@ -1436,7 +1436,7 @@ O host MonoGame inicia a entrada interativa com layout, fonte, retrato emprestad
 
 No retorno, o host prepara a apresentação e os canais de título, libera a cena com `SceneManager.ClearCurrent`, descarta a sessão e reinscreve TextInput uma vez. Os assets imutáveis permanecem sob ContentManager. Título e gameplay possuem renderers vivos em momentos distintos, exceto durante a preparação que garante retorno seguro. Ajustes em memória do áudio e escala são preservados como opções da aplicação.
 
-`LocalProfiles` seleciona slots em uma raiz limitada, incluindo o legado. `PlayerProfile` é opcional no envelope v1 e guarda versão, nome, fazenda, coisa favorita e índice visual. O SaveStore mantém sua lógica de publicação e a validação completa ocorre ao selecionar o slot. F5, F9 e o runner fazem I/O no mesmo caminho escolhido. A preferência de idioma tem slot separado. A remoção do catálogo arquiva o arquivo de save individual e preserva os arquivos vizinhos. O modelo de filesystem é local, de um escritor.
+`LocalProfiles` seleciona slots em uma raiz limitada, incluindo o legado. `PlayerProfile` é opcional no envelope v1 e guarda versão, nome, fazenda, coisa favorita e índice visual. O SaveStore mantém sua lógica de publicação e a validação completa ocorre ao selecionar o slot. F5, F9 e o runner fazem I/O no mesmo caminho escolhido. A preferência de idioma tem slot separado. A remoção do catálogo apaga definitivamente apenas o arquivo `save.json` escolhido, sem criar cópia de arquivo, e preserva os arquivos vizinhos e as preferências do título. O modelo de filesystem é local, de um escritor.
 
 ### Fase 23 — Distribuição desktop derivada da fonte
 
@@ -1538,3 +1538,26 @@ Os testes isolados da Engine (`CCChaos.Engine.Contracts.Tests`) cobrem LOS
 HUD/painel permanecem no projeto do Game (`TooltipPlacementLayoutTests`,
 `DeveloperPanelStateTests`, etc.). O lote foi incluído no commit local de consolidação
 e na tag anotada `phase-29` (22/12/2026), junto com o aceite formal da Fase 29.
+
+## Fase 29-B — Resumo Noturno de Remessas (22/12/2026)
+
+Lote complementar isolado à Fase 29 aceita (`main` / `918923d`, tag `phase-29`), sem
+mutações Git e sem reabrir o escopo da Fase 29; a Fase 30 permanece NOT STARTED / NOT
+AUTHORIZED. A Engine não mudou (**KEEP**): `SimulationClock`, gate modal/input,
+`ScrollWindow`/`MenuFocus`, `JsonSaveStore` e o renderer existentes já atendem pausa,
+navegação, persistência e desenho; a paginação do resumo é geometria/política do Game.
+
+| Capacidade | Dono / classificação | Contrato |
+|---|---|---|
+| Relógio, gate modal/input, save, render e scroll | Engine (`KEEP`) | Nenhuma API nova recebe tipos do CCChaos; mecanismos existentes reutilizados |
+| Taxonomia de categorias | Game (`ShippingCategoryCatalog`, `NEW`) | Ordem determinística `crops`, `seeds`, `fertilizers`, `sprinklers`, `saplings`, `materials`, `other`; `other` apenas fallback; `wood`/`stone`/`slime` em `materials`; sem categorias fictícias ou vazias |
+| Snapshot de resumo | Game (`ShippingBin`, `EXTEND` aditivo) | Save v1 ganha campos opcionais `SummaryId`, `ShipmentDate`, `PresentationDate`, `SettlementTransactionId`, `Categories`, `PresentationState` (`Pending`/`Dismissed`) e `CategoryId` por linha; `Day` segue dia de apresentação, `ShipmentDate = max(0, day-1)`, `SummaryId = shipping-summary:{day}`, `SettlementTransactionId = shipping-payment:{day}`; validação estrutural/reconciliação estrita; legado sem metadados resolve por fallback; liquidação/crédito D+1 e ledger inalterados |
+| Projeção do relatório | Game (`ShippingSummaryReport`, `NEW`) | Imutável, sem parâmetro de preços/carteira; agrupa `(categoria, item, qualidade, preço unitário)` mantendo preços diferentes separados; nunca recalcula com o catálogo atual; reconcilia totais por categoria com `TotalGold` |
+| Layout e hit testing | Game (`ShippingSummaryLayout`, `EXTEND/NEW`) | Painel centralizado limitado a 420×206 lógicas, overview/detalhe paginados (overview 6 linhas/página, detalhe 5), rodapé com total e botões `Confirmar`/`Voltar`/páginas; `RowAt` coincide com os retângulos desenhados |
+| UI, input e dispensa | Game (`DemoGame.Shipping`, `EXTEND`) | Abre automaticamente após a transição canônica de sono/colapso; pausa o relógio e bloqueia gameplay atrás; mouse/teclado/roda (sem gamepad no repositório); `DismissShippingSummary` grava `Dismissed` pelo save normal sem pagar/creditar; `Pending` sobrevive a reload; estado vazio não abre modal |
+| Arte, conteúdo e localização | Game (`Content/`, `ContentValidator`, `TitleText`) | Atlas original 128×64/32 células `Sprites/UI/ShippingSummary.png` em `Content.mgcb`/`assets.json` (`sprite.ui.shippingsummary`, state `provisional`), validação 128×64 e 14 chaves localizadas pt-BR/en |
+| Captura e testes | Game/Testes (`NEW/EXTEND`) | Modo opt-in `--phase29b-capture <dir>` com save temporário e 8 PNGs; 8 testes de domínio/snapshot e layout reescrito; suíte 1.746 em Debug/Release |
+
+A UI lê somente o snapshot; abertura, redesenho, retorno, confirmação, reload ou retry
+não geram novo pagamento. A revisão visual/estética do proprietário permanece
+`NOT VERIFIED`; o lote não foi commitado nem marcado com tag.

@@ -1,5 +1,129 @@
 # Progresso
 
+## Opção de apagar save na página de carregar (23/12/2026)
+
+Atendendo ao pedido do proprietário, a opção **Arquivar** da lista de saves foi
+substituída por **Apagar** com confirmação explícita:
+
+- **Comportamento:** o botão da página de carregar rotula-se “Apagar”/“Delete” e abre
+  uma confirmação com o nome da partida. Confirmar executa exclusão definitiva somente
+  do `save.json` selecionado (`LocalProfiles.Delete`), sem criar diretório/cópia de
+  arquivo, preservando arquivos vizinhos, preferências e os demais slots. Slots
+  inválidos ou com identidade alterada desde a leitura da lista continuam recusados; o
+  slot explícito (`--save-directory`) continua sem oferecer exclusão.
+- **Interface/localização:** `TitlePage.Delete`, `TitleAction.DeleteSlot` e as chaves
+  `TitleKey.Delete/DeletePrompt/DeleteFailed/Deleted` em pt-BR/en substituem as chaves
+  de arquivamento; o roteiro de diagnóstico foi atualizado sem apagar o save exercitado.
+- **Ownership:** **Engine KEEP** — exclusão é política do catálogo local do Game sobre
+  o `JsonSaveStore` existente; nenhum contrato da Engine foi alterado.
+- **Regressão:** testes de `TitleIntegrationTests` foram atualizados para verificar
+  remoção do arquivo, ausência de `archive/`, preservação de vizinhos/preferências,
+  recusa de slot explícito/inválido/symlink/identidade alterada e remoção de pasta vazia.
+- **Verificação:** build Debug e Release 0 warnings/0 erros; testes **1.747/1.747**
+  em Debug e **1.747/1.747** em Release (0 falhas/0 skips); `--validate-content
+  src/CCChaos.Game` 0 erros/0 avisos; `git diff --check` limpo. Sem commit/tag/push;
+  Fase 30 permanece **NOT STARTED / NOT AUTHORIZED**.
+
+## Correção pós-relato da Fase 29-B — resumo não aparecia após dormir (23/12/2026)
+
+O proprietário relatou “Eu acabei de dormir e não apareceu a tela”. Investigação
+confirmou um defeito real introduzido pela 29-B no caminho de captura do save:
+
+- **Causa:** `DemoGame.CaptureGameState` atribuía `ShippingSummary = _shippingSummary`
+  mesmo quando `_shippingSummary` era `null` (início da partida ou sem resumo
+  pendente). O init setter de `DemoSaveData.ShippingSummary` rejeita `null` explícito
+  com `JsonException("O resumo da remessa presente não pode ser nulo.")` para manter
+  o contrato de JSON inválido. No `./play` padrão (`--dev-tools`),
+  `TryStartDayTransition` chama `CaptureDeveloperSnapshot` → `CaptureGameState` antes
+  de gravar; a exceção era capturada e bloqueava a transição sem `WriteSave`,
+  restaurando o fade sem publicar o resumo. F5 e snapshots DevTools também falhavam
+  antes do primeiro resumo. A evidência runtime foi obtida em execução Debug isolada
+  (`/tmp/opencode/repro29b-main.log`), que registrou a mensagem e deixou o sandbox sem
+  save.
+- **Correção:** `DemoGame.AttachOptionalShippingSummary(DemoSaveData, ShippingSummarySaveData?)`
+  mantém o estado inalterado quando o resumo é `null` e só anexa o campo quando
+  presente; `CaptureGameState` passou a usar o helper, preservando o contrato do DTO
+  (ausência válida; `null` explícito em JSON continua inválido).
+- **Regressão:** `ShippingSummaryTests.OptionalSummaryCaptureSkipsNullAndPreservesPendingSnapshot`
+  cobre ausência sem lançar/sem campo no JSON e anexo `Pending` com round-trip.
+- **Ownership:** **Engine KEEP** — nenhum mecanismo da Engine precisou mudar; o
+  `JsonSaveStore` e o contrato de validação existentes já eram suficientes.
+- **Verificação:** build Debug e Release 0 warnings/0 erros; testes **1.747/1.747**
+  em Debug e **1.747/1.747** em Release; `--validate-content src/CCChaos.Game` 0
+  erros/0 avisos; `git diff --check` limpo. Sem commit/tag/push; Fase 30 permanece
+  **NOT STARTED / NOT AUTHORIZED**.
+
+## Fase 29-B — Resumo Noturno de Remessas (22/12/2026)
+
+Lote complementar isolado à Fase 29 aceita, executado sobre `main` / `918923d`
+(tag `phase-29`), sem reabrir a Fase 29 e **sem mutações Git** (working tree mantém
+as alterações 29-B não commitadas). A Fase 30 permanece **NOT STARTED / NOT
+AUTHORIZED**.
+
+- **Objetivo entregue:** após sono ou colapso e a transição canônica
+  (`DayTransitionRunner`), o jogo exibe automaticamente um resumo noturno das
+  remessas antes de devolver o controle. A UI apenas lê um snapshot imutável; o
+  pagamento/liquidação D+1 e o ledger continuam no fluxo já existente. A visão geral
+  lista categorias reais do CCChaos com ícone/total/expansão, data de apresentação e
+  botão de confirmação; o detalhe mostra nome localizado, quantidade exibida uma vez,
+  qualidade/variante, preço unitário efetivamente aplicado e total à direita. O
+  layout é adaptativo (painel até 420×206 lógicas, sem esticar em telas grandes),
+  paginado e com hit testing idêntico ao desenho; mouse, teclado e roda operam o
+  modal, com bloqueio do gameplay atrás e sem duplo fechamento/avanço.
+- **Ownership Engine × Game:** **Engine KEEP** — `ScrollWindow`, `MenuFocus`,
+  `SimulationClock`, gate modal/input, `CompositeInputSource`, `JsonSaveStore` e o
+  renderer foram auditados e já bastavam; nenhuma API recebeu tipos do CCChaos. No
+  Game: `ShippingCategoryCatalog` (taxonomia determinística `crops`, `seeds`,
+  `fertilizers`, `sprinklers`, `saplings`, `materials`, `other`; `other` só fallback;
+  madeira/pedra/slime em `materials`), `ShippingSummaryReport` (projeção imutável que
+  agrupa por item/qualidade/preço e reconcilia com o total persistido sem consultar
+  preços atuais), `ShippingBin` estendido aditivamente (IDs, datas, categorias,
+  `PresentationState Pending/Dismissed`, validação estrutural, `SellAll` categorizado
+  e retry idempotente), `ShippingSummaryLayout` (geometria/hit testing),
+  `DemoGame.Shipping` (UI/input/dispensa persistida), integração nos parciais do Game,
+  `ShippingSummaryAtlas` + arte/conteúdo/validação/localização e o modo opt-in de
+  captura `--phase29b-capture`.
+- **Persistência e legado:** campos opcionais no save v1 (`SummaryId`,
+  `ShipmentDate`, `PresentationDate`, `SettlementTransactionId`, `Categories`,
+  `PresentationState`); `Day` segue como dia de apresentação, `ShipmentDate =
+  max(0, day-1)`, `SummaryId = shipping-summary:{day}` e `SettlementTransactionId =
+  shipping-payment:{day}`. `Pending` sobrevive a reload até a dispensa; `Dismissed` é
+  persistido no fluxo normal de save, não paga/credita e fica oculto no reload. Saves
+  legados sem metadados/categorias continuam válidos via fallback do catálogo.
+- **Arte autorizada da 29-B:** `src/CCChaos.Game/Content/Sprites/UI/ShippingSummary.png`
+  (128×64, 32 células 16×16, 22 cores, alfa binário, SHA-256
+  `78ca4d92ed902d88460bb2fd231121343b12ad6978803f53867afd8e5887898a`), fonte editável
+  `docs/phases/29b/art/generate_shipping_summary_atlas.py` (Python/Pillow, matrizes
+  ASCII autorais, regeneração byte-idêntica verificada) e preview
+  `docs/phases/29b/art/ShippingSummary_preview_8x.png`. Integrada via
+  `Content.mgcb`, `assets.json` (`sprite.ui.shippingsummary`, state `provisional`) e
+  `ContentValidator`; 14 chaves novas em pt-BR/en (250 por idioma) e fixture de
+  conteúdo atualizado. Nenhum PNG/atlas autoral existente foi alterado.
+- **Capturas runtime reais:** pacote Release com 8 PNGs em
+  [`docs/phases/29b/captures/`](phases/29b/captures/README.md)
+  (visão geral, detalhe de colheitas em duas páginas, 480×270, UI 150% em duas
+  páginas e UI 75%, escalas 100/150/75), fixture dia 5 / “Primavera 6, ano 1”, 26
+  pilhas, total **3118**, carteira 500→3618; modo de captura com save temporário
+  isolado e sem anotações sobre o modal. Inspeção do agente confirmou “Confirmar”
+  completo, sem clipping/sobreposição.
+- **Verificação observada:** builds Debug e Release **0 warnings/0 erros**; testes
+  **1.746/1.746** em Debug e **1.746/1.746** em Release (0 falhas/0 skips; baseline
+  anterior 1.736); `--validate-content src/CCChaos.Game` **0 erros/0 avisos**; smoke
+  Release isolado de 180 frames exit 0 (`239 updates, 180 frames`, descarte limpo);
+  captura Release exit 0 (`91 updates, 8 frames`); `git diff --check` limpo. Logs
+  temporários em `/tmp/opencode/phase29b_*.log`. Não provam input físico, gamepad,
+  estética nem Windows/Android.
+- **Limitações/NOT VERIFIED:** aprovação visual/manual e estética do proprietário
+  `NOT VERIFIED` (atlas `provisional`); gamepad não existe no repositório
+  (N/A/NOT VERIFIED); não há captura de modal vazio porque o produto não abre o
+  resumo sem remessas com valor; Linux/DesktopGL apenas.
+- **Documentação:** `docs/phases/29b/PHASE29B_REPORT.md`,
+  `docs/phases/29b/PHASE29B_TEST_PLAN.md`, `docs/ARCHITECTURE.md`,
+  `docs/GAME_DEVELOPMENT_GUIDE.md`, `docs/DECISIONS.md` (D102),
+  `docs/ART_PRODUCTION.md`, `docs/ART_DIRECTION.md`, `README.md` e `docs/README.md`.
+  A Fase 29 e sua tag `phase-29` permanecem preservadas/aceitas; sem commit, tag ou
+  push; **Fase 30 NOT STARTED / NOT AUTHORIZED**.
+
 ## Aceite formal da Fase 29 e tag `phase-29` (22/12/2026)
 
 O proprietário declarou **"fase 29 aprovada"** em 22/12/2026 e autorizou criar a tag

@@ -52,7 +52,7 @@ internal sealed partial class DemoGame
     {
         if (prop.ContainerId is not string id || _chestStore is null
             || _dialogue!.IsOpen || _uiState.IsMenuOpen || _uiState.IsSleepPromptOpen
-            || _chestSession is not null || _shippingSession is not null || _shippingSummary is not null
+            || _chestSession is not null || _shippingSession is not null || HasPendingShippingSummary
             || _collapseBlocked || _playerCombat.Health.IsDefeated || _pendingAreaTransition.HasValue) return false;
         _chestSession = new ChestSession(_chestStore.GetOrCreate(id), _farming!.Inventory, _farming.Items);
         _chestLayout = new ChestMenuLayout(_uiState.LogicalSize);

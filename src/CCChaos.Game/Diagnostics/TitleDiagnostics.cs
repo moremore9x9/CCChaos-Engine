@@ -168,7 +168,7 @@ internal sealed class TitleDiagnostics
             game.ChangeTitleTestLayout(150, -157);
             _resizes++;
             title.Exercise(TitleAction.Load);
-            _tour.Enqueue(screen => screen.ExerciseProfile(First, TitleAction.ArchiveSlot));
+            _tour.Enqueue(screen => screen.ExerciseProfile(First, TitleAction.DeleteSlot));
             _tour.Enqueue(screen => screen.Exercise(TitleAction.Back));
             _tour.Enqueue(screen => screen.Exercise(TitleAction.Back));
             _tour.Enqueue(screen => screen.Exercise(TitleAction.New));

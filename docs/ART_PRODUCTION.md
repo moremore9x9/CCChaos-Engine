@@ -142,3 +142,29 @@ e pés; tem 12 cores opacas mais transparência, alfa binário `{0,255}`, bbox
 `/tmp/opencode/art_review/Atmosphere_before_edit.png` e
 `/tmp/opencode/art_review/tv_final_big.png`. A aprovação estética continua exclusiva do
 proprietário (`OWNER_VISUAL_REVIEW = NOT VERIFIED`).
+
+### Exceção pontual autorizada — arte original do resumo noturno da Fase 29-B (22/12/2026)
+
+O proprietário autorizou explicitamente, para o lote isolado **Fase 29-B**, a criação
+de pixel art original assistida por ferramentas/IA, inspirada no gênero Stardew Valley
+1.6 PC, sem copiar, traçar ou reutilizar composição, paleta reconhecível, sprites ou
+qualquer asset de terceiros. Essa autorização é específica da 29-B e não altera a
+regra permanente de autoria exclusiva do proprietário para as demais fases.
+
+- **Arquivo final:** `src/CCChaos.Game/Content/Sprites/UI/ShippingSummary.png`,
+  128×64 RGBA 8-bit, 32 células 16×16 (8×4), 22 cores, alfa binário `{0,255}`, sem
+  texto/números/logos, sem blur/AA/bilinear; SHA-256
+  `78ca4d92ed902d88460bb2fd231121343b12ad6978803f53867afd8e5887898a`.
+- **Fonte editável e proveniência:** `docs/phases/29b/art/generate_shipping_summary_atlas.py`
+  (Python/Pillow, matrizes ASCII autorais, paleta própria, validação de 32 frames,
+  16×16 e alfa binário). Ferramenta/modelo: script executado pelo agente no OpenCode,
+  sem modelo de geração de imagem externo, sem assets de terceiros e sem cópia de
+  Stardew Valley; reexecução verificada byte-idêntica ao PNG existente. Preview
+  ampliado nearest-neighbor em `docs/phases/29b/art/ShippingSummary_preview_8x.png`.
+- **Contrato e integração:** `ShippingSummaryAtlas` (frames 0–31), entrada em
+  `Content/Content.mgcb` (`ColorKeyEnabled=False`), manifesto
+  `Content/Manifests/assets.json` com id `sprite.ui.shippingsummary`, state
+  `provisional` e consumer runtime; `ContentValidator` valida a referência e 128×64.
+- **Limites:** nenhum PNG/atlas autoral existente foi editado; os geradores históricos
+  bloqueados de `scripts/art/` não foram executados. A aprovação estética continua
+  exclusiva do proprietário (`OWNER_VISUAL_REVIEW = NOT VERIFIED`).

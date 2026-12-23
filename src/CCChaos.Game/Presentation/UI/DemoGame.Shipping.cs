@@ -1,5 +1,6 @@
 using System.Globalization;
 using CCChaos.Engine.Containers;
+using CCChaos.Engine.Persistence;
 using CCChaos.Engine.Rendering;
 using CCChaos.Game.Calendar;
 using CCChaos.Game.Economy;
@@ -16,8 +17,16 @@ internal sealed partial class DemoGame
     private Point? _shippingPointer;
     private string? _shippingFeedback;
     private ShippingSummarySaveData? _shippingSummary;
-    private int _shippingSummaryPage;
+    private ShippingSummaryReport? _shippingSummaryReport;
+    private ShippingSummaryViewMode _shippingSummaryView;
+    private int _shippingSummaryCategoryIndex;
+    private int _shippingSummaryCategoryPage;
+    private int _shippingSummaryDetailPage;
+    private int _shippingSummarySelectedCategory;
+    private int _shippingSummarySelectedLine;
     private Point? _shippingSummaryPointer;
+
+    private bool HasPendingShippingSummary => _shippingSummary is { IsPendingPresentation: true };
 
     private void InitializeShipping(ItemCatalog catalog)
     {
@@ -26,8 +35,8 @@ internal sealed partial class DemoGame
         _shippingPointer = null;
         _shippingFeedback = null;
         _shippingSummary = null;
-        _shippingSummaryPage = 0;
-        _shippingSummaryPointer = null;
+        _shippingSummaryReport = null;
+        ResetShippingSummaryNavigation();
     }
 
     private void ResetShippingModalState()
@@ -35,8 +44,28 @@ internal sealed partial class DemoGame
         _shippingSession = null;
         _shippingPointer = null;
         _shippingFeedback = null;
-        _shippingSummaryPage = 0;
+        ResetShippingSummaryNavigation();
+    }
+
+    private void ResetShippingSummaryNavigation()
+    {
+        _shippingSummaryView = ShippingSummaryViewMode.Overview;
+        _shippingSummaryCategoryIndex = 0;
+        _shippingSummaryCategoryPage = 0;
+        _shippingSummaryDetailPage = 0;
+        _shippingSummarySelectedCategory = 0;
+        _shippingSummarySelectedLine = 0;
         _shippingSummaryPointer = null;
+    }
+
+    private void SetShippingSummary(ShippingSummarySaveData? summary)
+    {
+        _shippingSummary = summary;
+        _shippingSummaryReport = summary is null || !summary.IsPendingPresentation
+            ? null
+            : ShippingSummaryReport.Create(summary, _farmingAssets!.Items);
+        ResetShippingSummaryNavigation();
+        if (_shippingSummaryReport is not null) EnsureShippingSummaryState(_shippingSummaryReport);
     }
 
     private bool TryOpenContainer(MapAssets.PropPlacement prop)
@@ -51,7 +80,7 @@ internal sealed partial class DemoGame
         if (prop.ShippingBinId is not string id || string.IsNullOrWhiteSpace(id)
             || _shippingBin is null || _farming is null || _economyPricing is null
             || _dialogue!.IsOpen || _uiState.IsMenuOpen || _uiState.IsSleepPromptOpen
-            || _shippingSession is not null || _shippingSummary is not null
+            || _shippingSession is not null || HasPendingShippingSummary
             || _chestSession is not null || _collapseBlocked || _playerCombat.Health.IsDefeated
             || _pendingAreaTransition.HasValue || _dayFade.BlocksGameplay) return false;
         long ticks = _simulationClock.WorldTicks;
@@ -246,142 +275,473 @@ internal sealed partial class DemoGame
 
     private void UpdateShippingSummary()
     {
-        if (_shippingSummary is null) return;
+        if (_shippingSummary is not { IsPendingPresentation: true }) return;
+        ShippingSummaryReport report = _shippingSummaryReport!;
+        EnsureShippingSummaryState(report);
+        if (report.Categories.Count == 0)
+        {
+            DismissShippingSummary();
+            return;
+        }
         _simulationClock.Pause();
         Point? pointer = IsPresentationLayoutCurrent() && TryGetLogicalCursor(out Point cursor)
             ? cursor : null;
         _shippingSummaryPointer = pointer;
-        ShippingSummaryLayout layout = new(_uiState.LogicalSize, _shippingSummary.Items.Length,
-            _shippingSummaryPage);
-        _shippingSummaryPage = layout.CurrentPage;
+        bool cancel = _input.IsPressed(DemoAction.CancelDialogue)
+            || _input.IsPressed(DemoAction.ToggleMenu);
+        bool leftClick = pointer is Point clicked && _mouseSource.WasLeftPressed;
+        ShippingSummaryLayout layout = SummaryLayout(_shippingSummaryView);
+        if (_shippingSummaryView == ShippingSummaryViewMode.CategoryDetail)
+        {
+            if (cancel || (leftClick && pointer is Point backPoint && layout.Back.Contains(backPoint)))
+            {
+                ReturnToShippingSummaryOverview();
+                return;
+            }
+            if (leftClick && pointer is Point clickPoint)
+            {
+                if (layout.Close.Contains(clickPoint) || layout.Confirm.Contains(clickPoint))
+                {
+                    DismissShippingSummary();
+                    return;
+                }
+                if (layout.CanGoPrevious && layout.Previous.Contains(clickPoint))
+                {
+                    ChangeShippingSummaryPage(-1);
+                    return;
+                }
+                if (layout.CanGoNext && layout.Next.Contains(clickPoint))
+                {
+                    ChangeShippingSummaryPage(1);
+                    return;
+                }
+                int row = layout.RowAt(clickPoint);
+                if (row >= 0)
+                {
+                    _shippingSummarySelectedLine = layout.FirstIndex + row;
+                    return;
+                }
+                return;
+            }
+            if (IsShippingSummaryConfirmPressed())
+            {
+                DismissShippingSummary();
+                return;
+            }
+        }
+        else
+        {
+            if (cancel)
+            {
+                DismissShippingSummary();
+                return;
+            }
+            if (leftClick && pointer is Point clickPoint)
+            {
+                if (layout.Close.Contains(clickPoint) || layout.Confirm.Contains(clickPoint))
+                {
+                    DismissShippingSummary();
+                    return;
+                }
+                if (layout.CanGoPrevious && layout.Previous.Contains(clickPoint))
+                {
+                    ChangeShippingSummaryPage(-1);
+                    return;
+                }
+                if (layout.CanGoNext && layout.Next.Contains(clickPoint))
+                {
+                    ChangeShippingSummaryPage(1);
+                    return;
+                }
+                int row = layout.RowAt(clickPoint);
+                if (row >= 0)
+                {
+                    OpenShippingSummaryCategory(layout.FirstIndex + row);
+                    return;
+                }
+                return;
+            }
+            if (IsShippingSummaryConfirmPressed())
+            {
+                OpenShippingSummaryCategory(_shippingSummarySelectedCategory);
+                return;
+            }
+        }
 
-        bool dismiss = _input.IsPressed(DemoAction.ToggleMenu)
-            || _input.IsPressed(DemoAction.CancelDialogue)
-            || _input.IsPressed(DemoAction.CheckAction)
-            || _input.IsPressed(DemoAction.AdvanceDialogue)
-            || _input.IsPressed(DemoAction.UseTool);
         int wheelSteps = _mouseSource.WheelDelta / 120;
-        if (!dismiss && wheelSteps != 0 && layout.PageCount > 1)
+        if (wheelSteps != 0)
         {
-            _shippingSummaryPage = Math.Clamp(layout.CurrentPage - wheelSteps, 0, layout.PageCount - 1);
-            layout = new ShippingSummaryLayout(_uiState.LogicalSize, _shippingSummary.Items.Length,
-                _shippingSummaryPage);
+            ChangeShippingSummaryPage(-wheelSteps);
+            return;
         }
-        if (!dismiss && _input.IsPressed(DemoAction.HotbarNext)
-            && layout.CanGoNext)
+        if (_input.IsPressed(DemoAction.HotbarNext) || _input.IsPressed(DemoAction.MoveRight))
         {
-            _shippingSummaryPage++;
-            layout = new ShippingSummaryLayout(_uiState.LogicalSize, _shippingSummary.Items.Length,
-                _shippingSummaryPage);
+            ChangeShippingSummaryPage(1);
+            return;
         }
-        else if (!dismiss && _input.IsPressed(DemoAction.HotbarPrevious)
-            && layout.CanGoPrevious)
+        if (_input.IsPressed(DemoAction.HotbarPrevious) || _input.IsPressed(DemoAction.MoveLeft))
         {
-            _shippingSummaryPage--;
-            layout = new ShippingSummaryLayout(_uiState.LogicalSize, _shippingSummary.Items.Length,
-                _shippingSummaryPage);
+            ChangeShippingSummaryPage(-1);
+            return;
         }
-        if (!dismiss && pointer is Point point && _mouseSource.WasLeftPressed)
+        if (_input.IsPressed(DemoAction.MoveDown))
         {
-            if (layout.Close.Contains(point) || layout.FooterClose.Contains(point)) dismiss = true;
-            else if (layout.CanGoPrevious && layout.Previous.Contains(point)) _shippingSummaryPage--;
-            else if (layout.CanGoNext && layout.Next.Contains(point)) _shippingSummaryPage++;
+            MoveShippingSummarySelection(1);
+            return;
         }
-        if (!dismiss) return;
+        if (_input.IsPressed(DemoAction.MoveUp)) MoveShippingSummarySelection(-1);
+    }
 
-        _shippingSummary = null;
-        _shippingSummaryPointer = null;
-        _shippingSummaryPage = 0;
+    private bool IsShippingSummaryConfirmPressed() =>
+        _input.IsPressed(DemoAction.CheckAction)
+        || _input.IsPressed(DemoAction.AdvanceDialogue)
+        || _input.IsPressed(DemoAction.UseTool);
+
+    private ShippingSummaryLayout SummaryLayout(ShippingSummaryViewMode view)
+    {
+        ShippingSummaryReport? report = _shippingSummaryReport;
+        int categories = report?.Categories.Count ?? 0;
+        int lines = view == ShippingSummaryViewMode.CategoryDetail && report is not null
+            && (uint)_shippingSummaryCategoryIndex < (uint)report.Categories.Count
+            ? report.Categories[_shippingSummaryCategoryIndex].Lines.Count
+            : 0;
+        int page = view == ShippingSummaryViewMode.CategoryDetail
+            ? _shippingSummaryDetailPage : _shippingSummaryCategoryPage;
+        return new ShippingSummaryLayout(_uiState.LogicalSize, view, categories, lines, page);
+    }
+
+    private void EnsureShippingSummaryState(ShippingSummaryReport report)
+    {
+        if (report.Categories.Count == 0) return;
+        _shippingSummaryCategoryIndex = Math.Clamp(_shippingSummaryCategoryIndex, 0,
+            report.Categories.Count - 1);
+        ShippingSummaryLayout overview = SummaryLayout(ShippingSummaryViewMode.Overview);
+        _shippingSummaryCategoryPage = overview.CurrentPage;
+        int first = overview.FirstIndex;
+        int rows = Math.Max(1, overview.VisibleRows);
+        int selected = Math.Clamp(_shippingSummarySelectedCategory, 0, report.Categories.Count - 1);
+        if (selected < first || selected >= first + rows)
+            selected = Math.Clamp(first, 0, report.Categories.Count - 1);
+        _shippingSummarySelectedCategory = selected;
+
+        ShippingSummaryLayout detail = SummaryLayout(ShippingSummaryViewMode.CategoryDetail);
+        _shippingSummaryDetailPage = detail.CurrentPage;
+        int lineCount = report.Categories[_shippingSummaryCategoryIndex].Lines.Count;
+        if (lineCount == 0)
+        {
+            _shippingSummarySelectedLine = 0;
+            return;
+        }
+        int detailFirst = detail.FirstIndex;
+        int detailRows = Math.Max(1, detail.VisibleRows);
+        int line = Math.Clamp(_shippingSummarySelectedLine, 0, lineCount - 1);
+        if (line < detailFirst || line >= detailFirst + detailRows)
+            line = Math.Clamp(detailFirst, 0, lineCount - 1);
+        _shippingSummarySelectedLine = line;
+    }
+
+    private void ChangeShippingSummaryPage(int delta)
+    {
+        ShippingSummaryLayout layout = SummaryLayout(_shippingSummaryView);
+        if (layout.PageCount <= 1) return;
+        int target = Math.Clamp(layout.CurrentPage + delta, 0, layout.PageCount - 1);
+        if (target == layout.CurrentPage) return;
+        int first = target * layout.RowsPerPage;
+        if (_shippingSummaryView == ShippingSummaryViewMode.CategoryDetail)
+        {
+            _shippingSummaryDetailPage = target;
+            _shippingSummarySelectedLine = first;
+        }
+        else
+        {
+            _shippingSummaryCategoryPage = target;
+            _shippingSummarySelectedCategory = first;
+        }
+    }
+
+    private void MoveShippingSummarySelection(int direction)
+    {
+        ShippingSummaryReport? report = _shippingSummaryReport;
+        if (report is null) return;
+        ShippingSummaryLayout layout = SummaryLayout(_shippingSummaryView);
+        if (_shippingSummaryView == ShippingSummaryViewMode.CategoryDetail)
+        {
+            int count = layout.ItemCount;
+            if (count <= 0) return;
+            int next = (_shippingSummarySelectedLine + direction + count) % count;
+            _shippingSummarySelectedLine = next;
+            _shippingSummaryDetailPage = next / layout.RowsPerPage;
+        }
+        else
+        {
+            int count = report.Categories.Count;
+            if (count <= 0) return;
+            int next = (_shippingSummarySelectedCategory + direction + count) % count;
+            _shippingSummarySelectedCategory = next;
+            _shippingSummaryCategoryPage = next / layout.RowsPerPage;
+        }
+    }
+
+    private void OpenShippingSummaryCategory(int index)
+    {
+        ShippingSummaryReport? report = _shippingSummaryReport;
+        if (report is null || (uint)index >= (uint)report.Categories.Count) return;
+        _shippingSummaryCategoryIndex = index;
+        _shippingSummaryView = ShippingSummaryViewMode.CategoryDetail;
+        _shippingSummaryDetailPage = 0;
+        _shippingSummarySelectedLine = 0;
         _audio!.PlayInteraction();
     }
 
+    private void ReturnToShippingSummaryOverview()
+    {
+        ShippingSummaryReport? report = _shippingSummaryReport;
+        if (report is null || report.Categories.Count == 0) return;
+        _shippingSummaryView = ShippingSummaryViewMode.Overview;
+        _shippingSummarySelectedCategory = Math.Clamp(_shippingSummaryCategoryIndex, 0,
+            report.Categories.Count - 1);
+        ShippingSummaryLayout overview = SummaryLayout(ShippingSummaryViewMode.Overview);
+        _shippingSummaryCategoryPage = _shippingSummarySelectedCategory / overview.RowsPerPage;
+        _audio!.PlayInteraction();
+    }
 
+    private void DismissShippingSummary()
+    {
+        if (_shippingSummary is not { IsPendingPresentation: true } summary) return;
+        _shippingSummary = summary with { PresentationState = ShippingSummaryPresentationState.Dismissed };
+        _shippingSummaryReport = null;
+        ResetShippingSummaryNavigation();
+        _audio!.PlayInteraction();
+        PersistShippingSummaryDismissal();
+    }
+
+    private void PersistShippingSummaryDismissal()
+    {
+        if (_scenes.Current is not DemoScene scene) return;
+        try
+        {
+            DemoSaveData state = CaptureGameState(scene);
+            SaveWriteResult result = WriteSave(state);
+            if (!result.Succeeded) Notify(_configuration.Text.SaveFailed, result.Error);
+        }
+        catch (Exception exception) when (exception is InvalidDataException or ArgumentException
+            or System.Text.Json.JsonException)
+        {
+            Notify(_configuration.Text.SaveInvalid, exception.Message);
+        }
+    }
 
     private string ShippingQualitySuffix(CropQuality quality) => CommerceQualitySuffix(quality);
 
+    private string ShippingGold(long value) => string.Format(CultureInfo.InvariantCulture,
+        _interfaceText[TitleKey.ShippingSummaryGoldFormat], value);
+
+    private void DrawSummarySprite(SpriteRenderer renderer, int frame, Rectangle destination,
+        Color? tint = null) =>
+        renderer.DrawSprite(_shippingSummaryAtlas, destination, tint ?? Color.White,
+            ShippingSummaryAtlas.Cell(frame));
+
+    private void DrawShippingSummaryNightBackdrop(SpriteRenderer renderer, Rectangle bounds,
+        Rectangle panel)
+    {
+        for (int y = 0; y < bounds.Height; y += 32)
+        {
+            for (int x = 0; x < bounds.Width; x += 32)
+            {
+                int offsetX = (y / 32) % 2 == 0 ? 0 : 16;
+                var tile = new Rectangle(bounds.X + x + offsetX, bounds.Y + y, 16, 16);
+                if (tile.Intersects(panel)) continue;
+                DrawSummarySprite(renderer, ShippingSummaryAtlas.NightTile, tile);
+            }
+        }
+        if (panel.X >= 16)
+            DrawSummarySprite(renderer, ShippingSummaryAtlas.Moon,
+                new Rectangle(panel.X - 16, panel.Y + 4, 16, 16));
+        if (bounds.Right - panel.Right >= 16)
+            DrawSummarySprite(renderer, ShippingSummaryAtlas.StarSmall,
+                new Rectangle(panel.Right, panel.Y + 8, 16, 16));
+    }
+
+    private void DrawShippingSummaryCorners(SpriteRenderer renderer, Rectangle panel)
+    {
+        DrawSummarySprite(renderer, ShippingSummaryAtlas.CornerTopLeft, new Rectangle(panel.X, panel.Y, 16, 16));
+        DrawSummarySprite(renderer, ShippingSummaryAtlas.CornerTopRight, new Rectangle(panel.Right - 16, panel.Y, 16, 16));
+        DrawSummarySprite(renderer, ShippingSummaryAtlas.CornerBottomLeft, new Rectangle(panel.X, panel.Bottom - 16, 16, 16));
+        DrawSummarySprite(renderer, ShippingSummaryAtlas.CornerBottomRight, new Rectangle(panel.Right - 16, panel.Bottom - 16, 16, 16));
+    }
+
+    private void DrawShippingSummaryItemIcon(SpriteRenderer renderer, ShippingSummaryReportLine line,
+        Rectangle destination)
+    {
+        if (line.Item is not { } item) return;
+        if (item.IconFrame is int iconFrame)
+            renderer.DrawSprite(_farmingAssets!.IconTexture, destination, Color.White,
+                FarmingIconAtlas.GetCell(iconFrame));
+        else
+        {
+            FarmAtlasCell cell = FarmingAtlas.GetCell(item.AtlasFrame);
+            renderer.DrawSprite(_farmingAssets!.Texture, destination, Color.White,
+                new Rectangle(cell.X, cell.Y, cell.Width, cell.Height));
+        }
+    }
+
+    private void DrawShippingSummaryIconButton(SpriteRenderer renderer, Rectangle bounds, int iconFrame,
+        bool enabled, bool hovered)
+    {
+        MenuFrame(renderer, bounds, !enabled ? DarkPaper : hovered ? LightPaper : TintPaper, false);
+        DrawSummarySprite(renderer, iconFrame, new Rectangle(bounds.X + 1, bounds.Y + 1, 16, 16),
+            enabled ? Color.White : Color.White * .35f);
+    }
+
+    private void DrawShippingSummaryLabeledButton(SpriteRenderer renderer, Rectangle bounds, int iconFrame,
+        string label, bool hovered)
+    {
+        MenuFrame(renderer, bounds, hovered ? LightPaper : GoldEdge, true);
+        string fitted = FitSingleLine(label, Math.Max(8, bounds.Width - 22));
+        int textWidth = TextWidth(fitted);
+        int totalWidth = 16 + 2 + textWidth;
+        int startX = bounds.Center.X - totalWidth / 2;
+        DrawSummarySprite(renderer, iconFrame, new Rectangle(startX, bounds.Y + 1, 16, 16));
+        MenuText(renderer, fitted, startX + 18,
+            bounds.Center.Y - (int)_font!.MeasureString(fitted).Y / 2, Ink);
+    }
+
     private void DrawShippingSummary(SpriteRenderer renderer)
     {
-        if (_shippingSummary is null) return;
-        ShippingSummarySaveData summary = _shippingSummary;
-        var layout = new ShippingSummaryLayout(_uiState.LogicalSize, summary.Items.Length,
-            _shippingSummaryPage);
-        if (layout.CurrentPage != _shippingSummaryPage)
-        {
-            _shippingSummaryPage = layout.CurrentPage;
-            layout = new ShippingSummaryLayout(_uiState.LogicalSize, summary.Items.Length,
-                _shippingSummaryPage);
-        }
-        renderer.DrawRectangle(_uiState.LogicalBounds, Color.Black * .42f);
+        if (_shippingSummary is not { IsPendingPresentation: true }
+            || _shippingSummaryReport is not { } report) return;
+        EnsureShippingSummaryState(report);
+        if (report.Categories.Count == 0) return;
+        ShippingSummaryLayout layout = SummaryLayout(_shippingSummaryView);
+        Rectangle bounds = _uiState.LogicalBounds;
+        renderer.DrawRectangle(bounds, new Color(8, 12, 26) * .68f);
+        DrawShippingSummaryNightBackdrop(renderer, bounds, layout.Panel);
         MenuFrame(renderer, layout.Panel, Paper, false);
-        MenuText(renderer, _interfaceText[TitleKey.ShippingSummaryTitle], layout.Panel.X + 10,
-            layout.Panel.Y + 7);
-        string day = string.Format(CultureInfo.InvariantCulture,
-            _interfaceText[TitleKey.ShippingSummaryDayFormat], summary.Day);
-        MenuText(renderer, day, layout.Panel.Right - TextWidth(day) - 28, layout.Panel.Y + 7,
-            MutedInk);
+        DrawShippingSummaryCorners(renderer, layout.Panel);
+
+        bool detail = _shippingSummaryView == ShippingSummaryViewMode.CategoryDetail;
+        ShippingSummaryCategoryReport? category = detail
+            ? report.Categories[Math.Clamp(_shippingSummaryCategoryIndex, 0, report.Categories.Count - 1)]
+            : null;
+        string title = category is not null
+            ? _interfaceText[category.Definition.LabelKey]
+            : _interfaceText[TitleKey.ShippingSummaryTitle];
+        string presentationDate = _interfaceText.Date(GameDate.FromDayIndex(report.PresentationDate));
+        int dateWidth = TextWidth(presentationDate);
+        var calendar = new Rectangle(layout.Close.X - 6 - dateWidth - 14, layout.Panel.Y + 5, 16, 16);
+        DrawSummarySprite(renderer, ShippingSummaryAtlas.Calendar, calendar);
+        MenuText(renderer, presentationDate, calendar.Right + 2, layout.Panel.Y + 7, MutedInk);
+        int titleX = layout.Panel.X + 20;
+        int titleMax = Math.Max(8, calendar.X - titleX - 4);
+        MenuText(renderer, FitSingleLine(title, titleMax), titleX, layout.Panel.Y + 7, Ink);
         bool closeHovered = _shippingSummaryPointer is Point headerPoint
             && layout.Close.Contains(headerPoint);
         MenuFrame(renderer, layout.Close,
             closeHovered ? new Color(235, 136, 102) : new Color(186, 99, 71), true);
-        CenterMenuText(renderer, "X", layout.Close, LightPaper);
+        DrawSummarySprite(renderer, ShippingSummaryAtlas.CloseCross, layout.Close);
+        renderer.DrawRectangle(new Rectangle(layout.Panel.X + 8, layout.Panel.Y + 22,
+            layout.Panel.Width - 16, 1), GoldEdge);
 
-        for (int visible = 0; visible < layout.VisibleLines; visible++)
+        if (detail && category is not null)
         {
-            ShippingSummaryLineSaveData line = summary.Items[layout.FirstLine + visible];
-            Rectangle row = layout.Row(visible);
-            bool hovered = _shippingSummaryPointer is Point pointer && row.Contains(pointer);
-            if (hovered) renderer.DrawRectangle(row, LightPaper);
-            string name = ItemName(_farming!.Items.Get(line.ItemId)) + ShippingQualitySuffix(line.Quality);
-            string left = $"{name} x{line.Quantity}";
-            string right = string.Format(CultureInfo.InvariantCulture,
-                _interfaceText[TitleKey.ShippingSummaryUnitFormat], line.UnitPrice, line.TotalPrice);
-            MenuText(renderer, FitSingleLine(left, Math.Max(8, row.Width - TextWidth(right) - 6)),
-                row.X + 2, row.Y, Ink);
-            MenuText(renderer, right, row.Right - TextWidth(right) - 2, row.Y, Ink);
+            for (int visible = 0; visible < layout.VisibleRows; visible++)
+            {
+                int index = layout.FirstIndex + visible;
+                ShippingSummaryReportLine line = category.Lines[index];
+                Rectangle row = layout.Row(visible);
+                bool hovered = _shippingSummaryPointer is Point rowPoint && row.Contains(rowPoint);
+                bool selected = index == _shippingSummarySelectedLine;
+                renderer.DrawRectangle(row, selected || hovered ? LightPaper : TintPaper);
+                if (selected)
+                    renderer.DrawRectangle(new Rectangle(row.X, row.Y, 2, row.Height), GoldEdge);
+                DrawShippingSummaryItemIcon(renderer, line, layout.RowIcon(visible));
+                string total = ShippingGold(line.TotalPrice);
+                int totalX = row.Right - 3 - TextWidth(total);
+                string name = line.Item is not null
+                    ? ItemName(line.Item) + ShippingQualitySuffix(line.Quality)
+                    : line.ItemId;
+                int nameMax = Math.Max(8, totalX - (row.X + 22) - 4);
+                MenuText(renderer, FitSingleLine(name, nameMax), row.X + 22, row.Y + 1, Ink);
+                MenuText(renderer, total, totalX, row.Y + 1, Ink);
+                string unit = string.Format(CultureInfo.InvariantCulture,
+                    _interfaceText[TitleKey.ShippingSummaryUnitPriceFormat], line.UnitPrice);
+                string second = $"x{line.Quantity} - {unit}";
+                MenuText(renderer, FitSingleLine(second, Math.Max(8, row.Width - 25)),
+                    row.X + 22, row.Y + 13, MutedInk);
+            }
+        }
+        else
+        {
+            for (int visible = 0; visible < layout.VisibleRows; visible++)
+            {
+                int index = layout.FirstIndex + visible;
+                ShippingSummaryCategoryReport entry = report.Categories[index];
+                Rectangle row = layout.Row(visible);
+                bool hovered = _shippingSummaryPointer is Point rowPoint && row.Contains(rowPoint);
+                bool selected = index == _shippingSummarySelectedCategory;
+                renderer.DrawRectangle(row, selected || hovered ? LightPaper : TintPaper);
+                if (selected)
+                    renderer.DrawRectangle(new Rectangle(row.X, row.Y, 2, row.Height), GoldEdge);
+                DrawSummarySprite(renderer, ShippingSummaryAtlas.CategoryIconFrame + entry.Definition.IconFrame,
+                    layout.RowIcon(visible));
+                string total = ShippingGold(entry.TotalGold);
+                Rectangle chevron = layout.RowChevron(visible);
+                int totalX = chevron.X - 3 - TextWidth(total);
+                string name = _interfaceText[entry.Definition.LabelKey];
+                int nameMax = Math.Max(8, totalX - (row.X + 22) - 4);
+                MenuText(renderer, FitSingleLine(name, nameMax), row.X + 22, row.Y + 3, Ink);
+                MenuText(renderer, total, totalX, row.Y + 3, Ink);
+                DrawSummarySprite(renderer, ShippingSummaryAtlas.ChevronRight, chevron,
+                    selected ? Color.White : Color.White * .75f);
+            }
         }
 
-        string shipment = string.Format(CultureInfo.InvariantCulture,
-            _interfaceText[TitleKey.ShippingSummaryShipmentFormat], summary.TotalGold);
-        MenuText(renderer, FitSingleLine(shipment, Math.Max(8, layout.Panel.Width - 20)),
-            layout.SummaryFirst.X, layout.SummaryFirst.Y, Ink);
-        if (summary.BalanceBefore is long before && summary.BalanceAfter is long after)
-        {
-            string balance = string.Format(CultureInfo.InvariantCulture,
-                _interfaceText[TitleKey.ShippingSummaryBalanceFormat], before, after);
-            MenuText(renderer, balance, layout.Panel.Right - TextWidth(balance) - 10,
-                layout.SummaryFirst.Y, Ink);
-        }
-        if (summary.DirectSaleGold is long directSales)
-        {
-            string direct = string.Format(CultureInfo.InvariantCulture,
-                _interfaceText[TitleKey.ShippingSummaryDirectSalesFormat], directSales);
-            MenuText(renderer, FitSingleLine(direct, Math.Max(8, layout.Panel.Width - 88)),
-                layout.SummarySecond.X, layout.SummarySecond.Y, Ink);
-        }
-        if (layout.PageCount > 1)
-        {
-            string page = string.Format(CultureInfo.InvariantCulture,
-                _interfaceText[TitleKey.ShippingPageFormat], layout.CurrentPage + 1,
-                layout.PageCount);
-            MenuText(renderer, page, layout.Panel.Right - TextWidth(page) - 10,
-                layout.SummarySecond.Y, MutedInk);
-        }
+        string bandText = string.Format(CultureInfo.InvariantCulture,
+            _interfaceText[detail ? TitleKey.ShippingSummaryCategoryTotalFormat
+                : TitleKey.ShippingSummaryGrandTotalFormat],
+            detail && category is not null ? category.TotalGold : report.TotalGold);
+        string? pageText = layout.PageCount > 1
+            ? string.Format(CultureInfo.InvariantCulture, _interfaceText[TitleKey.ShippingPageFormat],
+                layout.CurrentPage + 1, layout.PageCount)
+            : null;
+        MenuFrame(renderer, layout.TotalBand, Timber, true);
+        DrawSummarySprite(renderer, ShippingSummaryAtlas.Coin,
+            new Rectangle(layout.TotalBand.X + 3, layout.TotalBand.Y, 16, 16));
+        int pageWidth = pageText is null ? 0 : TextWidth(pageText) + 4;
+        int bandMax = Math.Max(8, layout.TotalBand.Width - 22 - pageWidth - 4);
+        MenuText(renderer, FitSingleLine(bandText, bandMax), layout.TotalBand.X + 21,
+            layout.TotalBand.Y + 2, LightPaper);
+        if (pageText is not null)
+            MenuText(renderer, pageText, layout.TotalBand.Right - 4 - TextWidth(pageText),
+                layout.TotalBand.Y + 2, LightPaper);
 
         bool previousHovered = _shippingSummaryPointer is Point previousPoint
             && layout.Previous.Contains(previousPoint);
-        MenuFrame(renderer, layout.Previous,
-            !layout.CanGoPrevious ? DarkPaper : previousHovered ? LightPaper : TintPaper, false);
-        CenterMenuText(renderer, _interfaceText[TitleKey.ShippingPrevious], layout.Previous,
-            layout.CanGoPrevious ? Ink : MutedInk);
+        DrawShippingSummaryIconButton(renderer, layout.Previous, ShippingSummaryAtlas.PagePrevious,
+            layout.CanGoPrevious, previousHovered);
         bool nextHovered = _shippingSummaryPointer is Point nextPoint
             && layout.Next.Contains(nextPoint);
-        MenuFrame(renderer, layout.Next,
-            !layout.CanGoNext ? DarkPaper : nextHovered ? LightPaper : TintPaper, false);
-        CenterMenuText(renderer, _interfaceText[TitleKey.ShippingNext], layout.Next,
-            layout.CanGoNext ? Ink : MutedInk);
-        bool footerHovered = _shippingSummaryPointer is Point footerPoint
-            && layout.FooterClose.Contains(footerPoint);
-        MenuFrame(renderer, layout.FooterClose, footerHovered ? LightPaper : TintPaper, false);
-        CenterMenuText(renderer, _interfaceText[TitleKey.ShippingClose], layout.FooterClose, Ink);
+        DrawShippingSummaryIconButton(renderer, layout.Next, ShippingSummaryAtlas.PageNext,
+            layout.CanGoNext, nextHovered);
+        if (layout.HasBack)
+        {
+            bool backHovered = _shippingSummaryPointer is Point backPoint && layout.Back.Contains(backPoint);
+            DrawShippingSummaryLabeledButton(renderer, layout.Back, ShippingSummaryAtlas.BackArrow,
+                _interfaceText[TitleKey.ShippingSummaryBack], backHovered);
+        }
+        bool confirmHovered = _shippingSummaryPointer is Point confirmPoint
+            && layout.Confirm.Contains(confirmPoint);
+        DrawShippingSummaryLabeledButton(renderer, layout.Confirm, ShippingSummaryAtlas.ConfirmCheck,
+            _interfaceText[TitleKey.ShippingSummaryConfirm], confirmHovered);
+
+        if (_shippingSummaryPointer is Point tooltipPoint
+            && layout.TotalBand.Contains(tooltipPoint) && detail && category is not null)
+        {
+            string shipmentDate = _interfaceText.Date(GameDate.FromDayIndex(report.ShipmentDate));
+            MenuTooltip(renderer, tooltipPoint,
+                string.Format(CultureInfo.InvariantCulture,
+                    _interfaceText[TitleKey.ShippingSummaryShipmentDateFormat], shipmentDate),
+                _interfaceText[category.Definition.LabelKey]);
+        }
     }
 }

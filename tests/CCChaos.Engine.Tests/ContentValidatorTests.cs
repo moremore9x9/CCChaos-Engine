@@ -43,12 +43,56 @@ public sealed class ContentValidatorTests
             File.Copy(Path.Combine(LegacyContentRoot(), "Data", name),
                 Path.Combine(root, "Content", "Localization", name), overwrite: true);
         JsonObject titleText = ReadJsonFixture(root, "Content/Localization/title-text.json");
+        foreach (string language in new[] { "pt-BR", "en" })
+        {
+            JsonObject entries = titleText[language]!.AsObject();
+            entries.Remove("Archive");
+            entries.Remove("ArchivePrompt");
+            entries.Remove("ArchiveFailed");
+            entries.Remove("Archived");
+        }
+        titleText["pt-BR"]!["Delete"] = "Apagar";
+        titleText["en"]!["Delete"] = "Delete";
+        titleText["pt-BR"]!["DeletePrompt"] = "Apagar este save permanentemente?";
+        titleText["en"]!["DeletePrompt"] = "Permanently delete this save?";
+        titleText["pt-BR"]!["DeleteFailed"] = "O save não pôde ser apagado.";
+        titleText["en"]!["DeleteFailed"] = "The save could not be deleted.";
+        titleText["pt-BR"]!["Deleted"] = "Partida apagada.";
+        titleText["en"]!["Deleted"] = "Game deleted.";
         titleText["pt-BR"]!["MenuGreenhouse"] = "Estufa";
         titleText["en"]!["MenuGreenhouse"] = "Greenhouse";
         titleText["pt-BR"]!["MenuNpcTraveler"] = "Viajante da Estrada";
         titleText["en"]!["MenuNpcTraveler"] = "Road traveler";
         titleText["pt-BR"]!["MenuNpcItinerant"] = "Comerciante Itinerante";
         titleText["en"]!["MenuNpcItinerant"] = "Traveling merchant";
+        titleText["pt-BR"]!["ShippingSummaryConfirm"] = "Confirmar";
+        titleText["en"]!["ShippingSummaryConfirm"] = "Confirm";
+        titleText["pt-BR"]!["ShippingSummaryBack"] = "Voltar";
+        titleText["en"]!["ShippingSummaryBack"] = "Back";
+        titleText["pt-BR"]!["ShippingSummaryGrandTotalFormat"] = "Total da remessa: {0} ouro";
+        titleText["en"]!["ShippingSummaryGrandTotalFormat"] = "Shipment total: {0} gold";
+        titleText["pt-BR"]!["ShippingSummaryCategoryTotalFormat"] = "Total da categoria: {0} ouro";
+        titleText["en"]!["ShippingSummaryCategoryTotalFormat"] = "Category total: {0} gold";
+        titleText["pt-BR"]!["ShippingSummaryGoldFormat"] = "{0} ouro";
+        titleText["en"]!["ShippingSummaryGoldFormat"] = "{0} gold";
+        titleText["pt-BR"]!["ShippingSummaryUnitPriceFormat"] = "{0} ouro por unidade";
+        titleText["en"]!["ShippingSummaryUnitPriceFormat"] = "{0} gold per unit";
+        titleText["pt-BR"]!["ShippingSummaryShipmentDateFormat"] = "Remessa de {0}";
+        titleText["en"]!["ShippingSummaryShipmentDateFormat"] = "Shipment of {0}";
+        titleText["pt-BR"]!["ShippingCategoryCrops"] = "Culturas";
+        titleText["en"]!["ShippingCategoryCrops"] = "Crops";
+        titleText["pt-BR"]!["ShippingCategorySeeds"] = "Sementes";
+        titleText["en"]!["ShippingCategorySeeds"] = "Seeds";
+        titleText["pt-BR"]!["ShippingCategoryFertilizers"] = "Fertilizantes";
+        titleText["en"]!["ShippingCategoryFertilizers"] = "Fertilizers";
+        titleText["pt-BR"]!["ShippingCategorySprinklers"] = "Aspersores";
+        titleText["en"]!["ShippingCategorySprinklers"] = "Sprinklers";
+        titleText["pt-BR"]!["ShippingCategorySaplings"] = "Mudas";
+        titleText["en"]!["ShippingCategorySaplings"] = "Saplings";
+        titleText["pt-BR"]!["ShippingCategoryMaterials"] = "Materiais";
+        titleText["en"]!["ShippingCategoryMaterials"] = "Materials";
+        titleText["pt-BR"]!["ShippingCategoryOther"] = "Outros";
+        titleText["en"]!["ShippingCategoryOther"] = "Other";
         WriteFixture(root, "Content/Localization/title-text.json", titleText.ToJsonString());
 
         void LegacyTexture(string name, string relative) =>

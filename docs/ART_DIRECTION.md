@@ -88,10 +88,17 @@ sprites, mapas ou composições.
 | `TitleAtlas.png` | 384×208 | placa, botões, ícones, nuvens |
 | `TitleLandscape.png` | 480×270 | cenário de título |
 | `Terrain*.png` | 72×36 | legado 18×18, fixtures |
+| `ShippingSummary.png` | 128×64 | 8×4 células 16×16 (32 frames): categorias 0–6, navegação/controles 7–12, lua/moeda/faísca 13–15, molduras/ornamentos 16–23, calendário/ledger 24–25, fundo noturno 26–31; sem texto embutido, alfa binário |
 
 Quadros de `Combat`, `ToolPoses`, `Farming` e `props.json` são contratos de
 gameplay: mudanças de recorte exigem migração de metadados, Tiled, MGCB,
 validador e testes na mesma entrega.
+
+`ShippingSummary.png` (128×64, 32 células 16×16) é a exceção pontual autorizada da
+Fase 29-B para o resumo noturno de remessas; o asset permanece `provisional` no
+manifesto e sua aprovação estética é exclusiva do proprietário
+(`OWNER_VISUAL_REVIEW = NOT VERIFIED`). Detalhes de fonte, proveniência e limites
+estão em `docs/ART_PRODUCTION.md` e `docs/phases/29b/PHASE29B_REPORT.md`.
 
 ## Procedimento para nova arte do proprietário
 

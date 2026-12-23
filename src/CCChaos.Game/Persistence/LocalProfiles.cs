@@ -19,7 +19,7 @@ internal sealed class LocalProfiles
     private readonly string _root;
     private readonly bool _explicitSlot;
     private string ProfileRoot => Path.Combine(_root, "profiles");
-    public bool CanArchive => !_explicitSlot;
+    public bool CanDelete => !_explicitSlot;
     public LocalProfiles(string root, bool explicitSlot)
     {
         _root = new DesktopStorageLocation(root).DirectoryPath;
@@ -107,10 +107,10 @@ internal sealed class LocalProfiles
         return new(new DesktopStorageLocation(expected), "save.json", 1);
     }
 
-    public void Archive(Summary selected)
+    public void Delete(Summary selected)
     {
-        if (_explicitSlot) throw new IOException("Slot explícito não oferece arquivamento.");
-        if (selected.Status != SaveLoadStatus.Loaded) throw new IOException("O slot não pode ser arquivado.");
+        if (_explicitSlot) throw new IOException("Slot explícito não oferece exclusão.");
+        if (selected.Status != SaveLoadStatus.Loaded) throw new IOException("O slot não pode ser apagado.");
         Slot slot = selected.Slot;
         JsonSaveStore<DemoSaveData> store = Open(slot);
         SaveLoadResult<DemoSaveData> result = store.Load();
@@ -119,13 +119,10 @@ internal sealed class LocalProfiles
         candidate.Profile?.Validate();
         if (candidate.Profile != selected.Profile || candidate.WorldTime.WorldTicks != selected.WorldTicks)
             throw new IOException("O slot mudou após a leitura da lista.");
-        string archive = Path.Combine(_root, "archive");
-        RequireSafePath(archive);
-        Directory.CreateDirectory(archive);
-        File.Move(store.FilePath, Path.Combine(archive, $"{slot.Id}-{Guid.NewGuid():N}.json"), overwrite: false);
+        File.Delete(store.FilePath);
         if (slot.Id != "legacy")
         {
-            // O arquivo já foi publicado no diretório de arquivo. Uma pasta com outros dados fica no lugar.
+            // Apenas o save foi apagado; uma pasta com outros dados permanece no lugar.
             try { Directory.Delete(slot.Directory, recursive: false); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         }

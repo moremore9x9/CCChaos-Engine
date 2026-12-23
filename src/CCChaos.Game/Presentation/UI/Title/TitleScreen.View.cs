@@ -30,7 +30,7 @@ internal sealed partial class TitleScreen
         TitleKey heading = Page switch
         {
             TitlePage.FarmTypes => TitleKey.FarmTypes, TitlePage.Advanced => TitleKey.Advanced,
-            TitlePage.Quit => TitleKey.Exit, TitlePage.Archive => TitleKey.Archive,
+            TitlePage.Quit => TitleKey.Exit, TitlePage.Delete => TitleKey.Delete,
             TitlePage.Loading => TitleKey.Loading, _ => Enum.Parse<TitleKey>(Page.ToString()),
         };
         Line(heading, left, _panel.Y + 10, Gold);
@@ -62,8 +62,8 @@ internal sealed partial class TitleScreen
                     int y = top + (i % _pageSize) * 28;
                     bool valid = _entries[i].Status == SaveLoadStatus.Loaded;
                     Add(valid ? TitleAction.OpenSlot : TitleAction.None, new(left, y, _panel.Width - 107, 26), index: i);
-                    if (valid && _profiles.CanArchive)
-                        Add(TitleAction.ArchiveSlot, new(_panel.Right - 91, y + 1, 77, 24), TitleKey.Archive, index: i);
+                    if (valid && _profiles.CanDelete)
+                        Add(TitleAction.DeleteSlot, new(_panel.Right - 91, y + 1, 77, 24), TitleKey.Delete, index: i);
                 }
                 Pagination(left + 80, footer, _listPage, Math.Max(0, (_entries.Count - 1) / _pageSize));
                 break;
@@ -99,14 +99,14 @@ internal sealed partial class TitleScreen
                     Line((TitleKey)((int)TitleKey.Community + i), left + i % 2 * (_panel.Width / 2 - 2), top + 22 + i / 2 * 20);
                 break;
             case TitlePage.Quit:
-            case TitlePage.Archive:
-                Line(Page == TitlePage.Quit ? TitleKey.ExitPrompt : TitleKey.ArchivePrompt, left, top + 8);
-                if (Page == TitlePage.Archive)
-                    _labels.Add(new(_entryNames[_archiveIndex], new(left, top + 28), Gold));
+            case TitlePage.Delete:
+                Line(Page == TitlePage.Quit ? TitleKey.ExitPrompt : TitleKey.DeletePrompt, left, top + 8);
+                if (Page == TitlePage.Delete)
+                    _labels.Add(new(_entryNames[_deleteIndex], new(left, top + 28), Gold));
                 Add(TitleAction.Yes, new(_panel.Right - 90, footer, 77, 21), TitleKey.Confirm);
                 break;
         }
-        Add(TitleAction.Back, new(left, footer, 72, 21), Page is TitlePage.Quit or TitlePage.Archive ? TitleKey.Cancel : TitleKey.Back);
+        Add(TitleAction.Back, new(left, footer, 72, 21), Page is TitlePage.Quit or TitlePage.Delete ? TitleKey.Cancel : TitleKey.Back);
     }
 
     private void Pagination(int x, int y, int current, int last)

@@ -287,6 +287,8 @@ internal static class ContentValidator
         references.Add(new AssetReference("Content/Content.mgcb", "titleLandscape", "Sprites/UI/TitleLandscape", AssetUsage.TitleLandscape, null));
         references.Add(new AssetReference("Content/Content.mgcb", "titleAtlas", "Sprites/UI/TitleAtlas", AssetUsage.TitleAtlas, null));
         references.Add(new AssetReference("Content/Content.mgcb", "playerMenu", "Sprites/UI/PlayerMenu", AssetUsage.PlayerMenu, null));
+        references.Add(new AssetReference("Content/Content.mgcb", "shippingSummary",
+            ShippingSummaryAtlas.TextureAsset, AssetUsage.ShippingSummary, null));
         foreach (MapDocument document in maps)
         {
             bool outdoor = document.Map.Properties.TryGetValue("climate", out JsonElement climate)
@@ -395,6 +397,12 @@ internal static class ContentValidator
             case AssetUsage.PlayerMenu when textureSize != new Point(192, 160):
                 report.Error(reference.Path, null, reference.Name, $"Atlas do menu com dimensões inválidas: {textureSize}.",
                     "O atlas do menu usa 192×160.");
+                break;
+            case AssetUsage.ShippingSummary when textureSize
+                != new Point(ShippingSummaryAtlas.TextureWidth, ShippingSummaryAtlas.TextureHeight):
+                report.Error(reference.Path, null, reference.Name,
+                    $"Atlas do resumo de remessas com dimensões inválidas: {textureSize.X}x{textureSize.Y}.",
+                    "O atlas do resumo usa 128×64 (32 células de 16×16).");
                 break;
             case AssetUsage.TitleLandscape when textureSize != new Point(480, 270):
             case AssetUsage.TitleAtlas when textureSize != new Point(384, 208):
@@ -848,6 +856,7 @@ internal static class ContentValidator
         TitleLandscape,
         TitleAtlas,
         PlayerMenu,
+        ShippingSummary,
     }
 
     private sealed record PropReadResult(PropAssets.Definition Definition,

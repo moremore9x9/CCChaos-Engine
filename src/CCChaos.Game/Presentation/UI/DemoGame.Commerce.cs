@@ -53,7 +53,7 @@ internal sealed partial class DemoGame
             || !_commerceCatalog.TryGet(commerceId, out CommerceDefinition? definition) || definition is null)
             return false;
         if (_dialogue!.IsOpen || _uiState.IsMenuOpen || _uiState.IsSleepPromptOpen
-            || _shippingSession is not null || _shippingSummary is not null || _chestSession is not null
+            || _shippingSession is not null || HasPendingShippingSummary || _chestSession is not null
             || _commerceModal is not null || _collapseBlocked || _playerCombat.Health.IsDefeated
             || _pendingAreaTransition.HasValue || _dayFade.BlocksGameplay || _developerPanel.IsOpen)
             return false;
