@@ -2,13 +2,61 @@
 
 ## Regra permanente
 
-Toda arte final do CCChaos é criada pessoalmente pelo proprietário. Agentes
-podem ler, importar, organizar, validar, recortar metadados e gerar previews,
-mas não podem criar ou modificar artisticamente imagens.
+Toda arte **final** do CCChaos é criada pessoalmente pelo proprietário. Agentes
+podem ler, importar, organizar, validar, recortar metadados e gerar previews.
+A partir da revisão registrada em **25/12/2026** (D104), pixels provisórios
+originais também podem ser criados/editados por agentes quando a tarefa atual ou
+o proprietário autorizar explicitamente, observando os limites da seção
+“Política de pixels provisórios originais”.
 
 A única autorização aceita pelos geradores históricos é a variável de ambiente
 `CCCHAOS_OWNER_ART_GENERATION=1`, definida conscientemente pelo proprietário.
 Ela não deve ser usada por agentes.
+
+## Política de pixels provisórios originais (revisão de 25/12/2026)
+
+Autorizada pelo proprietário em 25/12/2026 para as fases em andamento, inclusive
+a Fase 30 — Pesca. A regra vale sem transformar arte provisória em arte final.
+
+- **Autorização explícita:** a criação/edição só ocorre quando a tarefa atual ou
+  o proprietário autorizar; não é presumida por ausência de asset. Geradores
+  históricos de `scripts/art/` continuam bloqueados e `CCCHAOS_OWNER_ART_GENERATION`
+  continua reservada ao proprietário.
+- **Originalidade obrigatória:** pixel art original, sem copiar, traçar ou
+  reutilizar sprites, mapas, personagens, composições ou paletas reconhecíveis de
+  Stardew Valley ou de terceiros. Referências de gênero orientam legibilidade e
+  acabamento, não autoria.
+- **Contrato técnico preservado:** respeitar dimensões, grades, margens, índices
+  de quadro, âncoras, footprints, alfa binário, pipeline MGCB/JSON/TMJ/validador e
+  testes aplicáveis. Não alterar arte final existente do proprietário sem
+  autorização explícita; assets provisórios devem usar caminho/registro que não
+  sobrescreva arte autoral.
+- **Registro obrigatório:** documentar origem e método de produção (ex.: script
+  inline, matrizes/paleta próprias), dimensões, contrato, consumidores, SHA-256
+  quando aplicável e estado `provisional` no manifesto (`Content/Manifests/assets.json`).
+  A documentação da fase deve distinguir claramente o que é provisório do que é
+  arte final e manter a aprovação estética como `NOT VERIFIED` até revisão do
+  proprietário.
+- **Evidência honesta:** validar conteúdo, compilar e registrar capturas runtime
+  reais quando a UI/asset for integrado; previews usam vizinho mais próximo e não
+  alteram pixels. Smoke/validação headless não substituem revisão visual humana.
+- **Aprovação final:** a arte provisória pode destravar revisão visual e gates de
+  apresentação, mas a arte final e a aprovação estética permanecem exclusivas do
+  proprietário. Não declarar arte provisória como definitiva.
+
+### Situação da Fase 30
+
+Sob a política D104 e a autorização explícita do proprietário para criar as pixel
+arts necessárias e concluir o gate N, foi produzido em 25/12/2026 o atlas
+provisório original `FishingIcons.png` (128×64, 30 ícones 16×16, paleta própria,
+alfa binário). Ele está integrado ao pipeline real, ao manifesto como `provisional`
+e aos consumidores de inventário/hotbar/coleção/remessa/HUD/minijogo; a entrega
+inclui fonte editável, preview 8× e 8 capturas runtime reais em
+`docs/phases/30/captures/`. O gate N tem as evidências do agente concluídas, mas a
+aprovação estética pelo agente permanece registrada como `NOT VERIFIED` e a arte
+final segue pendente/exclusiva do proprietário (`BLOCKED_OWNER_ASSET`). Em 26/12/2026 o
+proprietário declarou a Fase 30 **aceita** (tag `phase-30`, commit local) com o atlas
+provisório preservado; a arte final não foi produzida e a Fase 31 não foi iniciada.
 
 ## Auditoria dos scripts que produzem imagens
 
@@ -62,7 +110,9 @@ Ao reportar uma arte faltante, informar:
 O runtime foi restaurado aos atlas da Fase 25 por decisão do proprietário. A
 reforma visual da Fase 26 foi removida do jogo; seus artefatos não são fonte de
 arte. O proprietário adicionará as novas artes pessoalmente e solicitará a
-integração de cada arquivo explicitamente.
+integração de cada arquivo explicitamente. A exceção provisória autorizada da
+Fase 30 (`Sprites/Fishing/FishingIcons.png`, `state: "provisional"`) está registrada
+na seção própria abaixo e não altera a autoria final.
 
 ### Exceção pontual autorizada — refinamento de `Props.png` (18/12/2026)
 
@@ -168,3 +218,56 @@ regra permanente de autoria exclusiva do proprietário para as demais fases.
 - **Limites:** nenhum PNG/atlas autoral existente foi editado; os geradores históricos
   bloqueados de `scripts/art/` não foram executados. A aprovação estética continua
   exclusiva do proprietário (`OWNER_VISUAL_REVIEW = NOT VERIFIED`).
+
+### Arte provisória autorizada — atlas de ícones da Fase 30 (25/12/2026)
+
+O proprietário autorizou explicitamente criar as pixel arts necessárias da Fase 30 —
+Pesca e concluir o gate N (“crie as pixel arts necessária, concluindo o gate N”),
+usando inspiração de gênero em Stardew Valley sem copiar, traçar ou reutilizar
+sprites, composições ou paletas reconhecíveis. A entrega é **provisória original**
+(D104/D105) e não substitui a arte final.
+
+- **Arquivo final:** `src/CCChaos.Game/Content/Sprites/Fishing/FishingIcons.png`,
+  128×64 RGBA 8-bit, grade 8×4 de células 16×16 (32 frames), **30 frames usados
+  (0–29)** e frames **30–31 reservados/transparentes**, **224 cores opacas**, alfa
+  binário `{0,255}`, sem texto/números/logos, sem blur/AA/bilinear; SHA-256
+  `8a7cd95426c1adb316906e479b104ef4a2b2c09152ea1f2432b9ffd3d0d9ef23`.
+- **Mapa dos frames (0–29):** `bambooRod`, `fiberglassRod`, `carbonRod`, `bait`,
+  `lureBait`, `treasureBait`, `bobber`, `spinnerTackle`, `crabPot`, `carp`, `sunfish`,
+  `bass`, `catfish`, `trout`, `pike`, `salmon`, `sturgeon`, `flounder`, `herring`,
+  `perch`, `eel`, `moonfish`, `goldenKoi`, `oldBoot`, `discardedCan`, `driftwood`,
+  `greenAlgae`, `seaweed`, `sunkenChest`, `ancientCoin` — exatamente os 30 itens de
+  pesca de `Content/Data/items.json`.
+- **Fonte editável e proveniência:** `docs/phases/30/art/generate_fishing_icons.py`
+  (Python/Pillow, matrizes ASCII 16×16 autorais, paleta própria, validação de 30
+  ícones/16×16/alfa binário e frames 30–31 vazios). Ferramenta/modelo: script
+  executado pelo agente no OpenCode, sem modelo externo de geração de imagem, sem
+  assets de terceiros e sem cópia de Stardew Valley; reexecução verificada
+  byte-idêntica ao PNG existente. Preview ampliado nearest-neighbor 8× (1024×512) em
+  `docs/phases/30/art/FishingIcons_preview_8x.png`, SHA-256
+  `83f4c0f9c83e664b227a90c9044176598b7b0b37ed32b8a3fa6cac57b9a4baa2`.
+- **Contrato e integração:** `FishingIconAtlas` (Game, `CCChaos.Game.Fishing`:
+  célula 16, 8 colunas, 4 linhas, 32 frames, 30 frames de item, 128×64, `GetCell`,
+  `IsValidFrame`/`IsValidItemFrame`); `items.json`/`ItemCatalog` aceitam
+  `iconTextureAsset` opcional por item (global legado continua
+  `Sprites/Farming/Phase28Icons`; a pesca declara
+  `Sprites/Fishing/FishingIcons` + `iconFrame` 0–29 com `atlasFrame:-1`);
+  `FarmingAssets` carrega/valida os dois atlas e expõe `GetIconTexture`/`GetIconCell`;
+  `ContentValidator` valida referência condicional e 128×64 (`iconTextureAsset`);
+  `Content/Content.mgcb` compila o PNG (`ColorKeyEnabled=False`, sem mipmaps,
+  `ResizeToPowerOfTwo=False`, `TextureFormat=Color`); manifesto
+  `Content/Manifests/assets.json` registra id `sprite.fishing.icons`, caminho,
+  categoria `sprite`, estado `provisional` e consumidor `runtime`. Consumidores:
+  hotbar, inventário/coleção em `PlayerMenu.View`, resumo 19-B/remessas, HUD de
+  pesca/minijogo e testes de conteúdo/atlas. `Phase28Icons.png` não foi alterado.
+- **Evidência runtime:** 8 capturas reais em `docs/phases/30/captures/` (PNGs + README)
+  geradas por `--phase30-capture` em Release isolado, cobrindo HUDs de espera/mordida,
+  minijogo com peixe e tesouro (960×540 e 480×270), inventário 100/150% e coleção
+  100/75%. A revisão do agente corrigiu a sobreposição do cabeçalho genérico com o
+  resumo/linhas de peixes antes do pacote final; a revisão visual/estética final é do
+  proprietário (`NOT VERIFIED`).
+- **Limites:** arte provisória, não final; nenhum PNG/atlas autoral existente foi
+  editado ou substituído; os geradores históricos bloqueados de `scripts/art/` não
+  foram executados e `CCCHAOS_OWNER_ART_GENERATION` não foi usado; a Fase 30 foi aceita
+  formalmente pelo proprietário em 26/12/2026 (commit local e tag `phase-30`, sem push),
+  com a arte de pesca mantida como provisória, e a Fase 31 não foi iniciada.

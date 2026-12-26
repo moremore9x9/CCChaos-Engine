@@ -1,6 +1,8 @@
+using System.Globalization;
 using CCChaos.Engine.Rendering;
 using CCChaos.Game.Farming;
 using CCChaos.Game.Calendar;
+using CCChaos.Game.Fishing;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
@@ -357,6 +359,7 @@ internal sealed partial class DemoGame
         {
             int index = target - SlotTarget;
             _playerMenu.Focus = index;
+            if (_playerMenu.Items.Held.IsEmpty && TryHandleFishingEquipmentSlot(index)) return;
             if (_playerMenu.Items.Transfer(_farming!.Inventory, _farming.Items, index, single: false))
                 MenuInventoryChanged();
             else if (_playerMenu.Items.Held.IsEmpty) _uiState.SelectHotbar(index);
@@ -403,6 +406,83 @@ internal sealed partial class DemoGame
         _playerMenu.Prompt = prompt;
         _playerMenu.Focus = 1;
         if (prompt != PlayerMenuPrompt.Discard) _playerMenu.ResetCapture();
+    }
+
+    /// <summary>
+    /// Ação contextual de inventário para equipamento de pesca: equipa a vara selecionada ou
+    /// acopla/desacopla isca e acessório compatíveis sem consumir o item. Retorna false para
+    /// itens comuns, preservando a transferência normal entre slots.
+    /// </summary>
+    private bool TryHandleFishingEquipmentSlot(int index)
+    {
+        if (_fishingCatalog is null || index < 0 || index >= Inventory.SlotCount) return false;
+        InventorySlot slot = _playerMenu.Items.Read(_farming!.Inventory, index);
+        if (slot.IsEmpty || !_farming.Items.TryGet(slot.ItemId!, out ItemDefinition? item) || item is null)
+            return false;
+        switch (item.Category)
+        {
+            case ItemCategory.FishingRod:
+            {
+                if (!_fishingCatalog.TryGetRod(item.Id, out FishingRodDefinition? rod) || rod is null)
+                {
+                    Notify(_interfaceText[TitleKey.FishingNoRod]);
+                    return true;
+                }
+                if (!_fishing.TryEquipRod(item.Id, _fishingCatalog))
+                {
+                    Notify(_interfaceText[TitleKey.FishingEquipmentIncompatible]);
+                    return true;
+                }
+                Notify(string.Format(CultureInfo.InvariantCulture,
+                    _interfaceText[TitleKey.FishingEquippedRodFormat], item.DisplayName));
+                MenuInventoryChanged();
+                return true;
+            }
+            case ItemCategory.Bait:
+            {
+                if (!_fishingCatalog.TryGetBait(item.Id, out FishingBaitDefinition? bait) || bait is null)
+                    return false;
+                if (string.Equals(_fishing.AttachedBaitItemId, item.Id, StringComparison.Ordinal))
+                {
+                    _fishing.DetachBait();
+                    Notify(_interfaceText[TitleKey.FishingEquipmentDetached]);
+                    MenuInventoryChanged();
+                    return true;
+                }
+                if (!_fishing.TryAttachBait(item.Id, _fishingCatalog))
+                {
+                    Notify(_interfaceText[TitleKey.FishingEquipmentIncompatible]);
+                    return true;
+                }
+                Notify(string.Format(CultureInfo.InvariantCulture,
+                    _interfaceText[TitleKey.FishingBaitAttachedFormat], item.DisplayName));
+                MenuInventoryChanged();
+                return true;
+            }
+            case ItemCategory.FishingTackle:
+            {
+                if (!_fishingCatalog.TryGetTackle(item.Id, out FishingTackleDefinition? tackle)
+                    || tackle is null) return false;
+                if (string.Equals(_fishing.AttachedTackleItemId, item.Id, StringComparison.Ordinal))
+                {
+                    _fishing.DetachTackle();
+                    Notify(_interfaceText[TitleKey.FishingEquipmentDetached]);
+                    MenuInventoryChanged();
+                    return true;
+                }
+                if (!_fishing.TryAttachTackle(item.Id, _fishingCatalog))
+                {
+                    Notify(_interfaceText[TitleKey.FishingEquipmentIncompatible]);
+                    return true;
+                }
+                Notify(string.Format(CultureInfo.InvariantCulture,
+                    _interfaceText[TitleKey.FishingTackleAttachedFormat], item.DisplayName));
+                MenuInventoryChanged();
+                return true;
+            }
+            default:
+                return false;
+        }
     }
 
     private void MenuInventoryChanged()

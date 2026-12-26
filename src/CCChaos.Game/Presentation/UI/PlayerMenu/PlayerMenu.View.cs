@@ -4,6 +4,7 @@ using CCChaos.Engine.Rendering;
 using CCChaos.Engine.UI;
 using CCChaos.Game.Calendar;
 using CCChaos.Game.Farming;
+using CCChaos.Game.Fishing;
 using Microsoft.Xna.Framework;
 
 namespace CCChaos.Game;
@@ -152,11 +153,12 @@ internal sealed partial class DemoGame
             InventorySlot slot = _playerMenu.Items.Read(_farming!.Inventory, index);
             if (slot.IsEmpty) return;
             ItemDefinition item = _farming.Items.Get(slot.ItemId!);
-            TitleKey category = (TitleKey)((int)TitleKey.MenuCategoryTool + (int)item.Category);
-            TitleKey description = (TitleKey)((int)TitleKey.MenuToolDescription + (int)item.Category);
+            (TitleKey category, TitleKey description) = CategoryLabels(item.Category);
+            string? help = item.Category is ItemCategory.FishingRod or ItemCategory.Bait
+                or ItemCategory.FishingTackle ? _interfaceText[TitleKey.FishingEquipmentHelp] : null;
             MenuTooltip(renderer, pointer, ItemName(item), _interfaceText[category], _interfaceText[description],
                 item.Weapon is null ? _interfaceText[TitleKey.MenuQuantity] : _interfaceText[TitleKey.MenuDamage],
-                MenuNumbers[item.Weapon?.Damage ?? slot.Quantity]);
+                MenuNumbers[item.Weapon?.Damage ?? slot.Quantity], help);
         }
         else
         {
@@ -335,9 +337,90 @@ internal sealed partial class DemoGame
         Rectangle body = layout.Body;
         MenuIcon(renderer, 7, new(body.X + 111, body.Y + 8, 26, 26), MutedInk);
         MenuText(renderer, _interfaceText[(TitleKey)((int)TitleKey.MenuShipping + _playerMenu.Category)], body.X + 142, body.Y + 13);
-        MenuText(renderer, _interfaceText[TitleKey.MenuDisabled], body.X + 112, body.Y + 41, MutedInk);
+        if (_playerMenu.Category == 1) DrawFishCollection(renderer, body);
+        else MenuText(renderer, _interfaceText[TitleKey.MenuDisabled], body.X + 112, body.Y + 41, MutedInk);
         if (layout.VisibleRows < 8) DrawMenuScroll(renderer);
     }
+
+    private void DrawFishCollection(SpriteRenderer renderer, Rectangle body)
+    {
+        if (_fishingCatalog is null || _fishing.Records.Count == 0)
+        {
+            MenuText(renderer, _interfaceText[TitleKey.FishingCollectionEmpty], body.X + 112, body.Y + 41, MutedInk);
+            return;
+        }
+        int total = _fishingCatalog.CatchSpecies.Count;
+        int recorded = _fishing.Records.Count;
+        int line = Math.Min(_font!.LineSpacing, 10);
+        int x = body.X + 112;
+        string summary = string.Format(CultureInfo.InvariantCulture,
+            _interfaceText[TitleKey.FishingCollectionSummaryFormat], recorded, total);
+        MenuText(renderer, FitSingleLine(summary, body.Right - x - 4), x, body.Y + 38);
+        int y = body.Y + 50;
+        bool any = false;
+        foreach (FishingSpeciesDefinition species in _fishingCatalog.CatchSpecies)
+        {
+            if (!_fishing.Records.TryGetValue(species.ItemId, out FishingCatchRecord? record) || record is null) continue;
+            if (y + line > body.Bottom) break;
+            if (!_farming!.Items.TryGet(species.ItemId, out ItemDefinition? item) || item is null) continue;
+            int textX = x + 18;
+            if (item.IconFrame is not null)
+            {
+                var iconBounds = new Rectangle(x, y - 2, 16, 16);
+                renderer.DrawSprite(_farmingAssets!.GetIconTexture(item), iconBounds, Color.White,
+                    _farmingAssets.GetIconCell(item));
+            }
+            MenuText(renderer, string.Format(CultureInfo.InvariantCulture,
+                _interfaceText[TitleKey.FishingCollectionRowFormat], item.DisplayName, record.CaughtCount,
+                record.LargestSizeCm, QualityText(record.BestQuality)), textX, y);
+            y += line;
+            if (y + line <= body.Bottom)
+            {
+                string method = record.BestMethod == FishingCatchMethod.CrabPot
+                    ? _interfaceText[TitleKey.FishingMethodCrabPot]
+                    : _interfaceText[TitleKey.FishingMethodRod];
+                FishingRegionDefinition? region = _fishingCatalog.Regions
+                    .FirstOrDefault(candidate => string.Equals(candidate.Id, record.BestRegionId,
+                        StringComparison.Ordinal));
+                string regionName = region?.Name ?? record.BestRegionId;
+                MenuText(renderer, string.Format(CultureInfo.InvariantCulture,
+                    _interfaceText[TitleKey.FishingCollectionMetaFormat], method, regionName,
+                    record.LastCaughtDay), textX + 6, y, MutedInk);
+                y += line;
+            }
+            any = true;
+        }
+        if (!any)
+            MenuText(renderer, _interfaceText[TitleKey.FishingCollectionEmpty], x, y, MutedInk);
+    }
+
+    private string QualityText(CropQuality quality) => quality switch
+    {
+        CropQuality.Normal => _interfaceText[TitleKey.QualityNormal],
+        CropQuality.Silver => _interfaceText[TitleKey.QualitySilver],
+        CropQuality.Gold => _interfaceText[TitleKey.QualityGold],
+        CropQuality.Iridium => _interfaceText[TitleKey.QualityIridium],
+        _ => _interfaceText[TitleKey.QualityNormal],
+    };
+
+    private static (TitleKey Category, TitleKey Description) CategoryLabels(ItemCategory category) => category switch
+    {
+        ItemCategory.Tool => (TitleKey.MenuCategoryTool, TitleKey.MenuToolDescription),
+        ItemCategory.Seed => (TitleKey.MenuCategorySeed, TitleKey.MenuSeedDescription),
+        ItemCategory.Produce => (TitleKey.MenuCategoryProduce, TitleKey.MenuProduceDescription),
+        ItemCategory.Weapon => (TitleKey.MenuCategoryWeapon, TitleKey.MenuWeaponDescription),
+        ItemCategory.Fish => (TitleKey.MenuCategoryFish, TitleKey.MenuFishDescription),
+        ItemCategory.Trash => (TitleKey.MenuCategoryTrash, TitleKey.MenuTrashDescription),
+        ItemCategory.Algae => (TitleKey.MenuCategoryAlgae, TitleKey.MenuAlgaeDescription),
+        ItemCategory.Treasure => (TitleKey.MenuCategoryTreasure, TitleKey.MenuTreasureDescription),
+        ItemCategory.Bait => (TitleKey.MenuCategoryBait, TitleKey.MenuBaitDescription),
+        ItemCategory.FishingTackle => (TitleKey.MenuCategoryFishingTackle, TitleKey.MenuFishingTackleDescription),
+        ItemCategory.FishingRod => (TitleKey.MenuCategoryFishingRod, TitleKey.MenuFishingRodDescription),
+        ItemCategory.CrabPot => (TitleKey.MenuCategoryCrabPot, TitleKey.MenuCrabPotDescription),
+        ItemCategory.Fertilizer or ItemCategory.Sprinkler or ItemCategory.Sapling =>
+            (TitleKey.MenuCategoryProduce, TitleKey.MenuProduceDescription),
+        _ => (TitleKey.MenuCategoryProduce, TitleKey.MenuProduceDescription),
+    };
 
     private void DrawOptionsPage(SpriteRenderer renderer)
     {
@@ -424,14 +507,27 @@ internal sealed partial class DemoGame
         return key.HasValue ? _interfaceText[key.Value] : item.DisplayName;
     }
 
-    private void DrawMenuItem(SpriteRenderer renderer, InventorySlot entry, Rectangle slot)
+    private void DrawMenuItem(SpriteRenderer renderer, InventorySlot entry, Rectangle slot,
+        int? exactIconExtent = null)
     {
         ItemDefinition item = _farming!.Items.Get(entry.ItemId!);
-        int extent = Math.Min(19, Math.Min(slot.Width - 3, slot.Height - 3));
-        var destination = new Rectangle(slot.Center.X - extent / 2, slot.Y + 1, extent, extent);
-        if (item.IconFrame is int iconFrame)
-            renderer.DrawSprite(_farmingAssets!.IconTexture, destination, Color.White,
-                FarmingIconAtlas.GetCell(iconFrame));
+        int extent = exactIconExtent ?? Math.Min(19, Math.Min(slot.Width - 3, slot.Height - 3));
+        var destination = exactIconExtent.HasValue
+            ? new Rectangle(slot.Center.X - extent / 2, slot.Center.Y - extent / 2, extent, extent)
+            : new Rectangle(slot.Center.X - extent / 2, slot.Y + 1, extent, extent);
+        if (item.IsArtless)
+        {
+            string initial = item.DisplayName.Length > 0
+                ? item.DisplayName[..1].ToUpperInvariant()
+                : "?";
+            Vector2 size = _font!.MeasureString(initial);
+            MenuText(renderer, initial,
+                slot.Center.X - (int)size.X / 2,
+                destination.Center.Y - (int)size.Y / 2, Ink);
+        }
+        else if (item.IconFrame is not null)
+            renderer.DrawSprite(_farmingAssets!.GetIconTexture(item), destination, Color.White,
+                _farmingAssets.GetIconCell(item));
         else
         {
             FarmAtlasCell cell = FarmingAtlas.GetCell(item.AtlasFrame);
@@ -482,14 +578,16 @@ internal sealed partial class DemoGame
     }
 
     private void MenuTooltip(SpriteRenderer renderer, Point anchor, string title, string? second = null,
-        string? third = null, string? finalLabel = null, string? finalValue = null)
+        string? third = null, string? finalLabel = null, string? finalValue = null, string? help = null)
     {
         int line = _font!.LineSpacing;
         int width = TextWidth(title);
         if (second is not null) width = Math.Max(width, TextWidth(second));
         if (third is not null) width = Math.Max(width, TextWidth(third));
         if (finalLabel is not null) width = Math.Max(width, TextWidth(finalLabel) + 6 + TextWidth(finalValue!));
-        int count = 1 + (second is not null ? 1 : 0) + (third is not null ? 1 : 0) + (finalLabel is not null ? 1 : 0);
+        if (help is not null) width = Math.Max(width, TextWidth(help));
+        int count = 1 + (second is not null ? 1 : 0) + (third is not null ? 1 : 0)
+            + (finalLabel is not null ? 1 : 0) + (help is not null ? 1 : 0);
         Rectangle box = TooltipPlacement.Calculate(anchor, new Point(width + 12, line * count + 9),
             _uiState.LogicalBounds, new Point(9, 9));
         MenuFrame(renderer, box, LightPaper, true);
@@ -501,7 +599,11 @@ internal sealed partial class DemoGame
             MenuText(renderer, finalLabel, box.X + 6, box.Y + 4 + line * 3);
             MenuText(renderer, finalValue!, box.Right - TextWidth(finalValue!) - 6, box.Y + 4 + line * 3);
         }
+        if (help is not null) MenuText(renderer, help, box.X + 6, box.Y + 4 + line * 4, MutedInk);
     }
 
-    private int TextWidth(string value) => (int)MathF.Ceiling(_font!.MeasureString(value).X);
+    private int TextWidth(string value) => TextWidth(value, 1f);
+
+    private int TextWidth(string value, float scale) =>
+        (int)MathF.Ceiling(_font!.MeasureString(value).X * scale);
 }

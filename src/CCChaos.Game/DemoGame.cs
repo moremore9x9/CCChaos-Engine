@@ -5,6 +5,7 @@ using System.Text.Json;
 using CCChaos.Engine.Diagnostics;
 using CCChaos.Engine.Entities;
 using CCChaos.Engine.Input;
+using CCChaos.Engine.Maps;
 using CCChaos.Engine.Persistence;
 using CCChaos.Engine.Rendering;
 using CCChaos.Engine.Scenes;
@@ -18,6 +19,7 @@ using CCChaos.Game.Economy;
 using CCChaos.Game.Farming;
 using CCChaos.Game.Farming.FruitTrees;
 using CCChaos.Game.Farming.Greenhouse;
+using CCChaos.Game.Fishing;
 using CCChaos.Game.Persistence;
 using CCChaos.Game.Resources;
 using Microsoft.Xna.Framework;
@@ -87,6 +89,10 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
     private FarmingSession? _farming;
     private GreenhouseState _greenhouse = GreenhouseState.Default;
     private FruitTreeCollection _fruitTrees = FruitTreeCollection.Create();
+    private FishingCatalog? _fishingCatalog;
+    private FishingWaterResolver? _fishingResolver;
+    private FishingState _fishing = FishingState.CreateEmpty();
+    private readonly SimulationPauseController<GamePauseDomain> _fishingPause = new();
     private ResourceSession? _worldResources;
     private EnemyCatalog? _enemyCatalog;
     private PlayerCombatState _playerCombat = null!;
@@ -164,11 +170,12 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
         IStorageLocation? storageLocation = null, DemoPerformanceRun? performanceRun = null,
         LocalProfiles? profiles = null, TitleDiagnostics? titleDiagnostics = null, bool combatDemo = false,
         bool developerToolsEnabled = false, string? phase28CaptureDirectory = null,
-        string? phase29bCaptureDirectory = null)
+        string? phase29bCaptureDirectory = null, string? phase30CaptureDirectory = null)
     {
         _configuration = configuration;
         _phase28CaptureDirectory = phase28CaptureDirectory;
         _phase29bCaptureDirectory = phase29bCaptureDirectory;
+        _phase30CaptureDirectory = phase30CaptureDirectory;
         _combatDemo = combatDemo;
         _developerToolsEnabled = developerToolsEnabled;
         _profiles = profiles;
@@ -182,8 +189,10 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
             : new KeyboardInputSource<DemoAction>(configuration.Bindings, ReadMenuKeyboard);
         _mouseSource = new MouseInputSource<DemoAction>(configuration.MouseBindings);
         bool scriptedMode = frameLimit.HasValue || sceneCycles.HasValue || performanceRun is not null
-            || phase28CaptureDirectory is not null || phase29bCaptureDirectory is not null;
-        bool captureMode = phase28CaptureDirectory is not null || phase29bCaptureDirectory is not null;
+            || phase28CaptureDirectory is not null || phase29bCaptureDirectory is not null
+            || phase30CaptureDirectory is not null;
+        bool captureMode = phase28CaptureDirectory is not null || phase29bCaptureDirectory is not null
+            || phase30CaptureDirectory is not null;
         _uiState = new DemoUiState(
             new Point(configuration.Rendering.InternalWidth, configuration.Rendering.InternalHeight),
             configuration.UiScalePercent,
@@ -269,6 +278,21 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
         MapAssets.ValidateLinks(_maps, _configuration.InitialSpawn, requireSleepPoint: true);
         CommerceCatalog.ValidateBindings(_commerceCatalog, _maps.Select(map => map.Data).ToArray());
         PlayerMenuMap.Validate(MapDefinitions());
+        _fishingCatalog = FishingCatalog.Load(_farmingAssets.Items);
+        _fishingResolver = FishingWaterResolver.Create(_fishingCatalog,
+            _maps.Select(map => (map.Id, map.Map)));
+        var fishingMaps = new Dictionary<string, TileMap>(StringComparer.Ordinal);
+        foreach (MapAssets map in _maps) fishingMaps[map.Id] = map.Map;
+        IReadOnlyList<FishingContentError> fishingErrors =
+            FishingContentValidator.Validate(_fishingCatalog, _farmingAssets.Items);
+        if (fishingErrors.Count == 0)
+            fishingErrors = FishingContentValidator.ValidateRegions(_fishingCatalog, fishingMaps);
+        if (fishingErrors.Count > 0)
+        {
+            FishingContentError error = fishingErrors[0];
+            throw new InvalidDataException(
+                $"Pesca inválida em '{error.Path}' ({error.Name}): {error.Message} Requisito: {error.Requirement}");
+        }
         _ = _dialogues.Get(ArenaVisit.SwordOfferDialogueId);
         _enemyCatalog = EnemyCatalog.Load();
         IReadOnlyList<EnemyContentError> enemyErrors = EnemyValidator.Validate(_enemyCatalog,
@@ -340,6 +364,8 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
         _farming = FarmingSession.CreateStarting(assets.Items, assets.Crops, assets.Farmland, assets.Messages);
         _greenhouse = GreenhouseState.Default;
         _fruitTrees = FruitTreeCollection.Create();
+        _fishing = FishingState.CreateEmpty();
+        _fishingPause.Clear();
         InitializeChests(assets.Items);
         _wallet = Wallet.Create(_economyPricing!);
         InitializeShipping(assets.Items);
@@ -464,6 +490,13 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
             base.Update(gameTime);
             return;
         }
+        if (_phase30CaptureDirectory is not null)
+        {
+            UpdatePhase30Capture();
+            UpdateCount++;
+            base.Update(gameTime);
+            return;
+        }
         if (UpdateDeveloperPanel(gameTime)) return;
         _audio!.SetActive(IsActive);
         bool audioChanged = false;
@@ -533,11 +566,12 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
 
         bool dialogueOpen = _dialogue!.IsOpen;
         bool sceneActive = _scenes.Current is DemoScene;
+        bool fishingActive = _scenes.Current is DemoScene fishingScene && fishingScene.IsFishingActive;
         bool sleepPromptOpen = _uiState.IsSleepPromptOpen;
         bool menuWasOpen = _uiState.IsMenuOpen;
         bool toggledMenu = false;
         if (!dialogueOpen && !sleepPromptOpen && !_collapseBlocked && !_playerCombat.Health.IsDefeated && sceneActive
-            && menuInputAllowed && !_transitionInProgress && !_pendingAreaTransition.HasValue
+            && !fishingActive && menuInputAllowed && !_transitionInProgress && !_pendingAreaTransition.HasValue
             && _input.IsPressed(DemoAction.ToggleMenu))
         {
             if (menuWasOpen) CancelPlayerMenu();
@@ -549,7 +583,11 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
             || _dayFade.BlocksGameplay || _chestSession is not null || _shippingSession is not null
             || HasPendingShippingSummary || _commerceModal is not null
             || _playerCombat.Health.IsDefeated || (!IsActive && _performanceRun is null && _sceneCheck is null && _titleDiagnostics is null);
-        if (modalActive && _scenes.Current is DemoScene modalScene) modalScene.CancelToolAction();
+        if (modalActive && _scenes.Current is DemoScene modalScene)
+        {
+            modalScene.CancelToolAction();
+            _fishingPause.SetPaused(GamePauseDomain.Fishing, modalScene.FishingPausesWorldClock);
+        }
 
         Point cursor = default;
         bool pointerLayoutCurrent = IsPresentationLayoutCurrent();
@@ -655,8 +693,12 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
 
     private void UpdateGameplay(TimeSpan elapsed)
     {
-        if (_input.IsHeld(DemoAction.Exit)) Exit();
-        if (_sceneCheck is null && !_pendingAreaTransition.HasValue
+        DemoScene? activeScene = _scenes.Current as DemoScene;
+        bool fishingActive = activeScene?.IsFishingActive == true;
+        bool fishingPaused = activeScene?.FishingPausesWorldClock == true;
+        _fishingPause.SetPaused(GamePauseDomain.Fishing, fishingPaused);
+        if (!fishingActive && _input.IsHeld(DemoAction.Exit)) Exit();
+        if (!fishingActive && _sceneCheck is null && !_pendingAreaTransition.HasValue
             && _input.IsPressed(DemoAction.LoadGame))
         {
             // Um pedido de F9 ocupa o update, inclusive se o candidato for inválido.
@@ -664,51 +706,63 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
             return;
         }
 
-        _simulationClock.Advance(elapsed);
-        if (DayTransitionPlanner.RequiresCollapse(_simulationClock.WorldTicks))
+        if (!_fishingPause.IsPaused)
         {
-            if (!RequestDayTransition(voluntarySleep: false, energyCollapse: false))
+            _simulationClock.Advance(elapsed);
+            if (!fishingActive && DayTransitionPlanner.RequiresCollapse(_simulationClock.WorldTicks))
             {
-                _collapseBlocked = true;
-                _collapseRetryRemaining = CollapseRetryDelay;
+                if (!RequestDayTransition(voluntarySleep: false, energyCollapse: false))
+                {
+                    _collapseBlocked = true;
+                    _collapseRetryRemaining = CollapseRetryDelay;
+                }
+                return;
             }
-            return;
-        }
 
-        SimulationDispatchResult dispatch = _simulationScheduler.ProcessDue(_simulationClock.WorldTicks);
-        if (dispatch.HasMoreDueEvents)
-            throw new InvalidOperationException("Há mais eventos temporais devidos que o limite por update permite processar.");
-        if (_pendingAreaTransition is MapAssets.Transition transition)
-        {
-            if (string.Equals(transition.TargetMap, GreenhouseDefinition.AreaId, StringComparison.Ordinal)
-                && !GreenhouseRules.CanEnterInterior(_greenhouse))
-            {
-                _pendingAreaTransition = null;
-                Notify("A estufa está bloqueada até a restauração.");
-                return;
-            }
-            int target = 0;
-            while (target < _maps.Length && _maps[target].Id != transition.TargetMap) target++;
-            if (target == _maps.Length)
-                throw new InvalidOperationException("O destino validado não está mais registrado.");
-            PublishScene(CreateScene(transition.TargetSpawn, sceneIndex: target), target);
-            return;
+            SimulationDispatchResult dispatch = _simulationScheduler.ProcessDue(_simulationClock.WorldTicks);
+            if (dispatch.HasMoreDueEvents)
+                throw new InvalidOperationException("Há mais eventos temporais devidos que o limite por update permite processar.");
         }
-        if (_sceneCheck is not null ? !_sceneCheck.Completed : _input.IsPressed(DemoAction.SwitchScene))
+        if (!fishingActive)
         {
-            int target = (_sceneIndex + 1) % _maps.Length;
-            if (string.Equals(_maps[target].Id, GreenhouseDefinition.AreaId, StringComparison.Ordinal)
-                && !GreenhouseRules.CanEnterInterior(_greenhouse))
+            if (_pendingAreaTransition is MapAssets.Transition transition)
             {
-                Notify("A estufa está bloqueada até a restauração.");
+                if (string.Equals(transition.TargetMap, GreenhouseDefinition.AreaId, StringComparison.Ordinal)
+                    && !GreenhouseRules.CanEnterInterior(_greenhouse))
+                {
+                    _pendingAreaTransition = null;
+                    Notify("A estufa está bloqueada até a restauração.");
+                    return;
+                }
+                int target = 0;
+                while (target < _maps.Length && _maps[target].Id != transition.TargetMap) target++;
+                if (target == _maps.Length)
+                    throw new InvalidOperationException("O destino validado não está mais registrado.");
+                PublishScene(CreateScene(transition.TargetSpawn, sceneIndex: target), target);
                 return;
             }
-            PublishScene(CreateScene(sceneIndex: target), target);
-            return;
+            if (_sceneCheck is not null ? !_sceneCheck.Completed : _input.IsPressed(DemoAction.SwitchScene))
+            {
+                int target = (_sceneIndex + 1) % _maps.Length;
+                if (string.Equals(_maps[target].Id, GreenhouseDefinition.AreaId, StringComparison.Ordinal)
+                    && !GreenhouseRules.CanEnterInterior(_greenhouse))
+                {
+                    Notify("A estufa está bloqueada até a restauração.");
+                    return;
+                }
+                PublishScene(CreateScene(sceneIndex: target), target);
+                return;
+            }
         }
 
         _scenes.Update(elapsed);
         if (_scenes.Current is not DemoScene scene) return;
+        _fishingPause.SetPaused(GamePauseDomain.Fishing, scene.FishingPausesWorldClock);
+        if (scene.IsFishingActive)
+        {
+            _uiState.RefreshInventory(_farming!.Inventory, _farming.Items);
+            return;
+        }
         if (scene.PlayerEnergy.IsCollapsed)
         {
             _energyCollapsePending = true;
@@ -775,6 +829,7 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
                 Wallet = _wallet.CaptureState(),
                 ShippingBin = _shippingBin!.Capture(),
                 Commerce = _commerceState!.Capture(),
+                Fishing = _fishing.Capture(),
             };
         state = AttachOptionalShippingSummary(state, _shippingSummary);
         if (_playerProfile is not null) state = state with { Profile = _playerProfile };
@@ -918,14 +973,16 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
                     renderer.DrawRectangle(hud.HintStripBounds, new Color(0, 0, 0, 210));
                     string status = combatNotice ? _notification! :
                         _gameplayInput.WaitingForRelease ? _configuration.Text.DialogueReleaseHint
-                        : actionFeedback ?? (_notificationRemaining > TimeSpan.Zero ? _notification! : scene.StatusText);
+                        : actionFeedback ?? (_notificationRemaining > TimeSpan.Zero ? _notification!
+                            : scene.IsFishingActive ? FishingStatusText(scene) : scene.StatusText);
                     DrawHintText(renderer, hud, status);
                 }
                 if (!_uiState.IsMenuOpen && !_developerPanel.IsOpen)
                 {
                     DemoHotbarView.Draw(renderer, _font!, _uiState, _farmingAssets!.Texture,
-                        _farmingAssets.IconTexture);
+                        _farmingAssets.IconTexture, _farmingAssets.FishingIconTexture);
                     DemoTooltipView.Draw(renderer, _font!, _uiState, reservedHudBounds);
+                    if (scene.IsFishingActive) DrawFishingHud(renderer, hud, scene);
                 }
                 DemoSleepPromptView.Draw(renderer, _font!, _uiState, _configuration.Text);
             }
@@ -952,6 +1009,7 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
             _titleDiagnostics?.PlayerMenu?.Capture(renderer);
             CapturePhase28Frame(renderer);
             CapturePhase29bFrame(renderer);
+            CapturePhase30Frame(renderer);
             renderer.EndFrame();
         }
 
@@ -967,7 +1025,7 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
 
         // Texto e log são atualizados fora dos trechos medidos; o intervalo real inclui esse custo.
         bool finished = (_frameLimit.HasValue && DrawCount >= _frameLimit.Value) || SceneCheckCompleted
-            || Phase28CaptureCompleted || Phase29bCaptureCompleted;
+            || Phase28CaptureCompleted || Phase29bCaptureCompleted || Phase30CaptureCompleted;
         RefreshDiagnostics(finished);
         if (finished)
         {
@@ -1030,6 +1088,114 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
         if (fillWidth > 0) renderer.DrawRectangle(new Rectangle(bar.X, bar.Y, fillWidth, bar.Height), fill);
     }
 
+    private string FishingStatusText(DemoScene scene) => scene.CurrentFishingPhase switch
+    {
+        FishingPhase.Waiting => _interfaceText[TitleKey.FishingWaiting],
+        FishingPhase.BiteWindow => _interfaceText[TitleKey.FishingBite],
+        FishingPhase.Quick => _interfaceText[TitleKey.FishingQuickRetrieve],
+        FishingPhase.Minigame => _interfaceText[TitleKey.FishingHoldHint],
+        _ => scene.StatusText,
+    };
+
+    /// <summary>
+    /// HUD de pesca com os ícones provisórios originais do atlas de pesca para boia, espécie e
+    /// tesouro; retângulos continuam como fallback para itens sem ícone.
+    /// </summary>
+    private void DrawFishingHud(SpriteRenderer renderer, DemoHudLayout hud, DemoScene scene)
+    {
+        const int width = 196;
+        const int height = 104;
+        int x = (hud.LogicalSize.X - width) / 2;
+        int y = Math.Max(hud.HintStripBounds.Bottom + 4, hud.HotbarBounds.Top - height - 8);
+        var panel = new Rectangle(x, y, width, height);
+        renderer.DrawRectangle(panel, new Color(18, 22, 30, 230));
+        renderer.DrawRectangle(new Rectangle(panel.X, panel.Y, panel.Width, 1), new Color(228, 166, 97, 230));
+        int tx = panel.X + 6;
+        int ty = panel.Y + 4;
+        DrawHudText(renderer, _interfaceText[TitleKey.FishingTitle], new Point(tx, ty), Color.White);
+        ty += _font!.LineSpacing + 1;
+        if (scene.CurrentFishingPhase == FishingPhase.Waiting)
+        {
+            DrawFishingItemIcon(renderer, "bobber", new Rectangle(panel.Right - 24, panel.Y + 4, 16, 16));
+            DrawHudText(renderer, _interfaceText[TitleKey.FishingWaiting], new Point(tx, ty), Color.LightGray);
+            if (scene.ActiveFishingEncounter is FishingEncounter encounter)
+            {
+                string regionName = _fishingCatalog is not null
+                    && _fishingCatalog.Regions.Any(region => region.Id == encounter.RegionId)
+                    ? _fishingCatalog.GetRegion(encounter.RegionId).Name : encounter.RegionId;
+                string depth = string.Format(CultureInfo.InvariantCulture,
+                    _interfaceText[TitleKey.FishingDepthFormat], encounter.Depth);
+                DrawHudText(renderer, string.Format(CultureInfo.InvariantCulture,
+                    _interfaceText[TitleKey.FishingCastTargetFormat], regionName, depth),
+                    new Point(tx, ty + _font.LineSpacing), Color.LightGray);
+            }
+            return;
+        }
+        if (scene.CurrentFishingPhase == FishingPhase.BiteWindow)
+        {
+            DrawFishingItemIcon(renderer, "bobber", new Rectangle(panel.Right - 24, panel.Y + 4, 16, 16));
+            DrawHudText(renderer, _interfaceText[TitleKey.FishingBite], new Point(tx, ty), Color.Gold);
+            return;
+        }
+        if (scene.CurrentFishingPhase == FishingPhase.Quick)
+        {
+            DrawFishingItemIcon(renderer, "bobber", new Rectangle(panel.Right - 24, panel.Y + 4, 16, 16));
+            DrawHudText(renderer, _interfaceText[TitleKey.FishingQuickRetrieve], new Point(tx, ty),
+                Color.LightGray);
+            return;
+        }
+        FishingMinigame? minigame = scene.ActiveFishingMinigame;
+        if (minigame is null) return;
+        _farmingAssets!.Items.TryGet(minigame.ItemId, out ItemDefinition? species);
+        DrawFishingItemIcon(renderer, minigame.ItemId, new Rectangle(panel.Right - 40, panel.Y + 4, 16, 16));
+        string target = string.Format(CultureInfo.InvariantCulture,
+            _interfaceText[TitleKey.FishingTargetFormat], species?.DisplayName ?? minigame.ItemId);
+        DrawHudText(renderer, target, new Point(tx, ty), Color.LightGray);
+        ty += _font.LineSpacing;
+        string progress = string.Format(CultureInfo.InvariantCulture,
+            _interfaceText[TitleKey.FishingProgressFormat],
+            (int)MathF.Round((float)(minigame.Progress * 100)));
+        DrawHudText(renderer, progress, new Point(tx, ty), Color.LightGray);
+        int barX = panel.Right - 22;
+        int barY = panel.Y + 18;
+        int barHeight = panel.Height - 26;
+        renderer.DrawRectangle(new Rectangle(barX, barY, 12, barHeight), new Color(32, 36, 44, 240));
+        double half = minigame.BarSize * 0.5;
+        // Y lógico cresce para baixo, como no BobberBar original (1 = fundo visual).
+        int top = barY + (int)MathF.Round((float)(Math.Clamp(minigame.BarY - half, 0, 1) * (barHeight - 2)));
+        int bottom = barY + (int)MathF.Round((float)(Math.Clamp(minigame.BarY + half, 0, 1) * (barHeight - 2)));
+        renderer.DrawRectangle(new Rectangle(barX + 2, top, 8, Math.Max(2, bottom - top)),
+            new Color(92, 204, 108, 210));
+        int fishY = barY + (int)MathF.Round((float)(Math.Clamp(minigame.FishY, 0, 1) * (barHeight - 4)));
+        if (!DrawFishingItemIcon(renderer, minigame.ItemId,
+                new Rectangle(barX + 1, Math.Clamp(fishY - 3, barY, barY + barHeight - 10), 10, 10)))
+            renderer.DrawRectangle(new Rectangle(barX + 1, fishY, 10, 4), new Color(235, 190, 64));
+        if (minigame.TreasurePresent && !minigame.TreasureCollected)
+        {
+            int treasureY = barY + (int)MathF.Round((float)(Math.Clamp(minigame.TreasureY, 0, 1) * (barHeight - 4)));
+            if (!DrawFishingItemIcon(renderer, "sunkenChest",
+                    new Rectangle(barX + 2, Math.Clamp(treasureY - 2, barY, barY + barHeight - 8), 8, 8)))
+                renderer.DrawRectangle(new Rectangle(barX + 3, treasureY, 6, 4), new Color(228, 166, 97));
+        }
+        int progressY = panel.Bottom - 10;
+        int progressWidth = panel.Width - 12;
+        renderer.DrawRectangle(new Rectangle(panel.X + 6, progressY, progressWidth, 4), new Color(32, 36, 44, 240));
+        int fill = (int)MathF.Round(progressWidth * (float)Math.Clamp(minigame.Progress, 0, 1));
+        if (fill > 0) renderer.DrawRectangle(new Rectangle(panel.X + 6, progressY, fill, 4), new Color(92, 204, 108));
+        DrawHudText(renderer, _interfaceText[TitleKey.FishingHoldHint], new Point(tx, panel.Bottom - 24), Color.LightGray);
+    }
+
+    /// <summary>Desenha o ícone de um item de pesca quando o atlas provisório o contém.</summary>
+    private bool DrawFishingItemIcon(SpriteRenderer renderer, string itemId, Rectangle destination)
+    {
+        if (!_farmingAssets!.Items.TryGet(itemId, out ItemDefinition? item) || item is null
+            || item.IconFrame is null || item.IconTextureAsset != FishingIconAtlas.TextureAsset)
+            return false;
+        renderer.DrawSprite(_farmingAssets.GetIconTexture(item), destination, Color.White,
+            _farmingAssets.GetIconCell(item));
+        return true;
+    }
+
     /// <summary>Desenha data/horário compactos alinhados à direita na linha do título.</summary>
     private void DrawCalendarText(SpriteRenderer renderer, DemoHudLayout hud)
     {
@@ -1080,16 +1246,18 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
         DrawHudText(renderer, _hintDisplay, hud.GetHintStripTextPosition(), Color.White);
     }
 
-    private string FitSingleLine(string text, float maxWidth)
+    private string FitSingleLine(string text, float maxWidth, float textScale = 1f)
     {
         SpriteFont font = _font!;
-        if (string.IsNullOrEmpty(text) || font.MeasureString(text).X <= maxWidth)
+        if (string.IsNullOrEmpty(text)) return text;
+        float textWidth = font.MeasureString(text).X * textScale;
+        if (textWidth <= maxWidth)
         {
             return text;
         }
 
         const string Ellipsis = "...";
-        float ellipsisWidth = font.MeasureString(Ellipsis).X;
+        float ellipsisWidth = font.MeasureString(Ellipsis).X * textScale;
         if (maxWidth <= ellipsisWidth)
         {
             return string.Empty;
@@ -1100,7 +1268,7 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
         while (low < high)
         {
             int middle = (low + high + 1) / 2;
-            if (font.MeasureString(text[..middle]).X + ellipsisWidth <= maxWidth) low = middle;
+            if (font.MeasureString(text[..middle]).X * textScale + ellipsisWidth <= maxWidth) low = middle;
             else high = middle - 1;
         }
 
@@ -1161,7 +1329,8 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
     private DemoScene CreateScene(string? spawn = null, DemoSaveData? state = null,
         WorldState? worldState = null, int? sceneIndex = null, FarmingSession? farming = null,
         NpcRoster? roster = null, ResourceSession? resources = null, Vector2? initialPosition = null,
-        PlayerEnergyState? energy = null, FruitTreeCollection? fruitTrees = null)
+        PlayerEnergyState? energy = null, FruitTreeCollection? fruitTrees = null,
+        FishingState? fishing = null)
     {
         using var measurement = Measure(ProfileStage.SceneConstruction);
         int index = sceneIndex ?? _sceneIndex;
@@ -1180,7 +1349,13 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
             state is null && _maps[index].Id == _arenaVisit?.AreaId ? _arenaVisit : null, initialPosition,
             state is null ? _playerProfile : state.Profile,
             _combatDemo || _performanceRun?.UsesArena == true, TryOpenContainer, () => _greenhouse,
-            TryOpenCommerce);
+            TryOpenCommerce, fishing ?? _fishing, _fishingCatalog, _fishingResolver,
+            () => (int)(GameCalendar.TicksIntoDay(_simulationClock.WorldTicks) / TimeSpan.TicksPerMinute),
+            () => GameDate.FromDayIndex(GameCalendar.DayIndex(_simulationClock.WorldTicks)).SeasonIndex,
+            () => _weather.Today,
+            () => GameCalendar.DayIndex(_simulationClock.WorldTicks),
+            key => _interfaceText[key],
+            () => (ulong)_weather.Seed);
     }
 
     private void InitializeWorldAreas(WorldState world)
@@ -1218,7 +1393,8 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
     /// </summary>
     private bool RequestDayTransition(bool voluntarySleep, bool energyCollapse)
     {
-        if (_dayFade.IsActive || _transitionInProgress || _playerCombat.Health.IsDefeated) return false;
+        if (_dayFade.IsActive || _transitionInProgress || _playerCombat.Health.IsDefeated
+            || _scenes.Current is DemoScene { IsFishingActive: true }) return false;
         long worldTicks = _simulationClock.WorldTicks;
         if (voluntarySleep
             ? !DayTransitionPlanner.CanSleep(worldTicks)
@@ -1268,6 +1444,7 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
         if (_sceneCheck is not null || _performanceRun is not null
             || _dialogue!.IsOpen || _uiState.IsMenuOpen || _uiState.IsSleepPromptOpen
             || _collapseBlocked || _pendingAreaTransition.HasValue
+            || _scenes.Current is DemoScene { IsFishingActive: true }
             || !DayTransitionPlanner.CanSleep(_simulationClock.WorldTicks))
         {
             return false;
@@ -1283,7 +1460,8 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
     /// </summary>
     private bool TryStartDayTransition(bool voluntarySleep, bool energyCollapse = false)
     {
-        if (_transitionInProgress || _playerCombat.Health.IsDefeated) return false;
+        if (_transitionInProgress || _playerCombat.Health.IsDefeated
+            || _scenes.Current is DemoScene { IsFishingActive: true }) return false;
 
         DeveloperSnapshot? developerSnapshot = null;
         if (_developerToolsEnabled)
@@ -1321,7 +1499,9 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
                 _weather, _playerProfile, Chests: _chestStore!.Capture(),
                 Greenhouse: _greenhouse, FruitTrees: _fruitTrees, Wallet: _wallet.CaptureState(),
                 ShippingBin: _shippingBin!.Capture(), Pricing: _economyPricing!,
-                Commerce: _commerceState, CommerceCatalog: _commerceCatalog);
+                Commerce: _commerceState, CommerceCatalog: _commerceCatalog,
+                Fishing: _fishing, FishingCatalog: _fishingCatalog,
+                FishingWorldSeed: (ulong?)_weather.Seed);
             NpcRoster? candidateRoster = null;
             bool transitioned = DayTransitionRunner.TryRun(worldTicks, voluntarySleep, context,
                 (wakeMap, wakeTicks) =>
@@ -1334,7 +1514,9 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
                 (plan, sleepIndex, candidate, candidateFarming, candidateFruitTrees) => CreateScene(
                     spawn: MapAssets.WakeSpawnName, state: candidate, sceneIndex: sleepIndex,
                     farming: candidateFarming, roster: candidateRoster, resources: _worldResources,
-                    fruitTrees: candidateFruitTrees),
+                    fruitTrees: candidateFruitTrees,
+                    fishing: FishingState.Restore(candidate.Fishing, _fishingCatalog!,
+                        _fishingResolver!, _farmingAssets!.Items)),
                 WriteSave,
                 prepared =>
                 {
@@ -1348,6 +1530,7 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
                     _farming = prepared.Farming;
                     _greenhouse = prepared.Greenhouse;
                     _fruitTrees = prepared.FruitTrees;
+                    _fishing = prepared.Fishing ?? _fishing;
                     _weather = prepared.Candidate.Weather!;
                     _playerEnergy.RestoreState(prepared.Candidate.SavedPlayerEnergy,
                         prepared.Candidate.SavedPlayerMaximumEnergy, prepared.Candidate.SavedPlayerExhausted);
@@ -1471,6 +1654,7 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
         if (health is int value) _playerCombat.Restore(value);
         else _playerCombat.ClearTransient();
         if (scene.HasCombatArea) _playerCombat.ProtectArenaEntry();
+        _fishingPause.Clear();
         ClosePlayerMenu();
     }
 
@@ -1541,6 +1725,7 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
         ValleyWeather restoredWeather;
         GreenhouseState restoredGreenhouse;
         FruitTreeCollection restoredFruitTrees;
+        FishingState restoredFishing;
         bool legacyContent;
         DemoScene? nextScene = null;
         try
@@ -1588,10 +1773,12 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
                 restoredEnergy = new PlayerEnergyState();
                 restoredEnergy.RestoreState(data.SavedPlayerEnergy, data.SavedPlayerMaximumEnergy,
                     data.SavedPlayerExhausted);
+                restoredFishing = FishingState.Restore(data.Fishing, _fishingCatalog!, _fishingResolver!,
+                    _farmingAssets!.Items);
             }
             nextScene = CreateScene(state: data, worldState: restoredState.World, sceneIndex: index,
                 farming: restoredFarming, roster: restoredRoster, resources: restoredResources!,
-                energy: restoredEnergy, fruitTrees: restoredFruitTrees);
+                energy: restoredEnergy, fruitTrees: restoredFruitTrees, fishing: restoredFishing);
             PrepareSceneActivation(nextScene);
             // A cena candidata já rebindou a navegação à colisão correta. Restaurar o estado
             // transitório depois do Enter e antes de publicar evita perder o cursor BFS capturado.
@@ -1626,6 +1813,7 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
         _farming = restoredFarming;
         _greenhouse = restoredGreenhouse;
         _fruitTrees = restoredFruitTrees;
+        _fishing = restoredFishing;
         _weather = restoredWeather;
         _playerProfile = data.Profile;
         _npcRoster = restoredRoster;
@@ -1707,7 +1895,8 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
     private bool TryOpenDialogue(string dialogueId)
     {
         if (_pendingAreaTransition.HasValue || _dialogue!.IsOpen || _uiState.IsMenuOpen
-            || _uiState.IsSleepPromptOpen || _collapseBlocked || _sceneCheck is not null) return false;
+            || _uiState.IsSleepPromptOpen || _collapseBlocked || _sceneCheck is not null
+            || _scenes.Current is DemoScene { IsFishingActive: true }) return false;
         if (dialogueId == ArenaVisit.EntryDialogueId && _farming!.Inventory.Count(FarmingItemIds.StarterSword) == 0)
             dialogueId = ArenaVisit.SwordOfferDialogueId;
         _dialogue.Open(dialogueId == "weather.forecast" ? _forecasts[(int)_weather.Tomorrow]
@@ -1835,6 +2024,8 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
     private void OnGameDeactivated(object? sender, EventArgs e)
     {
         if (_titleDiagnostics?.PlayerMenu?.Running != true) DisarmPlayerMenuPointer();
+        if (_scenes.Current is DemoScene scene) scene.HandleFocusLost();
+        _fishingPause.Clear();
     }
 
     private void EnforceMinimumWindowSize()

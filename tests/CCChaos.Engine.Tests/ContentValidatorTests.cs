@@ -93,7 +93,21 @@ public sealed class ContentValidatorTests
         titleText["en"]!["ShippingCategoryMaterials"] = "Materials";
         titleText["pt-BR"]!["ShippingCategoryOther"] = "Outros";
         titleText["en"]!["ShippingCategoryOther"] = "Other";
+        // Chaves adicionadas por fases posteriores ao fixture legado (ex.: pesca) são
+        // completadas a partir do conteúdo atual, preservando o histórico dos mapas/dados legados.
+        JsonObject currentTitleText = ReadJsonFixture(CurrentContentRoot(), "Content/Localization/title-text.json");
+        foreach (string language in new[] { "pt-BR", "en" })
+        {
+            JsonObject entries = titleText[language]!.AsObject();
+            foreach ((string key, JsonNode? value) in currentTitleText[language]!.AsObject())
+            {
+                if (!entries.ContainsKey(key)) entries[key] = value?.DeepClone();
+            }
+        }
         WriteFixture(root, "Content/Localization/title-text.json", titleText.ToJsonString());
+        // O fixture legado antecede a Fase 30; fishing.json é aditivo e opcional na validação.
+        string legacyFishing = FixturePath(root, "Content/Data/fishing.json");
+        if (File.Exists(legacyFishing)) File.Delete(legacyFishing);
 
         void LegacyTexture(string name, string relative) =>
             File.Copy(Path.Combine(LegacyContentRoot(), "Textures", name),
@@ -1303,6 +1317,74 @@ public sealed class ContentValidatorTests
         {
             DeleteFixture(root);
         }
+    }
+
+    [Fact]
+    public void MissingFishingIconAtlasIsReported()
+    {
+        string root = CreateFixture();
+        try
+        {
+            AddFishingItemToFixture(root);
+            File.Delete(FixturePath(root, "Content/Sprites/Fishing/FishingIcons.png"));
+            ContentValidationReport report = ValidateFixture(root);
+
+            ContentDiagnostic diagnostic = Assert.Single(report.Diagnostics);
+            Assert.Equal("Content/Data/items.json", diagnostic.Path);
+            Assert.Equal("iconTextureAsset", diagnostic.Name);
+            Assert.Contains("não existe", diagnostic.Message, StringComparison.Ordinal);
+        }
+        finally
+        {
+            DeleteFixture(root);
+        }
+    }
+
+    [Fact]
+    public void FishingIconAtlasDimensionsMustMatchTheContract()
+    {
+        string root = CreateFixture();
+        try
+        {
+            AddFishingItemToFixture(root);
+            File.Copy(FixturePath(root, "Content/Tilesheets/Terrain.png"),
+                FixturePath(root, "Content/Sprites/Fishing/FishingIcons.png"), overwrite: true);
+            ContentValidationReport report = ValidateFixture(root);
+
+            ContentDiagnostic diagnostic = Assert.Single(report.Diagnostics);
+            Assert.Equal("Content/Data/items.json", diagnostic.Path);
+            Assert.Equal("iconTextureAsset", diagnostic.Name);
+            Assert.Contains("128x64", diagnostic.Message, StringComparison.Ordinal);
+        }
+        finally
+        {
+            DeleteFixture(root);
+        }
+    }
+
+    private static void AddFishingItemToFixture(string root)
+    {
+        JsonObject items = ReadJsonFixture(root, "Content/Data/items.json");
+        items["items"]!.AsArray().Add(new JsonObject
+        {
+            ["id"] = "bambooRod",
+            ["displayName"] = "Vara de Bambu",
+            ["category"] = "fishingRod",
+            ["maxStack"] = 1,
+            ["atlasFrame"] = -1,
+            ["iconFrame"] = 0,
+            ["iconTextureAsset"] = "Sprites/Fishing/FishingIcons",
+        });
+        WriteFixture(root, "Content/Data/items.json", items.ToJsonString());
+        JsonObject economy = ReadJsonFixture(root, "Content/Data/economy.json");
+        economy["items"]!.AsArray().Add(new JsonObject
+        {
+            ["id"] = "bambooRod",
+            ["basePrice"] = 500,
+            ["buyable"] = true,
+            ["sellable"] = true,
+        });
+        WriteFixture(root, "Content/Data/economy.json", economy.ToJsonString());
     }
 
     [Fact]

@@ -144,8 +144,7 @@ internal sealed class ShippingSession
         if (slot.ItemId is not string itemId
             || !_pricing.TryGetItemPrice(itemId, out EconomyItemPrice? price)
             || price is null || !price.Sellable) return false;
-        return slot.Quality == CropQuality.Normal
-            || _catalog.Get(itemId).Category == ItemCategory.Produce;
+        return slot.Quality == CropQuality.Normal || _catalog.Get(itemId).AllowsQuality;
     }
 
     private bool TryAdd(InventorySlot[] candidate, ItemStack stack)

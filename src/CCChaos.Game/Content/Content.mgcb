@@ -30,6 +30,16 @@
 /processorParam:TextureFormat=Color
 /build:Sprites/Farming/Phase28Icons.png
 
+#begin Sprites/Fishing/FishingIcons.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Sprites/Fishing/FishingIcons.png
+
 #begin Sprites/Farming/FruitTrees.png
 /importer:TextureImporter
 /processor:TextureProcessor

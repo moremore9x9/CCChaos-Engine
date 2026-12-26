@@ -1,16 +1,17 @@
 # Arquitetura
 
-## Snapshot atual (22/12/2026)
+## Snapshot atual (26/12/2026)
 
 Este documento descreve a arquitetura implementada e preserva o histórico de decisões de cada fase. O snapshot abaixo orienta a leitura; os capítulos seguintes detalham contratos e a evolução.
 
+- **Fase 30 — Pesca (25/12/2026; aceita em 26/12/2026 com tag `phase-30`):** implementada e verificada tecnicamente (**1.825/1.825** testes em Debug e Release no corte final, `--validate-content` 0/0, smoke Release isolado de 180 frames, captura Release isolada com 8 PNGs), consolidada em commit local e marcada com a tag anotada `phase-30`, sem push; a pesca teve 1.796/1.796 testes no fechamento original e o corte final inclui as correções de comércio. A Engine recebeu `DeterministicRandom` estendido (`Restore`, `Derive`, `DeriveSeed`, `NextInt`, `NextDouble`, `NextBool`), `HoldInputTracker<T>`, `FixedStepTimeline`, `SimulationPauseController<T>` e `TileGridQuery` (componentes, `Depth` e `CanPlace`), com testes Engine-only e call sites reais; o Game recebeu `fishing.json` (19 espécies, 2 regiões, 3 varas, 3 iscas, 2 acessórios, covos), minijogo determinístico, coleção, HUD/feedback textual, integração com economia/remessa/save e transição diária. Sob D104/D105, os 30 itens de pesca ganharam o atlas provisório original `Sprites/Fishing/FishingIcons.png` (128×64, frames 0–29, manifesto `provisional`) e `iconTextureAsset` opcional por item (global de farming preservado), com fonte/preview e 8 capturas runtime em `docs/phases/30/captures/`; a Engine permaneceu **KEEP** nessa etapa de arte/captura. Arte final pendente do proprietário (`BLOCKED_OWNER_ASSET`), revisão visual/estética/manual do proprietário `NOT VERIFIED` e gate E `PARTIAL` (interação física gráfica não exercitada). A Fase 30 foi **aceita formalmente pelo proprietário em 26/12/2026** (tag `phase-30`) com arte provisória (`FishingIcons.png`) e 8 capturas runtime; a arte final segue exclusiva do proprietário (`BLOCKED_OWNER_ASSET`), a Fase 31 não foi iniciada e os registros técnicos do agente (Gate N `NOT VERIFIED`, Gate E `PARTIAL`) permanecem históricos.
 - **Estado local:** o runtime usa os assets da Fase 25, commitada em `7b778e7` e marcada `phase-25`. A Fase 28 foi aceita em 18/12/2026 (`phase-28`, HEAD `4581f34`). A Fase 29 foi aceita formalmente pelo proprietário em 22/12/2026 e marcada com a tag anotada `phase-29` sobre o commit local de consolidação do corte aprovado (ajustes da fase + extração Engine); sem push ou release novos.
 - **Produtos:** `CCChaos.Engine` é a biblioteca de mecanismos reutilizáveis; `CCChaos.Game` é o jogo DesktopGL que a exercita. Os dois evoluem juntos.
 - **Runtime:** .NET 10 (`net10.0`) e MonoGame DesktopGL 3.8.6. A Engine referencia o pacote MonoGame para compilação; o Game seleciona e inicializa o backend.
 - **Dependências:** `Game → Engine`, `Tests → Engine` e `Tests → Game`; `CCChaos.Engine.Contracts.Tests → Engine` somente. A Engine **não referencia** o Game. Testes usam xUnit v3/Microsoft Testing Platform e são executáveis, não pacotes redistribuíveis.
 - **Fase 29 (Lotes A, B, C e D):** o proprietário aceitou a Fase 28 em 18/12/2026. O Lote A concluiu a auditoria/baseline e o Lote B adicionou `ContainerTransaction` à Engine (`Begin`, `Add`, `Remove`, `Transfer`, `Validate`, `Commit`; revisão esperada, recusa de plano obsoleto e commit atômico único), com call site `ChestSession` no Game e 9 testes Engine-only. O Lote C adicionou no Game a fundação de economia (`EconomyPricing`/`economy.json`, `Wallet` e `EconomyTrading` atômico sobre o inventário e a carteira, com integração a save, validação de conteúdo e transição diária) e 61 testes novos; a Engine permaneceu **KEEP**. O Lote D acrescentou no Game a remessa diária, pagamento via `Wallet` motivo "shipping", resumo persistido/modal paginado e o prop `shipping.farm`/`farmhouse.shipping`. A correção D095 substituiu a grade de 36 slots por uma sequência ordenada sem limite fixo, sessão `ShippingSession`, retirada somente do último envio no mesmo dia e migração do save anterior; acrescentou pixel art própria no atlas; a correção D096 refinou retirada/contagem/posição/arte. A Fase 29 foi então completada (Lotes E–H): `Content/Data/economy.json` (40 itens), `Wallet` imutável com ledger e idempotência, `CommerceCatalog`/`commerce.json`, `CommerceState`/`CommerceService` transacionais (loja com horário/dia/estoque/limites, comprador NPC e comerciante itinerante determinístico persistido), UI/HUD do dinheiro conforme o Stardew Valley, save v1 aditivo/migrável, validação de conteúdo/bindings em `Farm.tmj`/`Farmhouse.tmj`, ciclos econômicos de 28/112 dias e documentação. A Fase 30 não foi iniciada nem autorizada; o trabalho da Fase 29 foi consolidado em commit local em 21/12/2026, a pedido do proprietário, e fechado em novo commit local marcado com a tag anotada `phase-29` após o aceite formal de 22/12/2026, sem push.
 - **Estado automatizado (22/12/2026, Fase 29 aceita + extração Engine):** **1.736 testes** aprovados em Debug e Release, 0 falhas/0 skips; validação de conteúdo Release 0 erros/0 avisos; smoke Release isolado exit 0 (`854 updates, 180 frames`, descarte limpo); a revisão Engine × Game promoveu `TileCollision.HasLineOfSight` e `CCChaos.Engine.UI.TooltipPlacement`, acrescentou `DeterministicRandom.NextSingle()` e fez `DeveloperPanelState` reutilizar `ScrollWindow`, com testes Engine-only; o segundo NPC interativo `farm.traveler` (diálogo/agenda, sem comércio) e o comerciante itinerante `farm.itinerant` (NPC na Fazenda) foram adicionados com revisão `phase29-2` e reconciliação de saves `phase29-1`/`phase25-1`; o modal comercial não duplica mais a ação "Fechar" sem itens e foram refinados `rack`/`ForecastBoard` (TV) sob autorização do proprietário; ciclos econômicos reais de 28 e 112 dias com save/load e auditoria contábil. A revisão visual/manual foi aprovada pelo proprietário no aceite formal da Fase 29 em 22/12/2026 (`phase-29`); não há capturas novas da UI comercial. Histórico D096: **1.616 testes** aprovados em Debug e Release, 0 falhas/0 skips (1.600 antes dos 16 novos casos da correção D096); builds 0 warnings/0 erros; validação de conteúdo 0/0 na Release; smoke isolado de 180 frames na D096 com descarte 0/0/0 e iluminação 0 (`239 updates, 180 frames`, sem prova de 60 FPS estáveis) e captura Release isolada de 15 PNGs (`147 updates, 15 frames`, `/tmp/opencode/ccchaos-d096-capture-1797757751`, sem quadro enquadrando a caixa; preview de atlas confirma a nova arte) e pacote de **15 capturas reais** da Fase 28 (resolução do destino, ex. 960×540 RGBA na janela padrão 960×540 `Integer` 2×, `--phase28-capture` com save temporário isolado; cenário 7 `07-greenhouse-accessible-farm.png` com a estufa à esquerda da casa). O baú da Fase 28 fica em frente à casa e semeia 28 itens de teste só em jogo novo; a estufa fica imediatamente a oeste da casa (`x73..79,y6..11`, 7×6) e as portas da casa e da estufa exigem `requiresInteraction` via `CheckAction` (não entram por contato). `GreenhouseState.Default` e `FromNormalPlaySave` entregam a estufa `Restored` em jogo novo e saves normais; `Unrestored` permanece fixture técnica explícita (`CreateUnrestored`/`FromSaveData`), e o gate `GreenhouseRules.CanEnterInterior` é aplicado ao portal, à troca de cena por F3 e ao plantio de cultura em `DemoScene.PlantSeed`. Na virada sazonal externa, cultura incompatível ou pronta para colher morre, o fertilizante é limpo e o solo preparado permanece; cultura multiestação em crescimento sobrevive com progresso/fertilizante e a estufa preserva ambos. O plantio de árvores frutíferas usa `FruitTreePlanting` (solo não arado, estufa restaurada e consumo de 1 muda), é validado em 8 slots periféricos não sobrepostos e o centro da estufa permanece `NOT VERIFIED`; o clique direito acumula retiradas unitárias no `ContainerCursor` da Engine via política. O override de data da devtools sincroniza `WorldTime`, `Farming.LastProcessedDay` e `FruitTrees.LastAdvancedDay`, usa clima determinístico e rejeita alvos inválidos sem fechar o jogo; a transição diária recebe a coleção candidata de árvores frutíferas na cena de despertar. A preferência "Dicas e diagnósticos" (`DemoUiState.ShowDiagnosticsAndHints`) inicia desligada no modo interativo e só é ativada por escolha do jogador; os modos scripted mantêm a baseline diagnóstica visível, exceto o modo de captura, que oculta cabeçalho/dicas e marcadores demonstrativos para registrar os estados. A evidência visual das fases anteriores está em `docs/art/25/`; a Fase 28 tem 15 capturas reais com arte provisória (dois atlas, ícones, tilesheet da estufa e mapa) em `artifacts/phase28-owner-review/`, mas a revisão visual/manual do proprietário permanece `OWNER_VISUAL_REVIEW = NOT VERIFIED` e a arte autoral final `BLOCKED_OWNER_ASSET`. Em 18/12/2026, sob autorização explícita do proprietário, apenas os recortes de baú, casa e cama em `Sprites/Objects/Props.png` foram refinados visualmente pelo agente com crops e dimensões preservados (demais recortes intactos; exceção registrada em `docs/ART_PRODUCTION.md`); em 20/12/2026 o proprietário autorizou a nova pixel art própria da caixa de remessa, substituindo o recorte anterior por uma caixa de madeira aberta original (11 cores opacas, alfa binário, bbox `(2,3,30,30)`) e mantendo os demais recortes. A captura Release isolada da D096 cobriu 15 PNGs sem enquadrar a caixa; a arte foi conferida por preview de atlas em ampliação nearest-neighbor, com aprovação estética ainda do proprietário. O perfil isolado de 1.800 frames repetido no lote pré-Fase 29 concluiu com exit 0 e `drawAllocatedBytes=0` nos quatro cenários, sob throttling histórico próximo de 1 FPS registrado; não valida 60 FPS estáveis.
-- **Escopo atual:** a Fase 28 foi aceita pelo proprietário em 18/12/2026. Registros técnicos ainda anotados: plantio no centro da estufa (`NOT VERIFIED`), recarga de água, aquisição comercial de fertilizantes/mudas/aspersores coberta pela Fase 29, arte final (`BLOCKED_OWNER_ASSET`), revisão visual/manual (`OWNER_VISUAL_REVIEW = NOT VERIFIED`) e benchmark de escala. As fases 0–27 têm implementação e registros; a Fase 28 tem qualidade, fertilizantes, aspersores, árvores frutíferas, estufa jogável a oeste da casa com porta interativa, morte sazonal externa, gate técnico `Unrestored/Restored` centralizado (portal, F3 e plantio) e 15 capturas reais de runtime, com arte provisória (`Phase28Icons.png`, `FruitTrees.png`, `FarmGreenhouse.png` e mapa/tiles da estufa). A Fase 29 está implementada e verificada tecnicamente até o Lote H: além da transação de contêineres, o Game tem a economia (preços, carteira, ledger, trocas atômicas), lojas/comércio (Armazém da Fazenda, Vizinho comprador e Comerciante Itinerante determinístico persistido), a remessa com envios ordenados sem limite de slots fixos, retirada apenas do último grupo no mesmo dia, pagamento D+1 e resumo paginado, e a UI do dinheiro (HUD `{0}g` abaixo do relógio no topo direito; saldo/fazenda/data no inventário, sem Remessa/Ganhos). O prop usa pixel art própria de 32×32 adicionada a `Props.png` sob autorização explícita. A Fase 29 foi aceita formalmente pelo proprietário em 22/12/2026 (tag `phase-29`), sem remessa por NPC ou profissões; a Fase 30 não foi iniciada nem autorizada. Co-op/multiplayer foi removido; Android/macOS estão fora do escopo. Windows x64 foi cross-published, mas não executado.
+- **Escopo atual:** a Fase 28 foi aceita pelo proprietário em 18/12/2026. Registros técnicos ainda anotados: plantio no centro da estufa (`NOT VERIFIED`), recarga de água, aquisição comercial de fertilizantes/mudas/aspersores coberta pela Fase 29, arte final (`BLOCKED_OWNER_ASSET`), revisão visual/manual (`OWNER_VISUAL_REVIEW = NOT VERIFIED`) e benchmark de escala. As fases 0–27 têm implementação e registros; a Fase 28 tem qualidade, fertilizantes, aspersores, árvores frutíferas, estufa jogável a oeste da casa com porta interativa, morte sazonal externa, gate técnico `Unrestored/Restored` centralizado (portal, F3 e plantio) e 15 capturas reais de runtime, com arte provisória (`Phase28Icons.png`, `FruitTrees.png`, `FarmGreenhouse.png` e mapa/tiles da estufa). A Fase 29 está implementada e verificada tecnicamente até o Lote H: além da transação de contêineres, o Game tem a economia (preços, carteira, ledger, trocas atômicas), lojas/comércio (Armazém da Fazenda, Vizinho comprador e Comerciante Itinerante determinístico persistido), a remessa com envios ordenados sem limite de slots fixos, retirada apenas do último grupo no mesmo dia, pagamento D+1 e resumo paginado, e a UI do dinheiro (HUD `{0}g` abaixo do relógio no topo direito; saldo/fazenda/data no inventário, sem Remessa/Ganhos). O prop usa pixel art própria de 32×32 adicionada a `Props.png` sob autorização explícita. A Fase 29 foi aceita formalmente pelo proprietário em 22/12/2026 (tag `phase-29`), sem remessa por NPC ou profissões. A Fase 30 — Pesca foi implementada e verificada tecnicamente, recebeu arte provisória original e 8 capturas, e foi aceita formalmente pelo proprietário em 26/12/2026 (tag `phase-30`, commit local), incorporando as correções finais de comércio; a Fase 31 não foi iniciada. Co-op/multiplayer foi removido; Android/macOS estão fora do escopo. Windows x64 foi cross-published, mas não executado.
 - **Publicação:** o pipeline local self-contained da Fase 23 gera arquivos e somas, sem upload. Não há release publicado nem licença principal aprovada.
 
 ### Mapa de dependências e inicialização
@@ -1149,12 +1150,19 @@ Na apresentação, `DemoHudLayout.GetPlayerGoldBounds` posiciona o HUD `{0}g` no
 direito abaixo do calendário/relógio, fora de hotbar/saúde/energia; `DemoGame` atualiza o
 texto somente com `_wallet.Gold` e desenha fora de modais; `PlayerMenu` mostra fazenda,
 saldo e data no canto inferior direito (sem Pendente/Ganhos). `CommerceMenuLayout` (até
-452×244, 2–7 linhas visíveis, paginação adaptativa), `ShippingMenuLayout` e
+452×264, abas Comprar/Inventário com Inventário à direita de Comprar; ofertas em largura
+total na aba Comprar com até 4 linhas visíveis, sprite à esquerda e barra de rolagem
+lateral; inventário 12×1 estilo baú na aba Inventário), `ShippingMenuLayout` e
 `ShippingSummaryLayout` são geometria pura compartilhada por desenho e hit testing;
 `DemoScene` despacha `CheckAction` em NPC/prop com `commerceId` para `DemoGame` abrir o
 modal correspondente. `DemoGame.Commerce.cs` mapeia falhas para chaves de `TitleKey`
 (pt-BR/en) e preserva as chaves de `title-text.json`; os formatos de HUD/menu/último envio
-são `{0}g`/`Último envio: {0} ouro` (en: `Last shipment: {0} gold`).
+são `{0}g`/`Último envio: {0} ouro` (en: `Last shipment: {0} gold`). Na aba
+Comprar, clique esquerdo compra 1 unidade; `CheckAction` (`X`) compra 1 unidade da
+oferta selecionada; pressionar o botão direito sobre uma oferta compra 1 na hora e
+segurá-lo repete a compra via `CommerceBuyRepeat` após >650 ms, reiniciando 600 ms a
+cada repetição (sondagem do `Game1` 1.6); não há controles de quantidade nem botão
+`Comprar`. As mesmas regras estão detalhadas na seção de comércio de 26/12/2026.
 
 | Responsabilidade | Dono | Classificação |
 |---|---|---|
@@ -1216,6 +1224,9 @@ seleção é no-op, de modo que modal vazio/fechado exibe apenas o X superior, o
 ("Fechar"), o status e a mensagem de erro, sem duplicar "Fechar" no vizinho sem itens ou no
 itinerante fora de oferta. `CommerceMenuLayoutTests` cobre `HasAction`.
 
+**Atualização 26/12/2026:** `HasAction`, os controles `- quantidade +`, `Action` e
+`ExecuteCommerceAction` foram removidos; ver a seção de comércio de 26/12/2026.
+
 O comércio `farm.itinerant` deixou de apontar para a mesa decorativa `table.farmhouse` e
 passou a `mapId=farm`, `pointId=farm.itinerant`, ligado ao novo NPC Tiled `farm.itinerant`
 na Fazenda (objeto `npc` id 20 em `(48,18)`, px `768,288`, `patrolDistance=32`,
@@ -1245,6 +1256,122 @@ isolado com 180 frames exit 0 (`236 updates, 180 frames`, descarte limpo); `git 
 --check` limpo. Sem capturas novos de runtime, revisão visual/manual e aceite do
 proprietário `NOT VERIFIED`; sem teste Windows/Android; Fase 29 permanece `PARTIAL`, sem
 commit/tag/push e com Fase 30 `NOT STARTED / NOT AUTHORIZED`.
+
+### Comércio com abas Comprar/Inventário, compra por clique/repetição e lista rolável (26/12/2026)
+
+A correção de comércio mantém as regras no `CCChaos.Game` e reutiliza as primitivas
+genéricas da Engine (**KEEP**): `ItemContainer`, `ContainerTransaction`,
+`ItemCatalogContainerPolicy` e `IContainerPolicy` já atendiam ao cursor e à atomicidade,
+portanto `CCChaos.Engine` não foi alterada e continua sem conhecer comércio, moeda ou
+preço. Pesquisa da Wiki (Inventory/Shops) e do `ShopMenu` 1.6 decompilado: no **PC
+vanilla não há aba/botão Vender** (o inventário fica sempre visível à direita, itens não
+aceitos em cinza, clique esquerdo vende a pilha, clique direito 1 item, Shift+clique
+direito metade arredondada para cima e item comprado no cursor só move/empilha); além
+disso a lista de compra mostra **4 linhas visíveis** por vez com barra de rolagem lateral
+(setas cima/baixo, trilho e polegar arrastável desenhados quando `forSale.Count > 4`) em
+vez de botões Próxima/Anterior, e a roda do mouse sobe/desce a janela e a seleção. No
+**console/mobile** há abas Buy/Sell. O modal implementa o fluxo pedido pelo proprietário
+(abas no topo, **Inventário** à direita de Comprar abrindo o inventário real 12×1 estilo
+baú, ofertas com sprite à esquerda em até 4 linhas e barra lateral) com as regras de
+compra/venda do PC 1.6; não é a tela PC vanilla literal.
+
+Na iteração de 26/12/2026, a compra passou a ser feita diretamente nas ofertas: clique
+esquerdo compra 1 unidade e seleciona; `CheckAction` (`X`) compra 1 unidade da oferta
+selecionada; pressionar o botão direito sobre uma oferta compra 1 unidade na hora e,
+mantido pressionado, repete a compra de 1 unidade via `CommerceBuyRepeat`
+(`InitialThresholdMilliseconds = 650`, `ResetMilliseconds = 600`): o primeiro tique
+ocorre somente após >650 ms e cada repetição redefine o acumulado para 600 ms, como
+`mouseClickPolling` do `Game1` 1.6; o acúmulo usa milissegundos inteiros, satura em
+`int.MaxValue` e rejeita `TimeSpan` negativo. Nos tiques, a oferta sob o ponteiro passa
+a ser a selecionada se diferente; falha de compra reseta a repetição; soltar o botão,
+clique esquerdo, troca de aba, fechar/reabrir e venda também resetam.
+`TryBuyCommerceEntry` valida o cursor com `CanReceivePurchase(item, 1)`, chama
+`CommerceService.TryBuy(quantity: 1)` com a carteira/estado atuais, faz commit atômico,
+extrai 1 unidade via `CommerceSession.TakePurchased(itemId, 1)` para o cursor e atualiza
+carteira/estado/HUD/lista/feedback/áudio; compras repetidas acumulam no cursor até
+estoque/ouro/limite/espaço. Foram removidos `CommerceModal.Quantity`,
+`MaximumQuantity`, `AdjustCommerceQuantity`, `ExecuteCommerceAction` e os controles
+`Minus`/`Quantity`/`Plus`/`Action`; o detalhe exibe apenas o preço unitário
+(`CommerceDetailPriceFormat` com um único `{0}`: pt "Preço unitário: {0} ouro", en
+"Unit price: {0} gold").
+
+- **Serviço econômico:** `CommerceService` mantém `CommerceFailure.InvalidSlot`,
+  `CommerceSellSlotQuote`, `QuoteSellSlot`, `PrepareSellSlot` e `TrySellSlot`. Os três
+  aceitam `int? quantity = null`: sem quantidade vendem a pilha inteira como unidade
+  indivisível; com quantidade validam `1..slot.Quantity` (senão `InvalidQuantity`, sem
+  mutação), calculam preço/total pelo `EconomyPricing` e pelo `PricePercent` da
+  aceitação e removem somente a quantidade pedida. O plano revalida comércio aberto,
+  slot, item, qualidade, política `FindAccept`/`Accepts`, quantidade, revisões de
+  inventário/carteira/estado e chave de idempotência
+  (`commerce-sell-slot:{commerceId}:{slotIndex}:{itemId}:{quality}:{quantity}:{worldTicks}:{inventory.Revision}:{state.Revision}`,
+  sobrescrevível). Sucesso credita a carteira imediatamente com um único lançamento
+  `DirectSale` (`"direct"`) e ganho vitalício; não toca `ShippingBin`, resumo nem
+  pagamento D+1. `PrepareSell`/`TrySell` legados permanecem.
+- **Sessão e cursor:** `CommerceSession` é uma sessão pura dona de um `ItemContainer`
+  de cursor com `ItemCatalogContainerPolicy`. A compra usa `TryBuy` atômico e depois
+  extrai para o cursor a quantidade comprada via `ContainerTransaction`; com cursor
+  carregado, `CanPlaceHeld`/`PlaceHeld` só movem/empilham em destinos compatíveis e
+  nunca vendem. `Resolve` tenta devolver toda a pilha ao inventário em uma transação,
+  e a UI bloqueia o fechamento (`CommerceHeldReturnBlocked`) se não houver capacidade.
+- **Layout e UI:** `CommerceMenuLayout(Point Size, int EntryCount, int SelectedIndex,
+  int ScrollOffset, bool Selling = false)` define `BuyTab`/`SellTab` (Inventário
+  imediatamente à direita de Comprar) com `TabAt(Point)`, `Status` após as abas,
+  `RowsStart = Panel.Y+36` e ofertas em largura total (`Row` com `Panel.Width-32`;
+  `AvailableRowsHeight = DetailFirst.Y-4-RowsStart`; `VisibleRows` é limitado a **4**
+  (`MaximumVisibleOffers = 4`; `MinimumVisibleOffers = 2`; 4 em 480×270/800×600 e 2 em
+  320×200); `RowPitch = clamp(AvailableRowsHeight/VisibleRows, 28, 34)` = 34 em
+  480×270/320×200/800×600; `RowHeight = RowPitch-1`). Cada linha tem
+  `OfferIcon(index)` de até 32×32 (32×32 nas três resoluções, centrado verticalmente)
+  à esquerda e texto em `OfferTextOffset = OfferIconPadding(2)+OfferIconSize(32)+
+  OfferTextGap(6)` = 40 px, desenhado com `DrawMenuItem(new InventorySlot(entry.ItemId,
+  1, entry.Quality), ...)` e preço unitário à direita; `Feedback = (Panel.X+10,
+  Panel.Bottom-39)`, `DetailFirst = Feedback.Y-28`, `DetailSecond = Feedback.Y-14`,
+  `OfferTextScale` 1.5 em painéis largos e 1.25 em 320×200. `ScrollOffset` substitui a paginação:
+  `MaxScroll = max(0, EntryCount - VisibleRows)`, `CurrentScroll`/`FirstEntry` com clamp,
+  `VisibleEntries`, `CanScrollUp`/`CanScrollDown`, `ScrollUp`/`ScrollDown` (12×12),
+  `ScrollRunner`, `ScrollThumbFor`/`ScrollThumb` (polegar com altura mínima 4 e grip),
+  `ScrollForThumbTop`/`ScrollForThumbCenter` e `HasScrollBar = !Selling && EntryCount >
+  VisibleRows`. Na aba Inventário, `EntryAt` retorna -1 e o inventário completo 12×1
+  (`InventoryPitch` 23 em 320×200 e 28 em 480×270/800×600,
+  centralizado, `InventorySlot`/`InventorySlotAt`; `InventorySlotAt` retorna -1 fora de
+  Sell) usa o mesmo hit testing/desenho. `DemoGame.Commerce.cs` mantém `CommerceModal.
+  Selling` e `ScrollOffset`; `SetCommerceTab` alterna as abas (rótulo direito
+  `TitleKey.MenuInventory`: `Inventário`/`Inventory`); na aba Comprar a roda do mouse move
+  a seleção um item por passo (`MoveCommerceSelection`), assim como
+  `HotbarPrevious`/`HotbarNext` e `MoveUp`/`MoveDown`, cliques nas setas rolam um item, no
+  trilho pulam para a posição e no polegar iniciam arraste com pega vertical
+  (`_commerceScrollDragging`/`_commerceScrollGrabOffset`, encerrado ao soltar ou trocar
+  de aba); `DrawCommerceScrollBar`/`DrawCommerceScrollArrow` desenham trilho, setas
+  (desabilitadas nos limites) e polegar; não há botões Próxima/Anterior nem indicador de
+  página. Ofertas mostram sprite, nome e preço unitário; o detalhe exibe apenas o preço
+  unitário e não há controles de quantidade nem botão de ação `Comprar` (`HasAction`,
+  `Minus`, `Quantity`, `Plus` e `Action` removidos). Na aba Inventário, cursor vazio +
+  clique esquerdo vende
+  a pilha, clique direito vende 1, Shift+clique direito vende `(stack+1)/2`, rejeitados
+  ficam esmaecidos e cursor carregado só move/empilha/devolve com segurança. Textos
+  pt/en: `CommerceSellHelp` e `CommerceHelp` (clique = comprar 1 / segurar direito =
+  repetir); hover/rolagem/abas não são bloqueados.
+- **Proteção de input:** `CommerceInputGuard` (Game, UI/input) mantém cooldown local
+  padrão de 180 ms, configurável, aplicado a compras iniciais/`CheckAction` e vendas;
+  não é regra econômica nem duração oficial de Stardew Valley. Os tiques da compra
+  segurada (`fromRepeat: true`) não aplicam a guarda e seguem o temporizador
+  `CommerceBuyRepeat`; idempotência do serviço continua sendo a garantia contra
+  callbacks duplicados.
+- **Persistência e limites:** a venda usa o mesmo save aditivo de `Wallet`, `Commerce`
+  e `Farming.Inventory`; round-trip e replay após reload retornam `Duplicate` sem
+  mutação. A Fase 29-B permanece preservada; em 26/12/2026 o proprietário aceitou
+  formalmente a Fase 30 (tag `phase-30`, commit local) com as correções de comércio
+  deste corte, e a Fase 31 não foi iniciada. Não há captura específica desta UI;
+  revisão visual/manual, input físico, áudio, gamepad e Windows/Android do agente
+  permanecem `NOT VERIFIED`; Gate N/visual do agente `NOT VERIFIED` e Gate E `PARTIAL`
+  ficam registrados como limitações históricas de verificação.
+
+**Verificação:** builds Debug/Release 0 warnings/0 erros; **1.825/1.825** testes em Debug
+e Release (novo `CommerceBuyRepeatTests`, compra unitária repetida até esgotar estoque em
+`CommerceDirectSaleTests`, layout sem controles de quantidade/ação em
+`CommerceMenuLayoutTests`); `--validate-content src/CCChaos.Game` Release 0 erros/0
+avisos; smoke Release isolado de 180 frames exit 0 (`244 updates, 180 frames`, descarte
+limpo); `git diff --check` limpo. Sem commit/tag/push.
 
 **Verificação:** 1.433 testes Debug/Release, 0/0; conteúdo 0/0; smoke isolado de 180
 frames após o ajuste da estufa com exit 0 e descarte limpo (`187 updates, 180 frames`,
@@ -1561,3 +1688,49 @@ navegação, persistência e desenho; a paginação do resumo é geometria/polí
 A UI lê somente o snapshot; abertura, redesenho, retorno, confirmação, reload ou retry
 não geram novo pagamento. A revisão visual/estética do proprietário permanece
 `NOT VERIFIED`; o lote não foi commitado nem marcado com tag.
+
+## Fase 30 — Pesca (25/12/2026)
+
+Fase implementada e verificada tecnicamente sobre `main` / `ecbfc60`, sem mutações
+Git; **não aceita** (gate visual com arte provisória e capturas entregues, mas
+aprovação estética/manual do proprietário `NOT VERIFIED`; arte final
+`BLOCKED_OWNER_ASSET`; interação física gráfica `PARTIAL`). A política D104
+(25/12/2026) autorizou pixels provisórios originais e a D105 registrou o atlas
+provisório de pesca, o `iconTextureAsset` opcional por item e o modo de captura; a
+arte final continua exclusiva do proprietário. A Fase 31 não foi iniciada.
+
+### Matriz de infraestrutura Engine
+
+| Capacidade | Dono / classificação | Arquivos e contrato | Testes Engine-only e call sites |
+|---|---|---|---|
+| RNG determinístico com derivação/restauração | Engine (`EXTEND/PASS`) | `Randomness/DeterministicRandom.cs`: `Restore`, `Derive`, `DeriveSeed`, `NextInt`, `NextDouble`, `NextBool` (além de `NextUInt64`, `NextUnitDouble`, `NextSingle`, `Shuffle`) | `EngineSimulationInfrastructureTests`; `FishingEncounterRules`, `FishingMinigame`, `FishingState`, ciclos 28/112 |
+| Transações atômicas de contêiner | Engine (`EXISTING/PASS`) | `ContainerTransaction`/`ItemContainer` reutilizados sem API nova | testes existentes; `FishingTransaction.TryConsume/TryGrant/CanGrant` |
+| Input contínuo | Engine (`NEW/PASS`) | `Input/HoldInputTracker.cs`: `Update`, `HeldDuration`, `IsHeld/IsHeldFor`, `Sample`, `Reset` | `HoldInputTrackerTracksDurationsPressAndRelease`; `DemoScene._holdInput`, `FishingMinigame.Update` |
+| Timestep fixo | Engine (`NEW/PASS`) | `Simulation/FixedStepTimeline.cs`: acumulador em ticks, `Advance`, `CaptureState/RestoreState`, `Reset`, saturação segura | `FixedStepTimeline...`; `FishingMinigame` (16 ms; 1×48 ms = 3×16 ms) |
+| Pausa por domínios | Engine (`NEW/PASS`) | `Simulation/SimulationPauseController.cs`: `SetPaused`, `IsPausedFor`, `IsPaused`, `Clear`, `ActiveDomains` | `SimulationPauseControllerKeepsIndependentDomainReasons`; `DemoGame._fishingPause` + `GamePauseDomain.Fishing` |
+| Consulta de grade e profundidade | Engine (`NEW/PASS`) | `Maps/TileGridQuery.cs`: `Analyze` (componentes 4-vizinhos, `GridRegion`, `Depth` borda=1) e `CanPlace` (limites/allowed/blocked) | `TileGridQuery...`; `FishingWaterResolver`, `FishingContentValidator` |
+| Relógio, save, renderer, UI base | Engine (`EXISTING/NOT NEEDED`) | Mecanismos existentes | suítes existentes; sem API nova |
+
+### Ownership Game
+
+| Capacidade | Dono / classificação | Contrato |
+|---|---|---|
+| Catálogo e validação de pesca | Game (`NEW`) | `Content/Data/fishing.json` + `Gameplay/Fishing/FishingCatalog.cs`/`FishingContentValidator.cs`: worldSeed, minigame, 5 perfis, 2 regiões, 3 varas, 3 iscas, 2 acessórios, tesouros, covos e 19 espécies; IDs de região com ponto validados; `ContentValidator` valida quando o arquivo existe (fixtures legadas sem o arquivo continuam válidas) |
+| Encontro e regras | Game (`NEW`) | `FishingEncounter.cs`/`FishingEncounterRules`: seeds estáveis, `SelectSpecies` estrito sem fallback, mordida, tamanho, qualidade/perfeito, tesouro, loot de covo e seed de covo |
+| Minijogo | Game (`NEW`) | `FishingMinigame.cs`: física determinística, perfis/dificuldade, hold, progresso, perfeito, timeout, tesouro descartado em fuga/timeout, `Result` |
+| Água e regiões | Game (`NEW`) | `FishingWaterResolver.cs` sobre `TileGridQuery`: componentes viram regiões por âncora/faixa de células, `Depth` e `CanPlaceCrabPot` em água rasa |
+| Estado, covos e persistência | Game (`NEW`) | `FishingState.cs`/`FishingPersistence.cs`: coleção/recordes, equipamento, 64 covos, 8 pendências, estados `Empty/Waiting/Ready`, `AdvanceDay`, validação estrutural e round-trip aditivo |
+| Inventário e economia | Game (`EXTEND`) | `ItemCatalog` (8 categorias, `AllowsQuality`, `iconTextureAsset` opcional por item; global `Sprites/Farming/Phase28Icons` preservado), `Inventory`, `FishingTransaction`, `EconomyPricing`/comércio/remessa com peixe de qualidade; `economy.json`/`items.json` 70 itens; `ShippingCategoryCatalog` sem categoria de peixe (pesca em `other`) |
+| Integração runtime | Game (`EXTEND`) | `DemoScene` (lançamento/mordida/minijogo/coleção/covos/feedback), `DemoGame` (catálogo, HUD, pausa, save/restore, pending), `DayTransitionRunner` (`AdvanceDay` no candidato), `DemoSaveData.Fishing`, menu/hotbar, `TitleText` (315 chaves/idioma) |
+| Coleção e UI | Game (`NEW/EXTEND`) | Menu `Coleções → Peixes` com descoberta/contagem/maior tamanho/qualidade/região/método, com resumo/linhas abaixo do cabeçalho genérico (sem sobreposição); equipamento por `Espaço`/`Enter` no menu; HUD/minijogo em retângulos/texto existentes; itens de pesca com ícones provisórios originais via `iconTextureAsset`/`FishingIconAtlas` (`FarmingAssets.GetIconTexture/GetIconCell`) em hotbar, inventário/coleção, remessa e HUD/minijogo |
+| Atlas provisório e captura | Game (`NEW`, Engine `KEEP`) | `Sprites/Fishing/FishingIcons.png` 128×64 (8×4×16, 30 frames usados, 30–31 vazios, alfa binário, 224 cores, manifesto `provisional`); `FishingIconAtlas`; `DemoGame.Phase30Capture.cs` + `--phase30-capture` com save temporário isolado e 8 PNGs em `docs/phases/30/captures/`; `ContentValidator` valida referência e 128×64; Engine não alterada |
+
+Os testes `EngineSimulationInfrastructureTests` vivem no projeto de testes que
+referencia Engine e Game, mas exercitam somente tipos da Engine sem referenciar
+Game; `FishingTests` (24 fatos, incluindo layout do atlas, mapeamento dos 30 itens e
+integridade PNG/manifesto), `FishingCoverageTests`, `FishingCycleSimulationTests` e
+`FishingBalanceTests` cobrem regras, persistência, ciclos, balanceamento e arte
+provisória; `ContentValidatorTests` cobre atlas ausente/dimensões. A revisão
+visual/estética/manual do agente permanece `NOT VERIFIED`; a arte final é
+`BLOCKED_OWNER_ASSET` (exclusiva do proprietário); gate E `PARTIAL`; **aceite formal do
+proprietário em 26/12/2026 com a tag `phase-30`** e arte provisória preservada.

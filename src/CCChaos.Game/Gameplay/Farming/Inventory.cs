@@ -221,6 +221,7 @@ internal sealed class Inventory
         var slots = new InventorySlot[SlotCount];
         var tools = new HashSet<string>(StringComparer.Ordinal);
         var weapons = new HashSet<string>(StringComparer.Ordinal);
+        var rods = new HashSet<string>(StringComparer.Ordinal);
         for (int index = 0; index < data.Slots.Length; index++)
         {
             InventorySlotSaveData slot = data.Slots[index]
@@ -241,6 +242,8 @@ internal sealed class Inventory
                 throw new InvalidDataException($"A ferramenta '{item.Id}' aparece mais de uma vez no inventário salvo.");
             if (item.IsWeapon && !weapons.Add(item.Id))
                 throw new InvalidDataException($"A arma '{item.Id}' aparece mais de uma vez no inventário salvo.");
+            if (item.Category == ItemCategory.FishingRod && !rods.Add(item.Id))
+                throw new InvalidDataException($"A vara '{item.Id}' aparece mais de uma vez no inventário salvo.");
             if (slot.Quality is < CropQuality.Normal or > CropQuality.Iridium)
                 throw new InvalidDataException($"O slot {index} tem qualidade inválida: {(int)slot.Quality}.");
             slots[index] = new InventorySlot(item.Id, slot.Quantity,
@@ -254,7 +257,7 @@ internal sealed class Inventory
         if (quality is < CropQuality.Normal or > CropQuality.Iridium)
             throw new ArgumentOutOfRangeException(nameof(quality),
                 "A qualidade deve estar entre Normal e Irídio.");
-        return item.Category == ItemCategory.Produce ? quality : CropQuality.Normal;
+        return item.AllowsQuality ? quality : CropQuality.Normal;
     }
 
     private void AddRequired(ItemCatalog catalog, string itemId, int quantity)

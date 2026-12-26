@@ -318,6 +318,276 @@
       "maxStack": 999,
       "atlasFrame": -1,
       "iconFrame": 19
+    },
+    {
+      "id": "bambooRod",
+      "displayName": "Vara de Bambu",
+      "category": "fishingRod",
+      "maxStack": 1,
+      "atlasFrame": -1,
+      "iconFrame": 0,
+      "iconTextureAsset": "Sprites/Fishing/FishingIcons"
+    },
+    {
+      "id": "fiberglassRod",
+      "displayName": "Vara de Fibra de Vidro",
+      "category": "fishingRod",
+      "maxStack": 1,
+      "atlasFrame": -1,
+      "iconFrame": 1,
+      "iconTextureAsset": "Sprites/Fishing/FishingIcons"
+    },
+    {
+      "id": "carbonRod",
+      "displayName": "Vara de Carbono",
+      "category": "fishingRod",
+      "maxStack": 1,
+      "atlasFrame": -1,
+      "iconFrame": 2,
+      "iconTextureAsset": "Sprites/Fishing/FishingIcons"
+    },
+    {
+      "id": "bait",
+      "displayName": "Isca",
+      "category": "bait",
+      "maxStack": 999,
+      "atlasFrame": -1,
+      "iconFrame": 3,
+      "iconTextureAsset": "Sprites/Fishing/FishingIcons"
+    },
+    {
+      "id": "lureBait",
+      "displayName": "Isca Chamativa",
+      "category": "bait",
+      "maxStack": 999,
+      "atlasFrame": -1,
+      "iconFrame": 4,
+      "iconTextureAsset": "Sprites/Fishing/FishingIcons"
+    },
+    {
+      "id": "treasureBait",
+      "displayName": "Isca do Tesouro",
+      "category": "bait",
+      "maxStack": 999,
+      "atlasFrame": -1,
+      "iconFrame": 5,
+      "iconTextureAsset": "Sprites/Fishing/FishingIcons"
+    },
+    {
+      "id": "bobber",
+      "displayName": "Boia",
+      "category": "fishingTackle",
+      "maxStack": 1,
+      "atlasFrame": -1,
+      "iconFrame": 6,
+      "iconTextureAsset": "Sprites/Fishing/FishingIcons"
+    },
+    {
+      "id": "spinnerTackle",
+      "displayName": "Isca Giratória",
+      "category": "fishingTackle",
+      "maxStack": 1,
+      "atlasFrame": -1,
+      "iconFrame": 7,
+      "iconTextureAsset": "Sprites/Fishing/FishingIcons"
+    },
+    {
+      "id": "crabPot",
+      "displayName": "Covo",
+      "category": "crabPot",
+      "maxStack": 99,
+      "atlasFrame": -1,
+      "iconFrame": 8,
+      "iconTextureAsset": "Sprites/Fishing/FishingIcons"
+    },
+    {
+      "id": "carp",
+      "displayName": "Carpa",
+      "category": "fish",
+      "maxStack": 99,
+      "atlasFrame": -1,
+      "iconFrame": 9,
+      "iconTextureAsset": "Sprites/Fishing/FishingIcons"
+    },
+    {
+      "id": "sunfish",
+      "displayName": "Peixe-Sol",
+      "category": "fish",
+      "maxStack": 99,
+      "atlasFrame": -1,
+      "iconFrame": 10,
+      "iconTextureAsset": "Sprites/Fishing/FishingIcons"
+    },
+    {
+      "id": "bass",
+      "displayName": "Robalo",
+      "category": "fish",
+      "maxStack": 99,
+      "atlasFrame": -1,
+      "iconFrame": 11,
+      "iconTextureAsset": "Sprites/Fishing/FishingIcons"
+    },
+    {
+      "id": "catfish",
+      "displayName": "Bagre",
+      "category": "fish",
+      "maxStack": 99,
+      "atlasFrame": -1,
+      "iconFrame": 12,
+      "iconTextureAsset": "Sprites/Fishing/FishingIcons"
+    },
+    {
+      "id": "trout",
+      "displayName": "Truta",
+      "category": "fish",
+      "maxStack": 99,
+      "atlasFrame": -1,
+      "iconFrame": 13,
+      "iconTextureAsset": "Sprites/Fishing/FishingIcons"
+    },
+    {
+      "id": "pike",
+      "displayName": "Lúcio",
+      "category": "fish",
+      "maxStack": 99,
+      "atlasFrame": -1,
+      "iconFrame": 14,
+      "iconTextureAsset": "Sprites/Fishing/FishingIcons"
+    },
+    {
+      "id": "salmon",
+      "displayName": "Salmão",
+      "category": "fish",
+      "maxStack": 99,
+      "atlasFrame": -1,
+      "iconFrame": 15,
+      "iconTextureAsset": "Sprites/Fishing/FishingIcons"
+    },
+    {
+      "id": "sturgeon",
+      "displayName": "Esturjão",
+      "category": "fish",
+      "maxStack": 99,
+      "atlasFrame": -1,
+      "iconFrame": 16,
+      "iconTextureAsset": "Sprites/Fishing/FishingIcons"
+    },
+    {
+      "id": "flounder",
+      "displayName": "Linguado",
+      "category": "fish",
+      "maxStack": 99,
+      "atlasFrame": -1,
+      "iconFrame": 17,
+      "iconTextureAsset": "Sprites/Fishing/FishingIcons"
+    },
+    {
+      "id": "herring",
+      "displayName": "Arenque",
+      "category": "fish",
+      "maxStack": 99,
+      "atlasFrame": -1,
+      "iconFrame": 18,
+      "iconTextureAsset": "Sprites/Fishing/FishingIcons"
+    },
+    {
+      "id": "perch",
+      "displayName": "Perca",
+      "category": "fish",
+      "maxStack": 99,
+      "atlasFrame": -1,
+      "iconFrame": 19,
+      "iconTextureAsset": "Sprites/Fishing/FishingIcons"
+    },
+    {
+      "id": "eel",
+      "displayName": "Enguia",
+      "category": "fish",
+      "maxStack": 99,
+      "atlasFrame": -1,
+      "iconFrame": 20,
+      "iconTextureAsset": "Sprites/Fishing/FishingIcons"
+    },
+    {
+      "id": "moonfish",
+      "displayName": "Peixe-Lunar",
+      "category": "fish",
+      "maxStack": 99,
+      "atlasFrame": -1,
+      "iconFrame": 21,
+      "iconTextureAsset": "Sprites/Fishing/FishingIcons"
+    },
+    {
+      "id": "goldenKoi",
+      "displayName": "Carpa-Dourada",
+      "category": "fish",
+      "maxStack": 99,
+      "atlasFrame": -1,
+      "iconFrame": 22,
+      "iconTextureAsset": "Sprites/Fishing/FishingIcons"
+    },
+    {
+      "id": "oldBoot",
+      "displayName": "Bota Velha",
+      "category": "trash",
+      "maxStack": 99,
+      "atlasFrame": -1,
+      "iconFrame": 23,
+      "iconTextureAsset": "Sprites/Fishing/FishingIcons"
+    },
+    {
+      "id": "discardedCan",
+      "displayName": "Lata Amassada",
+      "category": "trash",
+      "maxStack": 99,
+      "atlasFrame": -1,
+      "iconFrame": 24,
+      "iconTextureAsset": "Sprites/Fishing/FishingIcons"
+    },
+    {
+      "id": "driftwood",
+      "displayName": "Tábua Molhada",
+      "category": "trash",
+      "maxStack": 99,
+      "atlasFrame": -1,
+      "iconFrame": 25,
+      "iconTextureAsset": "Sprites/Fishing/FishingIcons"
+    },
+    {
+      "id": "greenAlgae",
+      "displayName": "Alga Verde",
+      "category": "algae",
+      "maxStack": 99,
+      "atlasFrame": -1,
+      "iconFrame": 26,
+      "iconTextureAsset": "Sprites/Fishing/FishingIcons"
+    },
+    {
+      "id": "seaweed",
+      "displayName": "Alga Marinha",
+      "category": "algae",
+      "maxStack": 99,
+      "atlasFrame": -1,
+      "iconFrame": 27,
+      "iconTextureAsset": "Sprites/Fishing/FishingIcons"
+    },
+    {
+      "id": "sunkenChest",
+      "displayName": "Baú Afundado",
+      "category": "treasure",
+      "maxStack": 99,
+      "atlasFrame": -1,
+      "iconFrame": 28,
+      "iconTextureAsset": "Sprites/Fishing/FishingIcons"
+    },
+    {
+      "id": "ancientCoin",
+      "displayName": "Moeda Antiga",
+      "category": "treasure",
+      "maxStack": 99,
+      "atlasFrame": -1,
+      "iconFrame": 29,
+      "iconTextureAsset": "Sprites/Fishing/FishingIcons"
     }
   ],
   "iconTextureAsset": "Sprites/Farming/Phase28Icons"

@@ -168,7 +168,7 @@ internal sealed partial class DemoGame
         if (!_economyPricing!.TryGetItemPrice(entry.ItemId!, out EconomyItemPrice? price)
             || price is null || !price.Sellable
             || (entry.Quality != CropQuality.Normal
-                && _farming!.Items.Get(entry.ItemId!).Category != ItemCategory.Produce))
+                && !_farming!.Items.Get(entry.ItemId!).AllowsQuality))
             _shippingFeedback = _interfaceText[TitleKey.ShippingNotSellable];
         else if (_shippingSession.Ship(inventorySlot, single)) ShippingChanged();
         else _shippingFeedback = _interfaceText[TitleKey.ShippingShipFailed];
@@ -574,9 +574,9 @@ internal sealed partial class DemoGame
         Rectangle destination)
     {
         if (line.Item is not { } item) return;
-        if (item.IconFrame is int iconFrame)
-            renderer.DrawSprite(_farmingAssets!.IconTexture, destination, Color.White,
-                FarmingIconAtlas.GetCell(iconFrame));
+        if (item.IconFrame is not null)
+            renderer.DrawSprite(_farmingAssets!.GetIconTexture(item), destination, Color.White,
+                _farmingAssets.GetIconCell(item));
         else
         {
             FarmAtlasCell cell = FarmingAtlas.GetCell(item.AtlasFrame);

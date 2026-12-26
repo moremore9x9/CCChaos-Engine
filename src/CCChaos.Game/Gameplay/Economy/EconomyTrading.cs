@@ -144,7 +144,7 @@ internal static class EconomyTrading
             return Failed(EconomyTradeFailure.NotSellable, 0, 0);
         if (quality is < CropQuality.Normal or > CropQuality.Iridium)
             return Failed(EconomyTradeFailure.InvalidQuality, 0, 0);
-        if (item.Category != ItemCategory.Produce && quality != CropQuality.Normal)
+        if (!item.AllowsQuality && quality != CropQuality.Normal)
             return Failed(EconomyTradeFailure.InvalidQuality, 0, 0);
 
         long unitPrice = pricing.GetSellPrice(item.Category, itemId, quality, progressionPercent);

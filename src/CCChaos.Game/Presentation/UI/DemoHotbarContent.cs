@@ -14,7 +14,8 @@ internal readonly record struct DemoHotbarEntry(
     string Quantity,
     int? AtlasFrame,
     string QualityLabel,
-    int? IconFrame = null)
+    int? IconFrame = null,
+    string? IconTextureAsset = null)
 {
     public bool IsEmpty => ItemId is null;
     public static DemoHotbarEntry Empty => new(null, string.Empty, "0", null, string.Empty);
@@ -36,7 +37,7 @@ internal static class DemoHotbarContent
             item.DisplayName,
             slot.Quantity.ToString(CultureInfo.InvariantCulture),
             item.AtlasFrame >= 0 ? item.AtlasFrame : null,
-            QualityLabel(slot.Quality), item.IconFrame);
+            QualityLabel(slot.Quality), item.IconFrame, item.IconTextureAsset);
     }
 
     /// <summary>Rótulo textual da qualidade; Normal não adiciona ruído à interface.</summary>

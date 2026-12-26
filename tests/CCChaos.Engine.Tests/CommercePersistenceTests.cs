@@ -270,6 +270,116 @@ public sealed class CommercePersistenceTests
     }
 
     [Fact]
+    public void DirectSlotSaleRoundTripsWithoutShippingQueueAndBlocksDuplicateKeyAfterReload()
+    {
+        string directory = CreateDirectory();
+        try
+        {
+            JsonSaveStore<DemoSaveData> store = Store(directory);
+            File.WriteAllText(store.FilePath, LegacySaveJson);
+            DemoSaveData legacy = store.Load().Value!;
+            long morning = CommerceTestData.DayTicks(0, 9);
+
+            Inventory inventory = Inventory.CreateStarting(Items);
+            InventorySlot[] slots = inventory.Slots.ToArray();
+            slots[7] = new InventorySlot("cropAProduce", 2, CropQuality.Gold);
+            Assert.True(inventory.PublishMenuEdit(inventory.Revision, slots));
+            Wallet wallet = Wallet.Create(Pricing);
+            CommerceState state = CommerceState.Create(Catalog, 0);
+            ShippingBin bin = ShippingBin.Create(Items);
+            string binBefore = CommerceTestData.SaveSnapshot(bin.Capture());
+
+            CommerceResult sold = CommerceService.TrySellSlot(Catalog, Items, Pricing, "farm.buyer", 7,
+                morning, inventory, wallet, state, out Wallet? afterSell, out CommerceState? afterState,
+                "persist-slot-sale-0001");
+            Assert.True(sold.Succeeded);
+            Assert.Equal(104, sold.TotalPrice);
+            Assert.Equal(604, afterSell!.Gold);
+            Assert.Equal(104, afterSell.LifetimeEarnings);
+            WalletEntrySaveData entry = Assert.Single(afterSell.Entries);
+            Assert.Equal(WalletTransactionType.DirectSale, entry.Type);
+            Assert.Equal(104, entry.Delta);
+            Assert.True(inventory.Slots[7].IsEmpty);
+            Assert.Equal(0, inventory.Count("cropAProduce"));
+            Assert.Equal(binBefore, CommerceTestData.SaveSnapshot(bin.Capture()));
+
+            DemoSaveData saved = legacy with
+            {
+                Wallet = afterSell.CaptureState(),
+                ShippingBin = bin.Capture(),
+                Commerce = afterState!.Capture(),
+                Farming = new FarmingStateSaveData
+                {
+                    LastProcessedDay = 0,
+                    Inventory = inventory.CaptureState(),
+                    Areas = [],
+                },
+            };
+            Assert.True(store.Save(saved).Succeeded);
+            string json = File.ReadAllText(store.FilePath);
+            Assert.Contains("\"wallet\"", json);
+            Assert.Contains("\"commerce\"", json);
+            Assert.Contains("\"farming\"", json);
+            Assert.DoesNotContain("\"shippingSummary\"", json);
+
+            SaveLoadResult<DemoSaveData> loaded = store.Load();
+            Assert.Equal(SaveLoadStatus.Loaded, loaded.Status);
+            DemoSaveData data = loaded.Value!;
+            data.Wallet!.Validate();
+            data.ShippingBin!.ValidateStructure();
+            data.Commerce!.ValidateStructure();
+            Assert.Null(data.ShippingSummary);
+
+            Wallet restoredWallet = Wallet.Restore(data.Wallet, Pricing);
+            Assert.Equal(604, restoredWallet.Gold);
+            Assert.Equal(104, restoredWallet.LifetimeEarnings);
+            Assert.Equal(1, restoredWallet.Revision);
+            Assert.Equal(["sell"], restoredWallet.Entries.Select(e => e.Reason).ToArray());
+            Assert.Equal([104L], restoredWallet.Entries.Select(e => e.Delta).ToArray());
+            Assert.Equal(WalletTransactionType.DirectSale, restoredWallet.Entries[0].Type);
+
+            Inventory restoredInventory = Inventory.Restore(data.Farming!.Inventory, Items);
+            Assert.True(restoredInventory.Slots[7].IsEmpty);
+            Assert.Equal(0, restoredInventory.Count("cropAProduce"));
+
+            ShippingBin restoredBin = ShippingBin.Restore(data.ShippingBin, Items, Pricing);
+            Assert.True(restoredBin.IsEmpty);
+            Assert.Equal(binBefore, CommerceTestData.SaveSnapshot(restoredBin.Capture()));
+
+            CommerceState restoredState = CommerceState.Restore(data.Commerce, Catalog, Pricing, Items, 0);
+            Assert.Equal(0, restoredState.Revision);
+            Assert.Equal(CommerceTestData.SaveSnapshot(state.Capture()),
+                CommerceTestData.SaveSnapshot(restoredState.Capture()));
+
+            Inventory duplicateInventory = Inventory.CreateStarting(Items);
+            InventorySlot[] duplicateSlots = duplicateInventory.Slots.ToArray();
+            duplicateSlots[7] = new InventorySlot("cropAProduce", 2, CropQuality.Gold);
+            Assert.True(duplicateInventory.PublishMenuEdit(duplicateInventory.Revision, duplicateSlots));
+            InventorySlot[] duplicateBefore = duplicateInventory.Slots.ToArray();
+            long duplicateRevision = duplicateInventory.Revision;
+            WalletSaveData walletBefore = restoredWallet.CaptureState();
+
+            CommerceResult replay = CommerceService.TrySellSlot(Catalog, Items, Pricing, "farm.buyer", 7,
+                morning, duplicateInventory, restoredWallet, restoredState, out Wallet? replayWallet,
+                out CommerceState? replayState, "persist-slot-sale-0001");
+            Assert.Equal(CommerceFailure.Duplicate, replay.Failure);
+            Assert.Null(replayWallet);
+            Assert.Null(replayState);
+            Assert.Equal(duplicateRevision, duplicateInventory.Revision);
+            Assert.Equal(duplicateBefore, duplicateInventory.Slots.ToArray());
+            Assert.Equal(604, restoredWallet.Gold);
+            Assert.Equal(104, restoredWallet.LifetimeEarnings);
+            Assert.Equal(1, restoredWallet.Revision);
+            Assert.Equal(CommerceTestData.SaveSnapshot(walletBefore),
+                CommerceTestData.SaveSnapshot(restoredWallet.CaptureState()));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
     public void ExplicitNullCommerceIsRejectedByStore()
     {
         string directory = CreateDirectory();

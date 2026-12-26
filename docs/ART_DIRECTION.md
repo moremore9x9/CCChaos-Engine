@@ -2,22 +2,32 @@
 
 Este documento fixa a gramática visual desejada e as regras para integrar as
 artes criadas pelo proprietário sem quebrar os contratos do runtime. O estado
-atual do jogo usa os atlas da Fase 25; nenhum agente gera ou altera pixels. As
-referências de gênero (Stardew Valley, Harvest Moon: Friends of Mineral Town e
-Harvest Moon DS) orientam acabamento, densidade rural e legibilidade, não copiam
-sprites, mapas ou composições.
+atual do jogo usa os atlas da Fase 25; desde a revisão de 25/12/2026, pixels
+**provisórios originais** podem ser criados por agentes quando houver autorização
+explícita, conforme `docs/ART_PRODUCTION.md` (D104). As referências de gênero
+(Stardew Valley, Harvest Moon: Friends of Mineral Town e Harvest Moon DS) orientam
+acabamento, densidade rural e legibilidade, não copiam sprites, mapas ou
+composições.
 
 ## Autoria e política permanente
 
 - **Toda arte final do CCChaos é criada pessoalmente pelo proprietário do
-  projeto.** Agentes e ferramentas não devem gerar, redesenhar, recolorir,
-  reamostrar, alterar pixels ou regenerar automaticamente esses arquivos.
+  projeto.** Agentes podem gerar/editar somente pixels provisórios originais,
+  quando a tarefa atual ou o proprietário autorizar explicitamente; nunca
+  redesenhar, recolorir, reamostrar, sobrescrever ou regenerar arte final alheia
+  sem autorização. Arte provisória deve ser registrada como `provisional` no
+  manifesto e na documentação.
+- Pixels provisórios devem ser originais: sem copiar, traçar ou reutilizar
+  sprites, mapas, personagens, composições ou paletas reconhecíveis de Stardew
+  Valley ou de terceiros; respeitar dimensões, grades, margens, índices, âncoras,
+  footprints, alfa binário e o pipeline de conteúdo/validação.
 - Arte já existente pode ser carregada, organizada, validada e exibida em
   previews. Novas artes do proprietário só entram após pedido explícito de
   integração.
-- Quando faltar uma arte, não invente substituta visual. Use um asset existente
-  adequado ou mantenha a funcionalidade sem representação definitiva e informe
-  dimensões, contrato de spritesheet e ponto de uso.
+- Quando faltar uma arte e não houver autorização para pixel provisório, não
+  invente substituta visual. Use um asset existente adequado ou mantenha a
+  funcionalidade sem representação definitiva e informe dimensões, contrato de
+  spritesheet e ponto de uso.
 - Os scripts históricos de desenho estão bloqueados por
   `scripts/art/art_policy.py`; a auditoria completa está em
   `docs/ART_PRODUCTION.md`.
@@ -89,6 +99,7 @@ sprites, mapas ou composições.
 | `TitleLandscape.png` | 480×270 | cenário de título |
 | `Terrain*.png` | 72×36 | legado 18×18, fixtures |
 | `ShippingSummary.png` | 128×64 | 8×4 células 16×16 (32 frames): categorias 0–6, navegação/controles 7–12, lua/moeda/faísca 13–15, molduras/ornamentos 16–23, calendário/ledger 24–25, fundo noturno 26–31; sem texto embutido, alfa binário |
+| `FishingIcons.png` | 128×64 | 8×4 células 16×16 (32 frames): itens de pesca em 0–29 (varas, iscas, acessórios, covo, peixes, lixo, algas, tesouros); frames 30–31 reservados/transparentes; alfa binário; `provisional` (D104/D105) |
 
 Quadros de `Combat`, `ToolPoses`, `Farming` e `props.json` são contratos de
 gameplay: mudanças de recorte exigem migração de metadados, Tiled, MGCB,
@@ -99,6 +110,28 @@ Fase 29-B para o resumo noturno de remessas; o asset permanece `provisional` no
 manifesto e sua aprovação estética é exclusiva do proprietário
 (`OWNER_VISUAL_REVIEW = NOT VERIFIED`). Detalhes de fonte, proveniência e limites
 estão em `docs/ART_PRODUCTION.md` e `docs/phases/29b/PHASE29B_REPORT.md`.
+
+`FishingIcons.png` (128×64, 32 células 16×16, 30 usadas) é a arte provisória
+original autorizada da Fase 30 — Pesca sob a política D104/D105; os itens de pesca
+referenciam esse atlas por `iconTextureAsset` sem alterar `Phase28Icons.png`. A
+fonte e o preview nearest-neighbor 8× estão em `docs/phases/30/art/`, e as 8
+capturas runtime em `docs/phases/30/captures/`. O asset permanece `provisional` no
+manifesto; a arte final e a aprovação estética são exclusivas do proprietário
+(`OWNER_VISUAL_REVIEW = NOT VERIFIED`).
+
+## Procedimento para pixel provisório original (revisão de 25/12/2026)
+
+1. Confirmar autorização explícita na tarefa atual ou do proprietário e o contrato
+   de dimensões/grade/âncoras/footprint.
+2. Produzir pixel art original (sem copiar/compor a partir de terceiros), em alfa
+   binário e sem blur/AA/bilinear; documentar método, paleta e proveniência.
+3. Integrar no pipeline real (`Content.mgcb`, JSON/TMJ quando aplicável, manifesto
+   com estado `provisional`, SHA-256 e consumidores), sem sobrescrever arte final
+   existente sem autorização.
+4. Validar com `ContentValidator`, testes e build; registrar previews
+   nearest-neighbor e capturas runtime reais quando houver UI integrada.
+5. Manter a aprovação estética e a arte final como responsabilidade do proprietário
+   (`NOT VERIFIED` até revisão); não declarar o provisório como definitivo.
 
 ## Procedimento para nova arte do proprietário
 

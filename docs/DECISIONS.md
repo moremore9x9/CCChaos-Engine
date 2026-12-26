@@ -1515,3 +1515,118 @@ provisória autorizada especificamente para a 29-B. A aprovação visual/manual 
 proprietário permanece `NOT VERIFIED`; gamepad não existe no repositório. Sem commit,
 tag ou push; a tag `phase-29` permanece preservada e a Fase 30 segue **NOT STARTED /
 NOT AUTHORIZED**.
+
+## D103 — Fase 30: pesca sobre infraestrutura genérica da Engine e save aditivo (25/12/2026)
+
+**Contexto:** a Fase 30 autorizada exigiu pesca completa com regras/conteúdo no
+`CCChaos.Game`, mas sem duplicar na Game mecanismos genéricos de RNG, transação,
+input contínuo, timestep fixo, pausa por domínios e consulta/validação espacial. A
+auditoria mostrou `ContainerTransaction` e `DeterministicRandom` reutilizáveis, mas
+sem derivação/restauração de streams, `HoldInputTracker`, `FixedStepTimeline`,
+`SimulationPauseController` ou `TileGridQuery`.
+
+**Decisão:** manter na Engine a infraestrutura genérica — estender
+`DeterministicRandom` (`Restore`, `Derive`, `DeriveSeed`, `NextInt`, `NextDouble`,
+`NextBool`) e criar `HoldInputTracker<TAction>`, `FixedStepTimeline`,
+`SimulationPauseController<TDomain>` e `TileGridQuery` (`Analyze`, `Depth`,
+`CanPlace`) com testes Engine-only e uso real pela Game; reutilizar
+`ContainerTransaction` via `FishingTransaction`. Manter no Game `fishing.json` e
+`Gameplay/Fishing/*` (regras, catálogo, minijogo, covos, coleção, economia e UI).
+Persistir `FishingSaveData` de forma aditiva/opcional sem bump de
+`CurrentContentRevision` (`phase29-2`), rejeitando `null` explícito e validando
+estrutura/restauração; `SelectSpecies` é estrito (sem fallback) e `Perfect` promove
+apenas um tier a partir de Prata/Ouro. Rebalancear covos (`chancePercent` 80%,
+`oldBoot` 6, `discardedCan` 4, `sunkenChest` 4, `bass` 12 em primavera/outono) para
+líquido positivo após isca de 12g sem dominar a economia. Itens de pesca permanecem
+artless com fallback textual/retângulos existentes; nenhuma arte foi criada nesta
+entrega. (Nota: a política de arte foi revista em 25/12/2026 pela D104, que passou a
+permitir pixels provisórios originais sob autorização explícita; na sequência a D105
+registrou o atlas provisório de pesca e as capturas runtime.)
+
+**Consequências:** nenhum tipo de pesca entra na Engine; regras e conteúdo ficam no
+Game; saves da Fase 28/29 continuam compatíveis e a revisão `phase29-2` permanece
+aceita; o resumo 29-B não ganha categoria de peixe (pesca em `other`). A verificação
+observou builds Debug/Release 0/0, **1.791/1.791** testes em Debug e Release,
+`--validate-content` 0/0 e smoke Release isolado de 180 frames; a revisão
+visual/manual e a arte final permanecem `NOT VERIFIED`/`BLOCKED_OWNER_ASSET`. Sem
+commit, tag ou push; a Fase 30 aguarda aceite formal do proprietário e a Fase 31 não
+foi iniciada.
+
+## D104 — Política de pixels provisórios originais (25/12/2026)
+
+**Contexto:** a regra permanente anterior reservava toda criação/edição de pixels ao
+proprietário, admitindo apenas exceções pontuais registradas. Com isso, a Fase 30
+permaneceu com itens `artless` (`atlasFrame:-1`/`iconFrame:null`) e fallback textual,
+sem arte provisória que permitisse reavaliar o gate visual com capturas runtime. Em
+25/12/2026 o proprietário autorizou que agentes produzam pixels provisórios originais
+para as fases em andamento, inclusive a Fase 30, mantendo a arte final sob sua
+autoria.
+
+**Decisão:** permitir que agentes criem ou editem pixels **apenas como arte provisória
+original** quando a tarefa atual ou o proprietário autorizar explicitamente. A arte
+final continua exclusiva do proprietário. Pixels provisórios devem: ser originais,
+sem copiar, traçar ou reutilizar sprites, mapas, personagens, composições ou paletas
+reconhecíveis de Stardew Valley ou de terceiros; respeitar dimensões, grades, margens,
+índices, âncoras, footprints, alfa binário e pipeline MGCB/JSON/TMJ/validador/testes;
+ser registrados com proveniência/método, dimensões, contrato, consumidores, SHA-256
+quando aplicável e estado `provisional` no manifesto; não sobrescrever ou substituir
+arte final do proprietário sem autorização explícita; e manter a aprovação estética
+como `NOT VERIFIED` até revisão do proprietário. Os geradores históricos de
+`scripts/art/` permanecem bloqueados e `CCCHAOS_OWNER_ART_GENERATION=1` continua
+reservada ao proprietário. Aplicar a política em `AGENTS.md` (§12 e §14),
+`docs/ART_PRODUCTION.md` e `docs/ART_DIRECTION.md`.
+
+**Consequências:** a Fase 30 permaneceu, naquela entrega, sem pixels provisórios
+criados (itens artless com fallback textual) e com o gate N `NOT VERIFIED` (a arte
+final segue pendente do proprietário). Uma entrega posterior (D105) produziu a arte
+provisória original de pesca e as capturas runtime. Nenhum código/dado foi alterado
+por esta decisão, portanto não houve rebuild/reteste naquele momento; a verificação
+foi documental (`git diff --check`). Sem commit, tag ou push; a Fase 30 aguarda
+aceite formal do proprietário e a Fase 31 não foi iniciada.
+
+## D105 — Fase 30: atlas provisório de pesca, ícone opcional por item e modo de captura (25/12/2026)
+
+**Contexto:** a Fase 30 tinha 30 itens de pesca sem representação visual
+(`atlasFrame:-1`/`iconFrame:null`), enquanto o catálogo usava um único atlas global de
+ícones (`Sprites/Farming/Phase28Icons`) com frames de farming. O proprietário
+autorizou explicitamente criar as pixel arts necessárias e concluir o gate N,
+inspirando-se no gênero de Stardew Valley sem copiar/traçar assets ou paletas
+reconhecíveis. Colocar os 30 ícones no atlas global misturaria responsabilidades e
+arriscaria alterar arte existente; também faltavam capturas runtime reais da pesca.
+
+**Decisão:**
+- Criar no Game o atlas provisório original
+  `Content/Sprites/Fishing/FishingIcons.png` (128×64, 8×4 células 16×16, 30 frames
+  de item em 0–29 e 30–31 reservados/transparentes, alfa binário, 224 cores opacas,
+  fonte ASCII/Pillow em `docs/phases/30/art/generate_fishing_icons.py`, preview 8× e
+  SHA-256 registrados em `docs/ART_PRODUCTION.md`), sem tocar `Phase28Icons.png`.
+- Estender o metadado de item no Game com `iconTextureAsset` **opcional por item**:
+  o global legado continua `Sprites/Farming/Phase28Icons`; itens de pesca declaram
+  `Sprites/Fishing/FishingIcons` e `iconFrame` 0–29 com `atlasFrame:-1`.
+  `ItemCatalog` aceita apenas atlas conhecidos, restringe o atlas de pesca a itens
+  de pesca e valida o frame pelo contrato do atlas correspondente;
+  `FarmingAssets` carrega/valida ambos os atlas e fornece `GetIconTexture`/
+  `GetIconCell`; `ContentValidator` ganha `AssetUsage.FishingIconAtlas`, referência
+  condicional e erro de dimensão em `items.json`/`iconTextureAsset`; hotbar, menu
+  de inventário/coleção, resumo de remessas e HUD/minijogo consomem o par
+  texto/recorte do item. A Engine não muda (**KEEP**): o contrato é de conteúdo e
+  apresentação do Game.
+- Adicionar o modo opt-in `--phase30-capture <diretório absoluto novo/vazio>`,
+  modelado em `--phase29b-capture`: save temporário isolado, conflitos com todos os
+  outros modos/capturas, fixture de relógio pausado e 8 PNGs reais em
+  `docs/phases/30/captures/` (HUDs de espera/mordida, minijogo com peixe e tesouro em
+  960×540 e 480×270, inventário 100/150%, coleção 100/75%), sem save pessoal. O modo
+  é evidência de runtime e não substitui input físico nem aprovação estética.
+- Corrigir a página `Coleções → Peixes`: resumo e linhas começam abaixo do ícone/
+  título genéricos do cabeçalho (`body.Y+38`/`body.Y+50`), eliminando a sobreposição
+  observada na primeira inspeção de captura.
+
+**Consequências:** os 30 itens de pesca passam a exibir ícones provisórios originais
+no runtime; o atlas de farming existente permanece intacto; nenhum tipo da Engine
+foi alterado nesta entrega. A suíte foi de 1.791 para **1.796/1.796** testes em Debug
+e Release (3 fatos de atlas/metadados em `FishingTests` e 2 de validador de conteúdo
+em `ContentValidatorTests`), `--validate-content` 0/0, captura Release isolada rc=0
+com 8 PNGs. O gate N tem arte provisória e capturas reais, mas a **aprovação estética/
+manual do proprietário permanece `NOT VERIFIED`** e a arte final segue
+`BLOCKED_OWNER_ASSET`; Gate E permanece `PARTIAL`; a Fase 30 não está aceita, sem
+commit/tag/push, e a Fase 31 não foi iniciada.

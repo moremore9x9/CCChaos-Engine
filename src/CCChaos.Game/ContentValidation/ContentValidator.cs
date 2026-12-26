@@ -6,6 +6,7 @@ using CCChaos.Game.Combat;
 using CCChaos.Game.Economy;
 using CCChaos.Game.Farming;
 using CCChaos.Game.Farming.FruitTrees;
+using CCChaos.Game.Fishing;
 using CCChaos.Game.Resources;
 using Microsoft.Xna.Framework;
 
@@ -130,6 +131,19 @@ internal static class ContentValidator
         CommerceDocument? commerce = ReadJsonFile(report, dataDirectory, "commerce.json",
             "o catálogo comercial deve declarar lojas/compradores/itinerante com agenda, estoque e itens reais.",
             CommerceCatalog.ReadDocument);
+        // fishing.json é aditivo: fixtures legadas anteriores à Fase 30 não o possuem e continuam válidas.
+        FishingCatalog? fishing = null;
+        if (File.Exists(Path.Combine(dataDirectory, "fishing.json")))
+        {
+            fishing = ReadJsonFile(report, dataDirectory, "fishing.json",
+                "o catálogo de pesca deve declarar regras finitas, regiões ancoradas, equipamento e espécies com itens reais.",
+                FishingCatalog.ReadDocument);
+            if (fishing is not null && items is not null)
+            {
+                foreach (FishingContentError error in FishingContentValidator.Validate(fishing, items))
+                    report.Error(error.Path, null, error.Name, error.Message, error.Requirement);
+            }
+        }
 
         CommerceCatalog? catalog = null;
         if (items is not null && economy is not null)
@@ -151,7 +165,7 @@ internal static class ContentValidator
         {
             foreach (FarmingContentError error in FarmingContentValidator.Validate(items, crops, farmland))
                 report.Error(error.Path, null, error.Name, error.Message, error.Requirement);
-            return new FarmingReadResult(items, crops, farmland, catalog);
+            return new FarmingReadResult(items, crops, farmland, catalog, fishing);
         }
         return null;
     }
@@ -277,6 +291,9 @@ internal static class ContentValidator
             if (farming.Items.IconTextureAsset is string iconAsset)
                 references.Add(new AssetReference("Content/Data/items.json", "iconTextureAsset", iconAsset,
                     AssetUsage.FarmingIconAtlas, null));
+            if (farming.Items.Items.Any(item => item.IconTextureAsset == FishingIconAtlas.TextureAsset))
+                references.Add(new AssetReference("Content/Data/items.json", "iconTextureAsset",
+                    FishingIconAtlas.TextureAsset, AssetUsage.FishingIconAtlas, null));
         }
         references.Add(new AssetReference("Content/Content.mgcb", "fruitTrees", "Sprites/Farming/FruitTrees",
             AssetUsage.FruitTreeAtlas, null));
@@ -386,6 +403,9 @@ internal static class ContentValidator
             case AssetUsage.FarmingIconAtlas when farming is not null:
                 ValidateFarmingIconTexture(report, textureSize);
                 break;
+            case AssetUsage.FishingIconAtlas when farming is not null:
+                ValidateFishingIconTexture(report, textureSize);
+                break;
             case AssetUsage.FruitTreeAtlas when textureSize != new Point(FruitTreeAtlas.TextureWidth, FruitTreeAtlas.TextureHeight):
                 report.Error("Content/Content.mgcb", null, "fruitTrees",
                     $"O atlas de árvores frutíferas mede {textureSize.X}x{textureSize.Y}, mas o contrato exige {FruitTreeAtlas.TextureWidth}x{FruitTreeAtlas.TextureHeight}.",
@@ -439,6 +459,14 @@ internal static class ContentValidator
         report.Error("Content/Data/items.json", null, "iconTextureAsset",
             $"O atlas de ícones de farming mede {textureSize.X}x{textureSize.Y}, mas o contrato exige {FarmingIconAtlas.TextureWidth}x{FarmingIconAtlas.TextureHeight}.",
             $"o atlas deve ter {FarmingIconAtlas.Columns} colunas e {FarmingIconAtlas.Rows} linhas de {FarmingIconAtlas.CellSize} px.");
+    }
+
+    private static void ValidateFishingIconTexture(ContentValidationReport report, Point textureSize)
+    {
+        if (textureSize.X == FishingIconAtlas.TextureWidth && textureSize.Y == FishingIconAtlas.TextureHeight) return;
+        report.Error("Content/Data/items.json", null, "iconTextureAsset",
+            $"O atlas de ícones de pesca mede {textureSize.X}x{textureSize.Y}, mas o contrato exige {FishingIconAtlas.TextureWidth}x{FishingIconAtlas.TextureHeight}.",
+            $"o atlas deve ter {FishingIconAtlas.Columns} colunas e {FishingIconAtlas.Rows} linhas de {FishingIconAtlas.CellSize} px.");
     }
 
     private static void ValidatePlayerTexture(ContentValidationReport report, PlayerAssets.Definition definition,
@@ -538,6 +566,15 @@ internal static class ContentValidator
 
         if (farming is not null && complete)
             ValidateFarmland(report, farming.Farmland, definitions, tilesBySource, configuration.TileSize, playerSize);
+
+        if (farming?.Fishing is FishingCatalog fishingCatalog && complete)
+        {
+            var mapsById = new Dictionary<string, TileMap>(StringComparer.Ordinal);
+            foreach (MapAssets.Definition definition in definitions)
+                mapsById[definition.Id] = tilesBySource[definition.SourcePath];
+            foreach (FishingContentError error in FishingContentValidator.ValidateRegions(fishingCatalog, mapsById))
+                report.Error(error.Path, null, error.Name, error.Message, error.Requirement);
+        }
 
         if (complete)
         {
@@ -849,6 +886,7 @@ internal static class ContentValidator
         MapTileset,
         FarmingAtlas,
         FarmingIconAtlas,
+        FishingIconAtlas,
         FruitTreeAtlas,
         CombatAtlas,
         Particles,
@@ -865,7 +903,7 @@ internal static class ContentValidator
     private sealed record PlayerReadResult(PlayerAssets.Definition Definition, Point FrameSize);
 
     private sealed record FarmingReadResult(ItemCatalog Items, CropCatalog Crops, FarmlandCatalog Farmland,
-        CommerceCatalog? Commerce = null);
+        CommerceCatalog? Commerce = null, FishingCatalog? Fishing = null);
 
     private sealed record MapDocument(string DisplayPath, TileMap Map, bool TileSizeValid);
 

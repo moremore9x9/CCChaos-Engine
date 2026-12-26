@@ -132,9 +132,9 @@ internal sealed record ShippingSummarySaveData
                 || price is null || !price.Sellable)
                 throw new InvalidDataException(
                     $"O resumo de remessa referencia item não vendável '{line.ItemId}'.");
-            if (line.Quality != CropQuality.Normal && item.Category != ItemCategory.Produce)
+            if (line.Quality != CropQuality.Normal && !item.AllowsQuality)
                 throw new InvalidDataException(
-                    $"O resumo de remessa atribui qualidade a item não produzido '{line.ItemId}'.");
+                    $"O resumo de remessa atribui qualidade a item sem suporte a qualidade '{line.ItemId}'.");
         }
     }
 }
@@ -293,9 +293,9 @@ internal sealed class ShippingBin
                 || price is null || !price.Sellable)
                 throw new InvalidDataException($"A remessa contém item não vendável '{entry.ItemId}'.");
             CropQuality quality = InventoryQuality.FromAttributes(entry.Attributes);
-            if (quality != CropQuality.Normal && item.Category != ItemCategory.Produce)
+            if (quality != CropQuality.Normal && !item.AllowsQuality)
                 throw new InvalidDataException(
-                    $"A remessa atribui qualidade a item não produzido '{entry.ItemId}'.");
+                    $"A remessa atribui qualidade a item sem suporte a qualidade '{entry.ItemId}'.");
             int maximum = item.UsesSingleSlot ? 1 : item.MaxStack;
             if (entry.Quantity < 1 || entry.Quantity > maximum)
                 throw new InvalidDataException(
@@ -375,9 +375,9 @@ internal sealed class ShippingBin
             || price is null || !price.Sellable)
             throw new InvalidDataException($"A remessa contém item não vendável '{stack.ItemId}'.");
         CropQuality quality = InventoryQuality.FromAttributes(stack.Attributes);
-        if (quality != CropQuality.Normal && item.Category != ItemCategory.Produce)
+        if (quality != CropQuality.Normal && !item.AllowsQuality)
             throw new InvalidDataException(
-                $"A remessa atribui qualidade a item não produzido '{stack.ItemId}'.");
+                $"A remessa atribui qualidade a item sem suporte a qualidade '{stack.ItemId}'.");
         int maximum = item.UsesSingleSlot ? 1 : item.MaxStack;
         if (stack.Quantity < 1 || stack.Quantity > maximum)
             throw new InvalidDataException(
@@ -490,9 +490,9 @@ internal sealed class ShippingBin
                 throw new InvalidDataException(
                     $"A remessa contém item não vendável '{stack.ItemId}'.");
             CropQuality quality = InventoryQuality.FromAttributes(stack.Attributes);
-            if (quality != CropQuality.Normal && item.Category != ItemCategory.Produce)
+            if (quality != CropQuality.Normal && !item.AllowsQuality)
                 throw new InvalidDataException(
-                    $"A remessa atribui qualidade a item não produzido '{stack.ItemId}'.");
+                    $"A remessa atribui qualidade a item sem suporte a qualidade '{stack.ItemId}'.");
             long unitPrice = bin._unitPrices[index] ?? pricing.GetSellPrice(catalog, stack.ItemId, quality);
             if (unitPrice < 1)
                 throw new InvalidDataException($"Preço de venda inválido para '{stack.ItemId}'.");

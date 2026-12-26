@@ -39,6 +39,13 @@
       "consumer": "runtime"
     },
     {
+      "id": "sprite.fishing.icons",
+      "path": "Sprites/Fishing/FishingIcons.png",
+      "category": "sprite",
+      "state": "provisional",
+      "consumer": "runtime"
+    },
+    {
       "id": "sprite.effects.atmosphere",
       "path": "Sprites/Effects/Atmosphere.png",
       "category": "sprite",

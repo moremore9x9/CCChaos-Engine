@@ -14,6 +14,7 @@ using CCChaos.Game.Calendar;
 using CCChaos.Game.Farming;
 using CCChaos.Game.Farming.FruitTrees;
 using CCChaos.Game.Farming.Greenhouse;
+using CCChaos.Game.Fishing;
 using CCChaos.Game.Resources;
 using CCChaos.Game.Tools;
 using Microsoft.Xna.Framework;
@@ -104,6 +105,23 @@ internal sealed class DemoScene : IScene
     private readonly CombatActionExecutor _combat;
     private readonly ToolActionState _toolAction = new();
     private readonly Func<string?> _getSelectedItemId;
+    private readonly FishingState _fishing;
+    private readonly FishingCatalog? _fishingCatalog;
+    private readonly FishingWaterResolver? _fishingResolver;
+    private readonly Func<int> _getMinuteOfDay;
+    private readonly Func<int> _getSeasonIndex;
+    private readonly Func<WeatherKind> _getWeather;
+    private readonly Func<long> _getDay;
+    private readonly Func<ulong>? _getWorldSeed;
+    private readonly Func<TitleKey, string>? _getText;
+    private readonly HoldInputTracker<DemoAction> _holdInput = new();
+    private FishingPhase _fishingPhase = FishingPhase.Idle;
+    private FishingEncounter? _fishingEncounter;
+    private FishingMinigame? _fishingMinigame;
+    private TimeSpan _fishingTimer;
+    private double _fishingBarSizeBonus;
+    private double _fishingEscapePenaltyMultiplier = 1.0;
+    private double _fishingTreasureChanceBonus;
     private bool _defeatPending;
     private readonly FarmSlot[] _farmSlots;
     private readonly DrawItem[] _farmDrawOrder;
@@ -155,6 +173,13 @@ internal sealed class DemoScene : IScene
     public GreenGel? FirstEnemy => _enemies.Length > 0 ? _enemies[0] : null;
     public bool IsPlayerAttacking => _combat.IsAttacking;
     public bool IsPlayerRecoiling => _playerCombat.IsRecoiling;
+    public bool IsFishingActive => _fishingPhase != FishingPhase.Idle;
+    public bool FishingPausesWorldClock => _fishingPhase == FishingPhase.Minigame;
+    public FishingPhase CurrentFishingPhase => _fishingPhase;
+    public FishingEncounter? ActiveFishingEncounter => _fishingPhase == FishingPhase.Idle ? null : _fishingEncounter;
+    public FishingMinigame? ActiveFishingMinigame => _fishingPhase == FishingPhase.Minigame ? _fishingMinigame : null;
+    public TimeSpan FishingTimerRemaining => _fishingPhase == FishingPhase.BiteWindow ? _fishingTimer : TimeSpan.Zero;
+    internal FishingState FishingState => _fishing;
     public int SlimeCount => _farming.Inventory.Count(FarmingItemIds.Slime);
     public int EnemyChases { get; private set; }
     public int EnemyLunges { get; private set; }
@@ -210,7 +235,11 @@ internal sealed class DemoScene : IScene
         string[] damageText, string[] pickupText, DemoSaveData? state = null, ArenaVisit? retainedVisit = null,
         Vector2? initialPosition = null, PlayerProfile? profile = null, bool diagnosticCombat = false,
         Func<MapAssets.PropPlacement, bool>? openContainer = null, Func<GreenhouseState>? greenhouseState = null,
-        Func<string, bool>? openCommerce = null)
+        Func<string, bool>? openCommerce = null, FishingState? fishing = null,
+        FishingCatalog? fishingCatalog = null, FishingWaterResolver? fishingResolver = null,
+        Func<int>? getMinuteOfDay = null, Func<int>? getSeasonIndex = null,
+        Func<WeatherKind>? getWeather = null, Func<long>? getDay = null,
+        Func<TitleKey, string>? getText = null, Func<ulong>? getWorldSeed = null)
     {
         _graphicsDevice = graphicsDevice;
         _renderer = renderer;
@@ -253,6 +282,15 @@ internal sealed class DemoScene : IScene
         _worldResources = worldResources;
         _fruitTrees = fruitTrees ?? throw new ArgumentNullException(nameof(fruitTrees));
         _getSelectedItemId = getSelectedItemId;
+        _fishing = fishing ?? FishingState.CreateEmpty();
+        _fishingCatalog = fishingCatalog;
+        _fishingResolver = fishingResolver;
+        _getMinuteOfDay = getMinuteOfDay ?? (() => 0);
+        _getSeasonIndex = getSeasonIndex ?? (() => _season);
+        _getWeather = getWeather ?? (() => OutdoorWeather);
+        _getDay = getDay ?? (() => _weather.Day);
+        _getWorldSeed = getWorldSeed;
+        _getText = getText;
         _farmSlots = CreateFarmSlots(farming.Farmland, area.Id, configuration.TileSize);
         _farmDrawOrder = new DrawItem[Math.Max(1, _farmSlots.Length)];
         _collisionGrid = new DynamicObstacleGrid(_area.Map);
@@ -388,6 +426,8 @@ internal sealed class DemoScene : IScene
         _selectedTargetStatusText = null;
         _combat.Cancel();
         _toolAction.Cancel();
+        ResetFishing();
+        _holdInput.Reset();
         _effects.Clear();
         _fallingCount = 0;
         _shakingTree = null;
@@ -411,6 +451,10 @@ internal sealed class DemoScene : IScene
         if (_getSelectedItemId() is string selectedItemId)
             _farming.Items.TryGet(selectedItemId, out selectedItem);
         _playerCombat.Update(elapsed);
+        _holdInput.Update(elapsed, _input);
+        bool fishingActiveAtStart = IsFishingActive;
+        UpdateFishing(elapsed);
+        if (!IsFishingActive && _fishing.PendingCatches.Count > 0) DeliverPendingCatches();
         if (selectedItem is not { IsWeapon: true }) _playerCombat.CancelGuard();
         _combat.CancelIfSelectionChanged(selectedItem);
         _toolAction.CancelIfSelectionChanged(selectedItem?.Id);
@@ -438,7 +482,7 @@ internal sealed class DemoScene : IScene
                 _player.Entity.Size, _collisionGrid, elapsed);
             FollowPlayer();
         }
-        else if (!_combat.IsAttacking && !_playerCombat.IsGuarding && !_toolAction.IsActive)
+        else if (!_combat.IsAttacking && !_playerCombat.IsGuarding && !_toolAction.IsActive && !IsFishingActive)
         {
             Vector2 previous = _player.Entity.Position;
             _player.Move(_collisionGrid, direction * moveSpeed * (float)elapsed.TotalSeconds);
@@ -465,12 +509,12 @@ internal sealed class DemoScene : IScene
         if (_defeatPending) return;
 
         _player.UpdateAnimation(
-            FreeCamera || _combat.IsAttacking || _playerCombat.IsGuarding || _toolAction.IsActive
+            FreeCamera || _combat.IsAttacking || _playerCombat.IsGuarding || _toolAction.IsActive || IsFishingActive
                 ? Vector2.Zero : direction,
             !FreeCamera && !_combat.IsAttacking && !_playerCombat.IsGuarding && !_toolAction.IsActive
-                && direction != Vector2.Zero,
+                && !IsFishingActive && direction != Vector2.Zero,
             elapsed);
-        _nearBed = !FreeCamera && IsNearSleepPoint();
+        _nearBed = !FreeCamera && !IsFishingActive && IsNearSleepPoint();
         _farmTarget = null;
         Point windowSize = _getWindowSize();
         // Enquanto o draw não publicou o layout atual, nenhum clique usa uma transformação defasada.
@@ -485,20 +529,31 @@ internal sealed class DemoScene : IScene
         {
             directionalTarget = _targetResolver.GetDirectionalTarget(_player.Entity, _player.FacingDirection);
 
-            if (_input.IsPressed(DemoAction.PlaceObject) || _input.IsPressed(DemoAction.RemoveObject))
+            if (!IsFishingActive
+                && (_input.IsPressed(DemoAction.PlaceObject) || _input.IsPressed(DemoAction.RemoveObject)))
             {
                 if (directionalTarget is TileTarget resolved)
                 {
                     if (_input.IsPressed(DemoAction.PlaceObject)) TryPlaceObject(resolved.TilePosition);
-                    else if (resolved.PlacedObject is not null) TryRemoveObject(resolved);
+                    else if (!TryRemoveCrabPotAt(resolved) && resolved.PlacedObject is not null)
+                        TryRemoveObject(resolved);
                 }
             }
 
             bool mouseUse = _mouseInput.WasLeftPressed;
-            if (!_defeatPending && _input.IsPressed(DemoAction.UseTool) && !(mouseUse && pointerConsumed)
+            if (!_defeatPending && !IsFishingActive && !fishingActiveAtStart
+                && _input.IsPressed(DemoAction.UseTool) && !(mouseUse && pointerConsumed)
                 && !_playerCombat.IsGuarding)
             {
-                if (selectedItem is { IsWeapon: true })
+                if (selectedItem is { Category: ItemCategory.FishingRod })
+                {
+                    TryStartFishingCast(selectedItem, mouseUse ? cursorTarget : directionalTarget);
+                }
+                else if (selectedItem is { Category: ItemCategory.CrabPot })
+                {
+                    TryPlaceCrabPot(selectedItem, mouseUse ? cursorTarget : directionalTarget);
+                }
+                else if (selectedItem is { IsWeapon: true })
                 {
                     Vector2? pointerWorld = null;
                     if (mouseUse
@@ -526,7 +581,8 @@ internal sealed class DemoScene : IScene
             }
         }
 
-        if ((_input.IsPressed(DemoAction.InspectTarget) || _mouseInput.WasMiddlePressed) && !pointerConsumed)
+        if (!IsFishingActive
+            && (_input.IsPressed(DemoAction.InspectTarget) || _mouseInput.WasMiddlePressed) && !pointerConsumed)
         {
             TileTarget? inspectTarget = cursorTarget
                 ?? (_mouseInput.WasMiddlePressed ? null : directionalTarget);
@@ -535,7 +591,8 @@ internal sealed class DemoScene : IScene
         }
 
         // Update segue a ordem dos dados; ordenar o draw não muda a ordem dos comportamentos.
-        for (int i = 0; i < _npcs.Length; i++) _npcs[i].Update(elapsed, _player);
+        if (!FishingPausesWorldClock)
+            for (int i = 0; i < _npcs.Length; i++) _npcs[i].Update(elapsed, _player);
         // Uma viagem concluída muda a área lógica no mesmo update; a projeção antiga sai antes do alvo/interação.
         SyncNpcActivation(updateResources: true);
         Entity? target = FreeCamera ? null : InteractionQuery.FindNearest(_player.Entity, _npcEntities, _configuration.InteractionRange);
@@ -544,7 +601,7 @@ internal sealed class DemoScene : IScene
             if (ReferenceEquals(_npcs[i].Character.Entity, target)) _interactionTarget = _npcs[i];
 
         bool mouseCheck = _mouseInput.WasRightPressed;
-        if (!_defeatPending && _input.IsPressed(DemoAction.CheckAction)
+        if (!_defeatPending && !IsFishingActive && _input.IsPressed(DemoAction.CheckAction)
             && !(mouseCheck && pointerConsumed))
             TryCheckAction(mouseCheck ? cursorTarget : directionalTarget, mouseCheck);
 
@@ -571,6 +628,582 @@ internal sealed class DemoScene : IScene
         _toolAction.Cancel();
         _effects.CancelPose();
         _playerPose = null;
+        if (_fishingPhase != FishingPhase.Idle)
+        {
+            ActionFeedback = FishingText(TitleKey.FishingCastCancelled, "Lançamento cancelado.");
+            ResetFishing();
+            _holdInput.Reset();
+        }
+    }
+
+    /// <summary>Libera sessão e input contínuo quando a janela perde foco, sem registrar fuga.</summary>
+    public void HandleFocusLost()
+    {
+        CancelToolAction();
+        _combat.Cancel();
+        _holdInput.Reset();
+    }
+
+    private string FishingText(TitleKey key, string fallback) => _getText?.Invoke(key) ?? fallback;
+
+    private Point PlayerTile => new(
+        (int)MathF.Floor(PlayerCenter.X / _configuration.TileSize),
+        (int)MathF.Floor(PlayerCenter.Y / _configuration.TileSize));
+
+    private void ResetFishing()
+    {
+        _fishingPhase = FishingPhase.Idle;
+        _fishingEncounter = null;
+        _fishingMinigame = null;
+        _fishingTimer = TimeSpan.Zero;
+        _fishingBarSizeBonus = 0;
+        _fishingEscapePenaltyMultiplier = 1.0;
+        _fishingTreasureChanceBonus = 0;
+    }
+
+    private void UpdateFishing(TimeSpan elapsed)
+    {
+        if (_fishingPhase == FishingPhase.Idle) return;
+        if (_fishingCatalog is null || _fishingResolver is null || _fishingEncounter is null)
+        {
+            ResetFishing();
+            return;
+        }
+        switch (_fishingPhase)
+        {
+            case FishingPhase.Waiting:
+                if (_input.IsPressed(DemoAction.UseTool))
+                {
+                    ActionFeedback = FishingText(TitleKey.FishingCastCancelled, "Lançamento cancelado.");
+                    ResetFishing();
+                    _holdInput.Reset();
+                    return;
+                }
+                _fishingTimer -= elapsed;
+                if (_fishingTimer <= TimeSpan.Zero)
+                {
+                    _fishingPhase = FishingPhase.BiteWindow;
+                    _fishingTimer = TimeSpan.FromSeconds(_fishingCatalog.Minigame.BiteWindowSeconds);
+                    ActionFeedback = FishingText(TitleKey.FishingBite, "Mordida! Pressione para fisgar!");
+                }
+                break;
+            case FishingPhase.BiteWindow:
+                if (_input.IsPressed(DemoAction.UseTool))
+                {
+                    if (_fishingEncounter.RequiresMinigame)
+                    {
+                        _fishingMinigame = new FishingMinigame(_fishingEncounter.Seed,
+                            _fishingCatalog.Minigame, _fishingEncounter.Species, _fishingBarSizeBonus,
+                            _fishingEscapePenaltyMultiplier,
+                            _fishingCatalog.GetBehavior(_fishingEncounter.Species.Behavior),
+                            _fishingTreasureChanceBonus, firstCatch: _fishing.Records.Count == 0);
+                        _fishingPhase = FishingPhase.Minigame;
+                        _fishingTimer = TimeSpan.Zero;
+                        ActionFeedback = null;
+                    }
+                    else
+                    {
+                        _fishingPhase = FishingPhase.Quick;
+                        _fishingTimer = TimeSpan.FromSeconds(
+                            Math.Max(0.15, _fishingCatalog.Minigame.CastSeconds));
+                        ActionFeedback = FishingText(TitleKey.FishingQuickRetrieve,
+                            "Recolhendo a captura...");
+                    }
+                }
+                else
+                {
+                    _fishingTimer -= elapsed;
+                    if (_fishingTimer <= TimeSpan.Zero)
+                    {
+                        _fishing.RecordEscape();
+                        ActionFeedback = FishingText(TitleKey.FishingEscaped, "O peixe escapou.");
+                        ResetFishing();
+                    }
+                }
+                break;
+            case FishingPhase.Quick:
+                _fishingTimer -= elapsed;
+                if (_fishingTimer <= TimeSpan.Zero)
+                    CompleteCatch(perfect: false, treasureCollected: false, fromMinigame: false);
+                break;
+            case FishingPhase.Minigame:
+                if (_fishingMinigame is null)
+                {
+                    ResetFishing();
+                    return;
+                }
+                _fishingMinigame.Update(elapsed, _holdInput);
+                if (_fishingMinigame.IsFinished) CompleteFishingMinigame();
+                break;
+        }
+    }
+
+    private void CompleteFishingMinigame()
+    {
+        FishingMinigame minigame = _fishingMinigame!;
+        if (!minigame.Captured)
+        {
+            _fishing.RecordEscape();
+            ActionFeedback = FishingText(TitleKey.FishingEscaped, "O peixe escapou.");
+            ResetFishing();
+            return;
+        }
+        CompleteCatch(minigame.Perfect, minigame.TreasureCollected, fromMinigame: true);
+    }
+
+    /// <summary>
+    /// Conclui uma captura ativa ou de recolhimento rápido. O registro da coleção ocorre uma
+    /// única vez na captura válida; se o inventário estiver cheio, o resultado fica pendente
+    /// em <see cref="FishingState.PendingCatches"/> e é entregue depois sem duplicar o registro.
+    /// </summary>
+    private void CompleteCatch(bool perfect, bool treasureCollected, bool fromMinigame)
+    {
+        FishingEncounter encounter = _fishingEncounter!;
+        CropQuality quality = fromMinigame
+            ? FishingEncounterRules.ComputeQuality(perfect, encounter.SizeCm, encounter.Species)
+            : FishingEncounterRules.ComputeBaseQuality(encounter.SizeCm, encounter.Species);
+        string? treasureId = null;
+        if (fromMinigame && treasureCollected)
+        {
+            treasureId = FishingEncounterRules.SelectTreasure(_fishingCatalog!, encounter.SeasonIndex,
+                encounter.Weather, encounter.Seed);
+        }
+        var grants = new List<FishingGrant> { new(encounter.ItemId, 1, quality) };
+        if (treasureId is not null) grants.Add(new FishingGrant(treasureId, 1));
+        if (FishingTransaction.TryGrant(_farming.Inventory, _farming.Items, grants))
+        {
+            FishingCatchUpdate? update = encounter.IsCatch
+                ? _fishing.RecordCatch(encounter.ItemId, encounter.SizeCm, quality,
+                    encounter.RegionId, encounter.Day, FishingCatchMethod.Rod)
+                : null;
+            ActionFeedback = BuildCatchFeedback(encounter, quality, update, perfect, treasureId);
+            ResetFishing();
+            return;
+        }
+        var pending = new FishingPendingCatch(encounter.ItemId, encounter.SizeCm, quality, perfect,
+            encounter.RegionId, encounter.Day, FishingCatchMethod.Rod, treasureId);
+        if (_fishing.AddPendingCatch(pending))
+        {
+            FishingCatchUpdate? update = encounter.IsCatch
+                ? _fishing.RecordCatch(encounter.ItemId, encounter.SizeCm, quality,
+                    encounter.RegionId, encounter.Day, FishingCatchMethod.Rod)
+                : null;
+            ActionFeedback = FormatCatchFeedback(encounter.ItemId, encounter.SizeCm, quality, update,
+                perfect, treasureId, encounter.IsCatch) + " " + FishingText(TitleKey.FishingPendingStored,
+                "Sem espaço: captura guardada para entrega posterior.");
+        }
+        else
+        {
+            ActionFeedback = FishingText(TitleKey.FishingNoSpace, "Sem espaço na mochila.");
+        }
+        ResetFishing();
+    }
+
+    /// <summary>Entrega capturas guardadas por falta de espaço quando o inventário volta a ter lugar.</summary>
+    private void DeliverPendingCatches()
+    {
+        if (_fishingCatalog is null) return;
+        int index = 0;
+        int attempts = 0;
+        while (index < _fishing.PendingCatches.Count && attempts < FishingState.MaximumPendingCatches)
+        {
+            attempts++;
+            FishingPendingCatch pending = _fishing.PendingCatches[index];
+            var grants = new List<FishingGrant> { new(pending.SpeciesItemId, 1, pending.Quality) };
+            if (pending.TreasureItemId is not null) grants.Add(new FishingGrant(pending.TreasureItemId, 1));
+            if (!FishingTransaction.TryGrant(_farming.Inventory, _farming.Items, grants))
+            {
+                index++;
+                continue;
+            }
+            _fishing.RemovePendingCatchAt(index);
+            _farming.Items.TryGet(pending.SpeciesItemId, out ItemDefinition? definition);
+            string name = definition?.DisplayName ?? pending.SpeciesItemId;
+            ActionFeedback = string.Format(CultureInfo.InvariantCulture,
+                FishingText(TitleKey.FishingPendingDeliveredFormat, "Captura pendente entregue: {0}"),
+                name);
+        }
+    }
+
+    private string BuildCatchFeedback(FishingEncounter encounter, CropQuality quality,
+        FishingCatchUpdate? update, bool perfect, string? treasureId) =>
+        FormatCatchFeedback(encounter.ItemId, encounter.SizeCm, quality, update, perfect, treasureId,
+            detailed: encounter.IsCatch);
+
+    private string BuildCrabPotFeedback(CrabPotState pot, FishingCatchUpdate? update)
+    {
+        string itemId = pot.PendingItemId!;
+        if (update is not null)
+            return FormatCatchFeedback(itemId, pot.PendingSizeCm, pot.PendingQuality, update,
+                perfect: false, treasureId: null, detailed: true);
+        _farming.Items.TryGet(itemId, out ItemDefinition? definition);
+        string name = definition?.DisplayName ?? itemId;
+        return string.Format(CultureInfo.InvariantCulture,
+            FishingText(TitleKey.FishingCrabPotCollectedFormat, "Covo coletado: {0}"), name);
+    }
+
+    private string FormatCatchFeedback(string itemId, double sizeCm, CropQuality quality,
+        FishingCatchUpdate? update, bool perfect, string? treasureId, bool detailed)
+    {
+        _farming.Items.TryGet(itemId, out ItemDefinition? definition);
+        string name = definition?.DisplayName ?? itemId;
+        string message = detailed
+            ? string.Format(CultureInfo.InvariantCulture,
+                FishingText(TitleKey.FishingCaughtDetailFormat,
+                    "Você capturou {0} ({1:0.0} cm, {2})!"), name, sizeCm, QualityText(quality))
+            : string.Format(CultureInfo.InvariantCulture,
+                FishingText(TitleKey.FishingCaughtFormat, "Você capturou {0}!"), name);
+        if (perfect)
+            message += " " + FishingText(TitleKey.FishingPerfect, "Captura perfeita!");
+        if (update is { FirstCatch: true })
+            message += " " + FishingText(TitleKey.FishingFirstCatch, "Primeira captura!");
+        else if (update is { NewSizeRecord: true } or { NewQualityRecord: true })
+            message += " " + FishingText(TitleKey.FishingNewRecord, "Novo recorde!");
+        if (treasureId is not null)
+        {
+            _farming.Items.TryGet(treasureId, out ItemDefinition? treasure);
+            string treasureName = treasure?.DisplayName ?? treasureId;
+            message += " " + FishingText(TitleKey.FishingTreasureFound, "Tesouro encontrado!")
+                + " (" + treasureName + ")";
+        }
+        return message;
+    }
+
+    private string QualityText(CropQuality quality) => quality switch
+    {
+        CropQuality.Normal => FishingText(TitleKey.QualityNormal, "Comum"),
+        CropQuality.Silver => FishingText(TitleKey.QualitySilver, "Prata"),
+        CropQuality.Gold => FishingText(TitleKey.QualityGold, "Ouro"),
+        CropQuality.Iridium => FishingText(TitleKey.QualityIridium, "Irídio"),
+        _ => FishingText(TitleKey.QualityNormal, "Comum"),
+    };
+
+    private bool TryResolveFishingTarget(TileTarget? preferred, int reach, out FishingWaterTarget water)
+    {
+        water = default;
+        if (_fishingResolver is null) return false;
+        Point playerTile = PlayerTile;
+        if (preferred is TileTarget target)
+        {
+            Point tile = target.TilePosition;
+            if (Math.Abs(tile.X - playerTile.X) <= reach && Math.Abs(tile.Y - playerTile.Y) <= reach
+                && _fishingResolver.TryResolve(AreaId, tile.X, tile.Y, out water))
+                return true;
+        }
+        Point facing = _player.FacingDirection;
+        for (int step = 1; step <= reach; step++)
+        {
+            int x = playerTile.X + facing.X * step;
+            int y = playerTile.Y + facing.Y * step;
+            if (_fishingResolver.TryResolve(AreaId, x, y, out water)) return true;
+        }
+        return false;
+    }
+
+    private bool TryResolveCrabPotTarget(TileTarget? preferred, out FishingWaterTarget water)
+    {
+        water = default;
+        if (_fishingResolver is null) return false;
+        Point playerTile = PlayerTile;
+        if (preferred is TileTarget target)
+        {
+            Point tile = target.TilePosition;
+            if (Math.Abs(tile.X - playerTile.X) <= 1 && Math.Abs(tile.Y - playerTile.Y) <= 1
+                && _fishingResolver.TryResolve(AreaId, tile.X, tile.Y, out water) && water.Depth <= 1)
+                return true;
+        }
+        Point facing = _player.FacingDirection;
+        int fx = playerTile.X + facing.X;
+        int fy = playerTile.Y + facing.Y;
+        return _fishingResolver.TryResolve(AreaId, fx, fy, out water) && water.Depth <= 1;
+    }
+
+    private void TryStartFishingCast(ItemDefinition selected, TileTarget? target)
+    {
+        if (_fishingCatalog is null || _fishingResolver is null) return;
+        if (!_fishingCatalog.TryGetRod(selected.Id, out FishingRodDefinition? rod) || rod is null
+            || _farming.Inventory.Count(selected.Id) < 1)
+        {
+            ActionFeedback = FishingText(TitleKey.FishingNoRod, "Selecione uma vara de pesca.");
+            return;
+        }
+        // Como no nível 0 de Stardew, todo lançamento consome 8 de energia, inclusive ao falhar.
+        _playerEnergy.Spend(FishingCatalog.RodCastEnergyCost);
+        if (!TryResolveFishingTarget(target, rod.Reach, out FishingWaterTarget water))
+        {
+            ActionFeedback = FishingText(TitleKey.FishingCastFailed, "Não há água ao alcance.");
+            return;
+        }
+        if (!string.Equals(_fishing.EquippedRodItemId, selected.Id, StringComparison.Ordinal))
+            _fishing.TryEquipRod(selected.Id, _fishingCatalog);
+        if (_fishing.EquippedRodItemId is null
+            || !_fishingCatalog.TryGetRod(_fishing.EquippedRodItemId, out FishingRodDefinition? equippedRod)
+            || equippedRod is null)
+        {
+            ActionFeedback = FishingText(TitleKey.FishingNoRod, "Selecione uma vara de pesca.");
+            return;
+        }
+        rod = equippedRod;
+        FishingBaitDefinition? bait = null;
+        if (_fishing.AttachedBaitItemId is string attachedBaitId)
+        {
+            if (!_fishingCatalog.TryGetBait(attachedBaitId, out bait) || bait is null
+                || !rod.AllowsBait
+                || (rod.AllowedBaits.Length > 0
+                    && Array.IndexOf(rod.AllowedBaits, attachedBaitId) < 0)
+                || _farming.Inventory.Count(attachedBaitId) <= 0)
+            {
+                _fishing.DetachBait();
+                bait = null;
+            }
+        }
+        FishingTackleDefinition? tackle = null;
+        if (_fishing.AttachedTackleItemId is string attachedTackleId)
+        {
+            if (!_fishingCatalog.TryGetTackle(attachedTackleId, out tackle) || tackle is null
+                || rod.TackleSlots <= 0 || _farming.Inventory.Count(attachedTackleId) <= 0)
+            {
+                _fishing.DetachTackle();
+                tackle = null;
+            }
+        }
+        double biteMultiplier = rod.BiteTimeMultiplier
+            * (bait?.BiteTimeMultiplier ?? 1.0)
+            * (tackle?.BiteTimeMultiplier ?? 1.0);
+        double barBonus = rod.BarSizeBonus + (tackle?.BarSizeBonus ?? 0);
+        double escapePenalty = tackle?.EscapePenaltyMultiplier ?? 1.0;
+        double treasureChanceBonus = (bait?.TreasureChanceBonus ?? 0)
+            + (tackle?.TreasureChanceBonus ?? 0);
+        long day = _getDay();
+        int seasonIndex = _getSeasonIndex();
+        int minuteOfDay = _getMinuteOfDay();
+        WeatherKind weather = _getWeather();
+        ulong worldSeed = _getWorldSeed?.Invoke() ?? _fishingCatalog.WorldSeed;
+        long counter = _fishing.PeekNextEncounterCounter;
+        ulong seed = FishingEncounterRules.CreateSeed(worldSeed, day, counter);
+        FishingSpeciesDefinition species;
+        try
+        {
+            species = FishingEncounterRules.SelectSpecies(_fishingCatalog, water.RegionId, water.Depth,
+                seasonIndex, minuteOfDay, weather, seed, bait);
+        }
+        catch (InvalidOperationException)
+        {
+            ActionFeedback = FishingText(TitleKey.FishingCastFailed, "Não há água ao alcance.");
+            return;
+        }
+        double biteSeconds = FishingEncounterRules.RollBiteSeconds(_fishingCatalog.Minigame, seed,
+            biteMultiplier);
+        double sizeCm = FishingEncounterRules.RollSize(species, seed);
+        if (bait is not null)
+        {
+            if (!FishingTransaction.TryConsume(_farming.Inventory, _farming.Items, bait.ItemId, 1))
+            {
+                ActionFeedback = FishingText(TitleKey.FishingBaitMissing, "A isca acoplada acabou.");
+                return;
+            }
+            if (_farming.Inventory.Count(bait.ItemId) <= 0) _fishing.DetachBait();
+        }
+        _fishing.CommitNextEncounter();
+        _fishing.RecordAttempt();
+        _fishingEncounter = new FishingEncounter(seed, counter, water.RegionId, water.TileX, water.TileY,
+            water.Depth, species, biteSeconds, sizeCm, day, seasonIndex, minuteOfDay, weather);
+        _fishingBarSizeBonus = barBonus;
+        _fishingEscapePenaltyMultiplier = escapePenalty;
+        _fishingTreasureChanceBonus = treasureChanceBonus;
+        _fishingPhase = FishingPhase.Waiting;
+        _fishingTimer = TimeSpan.FromSeconds(biteSeconds);
+        _toolAction.Cancel();
+        _combat.Cancel();
+        _effects.CancelPose();
+        _playerPose = null;
+        _holdInput.Reset();
+        _player.Face(FacingTarget(new Vector2(
+            (water.TileX + 0.5f) * _configuration.TileSize,
+            (water.TileY + 0.5f) * _configuration.TileSize)));
+        string regionName = _fishingCatalog.GetRegion(water.RegionId).Name;
+        string depth = string.Format(CultureInfo.InvariantCulture,
+            FishingText(TitleKey.FishingDepthFormat, "Profundidade {0}"), water.Depth);
+        ActionFeedback = string.Format(CultureInfo.InvariantCulture,
+                FishingText(TitleKey.FishingCastTargetFormat, "Alvo: {0} ({1})"), regionName, depth)
+            + " · " + string.Format(CultureInfo.InvariantCulture,
+                FishingText(TitleKey.FishingRangeFormat, "Alcance {0}"), rod.Reach);
+    }
+
+    private void TryPlaceCrabPot(ItemDefinition selected, TileTarget? target)
+    {
+        if (_fishingCatalog is null || _fishingResolver is null) return;
+        if (!string.Equals(selected.Id, _fishingCatalog.CrabPot.ItemId, StringComparison.Ordinal)
+            || !TryResolveCrabPotTarget(target, out FishingWaterTarget water)
+            || _fishing.FindPot(AreaId, water.TileX, water.TileY) is not null
+            || _fishing.CrabPots.Count >= FishingSaveData.MaximumCrabPots
+            || _farming.Inventory.Count(selected.Id) < 1
+            || !_fishingResolver.CanPlaceCrabPot(AreaId, water.TileX, water.TileY,
+                (x, y) => _fishing.FindPot(AreaId, x, y) is not null
+                    || _areaState.ContainsAt(new Point(x, y))
+                    || _collisionGrid.IsOccupied(x, y)
+                    || IsNpcOnTile(x, y)))
+        {
+            ActionFeedback = FishingText(TitleKey.FishingCrabPotInvalid, "Use o covo em água rasa adjacente.");
+            return;
+        }
+        if (!FishingTransaction.TryConsume(_farming.Inventory, _farming.Items, selected.Id, 1))
+        {
+            ActionFeedback = FishingText(TitleKey.FishingNoSpace, "Sem espaço na mochila.");
+            return;
+        }
+        if (!_fishing.TryAddCrabPot(AreaId, water.TileX, water.TileY, water.RegionId, water.Depth, out _))
+        {
+            FishingTransaction.TryGrant(_farming.Inventory, _farming.Items, [new FishingGrant(selected.Id, 1)]);
+            ActionFeedback = FishingText(TitleKey.FishingCrabPotInvalid, "Use o covo em água rasa adjacente.");
+            return;
+        }
+        ActionFeedback = FishingText(TitleKey.FishingCrabPotPlaced, "Covo colocado na água.");
+    }
+
+    private bool IsNpcOnTile(int tileX, int tileY)
+    {
+        int tileSize = _configuration.TileSize;
+        var tileBounds = new Rectangle(tileX * tileSize, tileY * tileSize, tileSize, tileSize);
+        for (int index = 0; index < _npcs.Length; index++)
+        {
+            Entity entity = _npcs[index].Character.Entity;
+            if (!entity.IsActive
+                || !string.Equals(_npcs[index].CurrentAreaId, AreaId, StringComparison.Ordinal)) continue;
+            var bounds = new Rectangle((int)entity.Position.X, (int)entity.Position.Y,
+                (int)entity.Size.X, (int)entity.Size.Y);
+            if (bounds.Intersects(tileBounds)) return true;
+        }
+        return false;
+    }
+
+    private bool TryFindCrabPot(TileTarget? target, out Point point, out CrabPotState? pot)
+    {
+        point = default;
+        pot = null;
+        if (target is TileTarget resolved)
+        {
+            Point tile = resolved.TilePosition;
+            if (_fishing.FindPot(AreaId, tile.X, tile.Y) is CrabPotState direct)
+            {
+                point = tile;
+                pot = direct;
+                return true;
+            }
+            return false;
+        }
+        Point facing = _player.FacingDirection;
+        Point playerTile = PlayerTile;
+        Point front = new(playerTile.X + facing.X, playerTile.Y + facing.Y);
+        if (_fishing.FindPot(AreaId, front.X, front.Y) is CrabPotState found)
+        {
+            point = front;
+            pot = found;
+            return true;
+        }
+        return false;
+    }
+
+    private bool TryInteractCrabPot(TileTarget? actionTarget)
+    {
+        if (_fishingCatalog is null) return false;
+        if (!TryFindCrabPot(actionTarget, out Point point, out CrabPotState? pot) || pot is null)
+            return false;
+        switch (pot.Phase)
+        {
+            case CrabPotPhase.Ready:
+                if (pot.PendingItemId is null)
+                {
+                    ActionFeedback = FishingText(TitleKey.FishingCrabPotEmpty, "O covo ainda está vazio.");
+                    return true;
+                }
+                int quantity = pot.PendingQuantity > 0 ? pot.PendingQuantity : 1;
+                if (!FishingTransaction.TryGrant(_farming.Inventory, _farming.Items,
+                        [new FishingGrant(pot.PendingItemId, quantity, pot.PendingQuality)]))
+                {
+                    ActionFeedback = FishingText(TitleKey.FishingNoSpace, "Sem espaço na mochila.");
+                    return true;
+                }
+                _fishing.ClearPotPending(AreaId, point.X, point.Y);
+                FishingCatchUpdate? update = null;
+                if (_fishingCatalog.TryGetSpecies(pot.PendingItemId, out FishingSpeciesDefinition? species)
+                    && species is { IsCatch: true })
+                {
+                    update = _fishing.RecordCatch(pot.PendingItemId, pot.PendingSizeCm, pot.PendingQuality,
+                        pot.RegionId, _getDay(), FishingCatchMethod.CrabPot);
+                }
+                ActionFeedback = BuildCrabPotFeedback(pot, update);
+                return true;
+            case CrabPotPhase.Waiting:
+                ActionFeedback = FishingText(TitleKey.FishingCrabPotWaiting,
+                    "Covo iscado aguardando o próximo dia.");
+                return true;
+        }
+        string? selectedId = _getSelectedItemId();
+        if (selectedId is null || !_fishingCatalog.TryGetBait(selectedId, out FishingBaitDefinition? bait)
+            || bait is null)
+        {
+            ActionFeedback = FishingText(TitleKey.FishingCrabPotNoBait,
+                "Selecione uma isca para o covo vazio.");
+            return true;
+        }
+        if (!FishingTransaction.TryConsume(_farming.Inventory, _farming.Items, selectedId, 1))
+        {
+            ActionFeedback = FishingText(TitleKey.FishingBaitMissing, "A isca acoplada acabou.");
+            return true;
+        }
+        if (!_fishing.TryBaitCrabPot(AreaId, point.X, point.Y, selectedId, _fishingCatalog))
+        {
+            FishingTransaction.TryGrant(_farming.Inventory, _farming.Items,
+                [new FishingGrant(selectedId, 1)]);
+            ActionFeedback = FishingText(TitleKey.FishingCrabPotEmpty, "O covo ainda está vazio.");
+            return true;
+        }
+        ActionFeedback = FishingText(TitleKey.FishingCrabPotBaited, "Isca colocada no covo.");
+        return true;
+    }
+
+    /// <summary>
+    /// Remove um covo de forma transacional: só altera o estado depois de confirmar espaço
+    /// para devolver o covo, a isca instalada e o resultado pendente, sem perda nem duplicação.
+    /// </summary>
+    private bool TryRemoveCrabPotAt(TileTarget? target)
+    {
+        if (_fishingCatalog is null) return false;
+        if (!TryFindCrabPot(target, out Point point, out CrabPotState? pot) || pot is null) return false;
+        var grants = new List<FishingGrant> { new(_fishingCatalog.CrabPot.ItemId, 1) };
+        if (pot.Phase == CrabPotPhase.Waiting && pot.BaitItemId is not null)
+            grants.Add(new FishingGrant(pot.BaitItemId, 1));
+        if (pot.Phase == CrabPotPhase.Ready && pot.PendingItemId is not null)
+            grants.Add(new FishingGrant(pot.PendingItemId, pot.PendingQuantity > 0 ? pot.PendingQuantity : 1,
+                pot.PendingQuality));
+        if (!FishingTransaction.CanGrant(_farming.Inventory, _farming.Items, grants))
+        {
+            ActionFeedback = FishingText(TitleKey.FishingCrabPotRemoveFailed,
+                "Sem espaço para recolher o covo e seu conteúdo.");
+            return true;
+        }
+        if (!_fishing.TryRemoveCrabPot(AreaId, point.X, point.Y, out CrabPotState? removed)
+            || removed is null) return true;
+        if (!FishingTransaction.TryGrant(_farming.Inventory, _farming.Items, grants))
+        {
+            ActionFeedback = FishingText(TitleKey.FishingCrabPotRemoveFailed,
+                "Sem espaço para recolher o covo e seu conteúdo.");
+            return true;
+        }
+        string feedback = FishingText(TitleKey.FishingCrabPotRemoved,
+            "Covo removido e devolvido à mochila.");
+        if (removed.Phase == CrabPotPhase.Ready && removed.PendingItemId is not null
+            && _fishingCatalog.TryGetSpecies(removed.PendingItemId, out FishingSpeciesDefinition? species)
+            && species is { IsCatch: true })
+        {
+            FishingCatchUpdate update = _fishing.RecordCatch(removed.PendingItemId, removed.PendingSizeCm,
+                removed.PendingQuality, removed.RegionId, _getDay(), FishingCatchMethod.CrabPot);
+            feedback += " " + FormatCatchFeedback(removed.PendingItemId, removed.PendingSizeCm,
+                removed.PendingQuality, update, perfect: false, treasureId: null, detailed: true);
+        }
+        ActionFeedback = feedback;
+        return true;
     }
 
     public bool ConsumeDefeat()
@@ -797,6 +1430,7 @@ internal sealed class DemoScene : IScene
     /// </summary>
     private void TryCheckAction(TileTarget? actionTarget, bool fromMouse)
     {
+        if (TryInteractCrabPot(actionTarget)) return;
         if (actionTarget is TileTarget target)
         {
             for (int i = 0; i < _npcs.Length; i++)
@@ -1120,7 +1754,13 @@ internal sealed class DemoScene : IScene
 
     private void UpdatePose(string? selection)
     {
-        if (_playerCombat.IsGuarding || _playerCombat.IsRecoiling || FreeCamera)
+        if (IsFishingActive)
+        {
+            _toolAction.Cancel();
+            _effects.CancelPose();
+            _playerPose = null;
+        }
+        else if (_playerCombat.IsGuarding || _playerCombat.IsRecoiling || FreeCamera)
         {
             _toolAction.Cancel();
             _effects.CancelPose();
@@ -1323,6 +1963,17 @@ internal sealed class DemoScene : IScene
         Point internalSize = GetInternalSize();
         Camera.Position = worldCenter - new Vector2(internalSize.X * 0.5f, anchorY) / Camera.Zoom;
         Camera.ClampToWorld(_area.Map.PixelSize.ToVector2(), internalSize);
+    }
+
+    /// <summary>Injeta uma fixture visual de pesca no modo de captura, sem executar gameplay.</summary>
+    internal void CaptureSetFishing(FishingPhase phase, FishingEncounter? encounter,
+        FishingMinigame? minigame, TimeSpan timer, Point? facing = null)
+    {
+        _fishingPhase = phase;
+        _fishingEncounter = encounter;
+        _fishingMinigame = minigame;
+        _fishingTimer = timer;
+        if (facing is Point direction) _player.Face(direction);
     }
 
     private bool TryPlaceSprinkler(Point targetTile, string itemId)
@@ -1628,8 +2279,21 @@ internal sealed class DemoScene : IScene
             ? string.Format(CultureInfo.InvariantCulture, _configuration.Text.PlacedObjectIdentityFormat,
                 placed.DefinitionId, placed.Id)
             : _configuration.Text.NoTargetLabel;
-        return string.Format(CultureInfo.InvariantCulture, _configuration.Text.TargetInspectionFormat,
+        string status = string.Format(CultureInfo.InvariantCulture, _configuration.Text.TargetInspectionFormat,
             target.TilePosition.X, target.TilePosition.Y, entityId, objectId);
+        if (_fishingCatalog is not null
+            && _fishing.FindPot(AreaId, target.TilePosition.X, target.TilePosition.Y) is CrabPotState pot)
+        {
+            (TitleKey key, string fallback) = pot.Phase switch
+            {
+                CrabPotPhase.Waiting => (TitleKey.FishingCrabPotWaiting, "Covo iscado aguardando o próximo dia."),
+                CrabPotPhase.Ready => (TitleKey.FishingCrabPotReady, "Covo pronto para coleta."),
+                _ => (TitleKey.FishingCrabPotEmpty, "O covo ainda está vazio."),
+            };
+            status += " · " + string.Format(CultureInfo.InvariantCulture,
+                FishingText(TitleKey.FishingCrabPotStateFormat, "Covo: {0}"), FishingText(key, fallback));
+        }
+        return status;
     }
 
     private readonly struct FarmSlot

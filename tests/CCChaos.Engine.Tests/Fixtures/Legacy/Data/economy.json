@@ -16,7 +16,15 @@
     "weapon": 100,
     "fertilizer": 100,
     "sprinkler": 100,
-    "sapling": 100
+    "sapling": 100,
+    "fish": 100,
+    "trash": 1,
+    "algae": 100,
+    "treasure": 100,
+    "bait": 100,
+    "fishingTackle": 100,
+    "fishingRod": 100,
+    "crabPot": 100
   },
   "items": [
     {

@@ -5,6 +5,7 @@ using CCChaos.Game.Calendar;
 using CCChaos.Game.Farming;
 using CCChaos.Game.Farming.FruitTrees;
 using CCChaos.Game.Farming.Greenhouse;
+using CCChaos.Game.Fishing;
 using Microsoft.Xna.Framework;
 
 namespace CCChaos.Game;
@@ -194,10 +195,12 @@ internal sealed partial class DemoGame
         throw new InvalidOperationException($"Mapa '{mapId}' não encontrado.");
     }
 
-    private DemoScene PublishCaptureScene(int mapIndex)
+    private DemoScene PublishCaptureScene(int mapIndex, Vector2? initialPosition = null,
+        FishingState? fishing = null)
     {
         DemoScene scene = CreateScene(sceneIndex: mapIndex, farming: _farming,
-            fruitTrees: _fruitTrees, worldState: _worldState);
+            fruitTrees: _fruitTrees, worldState: _worldState, initialPosition: initialPosition,
+            fishing: fishing ?? _fishing);
         scene.HideDemoMarkers = true;
         PublishScene(scene, mapIndex);
         _uiState.RefreshInventory(_farming!.Inventory, _farming.Items);

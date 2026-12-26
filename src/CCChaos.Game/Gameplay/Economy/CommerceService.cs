@@ -18,6 +18,7 @@ internal enum CommerceFailure
     NotOffered,
     NotAccepted,
     InvalidQuantity,
+    InvalidSlot,
     InvalidQuality,
     LimitExceeded,
     OutOfStock,
@@ -35,6 +36,16 @@ internal sealed record CommerceResult(CommerceFailure Failure, long UnitPrice, l
     int RemainingStock)
 {
     public bool Succeeded => Failure == CommerceFailure.None;
+}
+
+/// <summary>
+/// Cotação de venda direta de um slot real. A mesma avaliação alimenta o destaque visual e
+/// PrepareSellSlot, garantindo que a UI nunca apresente como vendável algo que o domínio recusa.
+/// </summary>
+internal readonly record struct CommerceSellSlotQuote(CommerceFailure Failure, string? ItemId,
+    CropQuality Quality, int Quantity, long UnitPrice, long TotalPrice)
+{
+    public bool CanSell => Failure == CommerceFailure.None;
 }
 
 /// <summary>
@@ -234,7 +245,7 @@ internal static class CommerceService
         if (quantity < 1) return Failed(CommerceFailure.InvalidQuantity);
         if (quality is < CropQuality.Normal or > CropQuality.Iridium)
             return Failed(CommerceFailure.InvalidQuality);
-        if (quality != CropQuality.Normal && item.Category != ItemCategory.Produce)
+        if (quality != CropQuality.Normal && !item.AllowsQuality)
             return Failed(CommerceFailure.InvalidQuality);
         CommerceAcceptDefinition? accept = FindAccept(definition, item);
         if (accept is null) return Failed(CommerceFailure.NotAccepted);
@@ -299,6 +310,130 @@ internal static class CommerceService
             inventory.Revision);
     }
 
+    /// <summary>
+    /// Avalia a venda direta de um slot real sem alterar estado. Sem quantidade explícita vende
+    /// a pilha inteira; com quantidade vende só essa parte (clique direito: 1 item; Shift+clique
+    /// direito: metade arredondada para cima, como no Stardew Valley). A política do comerciante
+    /// vem de FindAccept (ausência de accepts recusa); o limite MaxPerTransaction continua
+    /// valendo para a venda agregada legada, mas não divide uma pilha clicada na mochila.
+    /// </summary>
+    public static CommerceSellSlotQuote QuoteSellSlot(CommerceCatalog catalog, ItemCatalog items,
+        EconomyPricing pricing, string commerceId, int slotIndex, long worldTicks,
+        Inventory inventory, Wallet wallet, CommerceState state, int? quantity = null)
+    {
+        ArgumentNullException.ThrowIfNull(catalog);
+        ArgumentNullException.ThrowIfNull(items);
+        ArgumentNullException.ThrowIfNull(pricing);
+        ArgumentNullException.ThrowIfNull(inventory);
+        ArgumentNullException.ThrowIfNull(wallet);
+        ArgumentNullException.ThrowIfNull(state);
+        if (!catalog.TryGet(commerceId, out CommerceDefinition? definition) || definition is null)
+            return FailedQuote(CommerceFailure.UnknownCommerce);
+        CommerceAvailability availability = CommerceCatalog.EvaluateAvailability(definition, state, worldTicks);
+        if (availability != CommerceAvailability.Open)
+            return FailedQuote(MapAvailability(availability));
+        if ((uint)slotIndex >= (uint)inventory.Slots.Count)
+            return FailedQuote(CommerceFailure.InvalidSlot);
+        InventorySlot slot = inventory.Slots[slotIndex];
+        if (slot.IsEmpty || slot.ItemId is null)
+            return FailedQuote(CommerceFailure.InvalidSlot);
+        if (slot.Quantity < 1)
+            return FailedQuote(CommerceFailure.InvalidQuantity, slot.ItemId, slot.Quality, slot.Quantity);
+        int sellQuantity = quantity ?? slot.Quantity;
+        if (sellQuantity < 1 || sellQuantity > slot.Quantity)
+            return FailedQuote(CommerceFailure.InvalidQuantity, slot.ItemId, slot.Quality, sellQuantity);
+        if (!items.TryGet(slot.ItemId, out ItemDefinition? item) || item is null
+            || !pricing.TryGetItemPrice(slot.ItemId, out EconomyItemPrice? price)
+            || price is null || !price.Sellable)
+            return FailedQuote(CommerceFailure.InvalidItem, slot.ItemId, slot.Quality, slot.Quantity);
+        if (slot.Quality is < CropQuality.Normal or > CropQuality.Iridium)
+            return FailedQuote(CommerceFailure.InvalidQuality, slot.ItemId, slot.Quality, slot.Quantity);
+        if (slot.Quality != CropQuality.Normal && !item.AllowsQuality)
+            return FailedQuote(CommerceFailure.InvalidQuality, slot.ItemId, slot.Quality, slot.Quantity);
+        CommerceAcceptDefinition? accept = FindAccept(definition, item);
+        if (accept is null)
+            return FailedQuote(CommerceFailure.NotAccepted, slot.ItemId, slot.Quality, slot.Quantity);
+        long unitPrice = pricing.GetSellPrice(item.Category, slot.ItemId, slot.Quality, accept.PricePercent);
+        if (unitPrice < 1)
+            return FailedQuote(CommerceFailure.InvalidState, slot.ItemId, slot.Quality, sellQuantity);
+        Int128 wideTotal = (Int128)unitPrice * sellQuantity;
+        if (wideTotal > EconomyPricing.MaximumGold)
+            return new CommerceSellSlotQuote(CommerceFailure.GoldLimitExceeded, slot.ItemId,
+                slot.Quality, sellQuantity, unitPrice, 0);
+        long total = (long)wideTotal;
+        if ((Int128)wallet.Gold + total > wallet.MaximumGold)
+            return new CommerceSellSlotQuote(CommerceFailure.GoldLimitExceeded, slot.ItemId,
+                slot.Quality, sellQuantity, unitPrice, total);
+        return new CommerceSellSlotQuote(CommerceFailure.None, slot.ItemId, slot.Quality,
+            sellQuantity, unitPrice, total);
+    }
+
+    public static CommercePlan PrepareSellSlot(CommerceCatalog catalog, ItemCatalog items,
+        EconomyPricing pricing, string commerceId, int slotIndex, long worldTicks,
+        Inventory inventory, Wallet wallet, CommerceState state, string? idempotencyKey = null,
+        int? quantity = null)
+    {
+        ArgumentNullException.ThrowIfNull(catalog);
+        ArgumentNullException.ThrowIfNull(items);
+        ArgumentNullException.ThrowIfNull(pricing);
+        ArgumentNullException.ThrowIfNull(inventory);
+        ArgumentNullException.ThrowIfNull(wallet);
+        ArgumentNullException.ThrowIfNull(state);
+        CommerceSellSlotQuote quote = QuoteSellSlot(catalog, items, pricing, commerceId, slotIndex,
+            worldTicks, inventory, wallet, state, quantity);
+        if (!quote.CanSell || quote.ItemId is null)
+            return Failed(quote.Failure, quote.UnitPrice, quote.TotalPrice);
+
+        ItemContainer staging = BuildStaging(inventory, items);
+        ContainerTransaction transaction = ContainerTransaction.Begin();
+        ContainerOperationResult remove = transaction.Remove(staging, slotIndex, quote.Quantity, out _);
+        if (!remove.Succeeded || remove.Quantity != quote.Quantity)
+            return Failed(MapContainer(remove.Failure), quote.UnitPrice, quote.TotalPrice);
+        ContainerCommitResult committed = transaction.Commit();
+        if (!committed.Succeeded)
+            return Failed(MapContainer(committed.Failure), quote.UnitPrice, quote.TotalPrice);
+
+        string key = idempotencyKey
+            ?? $"commerce-sell-slot:{commerceId}:{slotIndex}:{quote.ItemId}:{quote.Quality}:{quote.Quantity}:{worldTicks}:{inventory.Revision}:{state.Revision}";
+        if (!IsValidKey(key))
+            return Failed(CommerceFailure.InvalidState, quote.UnitPrice, quote.TotalPrice);
+        var walletTx = new WalletTransaction(
+            key,
+            WalletTransactionType.DirectSale,
+            "sell",
+            quote.TotalPrice,
+            worldTicks,
+            ItemId: quote.ItemId,
+            ShopId: commerceId,
+            Channel: "direct",
+            Quantity: quote.Quantity,
+            Quality: quote.Quality,
+            UnitPrice: quote.UnitPrice,
+            TotalPrice: quote.TotalPrice);
+        WalletTransactionOutcome walletOutcome = wallet.TryRecord(walletTx, out Wallet? updatedWallet, out _);
+        if (walletOutcome == WalletTransactionOutcome.Duplicate)
+            return Failed(CommerceFailure.Duplicate, quote.UnitPrice, quote.TotalPrice);
+        if (walletOutcome != WalletTransactionOutcome.Applied || updatedWallet is null)
+            return Failed(CommerceFailure.GoldLimitExceeded, quote.UnitPrice, quote.TotalPrice);
+        return CommercePlan.Ready(new CommerceResult(CommerceFailure.None, quote.UnitPrice,
+                quote.TotalPrice, 0), inventory, ReadStaging(staging), wallet, state, updatedWallet,
+            state, inventory.Revision);
+    }
+
+    public static CommerceResult TrySellSlot(CommerceCatalog catalog, ItemCatalog items,
+        EconomyPricing pricing, string commerceId, int slotIndex, long worldTicks,
+        Inventory inventory, Wallet wallet, CommerceState state, out Wallet? updatedWallet,
+        out CommerceState? updatedState, string? idempotencyKey = null, int? quantity = null)
+    {
+        CommercePlan plan = PrepareSellSlot(catalog, items, pricing, commerceId, slotIndex, worldTicks,
+            inventory, wallet, state, idempotencyKey, quantity);
+        updatedWallet = null;
+        updatedState = null;
+        if (!plan.Result.Succeeded) return plan.Result;
+        if (plan.Commit(wallet, state, out updatedWallet, out updatedState)) return plan.Result;
+        return plan.Result with { Failure = CommerceFailure.StaleState };
+    }
+
     public static CommerceResult TryBuy(CommerceCatalog catalog, ItemCatalog items,
         EconomyPricing pricing, string commerceId, string itemId, int quantity, long worldTicks,
         Inventory inventory, Wallet wallet, CommerceState state, out Wallet? updatedWallet,
@@ -342,6 +477,10 @@ internal static class CommerceService
 
     private static CommercePlan Failed(CommerceFailure failure, long unit = 0, long total = 0,
         int remaining = 0) => CommercePlan.Failed(new CommerceResult(failure, unit, total, remaining));
+
+    private static CommerceSellSlotQuote FailedQuote(CommerceFailure failure, string? itemId = null,
+        CropQuality quality = CropQuality.Normal, int quantity = 0, long unit = 0, long total = 0) =>
+        new(failure, itemId, quality, quantity, unit, total);
 
     private static CommerceFailure MapAvailability(CommerceAvailability availability) => availability switch
     {

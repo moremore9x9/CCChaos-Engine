@@ -7,21 +7,134 @@
       "mapId": "farm",
       "pointId": "rack.farm",
       "schedule": [
-        { "startMinute": 360, "endMinute": 1080 }
+        {
+          "startMinute": 360,
+          "endMinute": 1080
+        }
       ],
-      "closedDays": [6],
+      "closedDays": [
+        6
+      ],
       "offers": [
-        { "itemId": "cropASeed", "stock": 12, "stockRule": "daily", "maxPerTransaction": 5, "pricePercent": 100 },
-        { "itemId": "cropBSeed", "stock": 8, "stockRule": "daily", "maxPerTransaction": 5, "pricePercent": 100 },
-        { "itemId": "fertilizerQualityBasic", "stock": 6, "stockRule": "daily", "maxPerTransaction": 3, "pricePercent": 100 },
-        { "itemId": "fertilizerSpeedBasic", "stock": 4, "stockRule": "daily", "maxPerTransaction": 2, "pricePercent": 100 },
-        { "itemId": "sprinklerBasic", "stock": 2, "stockRule": "daily", "maxPerTransaction": 1, "pricePercent": 100 },
-        { "itemId": "wood", "stock": -1, "stockRule": "infinite", "maxPerTransaction": 10, "pricePercent": 100 }
+        {
+          "itemId": "cropASeed",
+          "stock": 12,
+          "stockRule": "daily",
+          "maxPerTransaction": 5,
+          "pricePercent": 100
+        },
+        {
+          "itemId": "cropBSeed",
+          "stock": 8,
+          "stockRule": "daily",
+          "maxPerTransaction": 5,
+          "pricePercent": 100
+        },
+        {
+          "itemId": "fertilizerQualityBasic",
+          "stock": 6,
+          "stockRule": "daily",
+          "maxPerTransaction": 3,
+          "pricePercent": 100
+        },
+        {
+          "itemId": "fertilizerSpeedBasic",
+          "stock": 4,
+          "stockRule": "daily",
+          "maxPerTransaction": 2,
+          "pricePercent": 100
+        },
+        {
+          "itemId": "sprinklerBasic",
+          "stock": 2,
+          "stockRule": "daily",
+          "maxPerTransaction": 1,
+          "pricePercent": 100
+        },
+        {
+          "itemId": "wood",
+          "stock": -1,
+          "stockRule": "infinite",
+          "maxPerTransaction": 10,
+          "pricePercent": 100
+        },
+        {
+          "itemId": "bambooRod",
+          "stock": 1,
+          "stockRule": "daily",
+          "maxPerTransaction": 1,
+          "pricePercent": 100
+        },
+        {
+          "itemId": "fiberglassRod",
+          "stock": 1,
+          "stockRule": "daily",
+          "maxPerTransaction": 1,
+          "pricePercent": 100
+        },
+        {
+          "itemId": "carbonRod",
+          "stock": 1,
+          "stockRule": "daily",
+          "maxPerTransaction": 1,
+          "pricePercent": 100
+        },
+        {
+          "itemId": "bait",
+          "stock": 20,
+          "stockRule": "daily",
+          "maxPerTransaction": 10,
+          "pricePercent": 100
+        },
+        {
+          "itemId": "lureBait",
+          "stock": 10,
+          "stockRule": "daily",
+          "maxPerTransaction": 5,
+          "pricePercent": 100
+        },
+        {
+          "itemId": "treasureBait",
+          "stock": 6,
+          "stockRule": "daily",
+          "maxPerTransaction": 3,
+          "pricePercent": 100
+        },
+        {
+          "itemId": "bobber",
+          "stock": 1,
+          "stockRule": "daily",
+          "maxPerTransaction": 1,
+          "pricePercent": 100
+        },
+        {
+          "itemId": "spinnerTackle",
+          "stock": 1,
+          "stockRule": "daily",
+          "maxPerTransaction": 1,
+          "pricePercent": 100
+        },
+        {
+          "itemId": "crabPot",
+          "stock": 3,
+          "stockRule": "daily",
+          "maxPerTransaction": 2,
+          "pricePercent": 100
+        }
       ],
       "accepts": [
         {
-          "categories": ["produce"],
-          "items": ["wood", "stone", "slime"],
+          "categories": [
+            "produce",
+            "fish",
+            "algae",
+            "treasure"
+          ],
+          "items": [
+            "wood",
+            "stone",
+            "slime"
+          ],
           "pricePercent": 100,
           "maxPerTransaction": 99
         }
@@ -34,12 +147,24 @@
       "mapId": "farm",
       "pointId": "farm.neighbor",
       "schedule": [
-        { "startMinute": 360, "endMinute": 1200 }
+        {
+          "startMinute": 360,
+          "endMinute": 1200
+        }
       ],
       "accepts": [
         {
-          "categories": ["produce"],
-          "items": ["wood", "stone", "slime"],
+          "categories": [
+            "produce",
+            "fish",
+            "algae",
+            "treasure"
+          ],
+          "items": [
+            "wood",
+            "stone",
+            "slime"
+          ],
           "pricePercent": 100,
           "maxPerTransaction": 99
         }
@@ -52,7 +177,10 @@
       "mapId": "farm",
       "pointId": "farm.itinerant",
       "schedule": [
-        { "startMinute": 480, "endMinute": 1200 }
+        {
+          "startMinute": 480,
+          "endMinute": 1200
+        }
       ],
       "itinerantPool": [
         "cropASeed",
@@ -70,7 +198,10 @@
       "itinerantStock": 2,
       "itinerantPriceMinPercent": 120,
       "itinerantPriceMaxPercent": 300,
-      "itinerantVisitDays": [4, 6],
+      "itinerantVisitDays": [
+        4,
+        6
+      ],
       "itinerantMaxPerTransaction": 1
     }
   ]

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using CCChaos.Game.Farming.FruitTrees;
+using CCChaos.Game.Fishing;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Content;
 using Microsoft.Xna.Framework.Graphics;
@@ -19,14 +20,15 @@ internal sealed class FarmingAssets : IDisposable
     public FarmingMessages Messages { get; }
     public Texture2D Texture { get; }
     public Texture2D IconTexture { get; }
+    public Texture2D FishingIconTexture { get; }
     public Texture2D FruitTreeTexture { get; }
 
     /// <summary>Atlas derivado com os frames de cultivo sem o fundo de solo seco.</summary>
     public Texture2D PlantTexture { get; }
 
     private FarmingAssets(ItemCatalog items, CropCatalog crops, FarmlandCatalog farmland,
-        FarmingMessages messages, Texture2D texture, Texture2D iconTexture, Texture2D fruitTreeTexture,
-        Texture2D plantTexture)
+        FarmingMessages messages, Texture2D texture, Texture2D iconTexture, Texture2D fishingIconTexture,
+        Texture2D fruitTreeTexture, Texture2D plantTexture)
     {
         Items = items;
         Crops = crops;
@@ -34,8 +36,27 @@ internal sealed class FarmingAssets : IDisposable
         Messages = messages;
         Texture = texture;
         IconTexture = iconTexture;
+        FishingIconTexture = fishingIconTexture;
         FruitTreeTexture = fruitTreeTexture;
         PlantTexture = plantTexture;
+    }
+
+    /// <summary>Seleciona o atlas de ícones conforme o item autorado.</summary>
+    public Texture2D GetIconTexture(ItemDefinition item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        return item.IconTextureAsset == FishingIconAtlas.TextureAsset ? FishingIconTexture : IconTexture;
+    }
+
+    /// <summary>Recorte 16x16 do ícone do item no atlas correspondente.</summary>
+    public Rectangle GetIconCell(ItemDefinition item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        if (item.IconFrame is not int iconFrame)
+            throw new InvalidOperationException($"O item '{item.Id}' não declara iconFrame.");
+        return item.IconTextureAsset == FishingIconAtlas.TextureAsset
+            ? FishingIconAtlas.GetCell(iconFrame)
+            : FarmingIconAtlas.GetCell(iconFrame);
     }
 
     public static FarmingAssets Load(ContentManager content)
@@ -69,6 +90,12 @@ internal sealed class FarmingAssets : IDisposable
                 throw new InvalidDataException(
                     $"O atlas de ícones '{items.IconTextureAsset}' mede {iconTexture.Width}x{iconTexture.Height}; esperado {FarmingIconAtlas.TextureWidth}x{FarmingIconAtlas.TextureHeight}.");
 
+            Texture2D fishingIconTexture = content.Load<Texture2D>(FishingIconAtlas.TextureAsset);
+            if (fishingIconTexture.Width != FishingIconAtlas.TextureWidth
+                || fishingIconTexture.Height != FishingIconAtlas.TextureHeight)
+                throw new InvalidDataException(
+                    $"O atlas de ícones '{FishingIconAtlas.TextureAsset}' mede {fishingIconTexture.Width}x{fishingIconTexture.Height}; esperado {FishingIconAtlas.TextureWidth}x{FishingIconAtlas.TextureHeight}.");
+
             const string fruitTreeTextureAsset = "Sprites/Farming/FruitTrees";
             Texture2D fruitTreeTexture = content.Load<Texture2D>(fruitTreeTextureAsset);
             if (fruitTreeTexture.Width != FruitTreeAtlas.TextureWidth
@@ -78,7 +105,7 @@ internal sealed class FarmingAssets : IDisposable
 
             Texture2D plantTexture = CreatePlantTexture(texture);
             return new FarmingAssets(items, crops, farmland, messages, texture, iconTexture,
-                fruitTreeTexture, plantTexture);
+                fishingIconTexture, fruitTreeTexture, plantTexture);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException
             or JsonException or ArgumentException or ContentLoadException or InvalidDataException)

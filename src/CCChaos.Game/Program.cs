@@ -35,6 +35,7 @@ internal static class Program
             string? titleCaptureDirectory = null;
             string? phase28CaptureDirectory = null;
             string? phase29bCaptureDirectory = null;
+            string? phase30CaptureDirectory = null;
             int? titleProfile = null;
             bool playerMenuTour = false;
             int? titleCycles = null;
@@ -114,6 +115,12 @@ internal static class Program
                     phase29bCaptureDirectory = Path.GetFullPath(args[i + 1]);
                     continue;
                 }
+                if (i + 1 < args.Length && args[i] == "--phase30-capture" && phase30CaptureDirectory is null
+                    && Path.IsPathFullyQualified(args[i + 1]))
+                {
+                    phase30CaptureDirectory = Path.GetFullPath(args[i + 1]);
+                    continue;
+                }
                 if (i + 1 < args.Length && args[i] is "--title-profile" or "--title-cycles"
                     && titleProfile is null && titleCycles is null
                     && int.TryParse(args[i + 1], NumberStyles.None, CultureInfo.InvariantCulture, out int titleValue))
@@ -163,7 +170,8 @@ internal static class Program
                     || frameLimit.HasValue || sceneCycles.HasValue || profileFrames.HasValue
                     || titleProfile.HasValue || titleCycles.HasValue || titleReopen || playerMenuTour
                     || titleAdvanceFixture || titleCaptureDirectory is not null || combatDemo
-                    || seasonPreview.HasValue || phase29bCaptureDirectory is not null;
+                    || seasonPreview.HasValue || phase29bCaptureDirectory is not null
+                    || phase30CaptureDirectory is not null;
                 if (conflict)
                 {
                     Console.Error.WriteLine("--phase28-capture usa apenas um save temporário isolado e não combina com saves, perfis, título, combate, temporada ou --personal/--dev-tools.");
@@ -196,10 +204,11 @@ internal static class Program
                     || frameLimit.HasValue || sceneCycles.HasValue || profileFrames.HasValue
                     || titleProfile.HasValue || titleCycles.HasValue || titleReopen || playerMenuTour
                     || titleAdvanceFixture || titleCaptureDirectory is not null || combatDemo
-                    || seasonPreview.HasValue || phase28CaptureDirectory is not null;
+                    || seasonPreview.HasValue || phase28CaptureDirectory is not null
+                    || phase30CaptureDirectory is not null;
                 if (conflict)
                 {
-                    Console.Error.WriteLine("--phase29b-capture usa apenas um save temporário isolado e não combina com saves, perfis, título, combate, temporada, --phase28-capture ou --personal/--dev-tools.");
+                    Console.Error.WriteLine("--phase29b-capture usa apenas um save temporário isolado e não combina com saves, perfis, título, combate, temporada, --phase28-capture, --phase30-capture ou --personal/--dev-tools.");
                     return 2;
                 }
                 if (File.Exists(phase29bCaptureDirectory)
@@ -219,6 +228,40 @@ internal static class Program
                     return 2;
                 }
                 phase29bCaptureStore = CreatePhase29bCaptureStoragePath();
+                direct = true;
+                titleDiagnostic = false;
+            }
+            string? phase30CaptureStore = null;
+            if (phase30CaptureDirectory is not null)
+            {
+                bool conflict = personal || developerTools || saveDirectory is not null || saveRoot is not null
+                    || frameLimit.HasValue || sceneCycles.HasValue || profileFrames.HasValue
+                    || titleProfile.HasValue || titleCycles.HasValue || titleReopen || playerMenuTour
+                    || titleAdvanceFixture || titleCaptureDirectory is not null || combatDemo
+                    || seasonPreview.HasValue || phase28CaptureDirectory is not null
+                    || phase29bCaptureDirectory is not null;
+                if (conflict)
+                {
+                    Console.Error.WriteLine("--phase30-capture usa apenas um save temporário isolado e não combina com saves, perfis, título, combate, temporada, --phase28-capture, --phase29b-capture ou --personal/--dev-tools.");
+                    return 2;
+                }
+                if (File.Exists(phase30CaptureDirectory)
+                    || Directory.Exists(phase30CaptureDirectory)
+                        && Directory.EnumerateFileSystemEntries(phase30CaptureDirectory).Any())
+                {
+                    Console.Error.WriteLine("O diretório de --phase30-capture precisa estar ausente ou vazio; capturas existentes não são sobrescritas.");
+                    return 2;
+                }
+                try
+                {
+                    Directory.CreateDirectory(phase30CaptureDirectory);
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
+                {
+                    Console.Error.WriteLine($"Não foi possível preparar o diretório de capturas: {exception.Message}");
+                    return 2;
+                }
+                phase30CaptureStore = CreatePhase30CaptureStoragePath();
                 direct = true;
                 titleDiagnostic = false;
             }
@@ -300,6 +343,8 @@ internal static class Program
                 directory = phase28CaptureStore;
             if (phase29bCaptureStore is not null)
                 directory = phase29bCaptureStore;
+            if (phase30CaptureStore is not null)
+                directory = phase30CaptureStore;
             if (directory is null && packaged && !personal)
                 directory = DesktopStorageLocation.ForDistribution().DirectoryPath;
             if (directory is null && !direct && !personal)
@@ -318,7 +363,8 @@ internal static class Program
                 storageLocation: storage, performanceRun: profile, profiles: profiles, titleDiagnostics: titleRun,
                 combatDemo: combatDemo, developerToolsEnabled: developerTools,
                 phase28CaptureDirectory: phase28CaptureDirectory,
-                phase29bCaptureDirectory: phase29bCaptureDirectory))
+                phase29bCaptureDirectory: phase29bCaptureDirectory,
+                phase30CaptureDirectory: phase30CaptureDirectory))
             {
                 game.Run();
                 draws = game.DrawCount;
@@ -355,6 +401,15 @@ internal static class Program
                     return 1;
                 }
                 Console.WriteLine($"Capturas Phase 29-B gravadas em: {phase29bCaptureDirectory}");
+            }
+            if (phase30CaptureDirectory is not null)
+            {
+                if (draws != 8 || updates < 8)
+                {
+                    Console.Error.WriteLine("As 8 capturas da Fase 30 não foram concluídas.");
+                    return 1;
+                }
+                Console.WriteLine($"Capturas Phase 30 gravadas em: {phase30CaptureDirectory}");
             }
             Console.WriteLine($"Encerramento normal: {updates} updates, {draws} frames; recursos descartados.");
             return 0;
@@ -430,6 +485,16 @@ internal static class Program
         return path;
     }
 
+    private static string CreatePhase30CaptureStoragePath()
+    {
+        string temporary = Path.GetTempPath();
+        if (IsPersonalStorageRoot(temporary)) temporary = "/tmp";
+        string path = Path.Combine(temporary, $"ccchaos-phase30-{Environment.ProcessId}-{Guid.NewGuid():N}");
+        if (IsPersonalStorageRoot(path))
+            throw new IOException("Não há diretório temporário isolado dos saves pessoais.");
+        return path;
+    }
+
     private static bool IsPersonalStorageRoot(string path)
     {
         string full = Path.GetFullPath(path);
@@ -469,6 +534,7 @@ internal static class Program
         Console.Error.WriteLine("     CCChaos.Game --player-menu-tour --save-root <raiz vazia> [--title-capture <pasta>]");
         Console.Error.WriteLine("     CCChaos.Game --phase28-capture <diretório absoluto novo/vazio>");
         Console.Error.WriteLine("     CCChaos.Game --phase29b-capture <diretório absoluto novo/vazio>");
+        Console.Error.WriteLine("     CCChaos.Game --phase30-capture <diretório absoluto novo/vazio>");
         Console.Error.WriteLine("     CCChaos.Game --version | --data-root");
         Console.Error.WriteLine("     CCChaos.Game --validate-content [<diretório de conteúdo>]");
         Console.Error.WriteLine("Perfil: 1800–36000 frames.");

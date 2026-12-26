@@ -13,6 +13,7 @@ using CCChaos.Game.Farming;
 using CCChaos.Game.Farming.FruitTrees;
 using CCChaos.Game.Farming.Greenhouse;
 using CCChaos.Game.Economy;
+using CCChaos.Game.Fishing;
 using CCChaos.Game.Resources;
 using Microsoft.Xna.Framework;
 
@@ -108,6 +109,16 @@ internal sealed record DemoSaveData
     {
         get => _commerce;
         init => _commerce = value ?? throw new JsonException("O estado comercial presente não pode ser nulo.");
+    }
+
+    private readonly FishingSaveData? _fishing;
+
+    /// <summary>Estado de pesca persistido; ausência indica save anterior à Fase 30 e restaura registros/covos vazios.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public FishingSaveData? Fishing
+    {
+        get => _fishing;
+        init => _fishing = value ?? throw new JsonException("O estado de pesca presente não pode ser nulo.");
     }
 
     private readonly PlayerProfile? _profile;
@@ -365,6 +376,7 @@ internal sealed record DemoSaveData
         ShippingBin?.ValidateStructure();
         ShippingSummary?.ValidateStructure();
         Commerce?.ValidateStructure();
+        Fishing?.ValidateStructure();
         Profile?.Validate();
         ArgumentNullException.ThrowIfNull(maps);
         ArgumentNullException.ThrowIfNull(Player);

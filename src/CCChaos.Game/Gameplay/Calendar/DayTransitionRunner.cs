@@ -8,6 +8,7 @@ using CCChaos.Game.Economy;
 using CCChaos.Game.Farming;
 using CCChaos.Game.Farming.FruitTrees;
 using CCChaos.Game.Farming.Greenhouse;
+using CCChaos.Game.Fishing;
 using CCChaos.Game.Resources;
 using Microsoft.Xna.Framework;
 
@@ -38,7 +39,10 @@ internal sealed record DayTransitionContext(
     ShippingBinSaveData? ShippingBin = null,
     EconomyPricing? Pricing = null,
     CommerceState? Commerce = null,
-    CommerceCatalog? CommerceCatalog = null);
+    CommerceCatalog? CommerceCatalog = null,
+    FishingState? Fishing = null,
+    FishingCatalog? FishingCatalog = null,
+    ulong? FishingWorldSeed = null);
 
 /// <summary>Candidato validado, entregue para publicação somente após a gravação bem-sucedida.</summary>
 internal sealed record DayTransitionPrepared<TScene>(
@@ -48,7 +52,8 @@ internal sealed record DayTransitionPrepared<TScene>(
     FarmingSession Farming,
     GreenhouseState Greenhouse,
     FruitTreeCollection FruitTrees,
-    TScene WakeScene) where TScene : class;
+    TScene WakeScene,
+    FishingState? Fishing = null) where TScene : class;
 
 /// <summary>
 /// Orquestra a transação compartilhada por sono voluntário e colapso: prepara um candidato a
@@ -115,6 +120,7 @@ internal static class DayTransitionRunner
         FruitTreeCollection candidateFruitTrees = context.FruitTrees is null
             ? FruitTreeCollection.Create()
             : FruitTreeCollectionSaveData.RestoreOrEmpty(context.FruitTrees.CaptureState());
+        FishingState? candidateFishing = context.Fishing;
         try
         {
             int wakeHealth = PlayerCombatState.GetWakeHealth(context.PlayerHealth, voluntarySleep);
@@ -147,6 +153,13 @@ internal static class DayTransitionRunner
             };
             if (context.Profile is not null) candidate = candidate with { Profile = context.Profile };
             if (wakeWeather is not null) candidate = candidate with { Weather = wakeWeather };
+            if (context.Fishing is not null && context.FishingCatalog is not null)
+            {
+                candidateFishing = context.Fishing.AdvanceDay(context.FishingCatalog, plan.FarmingDay,
+                    GameDate.FromDayIndex(plan.FarmingDay).SeasonIndex,
+                    wakeWeather?.Today ?? WeatherKind.Sunny, context.FishingWorldSeed);
+                candidate = candidate with { Fishing = candidateFishing.Capture() };
+            }
             if (context.Wallet is not null) candidate = candidate with { Wallet = context.Wallet };
             if (context.Commerce is not null) candidate = candidate with { Commerce = context.Commerce.Capture() };
             if (context.ShippingBin is not null)
@@ -197,7 +210,7 @@ internal static class DayTransitionRunner
 
         // O registro e a ativação do candidato são preparados antes da publicação no disco.
         var prepared = new DayTransitionPrepared<TScene>(plan, sleepIndex, candidate, candidateFarming,
-            candidateGreenhouse, candidateFruitTrees, wakeScene);
+            candidateGreenhouse, candidateFruitTrees, wakeScene, candidateFishing);
         SaveWriteResult result = default;
         try { result = write(candidate); }
         finally

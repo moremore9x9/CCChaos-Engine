@@ -29,7 +29,30 @@ internal enum TitleKey
     ShippingSummaryGrandTotalFormat, ShippingSummaryCategoryTotalFormat, ShippingSummaryGoldFormat, ShippingSummaryUnitPriceFormat,
     ShippingSummaryShipmentDateFormat,
     ShippingCategoryCrops, ShippingCategorySeeds, ShippingCategoryFertilizers, ShippingCategorySprinklers,
-    ShippingCategorySaplings, ShippingCategoryMaterials, ShippingCategoryOther, CommerceBuy, CommerceSell, CommerceClose, CommerceStatusOpen, CommerceStatusLocked, CommerceStatusClosedDay, CommerceStatusClosedSeason, CommerceStatusClosedYear, CommerceStatusClosedSchedule, CommerceStatusNoOffer, CommerceHelp, CommercePageFormat, CommerceInfinite, CommerceOutOfStock, CommerceStockFormat, CommerceAvailableFormat, CommerceLimitFormat, CommerceNoLimit, CommerceUnitPriceFormat, CommerceDetailPriceFormat, CommerceFeedbackBoughtFormat, CommerceFeedbackSoldFormat, CommerceErrorInsufficientGold, CommerceErrorOutOfStock, CommerceErrorInsufficientSpace, CommerceErrorNotAccepted, CommerceErrorNotOffered, CommerceErrorLimitExceeded, CommerceErrorAlreadyOwned, CommerceErrorGoldLimitExceeded, CommerceErrorInsufficientItems, CommerceErrorInvalidItem, CommerceErrorInvalidQuantity, CommerceErrorInvalidQuality, CommerceErrorUnknownCommerce, CommerceErrorClosedDay, CommerceErrorClosedSeason, CommerceErrorClosedYear, CommerceErrorClosedSchedule, CommerceErrorLocked, CommerceErrorDuplicate, CommerceErrorInvalidState, CommerceErrorStaleState
+    ShippingCategorySaplings, ShippingCategoryMaterials, ShippingCategoryOther, CommerceBuy, CommerceSell, CommerceClose, CommerceStatusOpen, CommerceStatusLocked, CommerceStatusClosedDay, CommerceStatusClosedSeason, CommerceStatusClosedYear, CommerceStatusClosedSchedule, CommerceStatusNoOffer, CommerceHelp, CommerceSellHelp, CommercePageFormat, CommerceInfinite, CommerceOutOfStock, CommerceStockFormat, CommerceAvailableFormat, CommerceLimitFormat, CommerceNoLimit, CommerceUnitPriceFormat, CommerceDetailPriceFormat, CommerceFeedbackBoughtFormat, CommerceFeedbackSoldFormat, CommerceErrorInsufficientGold, CommerceErrorOutOfStock, CommerceErrorInsufficientSpace, CommerceErrorNotAccepted, CommerceErrorNotOffered, CommerceErrorLimitExceeded, CommerceErrorAlreadyOwned, CommerceErrorGoldLimitExceeded, CommerceErrorInsufficientItems, CommerceErrorInvalidItem, CommerceErrorInvalidQuantity, CommerceErrorInvalidQuality, CommerceErrorUnknownCommerce, CommerceErrorClosedDay, CommerceErrorClosedSeason, CommerceErrorClosedYear, CommerceErrorClosedSchedule, CommerceErrorLocked, CommerceErrorDuplicate, CommerceErrorInvalidState, CommerceErrorStaleState,
+    MenuCategoryFish, MenuCategoryTrash, MenuCategoryAlgae, MenuCategoryTreasure,
+    MenuCategoryBait, MenuCategoryFishingTackle, MenuCategoryFishingRod, MenuCategoryCrabPot,
+    MenuFishDescription, MenuTrashDescription, MenuAlgaeDescription, MenuTreasureDescription,
+    MenuBaitDescription, MenuFishingTackleDescription, MenuFishingRodDescription, MenuCrabPotDescription,
+    FishingTitle, FishingWaiting, FishingBite, FishingHoldHint, FishingProgressFormat, FishingTargetFormat,
+    FishingEscaped, FishingCaughtFormat, FishingPerfect, FishingTreasureFound, FishingCastFailed,
+    FishingNoRod, FishingNoSpace, FishingCastCancelled, FishingCrabPotPlaced, FishingCrabPotEmpty,
+    FishingCrabPotCollectedFormat, FishingCrabPotInvalid, FishingCollectionEmpty,
+    FishingCollectionSummaryFormat, FishingCollectionRowFormat,
+    FishingQuickRetrieve, FishingPendingStored, FishingPendingDeliveredFormat,
+    FishingCaughtDetailFormat, FishingFirstCatch, FishingNewRecord,
+    FishingEquippedRodFormat, FishingBaitAttachedFormat, FishingTackleAttachedFormat,
+    FishingEquipmentIncompatible, FishingEquipmentDetached, FishingCrabPotWaiting,
+    FishingCrabPotReady, FishingCrabPotBaited, FishingCrabPotNoBait, FishingCrabPotRemoved,
+    FishingCrabPotRemoveFailed, FishingCrabPotNotEmpty, FishingCollectionMetaFormat,
+    FishingMethodRod, FishingMethodCrabPot, FishingCastTargetFormat, FishingEquipmentHelp,
+    FishingRangeFormat, FishingCrabPotStateFormat, FishingDepthFormat, FishingBaitMissing,
+    QualityNormal,
+    CommerceErrorInvalidSlot,
+    CommerceHeldIncompatible,
+    CommerceHeldPlaceFailed,
+    CommerceHeldReturnBlocked,
+    CommerceSellPriceFormat
 }
 
 internal sealed class TitleText

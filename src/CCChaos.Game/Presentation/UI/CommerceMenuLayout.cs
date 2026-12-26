@@ -3,70 +3,176 @@ using Microsoft.Xna.Framework;
 namespace CCChaos.Game;
 
 /// <summary>
-/// Geometria pura do modal de comércio (loja, comprador e itinerante). Desenho e hit testing
-/// compartilham estas regiões lógicas; a quantidade de linhas visíveis se adapta ao tamanho
-/// lógico sem tocar no estado do jogo.
+/// Geometria pura do modal de comércio em duas vistas: Comprar exibe até quatro ofertas
+/// do comerciante com barra de rolagem lateral (sem botões de próxima/anterior, quantidade
+/// ou ação) e Inventário exibe a mochila completa em uma linha de 12 slots, no mesmo desenho
+/// do baú. Desenho e hit testing consultam a mesma vista.
 /// </summary>
-internal readonly record struct CommerceMenuLayout(Point Size, int EntryCount, int SelectedIndex, int Page)
+internal readonly record struct CommerceMenuLayout(Point Size, int EntryCount, int SelectedIndex,
+    int ScrollOffset, bool Selling = false)
 {
-    public const int RowPitch = 14;
-    public const int MaximumRows = 7;
+    public const int MinimumRowPitch = 28;
+    public const int MaximumRowPitch = 34;
+    public const int MaximumVisibleOffers = 4;
+    public const int MinimumVisibleOffers = 2;
+    public const int MinimumOfferIconSize = 19;
+    public const int MaximumOfferIconSize = 32;
+    public const int OfferIconPadding = 2;
+    public const int OfferTextGap = 6;
+    public const int RowInset = 8;
+    public const int ScrollRailWidth = 12;
+    public const int ScrollArrowSize = 12;
+    public const int MinimumScrollThumbHeight = 4;
+    public const int InventoryColumns = 12;
+    public const int InventoryRows = 1;
+    public const int InventorySlotCount = InventoryColumns * InventoryRows;
+    public const int TabWidth = 62;
+    public const int TabHeight = 16;
+    public const int TabGap = 4;
+    public const int BuyTabIndex = 0;
+    public const int SellTabIndex = 1;
 
     public Rectangle Panel
     {
         get
         {
             int width = Math.Min(Size.X - 12, 452);
-            int height = Math.Min(Size.Y - 12, 244);
+            int height = Math.Min(Size.Y - 12, 264);
             return new((Size.X - width) / 2, (Size.Y - height) / 2, width, height);
         }
     }
 
     public Rectangle Close => new(Panel.Right - 22, Panel.Y + 5, 17, 17);
-    private int ActionY => Panel.Bottom - 60;
+    public Rectangle BuyTab => new(Panel.X + 10, Panel.Y + 19, TabWidth, TabHeight);
+    public Rectangle SellTab => new(BuyTab.Right + TabGap, BuyTab.Y, TabWidth, TabHeight);
 
-    public Point Status => new(Panel.X + 10, Panel.Y + 20);
-    public Point DetailFirst => new(Panel.X + 10, ActionY - 28);
-    public Point DetailSecond => new(Panel.X + 10, ActionY - 14);
+    public Point Status => new(SellTab.Right + 8, Panel.Y + 22);
     public Point Feedback => new(Panel.X + 10, Panel.Bottom - 39);
-    public Rectangle Minus => new(Panel.X + 10, ActionY, 18, 18);
-    public Rectangle Quantity => new(Panel.X + 30, ActionY, 36, 18);
-    public Rectangle Plus => new(Panel.X + 68, ActionY, 18, 18);
-    public Rectangle Action => new(Panel.Right - 98, ActionY, 88, 18);
-    public Rectangle Previous => new(Panel.X + 10, Panel.Bottom - 22, 60, 17);
-    public Rectangle Next => new(Panel.X + 74, Panel.Bottom - 22, 60, 17);
+    public Point DetailFirst => new(Panel.X + 10, Feedback.Y - 28);
+    public Point DetailSecond => new(Panel.X + 10, Feedback.Y - 14);
     public Rectangle FooterClose => new(Panel.Right - 76, Panel.Bottom - 22, 66, 17);
 
-    private int RowsStart => Panel.Y + 34;
+    public int InventoryPitch =>
+        Math.Clamp((Panel.Width - 20 - 8) / InventoryColumns, 20, 28);
+    public int InventoryWidth => InventoryColumns * InventoryPitch;
+    private int InventoryX => Panel.X + (Panel.Width - InventoryWidth) / 2;
+    private int InventorySlotsY => Panel.Y + 55;
+    public Point InventoryLabel => new(InventoryX, Panel.Y + 41);
+
+    private int RowsStart => Panel.Y + 36;
     private int AvailableRowsHeight => Math.Max(0, DetailFirst.Y - 4 - RowsStart);
-    public int RowsPerPage => Math.Clamp(AvailableRowsHeight / RowPitch, 2, MaximumRows);
-    public int PageCount => Math.Max(1, (Math.Max(0, EntryCount) + RowsPerPage - 1) / RowsPerPage);
-    public int CurrentPage => Math.Clamp(Page, 0, PageCount - 1);
-    public int FirstEntry => CurrentPage * RowsPerPage;
-    public int VisibleEntries => Math.Clamp(EntryCount - FirstEntry, 0, RowsPerPage);
-    public bool CanGoPrevious => CurrentPage > 0;
-    public bool CanGoNext => CurrentPage < PageCount - 1;
+    public int VisibleRows => Math.Clamp(AvailableRowsHeight / MinimumRowPitch,
+        MinimumVisibleOffers, MaximumVisibleOffers);
+    public int RowPitch => Math.Clamp(AvailableRowsHeight / VisibleRows,
+        MinimumRowPitch, MaximumRowPitch);
+    public int RowHeight => RowPitch - 1;
+    public int OfferIconSize => Math.Clamp(RowHeight, MinimumOfferIconSize, MaximumOfferIconSize);
+    public int OfferTextOffset => OfferIconPadding + OfferIconSize + OfferTextGap;
+    public float OfferTextScale => Panel.Width >= 400 ? 1.5f : 1.25f;
+    public int MaxScroll => Math.Max(0, Math.Max(0, EntryCount) - VisibleRows);
+    public int CurrentScroll => Math.Clamp(ScrollOffset, 0, MaxScroll);
+    public int FirstEntry => CurrentScroll;
+    public int VisibleEntries => Math.Clamp(EntryCount - FirstEntry, 0, VisibleRows);
+    public bool CanScrollUp => CurrentScroll > 0;
+    public bool CanScrollDown => CurrentScroll < MaxScroll;
+    public bool HasScrollBar => !Selling && EntryCount > VisibleRows;
 
-    /// <summary>Sem seleção não há ação comercial; o fechamento fica só no X e no rodapé.</summary>
-    public bool HasAction => EntryCount > 0 && (uint)SelectedIndex < (uint)EntryCount;
-
-    /// <summary>Seleção segura ao trocar de página: nunca aponta para uma linha fora da página visível.</summary>
-    public int SelectionForPage(int page)
+    public int TabAt(Point point)
     {
-        int target = Math.Clamp(page, 0, PageCount - 1);
-        return EntryCount <= 0 ? -1 : Math.Min(target * RowsPerPage, EntryCount - 1);
+        if (BuyTab.Contains(point)) return BuyTabIndex;
+        if (SellTab.Contains(point)) return SellTabIndex;
+        return -1;
     }
 
     public Rectangle Row(int index)
     {
-        if ((uint)index >= (uint)RowsPerPage) throw new ArgumentOutOfRangeException(nameof(index));
-        return new(Panel.X + 8, RowsStart + index * RowPitch, Panel.Width - 16, RowPitch - 1);
+        if ((uint)index >= (uint)VisibleRows) throw new ArgumentOutOfRangeException(nameof(index));
+        return new(Panel.X + RowInset, RowsStart + index * RowPitch,
+            Panel.Width - 32, RowHeight);
     }
+
+    /// <summary>Moldura quadrada à esquerda da linha onde o sprite do item é desenhado.</summary>
+    public Rectangle OfferIcon(int index)
+    {
+        Rectangle row = Row(index);
+        int size = OfferIconSize;
+        return new Rectangle(row.X + OfferIconPadding, row.Y + (row.Height - size) / 2,
+            size, size);
+    }
+
+    private int ScrollRailX => Panel.Right - 20;
+    public Rectangle ScrollUp => new(ScrollRailX, RowsStart, ScrollRailWidth, ScrollArrowSize);
+    public Rectangle ScrollDown
+    {
+        get
+        {
+            int rowsHeight = VisibleRows * RowPitch - 1;
+            return new(ScrollRailX, RowsStart + rowsHeight - ScrollArrowSize,
+                ScrollRailWidth, ScrollArrowSize);
+        }
+    }
+    public Rectangle ScrollRunner => new(ScrollRailX + 2, ScrollUp.Bottom + 2,
+        ScrollRailWidth - 4, Math.Max(0, ScrollDown.Top - 2 - (ScrollUp.Bottom + 2)));
+
+    public int ScrollThumbHeight
+    {
+        get
+        {
+            int runnerHeight = Math.Max(1, ScrollRunner.Height);
+            int entries = Math.Max(VisibleRows, EntryCount);
+            return Math.Clamp(runnerHeight * VisibleRows / entries,
+                Math.Min(MinimumScrollThumbHeight, runnerHeight), runnerHeight);
+        }
+    }
+
+    public Rectangle ScrollThumbFor(int offset)
+    {
+        Rectangle runner = ScrollRunner;
+        int thumbHeight = ScrollThumbHeight;
+        int travel = Math.Max(0, runner.Height - thumbHeight);
+        int scroll = Math.Clamp(offset, 0, MaxScroll);
+        int thumbY = runner.Y + (MaxScroll <= 0 || travel == 0
+            ? 0 : (int)(((long)travel * scroll + MaxScroll / 2) / MaxScroll));
+        return new Rectangle(runner.X - 1, thumbY, runner.Width + 2, thumbHeight);
+    }
+
+    public Rectangle ScrollThumb => ScrollThumbFor(CurrentScroll);
+
+    /// <summary>Converte a posição vertical do topo do polegar em um deslocamento da lista.</summary>
+    public int ScrollForThumbTop(int thumbTop)
+    {
+        if (MaxScroll <= 0) return 0;
+        Rectangle runner = ScrollRunner;
+        int travel = Math.Max(0, runner.Height - ScrollThumbHeight);
+        if (travel <= 0) return 0;
+        int top = Math.Clamp(thumbTop, runner.Top, runner.Bottom - ScrollThumbHeight);
+        return (int)(((long)(top - runner.Top) * MaxScroll + travel / 2) / travel);
+    }
+
+    public int ScrollForThumbCenter(int pointerY) =>
+        ScrollForThumbTop(pointerY - ScrollThumbHeight / 2);
 
     public int EntryAt(Point point)
     {
+        if (Selling) return -1;
         for (int index = 0; index < VisibleEntries; index++)
             if (Row(index).Contains(point)) return FirstEntry + index;
+        return -1;
+    }
+
+    public Rectangle InventorySlot(int index)
+    {
+        if ((uint)index >= (uint)InventorySlotCount)
+            throw new ArgumentOutOfRangeException(nameof(index));
+        return new Rectangle(InventoryX + index * InventoryPitch, InventorySlotsY,
+            InventoryPitch - 2, InventoryPitch - 2);
+    }
+
+    public int InventorySlotAt(Point point)
+    {
+        if (!Selling) return -1;
+        for (int index = 0; index < InventorySlotCount; index++)
+            if (InventorySlot(index).Contains(point)) return index;
         return -1;
     }
 }

@@ -16,7 +16,15 @@
     "weapon": 100,
     "fertilizer": 100,
     "sprinkler": 100,
-    "sapling": 100
+    "sapling": 100,
+    "fish": 100,
+    "trash": 1,
+    "algae": 100,
+    "treasure": 100,
+    "bait": 100,
+    "fishingTackle": 100,
+    "fishingRod": 100,
+    "crabPot": 100
   },
   "items": [
     {
@@ -257,6 +265,186 @@
       "id": "pomegranateSapling",
       "basePrice": 380,
       "buyable": true,
+      "sellable": true
+    },
+    {
+      "id": "bambooRod",
+      "basePrice": 60,
+      "buyable": true,
+      "sellable": true
+    },
+    {
+      "id": "fiberglassRod",
+      "basePrice": 420,
+      "buyable": true,
+      "sellable": true
+    },
+    {
+      "id": "carbonRod",
+      "basePrice": 950,
+      "buyable": true,
+      "sellable": true
+    },
+    {
+      "id": "bait",
+      "basePrice": 6,
+      "buyable": true,
+      "sellable": true
+    },
+    {
+      "id": "lureBait",
+      "basePrice": 12,
+      "buyable": true,
+      "sellable": true
+    },
+    {
+      "id": "treasureBait",
+      "basePrice": 25,
+      "buyable": true,
+      "sellable": true
+    },
+    {
+      "id": "bobber",
+      "basePrice": 90,
+      "buyable": true,
+      "sellable": true
+    },
+    {
+      "id": "spinnerTackle",
+      "basePrice": 140,
+      "buyable": true,
+      "sellable": true
+    },
+    {
+      "id": "crabPot",
+      "basePrice": 120,
+      "buyable": true,
+      "sellable": true
+    },
+    {
+      "id": "carp",
+      "basePrice": 15,
+      "buyable": false,
+      "sellable": true
+    },
+    {
+      "id": "sunfish",
+      "basePrice": 30,
+      "buyable": false,
+      "sellable": true
+    },
+    {
+      "id": "bass",
+      "basePrice": 50,
+      "buyable": false,
+      "sellable": true
+    },
+    {
+      "id": "catfish",
+      "basePrice": 90,
+      "buyable": false,
+      "sellable": true
+    },
+    {
+      "id": "trout",
+      "basePrice": 70,
+      "buyable": false,
+      "sellable": true
+    },
+    {
+      "id": "pike",
+      "basePrice": 110,
+      "buyable": false,
+      "sellable": true
+    },
+    {
+      "id": "salmon",
+      "basePrice": 130,
+      "buyable": false,
+      "sellable": true
+    },
+    {
+      "id": "sturgeon",
+      "basePrice": 220,
+      "buyable": false,
+      "sellable": true
+    },
+    {
+      "id": "flounder",
+      "basePrice": 80,
+      "buyable": false,
+      "sellable": true
+    },
+    {
+      "id": "herring",
+      "basePrice": 45,
+      "buyable": false,
+      "sellable": true
+    },
+    {
+      "id": "perch",
+      "basePrice": 60,
+      "buyable": false,
+      "sellable": true
+    },
+    {
+      "id": "eel",
+      "basePrice": 150,
+      "buyable": false,
+      "sellable": true
+    },
+    {
+      "id": "moonfish",
+      "basePrice": 400,
+      "buyable": false,
+      "sellable": true
+    },
+    {
+      "id": "goldenKoi",
+      "basePrice": 500,
+      "buyable": false,
+      "sellable": true
+    },
+    {
+      "id": "oldBoot",
+      "basePrice": 1,
+      "buyable": false,
+      "sellable": false
+    },
+    {
+      "id": "discardedCan",
+      "basePrice": 1,
+      "buyable": false,
+      "sellable": false
+    },
+    {
+      "id": "driftwood",
+      "basePrice": 1,
+      "buyable": false,
+      "sellable": false
+    },
+    {
+      "id": "greenAlgae",
+      "basePrice": 15,
+      "buyable": false,
+      "sellable": true
+    },
+    {
+      "id": "seaweed",
+      "basePrice": 20,
+      "buyable": false,
+      "sellable": true
+    },
+    {
+      "id": "sunkenChest",
+      "basePrice": 80,
+      "buyable": false,
+      "sellable": true
+    },
+    {
+      "id": "ancientCoin",
+      "basePrice": 120,
+      "buyable": false,
       "sellable": true
     }
   ]

@@ -298,6 +298,23 @@ public sealed class SpriteRenderer : IDisposable
         _spriteBatch.DrawString(font, text, UiPosition(position), color);
     }
 
+    /// <summary>Desenha texto com escala uniforme em relação ao tamanho declarado na fonte.</summary>
+    public void DrawText(SpriteFont font, string text, Vector2 position, Color color, float scale)
+    {
+        if (!float.IsFinite(scale) || scale <= 0f)
+        {
+            throw new ArgumentOutOfRangeException(nameof(scale), "A escala do texto deve ser finita e positiva.");
+        }
+        if (scale == 1f)
+        {
+            DrawText(font, text, position, color);
+            return;
+        }
+        RequireDrawing();
+        _spriteBatch.DrawString(font, text, UiPosition(position), color, 0f, Vector2.Zero,
+            scale, SpriteEffects.None, 0f);
+    }
+
     public void DrawText(SpriteFont font, StringBuilder text, Vector2 position, Color color)
     {
         RequireDrawing();

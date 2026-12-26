@@ -116,6 +116,14 @@ internal sealed class EconomyPricing
             [ItemCategory.Fertilizer] = ValidatePercent(document.CategorySellPercents.Fertilizer, "categorySellPercents.fertilizer"),
             [ItemCategory.Sprinkler] = ValidatePercent(document.CategorySellPercents.Sprinkler, "categorySellPercents.sprinkler"),
             [ItemCategory.Sapling] = ValidatePercent(document.CategorySellPercents.Sapling, "categorySellPercents.sapling"),
+            [ItemCategory.Fish] = ValidatePercent(document.CategorySellPercents.Fish, "categorySellPercents.fish"),
+            [ItemCategory.Trash] = ValidatePercent(document.CategorySellPercents.Trash, "categorySellPercents.trash"),
+            [ItemCategory.Algae] = ValidatePercent(document.CategorySellPercents.Algae, "categorySellPercents.algae"),
+            [ItemCategory.Treasure] = ValidatePercent(document.CategorySellPercents.Treasure, "categorySellPercents.treasure"),
+            [ItemCategory.Bait] = ValidatePercent(document.CategorySellPercents.Bait, "categorySellPercents.bait"),
+            [ItemCategory.FishingTackle] = ValidatePercent(document.CategorySellPercents.FishingTackle, "categorySellPercents.fishingTackle"),
+            [ItemCategory.FishingRod] = ValidatePercent(document.CategorySellPercents.FishingRod, "categorySellPercents.fishingRod"),
+            [ItemCategory.CrabPot] = ValidatePercent(document.CategorySellPercents.CrabPot, "categorySellPercents.crabPot"),
         };
 
         if (document.Items is null)
@@ -176,12 +184,12 @@ internal sealed class EconomyPricing
     public long GetSellPrice(ItemCategory category, string itemId, CropQuality quality = CropQuality.Normal,
         long progressionPercent = DefaultProgressionPercent)
     {
-        if (category is < ItemCategory.Tool or > ItemCategory.Sapling)
+        if (category is < ItemCategory.Tool or > ItemCategory.CrabPot)
             throw new ArgumentOutOfRangeException(nameof(category), "Categoria de item inválida.");
         if (quality is < CropQuality.Normal or > CropQuality.Iridium)
             throw new ArgumentOutOfRangeException(nameof(quality), "Qualidade deve estar entre Normal e Irídio.");
-        if (category != ItemCategory.Produce && quality != CropQuality.Normal)
-            throw new ArgumentOutOfRangeException(nameof(quality), "Só itens da categoria Produce aceitam qualidade.");
+        if (category is not (ItemCategory.Produce or ItemCategory.Fish) && quality != CropQuality.Normal)
+            throw new ArgumentOutOfRangeException(nameof(quality), "Só itens das categorias Produce e Fish aceitam qualidade.");
         ValidateProgression(progressionPercent);
         EconomyItemPrice price = GetItemPrice(itemId);
         long value = ApplyPercent(price.BasePrice, _qualitySellPercents[quality]);
@@ -246,6 +254,14 @@ internal sealed class EconomyPricing
         public required int Fertilizer { get; init; }
         public required int Sprinkler { get; init; }
         public required int Sapling { get; init; }
+        public required int Fish { get; init; }
+        public required int Trash { get; init; }
+        public required int Algae { get; init; }
+        public required int Treasure { get; init; }
+        public required int Bait { get; init; }
+        public required int FishingTackle { get; init; }
+        public required int FishingRod { get; init; }
+        public required int CrabPot { get; init; }
     }
 
     private sealed record EconomyItemDocument

@@ -41,6 +41,8 @@ permanentes do repositório (`AGENTS.md`) e pelos fluxos de continuidade entre s
 | [`phases/28/`](phases/28/) | Relatório e plano de testes da Fase 28 (`PHASE28_REPORT.md`, `PHASE28_TEST_PLAN.md`). |
 | [`phases/29/`](phases/29/) | Relatório e plano de testes da Fase 29 (aceita formalmente, tag `phase-29`). |
 | [`phases/29b/`](phases/29b/) | Relatório, plano de testes e arte/fonte/preview da Fase 29-B (resumo noturno de remessas). |
+| [`phases/30/`](phases/30/) | Relatório, plano de testes, arte provisória/preview/fonte e capturas da Fase 30 (pesca; aceita em 26/12/2026, tag `phase-30`, arte provisória e Gate N documentado). |
+| [`phases/30/captures/`](phases/30/captures/) | 8 capturas runtime reais da Fase 30 para revisão do proprietário (HUD, minijogo, inventário e coleção com arte provisória). |
 | [`../artifacts/phase28-owner-review/`](../artifacts/phase28-owner-review/) | 15 capturas reais da Fase 28 para revisão do proprietário. |
 | [`phases/29b/captures/`](phases/29b/captures/) | 8 capturas reais da Fase 29-B para revisão do proprietário. |
 | [`planning/`](planning/) | Documentos de planejamento de longo prazo; não autorizam fases por si só. |

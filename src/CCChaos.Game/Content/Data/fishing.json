@@ -1,0 +1,612 @@
+{
+  "worldSeed": 20260430,
+  "minigame": {
+    "stepMilliseconds": 16,
+    "baseBarSize": 0.24,
+    "barLift": 2.6,
+    "gravity": 2.0,
+    "maxBarSpeed": 1.2,
+    "fishHalfSize": 0.045,
+    "baseGainPerSecond": 0.12,
+    "baseLossPerSecond": 0.18,
+    "timeoutSeconds": 45,
+    "treasureChance": 0.28,
+    "treasureHoldSeconds": 0.35,
+    "treasureWindowSeconds": 6.0,
+    "baseBiteMinSeconds": 2.2,
+    "baseBiteMaxSeconds": 4.8,
+    "biteWindowSeconds": 0.9,
+    "castSeconds": 0.3
+  },
+  "behaviors": [
+    {
+      "behavior": "smooth",
+      "speedMultiplier": 0.8,
+      "decisionIntervalSeconds": 1.6,
+      "amplitude": 0.65,
+      "bias": 0.0,
+      "predictability": 0.35
+    },
+    {
+      "behavior": "mixed",
+      "speedMultiplier": 1.0,
+      "decisionIntervalSeconds": 1.1,
+      "amplitude": 0.8,
+      "bias": 0.0,
+      "predictability": 0.1
+    },
+    {
+      "behavior": "dart",
+      "speedMultiplier": 1.35,
+      "decisionIntervalSeconds": 0.5,
+      "amplitude": 0.88,
+      "bias": 0.0,
+      "predictability": 0.0
+    },
+    {
+      "behavior": "sink",
+      "speedMultiplier": 0.95,
+      "decisionIntervalSeconds": 1.0,
+      "amplitude": 0.45,
+      "bias": 0.28,
+      "predictability": 0.15
+    },
+    {
+      "behavior": "rise",
+      "speedMultiplier": 0.95,
+      "decisionIntervalSeconds": 1.0,
+      "amplitude": 0.45,
+      "bias": -0.28,
+      "predictability": 0.15
+    }
+  ],
+  "regions": [
+    {
+      "id": "farm.lake",
+      "mapId": "farm",
+      "name": "Grande Lago",
+      "anchor": {
+        "x": 16,
+        "y": 58
+      },
+      "minCells": 100,
+      "maxCells": 9999
+    },
+    {
+      "id": "farm.eastPond",
+      "mapId": "farm",
+      "name": "Lago Leste",
+      "anchor": {
+        "x": 83,
+        "y": 49
+      },
+      "minCells": 40,
+      "maxCells": 200
+    }
+  ],
+  "rods": [
+    {
+      "itemId": "bambooRod",
+      "reach": 3,
+      "barSizeBonus": 0.0,
+      "biteTimeMultiplier": 1.0,
+      "allowsBait": false,
+      "tackleSlots": 0
+    },
+    {
+      "itemId": "fiberglassRod",
+      "reach": 4,
+      "barSizeBonus": 0.05,
+      "biteTimeMultiplier": 0.85,
+      "allowsBait": true,
+      "tackleSlots": 0
+    },
+    {
+      "itemId": "carbonRod",
+      "reach": 5,
+      "barSizeBonus": 0.09,
+      "biteTimeMultiplier": 0.75,
+      "allowsBait": true,
+      "tackleSlots": 1,
+      "allowedBaits": [
+        "bait",
+        "lureBait",
+        "treasureBait"
+      ]
+    }
+  ],
+  "baits": [
+    {
+      "itemId": "bait",
+      "biteTimeMultiplier": 0.75
+    },
+    {
+      "itemId": "lureBait",
+      "biteTimeMultiplier": 0.85,
+      "boostSpecies": [
+        "carp",
+        "sunfish",
+        "bass",
+        "flounder"
+      ],
+      "boostWeightMultiplier": 1.8
+    },
+    {
+      "itemId": "treasureBait",
+      "biteTimeMultiplier": 0.9,
+      "treasureChanceBonus": 0.12
+    }
+  ],
+  "tackles": [
+    {
+      "itemId": "bobber",
+      "barSizeBonus": 0.04,
+      "escapePenaltyMultiplier": 0.8,
+      "biteTimeMultiplier": 1.0,
+      "treasureChanceBonus": 0.0
+    },
+    {
+      "itemId": "spinnerTackle",
+      "barSizeBonus": 0.0,
+      "escapePenaltyMultiplier": 1.0,
+      "biteTimeMultiplier": 0.8,
+      "treasureChanceBonus": 0.0
+    }
+  ],
+  "treasureLoot": [
+    {
+      "itemId": "sunkenChest",
+      "weight": 60
+    },
+    {
+      "itemId": "ancientCoin",
+      "weight": 40
+    }
+  ],
+  "crabPot": {
+    "itemId": "crabPot",
+    "chancePercent": 80,
+    "loot": [
+      {
+        "itemId": "carp",
+        "weight": 25
+      },
+      {
+        "itemId": "greenAlgae",
+        "weight": 20
+      },
+      {
+        "itemId": "seaweed",
+        "weight": 15
+      },
+      {
+        "itemId": "oldBoot",
+        "weight": 6
+      },
+      {
+        "itemId": "discardedCan",
+        "weight": 4
+      },
+      {
+        "itemId": "sunkenChest",
+        "weight": 4
+      },
+      {
+        "itemId": "sunfish",
+        "weight": 12,
+        "seasons": [
+          "spring",
+          "summer"
+        ]
+      },
+      {
+        "itemId": "bass",
+        "weight": 12,
+        "seasons": [
+          "spring",
+          "fall"
+        ]
+      },
+      {
+        "itemId": "perch",
+        "weight": 10,
+        "seasons": [
+          "winter"
+        ]
+      }
+    ]
+  },
+  "species": [
+    {
+      "itemId": "carp",
+      "kind": "fish",
+      "regions": [
+        "farm.lake",
+        "farm.eastPond"
+      ],
+      "seasons": [],
+      "weathers": [],
+      "minDepth": 1,
+      "weight": 55,
+      "rarity": "common",
+      "difficulty": 1,
+      "behavior": "smooth",
+      "minSizeCm": 25,
+      "maxSizeCm": 60
+    },
+    {
+      "itemId": "sunfish",
+      "kind": "fish",
+      "regions": [
+        "farm.eastPond"
+      ],
+      "seasons": [
+        "spring",
+        "summer"
+      ],
+      "weathers": [
+        "sunny",
+        "wind"
+      ],
+      "time": {
+        "startMinute": 360,
+        "endMinute": 1080
+      },
+      "minDepth": 1,
+      "weight": 30,
+      "rarity": "common",
+      "difficulty": 2,
+      "behavior": "smooth",
+      "minSizeCm": 15,
+      "maxSizeCm": 40
+    },
+    {
+      "itemId": "bass",
+      "kind": "fish",
+      "regions": [
+        "farm.lake"
+      ],
+      "seasons": [
+        "spring",
+        "fall"
+      ],
+      "weathers": [],
+      "time": {
+        "startMinute": 360,
+        "endMinute": 1140
+      },
+      "minDepth": 2,
+      "weight": 22,
+      "rarity": "common",
+      "difficulty": 3,
+      "behavior": "mixed",
+      "minSizeCm": 30,
+      "maxSizeCm": 65
+    },
+    {
+      "itemId": "catfish",
+      "kind": "fish",
+      "regions": [
+        "farm.lake"
+      ],
+      "seasons": [
+        "spring",
+        "fall"
+      ],
+      "weathers": [
+        "rain",
+        "storm"
+      ],
+      "time": {
+        "startMinute": 360,
+        "endMinute": 1320
+      },
+      "minDepth": 2,
+      "weight": 10,
+      "rarity": "uncommon",
+      "difficulty": 5,
+      "behavior": "mixed",
+      "minSizeCm": 35,
+      "maxSizeCm": 80
+    },
+    {
+      "itemId": "trout",
+      "kind": "fish",
+      "regions": [
+        "farm.lake"
+      ],
+      "seasons": [
+        "summer",
+        "fall"
+      ],
+      "weathers": [],
+      "time": {
+        "startMinute": 360,
+        "endMinute": 1140
+      },
+      "minDepth": 3,
+      "weight": 16,
+      "rarity": "uncommon",
+      "difficulty": 4,
+      "behavior": "mixed",
+      "minSizeCm": 25,
+      "maxSizeCm": 70
+    },
+    {
+      "itemId": "pike",
+      "kind": "fish",
+      "regions": [
+        "farm.lake",
+        "farm.eastPond"
+      ],
+      "seasons": [
+        "summer",
+        "winter"
+      ],
+      "weathers": [],
+      "time": {
+        "startMinute": 360,
+        "endMinute": 1200
+      },
+      "minDepth": 3,
+      "weight": 9,
+      "rarity": "uncommon",
+      "difficulty": 5,
+      "behavior": "dart",
+      "minSizeCm": 40,
+      "maxSizeCm": 90
+    },
+    {
+      "itemId": "salmon",
+      "kind": "fish",
+      "regions": [
+        "farm.lake"
+      ],
+      "seasons": [
+        "fall"
+      ],
+      "weathers": [],
+      "time": {
+        "startMinute": 360,
+        "endMinute": 1140
+      },
+      "minDepth": 3,
+      "weight": 7,
+      "rarity": "rare",
+      "difficulty": 5,
+      "behavior": "mixed",
+      "minSizeCm": 50,
+      "maxSizeCm": 100
+    },
+    {
+      "itemId": "sturgeon",
+      "kind": "fish",
+      "regions": [
+        "farm.lake"
+      ],
+      "seasons": [
+        "summer",
+        "winter"
+      ],
+      "weathers": [],
+      "time": {
+        "startMinute": 360,
+        "endMinute": 1140
+      },
+      "minDepth": 4,
+      "weight": 4,
+      "rarity": "rare",
+      "difficulty": 6,
+      "behavior": "mixed",
+      "minSizeCm": 80,
+      "maxSizeCm": 150
+    },
+    {
+      "itemId": "flounder",
+      "kind": "fish",
+      "regions": [
+        "farm.eastPond"
+      ],
+      "seasons": [
+        "spring",
+        "summer"
+      ],
+      "weathers": [],
+      "time": {
+        "startMinute": 360,
+        "endMinute": 1200
+      },
+      "minDepth": 2,
+      "weight": 14,
+      "rarity": "uncommon",
+      "difficulty": 4,
+      "behavior": "smooth",
+      "minSizeCm": 25,
+      "maxSizeCm": 60
+    },
+    {
+      "itemId": "herring",
+      "kind": "fish",
+      "regions": [
+        "farm.eastPond"
+      ],
+      "seasons": [
+        "spring",
+        "winter"
+      ],
+      "weathers": [],
+      "time": {
+        "startMinute": 360,
+        "endMinute": 1200
+      },
+      "minDepth": 2,
+      "weight": 18,
+      "rarity": "common",
+      "difficulty": 3,
+      "behavior": "dart",
+      "minSizeCm": 20,
+      "maxSizeCm": 55
+    },
+    {
+      "itemId": "perch",
+      "kind": "fish",
+      "regions": [
+        "farm.eastPond"
+      ],
+      "seasons": [
+        "winter"
+      ],
+      "weathers": [],
+      "time": {
+        "startMinute": 360,
+        "endMinute": 1140
+      },
+      "minDepth": 1,
+      "weight": 20,
+      "rarity": "common",
+      "difficulty": 3,
+      "behavior": "mixed",
+      "minSizeCm": 20,
+      "maxSizeCm": 50
+    },
+    {
+      "itemId": "eel",
+      "kind": "fish",
+      "regions": [
+        "farm.lake",
+        "farm.eastPond"
+      ],
+      "seasons": [
+        "spring",
+        "fall"
+      ],
+      "weathers": [
+        "rain",
+        "storm"
+      ],
+      "time": {
+        "startMinute": 960,
+        "endMinute": 1560
+      },
+      "minDepth": 2,
+      "weight": 8,
+      "rarity": "rare",
+      "difficulty": 6,
+      "behavior": "dart",
+      "minSizeCm": 40,
+      "maxSizeCm": 100
+    },
+    {
+      "itemId": "moonfish",
+      "kind": "special",
+      "regions": [
+        "farm.lake"
+      ],
+      "seasons": [
+        "fall",
+        "winter"
+      ],
+      "weathers": [],
+      "time": {
+        "startMinute": 1080,
+        "endMinute": 1560
+      },
+      "minDepth": 4,
+      "weight": 2,
+      "rarity": "special",
+      "difficulty": 7,
+      "behavior": "mixed",
+      "interaction": "minigame",
+      "minSizeCm": 50,
+      "maxSizeCm": 110
+    },
+    {
+      "itemId": "goldenKoi",
+      "kind": "special",
+      "regions": [
+        "farm.lake"
+      ],
+      "seasons": [
+        "summer"
+      ],
+      "weathers": [],
+      "time": {
+        "startMinute": 360,
+        "endMinute": 1140
+      },
+      "minDepth": 4,
+      "weight": 2,
+      "rarity": "special",
+      "difficulty": 7,
+      "behavior": "dart",
+      "interaction": "minigame",
+      "minSizeCm": 45,
+      "maxSizeCm": 100
+    },
+    {
+      "itemId": "oldBoot",
+      "kind": "trash",
+      "regions": [
+        "farm.lake",
+        "farm.eastPond"
+      ],
+      "weight": 8,
+      "minDepth": 1,
+      "rarity": "common",
+      "difficulty": 1,
+      "behavior": "smooth"
+    },
+    {
+      "itemId": "discardedCan",
+      "kind": "trash",
+      "regions": [
+        "farm.lake",
+        "farm.eastPond"
+      ],
+      "weight": 6,
+      "minDepth": 1,
+      "rarity": "common",
+      "difficulty": 1,
+      "behavior": "smooth"
+    },
+    {
+      "itemId": "driftwood",
+      "kind": "trash",
+      "regions": [
+        "farm.lake",
+        "farm.eastPond"
+      ],
+      "weight": 6,
+      "minDepth": 1,
+      "rarity": "common",
+      "difficulty": 1,
+      "behavior": "smooth"
+    },
+    {
+      "itemId": "greenAlgae",
+      "kind": "algae",
+      "regions": [
+        "farm.lake",
+        "farm.eastPond"
+      ],
+      "weight": 9,
+      "minDepth": 1,
+      "rarity": "common",
+      "difficulty": 1,
+      "behavior": "smooth"
+    },
+    {
+      "itemId": "seaweed",
+      "kind": "algae",
+      "regions": [
+        "farm.lake",
+        "farm.eastPond"
+      ],
+      "weight": 8,
+      "minDepth": 2,
+      "rarity": "common",
+      "difficulty": 1,
+      "behavior": "smooth"
+    }
+  ]
+}

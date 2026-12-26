@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using CCChaos.Game.Farming;
 using CCChaos.Game.Farming.FruitTrees;
+using CCChaos.Game.Fishing;
 using Microsoft.Xna.Framework;
 using Xunit;
 
@@ -102,7 +103,7 @@ public sealed class FarmingContentTests
 
         Assert.Equal("Sprites/Crops/Farming", catalog.TextureAsset);
         Assert.Equal("Sprites/Farming/Phase28Icons", catalog.IconTextureAsset);
-        Assert.Equal(40, catalog.Items.Count);
+        Assert.Equal(70, catalog.Items.Count);
         Assert.Equal(ItemCategory.Fertilizer, catalog.Get("fertilizerQualityBasic").Category);
         Assert.Equal(-1, catalog.Get("fertilizerQualityBasic").AtlasFrame);
         Assert.Equal(0, catalog.Get("fertilizerQualityBasic").IconFrame);
@@ -228,6 +229,22 @@ public sealed class FarmingContentTests
         string missingAsset = FarmingTestData.MutateContentFile("Content/Data/items.json", root =>
             root.AsObject().Remove("iconTextureAsset"));
         Assert.Throws<JsonException>(() => FarmingTestData.Read(missingAsset, ItemCatalog.ReadDocument));
+
+        string missingFishingIcon = FarmingTestData.MutateContentFile("Content/Data/items.json", root =>
+            root["items"]![40]!.AsObject().Remove("iconFrame"));
+        Assert.Throws<JsonException>(() => FarmingTestData.Read(missingFishingIcon, ItemCatalog.ReadDocument));
+
+        string fishingOutsideAtlas = FarmingTestData.MutateContentFile("Content/Data/items.json", root =>
+            root["items"]![40]!["iconFrame"] = FishingIconAtlas.ItemFrameCount);
+        Assert.Throws<JsonException>(() => FarmingTestData.Read(fishingOutsideAtlas, ItemCatalog.ReadDocument));
+
+        string unknownAsset = FarmingTestData.MutateContentFile("Content/Data/items.json", root =>
+            root["items"]![40]!["iconTextureAsset"] = "Sprites/Fishing/Other");
+        Assert.Throws<JsonException>(() => FarmingTestData.Read(unknownAsset, ItemCatalog.ReadDocument));
+
+        string nonFishingUsingFishingAtlas = FarmingTestData.MutateContentFile("Content/Data/items.json", root =>
+            root["items"]![0]!["iconTextureAsset"] = FishingIconAtlas.TextureAsset);
+        Assert.Throws<JsonException>(() => FarmingTestData.Read(nonFishingUsingFishingAtlas, ItemCatalog.ReadDocument));
     }
 
     [Fact]
