@@ -205,7 +205,7 @@ internal sealed partial class DemoGame
                 applicationActive: IsActive,
                 textCapture: _textInputAttached,
                 modalOpen,
-                transitionPending: _transitionInProgress || _pendingAreaTransition.HasValue,
+                transitionPending: _transitionInProgress || _pendingAreaTransition.HasValue || _areaFade.IsActive,
                 playerDefeated: _playerCombat.Health.IsDefeated,
                 playableTime: GameCalendar.IsPlayable(_simulationClock.WorldTicks));
             if (!iPressed || !eligible) return false;

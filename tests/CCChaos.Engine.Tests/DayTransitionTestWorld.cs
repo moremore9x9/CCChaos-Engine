@@ -45,6 +45,7 @@ internal sealed class DayTransitionTestWorld
             Load(root, "Farm.tmj", GetProp),
             Load(productionRoot, "Farmhouse.tmj", GetProp),
             Load(productionRoot, "Greenhouse.tmj", GetProp),
+            Load(productionRoot, "EcologyGrove.tmj", GetProp),
         ];
         Catalog = ResourceGameplayHarness.LoadCatalog();
         Resources = ResourceSession.CreateStarting(Catalog);

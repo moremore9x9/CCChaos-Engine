@@ -103,7 +103,7 @@ public sealed class FarmingContentTests
 
         Assert.Equal("Sprites/Crops/Farming", catalog.TextureAsset);
         Assert.Equal("Sprites/Farming/Phase28Icons", catalog.IconTextureAsset);
-        Assert.Equal(70, catalog.Items.Count);
+        Assert.Equal(90, catalog.Items.Count);
         Assert.Equal(ItemCategory.Fertilizer, catalog.Get("fertilizerQualityBasic").Category);
         Assert.Equal(-1, catalog.Get("fertilizerQualityBasic").AtlasFrame);
         Assert.Equal(0, catalog.Get("fertilizerQualityBasic").IconFrame);

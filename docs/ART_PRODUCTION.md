@@ -56,7 +56,49 @@ inclui fonte editável, preview 8× e 8 capturas runtime reais em
 aprovação estética pelo agente permanece registrada como `NOT VERIFIED` e a arte
 final segue pendente/exclusiva do proprietário (`BLOCKED_OWNER_ASSET`). Em 26/12/2026 o
 proprietário declarou a Fase 30 **aceita** (tag `phase-30`, commit local) com o atlas
-provisório preservado; a arte final não foi produzida e a Fase 31 não foi iniciada.
+provisório preservado; a arte final não foi produzida e a Fase 31 foi iniciada
+depois, em 27/12/2026.
+
+### Situação da Fase 31 — arte provisória autorizada (27/12/2026)
+
+O prompt da Fase 31 autorizou expressamente pixel art original para a fase
+(clareira/bosque/ecologia, ícones de coleta, arbustos, árvores, musgo, evento e
+tilesets sazonais), sob a política D104 e sem copiar, traçar ou recolorir Stardew
+Valley. A entrega é **provisória original** (`state: "provisional"` no manifesto) e
+não substitui a arte final; nenhum asset autoral preexistente foi editado ou
+sobrescrito e os geradores históricos bloqueados de `scripts/art/` não foram
+executados (`CCCHAOS_OWNER_ART_GENERATION` não foi usado).
+
+- **Arquivos:** `src/CCChaos.Game/Content/Sprites/Foraging/ForagingIcons.png`
+  (128×64, 8×4×16, 20 frames usados, SHA-256
+  `2637c82e25e7ec8b75f6681a8c20d967a2cda6ce67192b0aa4b576a2a340b050`),
+  `ForagingSprites.png` (256×128, 8×4×32, 32 frames, SHA-256
+  `69311e8e08bb4b7c8a041d7a435964b73b8db51a782c8ddd0f75c560bd655eec`),
+  `Content/Tilesheets/EcologyTerrain.png` e `EcologyTerrainSeason1..3.png`
+  (128×128; SHA-256 `b691571a…ccb86`, `669a7a63…227af`, `67b407ba…51fcc7`,
+  `f6ae6bba…c9b16`; os hashes completos estão no manifesto).
+- **Fonte e proveniência:** `docs/phases/31/art/generate_foraging_art.py`
+  (Python/Pillow, matrizes/paleta próprias, RGBA 8-bit com alfa binário `{0,255}`,
+  sem AA/blur, sem assets de terceiros); reexecução determinística. Manifesto
+  `docs/phases/31/art/art_manifest_provisional.json` com dimensões, frame map,
+  SHA-256 e estado `provisional`, acompanhado de previews nearest-neighbor 4×/6× em
+  `docs/phases/31/art/`.
+- **Contrato e integração:** `ForagingIconAtlas` (16×16, 8×4, 128×64, 20 frames) e
+  `ForagingSpriteAtlas` (32×32, 8×4, 256×128, 32 frames) carregados por
+  `FarmingAssets`; itens `forage`/`sap` usam `Sprites/Foraging/ForagingIcons` +
+  `iconFrame` 0–19 em `items.json`; `MapAssets.SeasonalAsset` resolve os quatro
+  tilesets sazonais; `Content/Content.mgcb` e `Content/Manifests/assets.json`
+  registram os seis assets como `provisional`; `ContentValidator` valida dimensões,
+  referências e manifesto.
+- **Evidência runtime:** 12 capturas reais da Fase 31 em
+  `docs/phases/31/captures/` (PNGs + README), geradas por `--phase31-capture` em
+  Release isolado, cobrindo as quatro estações, musgo, costa chuvosa, evento,
+  plantio, inventário cheio, fonte indisponível, menu e 480×270. Em 27/12/2026 o
+  proprietário declarou a **Fase 31 aceita** (commit local e tag `phase-31`, sem push)
+  com a arte provisória original (`provisional`, não final) preservada; a aprovação
+  estética final e a arte final continuam exclusivas do proprietário
+  (`BLOCKED_OWNER_ASSET`), e a revisão estética/manual do agente permanece
+  `OWNER_VISUAL_REVIEW = NOT VERIFIED` como registro técnico.
 
 ## Auditoria dos scripts que produzem imagens
 

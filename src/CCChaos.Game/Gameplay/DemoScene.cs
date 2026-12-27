@@ -15,6 +15,7 @@ using CCChaos.Game.Farming;
 using CCChaos.Game.Farming.FruitTrees;
 using CCChaos.Game.Farming.Greenhouse;
 using CCChaos.Game.Fishing;
+using CCChaos.Game.Foraging;
 using CCChaos.Game.Resources;
 using CCChaos.Game.Tools;
 using Microsoft.Xna.Framework;
@@ -114,6 +115,11 @@ internal sealed class DemoScene : IScene
     private readonly Func<long> _getDay;
     private readonly Func<ulong>? _getWorldSeed;
     private readonly Func<TitleKey, string>? _getText;
+    private readonly ForagingSession _foraging;
+    private readonly ForagingCatalog _foragingCatalog;
+    private readonly Texture2D _foragingSprites;
+    private readonly Texture2D _foragingIcons;
+    private readonly HashSet<Point> _foragingBlockedCells = [];
     private readonly HoldInputTracker<DemoAction> _holdInput = new();
     private FishingPhase _fishingPhase = FishingPhase.Idle;
     private FishingEncounter? _fishingEncounter;
@@ -218,6 +224,8 @@ internal sealed class DemoScene : IScene
                 return DemoTemporalProgression.IsMarkerReached(_areaState)
                     ? _configuration.Text.TemporalMarkerReached
                     : _configuration.Text.TemporalMarkerPending;
+            if (_foraging.ActiveEventView is ForagingEventView activeEvent)
+                return $"{activeEvent.DisplayName}: {activeEvent.Description}";
             return _configuration.Text.NoInteractionHint;
         }
     }
@@ -239,7 +247,9 @@ internal sealed class DemoScene : IScene
         FishingCatalog? fishingCatalog = null, FishingWaterResolver? fishingResolver = null,
         Func<int>? getMinuteOfDay = null, Func<int>? getSeasonIndex = null,
         Func<WeatherKind>? getWeather = null, Func<long>? getDay = null,
-        Func<TitleKey, string>? getText = null, Func<ulong>? getWorldSeed = null)
+        Func<TitleKey, string>? getText = null, Func<ulong>? getWorldSeed = null,
+        ForagingSession? foraging = null, ForagingCatalog? foragingCatalog = null,
+        Texture2D? foragingSpriteTexture = null, Texture2D? foragingIconTexture = null)
     {
         _graphicsDevice = graphicsDevice;
         _renderer = renderer;
@@ -291,6 +301,10 @@ internal sealed class DemoScene : IScene
         _getDay = getDay ?? (() => _weather.Day);
         _getWorldSeed = getWorldSeed;
         _getText = getText;
+        _foraging = foraging ?? throw new ArgumentNullException(nameof(foraging));
+        _foragingCatalog = foragingCatalog ?? throw new ArgumentNullException(nameof(foragingCatalog));
+        _foragingSprites = foragingSpriteTexture ?? throw new ArgumentNullException(nameof(foragingSpriteTexture));
+        _foragingIcons = foragingIconTexture ?? throw new ArgumentNullException(nameof(foragingIconTexture));
         _farmSlots = CreateFarmSlots(farming.Farmland, area.Id, configuration.TileSize);
         _farmDrawOrder = new DrawItem[Math.Max(1, _farmSlots.Length)];
         _collisionGrid = new DynamicObstacleGrid(_area.Map);
@@ -314,6 +328,7 @@ internal sealed class DemoScene : IScene
         // O mapa autorado deixa as células conversíveis livres; a cena restaura a colisão
         // inicial a partir do estado da sessão, que sobrevive às transições de área.
         _resourceCollision.Apply(_worldResources, area.Id);
+        SyncForagingCollision();
 
         Vector2 spawnPosition = initialPosition ?? area.GetSpawn(spawn);
         if (initialPosition.HasValue && TileCollision.IsBlocked(_collisionGrid, spawnPosition, playerAssets.Sheet.FrameSize.ToVector2()))
@@ -1280,7 +1295,10 @@ internal sealed class DemoScene : IScene
     private void StartToolAction(ItemDefinition? selectedItem, TileTarget? actionTarget)
     {
         if (_toolAction.IsActive) return;
-        if (selectedItem is null || !FarmingActions.AcceptsToolAction(selectedItem.Category))
+        bool wildSeed = selectedItem is not null
+            && _foragingCatalog.FindTreeSpeciesForSeed(selectedItem.Id) is not null;
+        if (selectedItem is null
+            || (!FarmingActions.AcceptsToolAction(selectedItem.Category) && !wildSeed))
         {
             ActionFeedback = _farming.Messages.NotFarmland;
             return;
@@ -1345,6 +1363,30 @@ internal sealed class DemoScene : IScene
                 {
                     succeeded = TryRemoveFruitTree(fruitTree, itemId);
                     ActionFeedback = succeeded ? "Árvore frutífera removida." : _farming.Messages.Blocked;
+                }
+                else if (_foragingCatalog.FindTreeSpeciesForSeed(itemId) is not null)
+                {
+                    ForageActionOutcome outcome = _foraging.PlantWildSeed(_area.Id, tile.X, tile.Y,
+                        itemId, _getDay(), _farming.Inventory, _farming.Items, IsForagingPlantTileOccupied);
+                    succeeded = outcome.Result == ForageActionResult.Planted;
+                    ActionFeedback = outcome.Message;
+                    if (succeeded)
+                    {
+                        SyncForagingCollision();
+                        OnWorldChanged();
+                    }
+                }
+                else if (itemId == FarmingItemIds.Axe && HasWildTreeNear(tile))
+                {
+                    ForageActionOutcome outcome = _foraging.ChopWildTree(_area.Id, tile.X, tile.Y,
+                        itemId, _farming.Inventory, _farming.Items);
+                    succeeded = outcome.Result is ForageActionResult.Damaged or ForageActionResult.Chopped;
+                    ActionFeedback = outcome.Message;
+                    if (outcome.Result == ForageActionResult.Chopped)
+                    {
+                        SyncForagingCollision();
+                        OnWorldChanged();
+                    }
                 }
                 else if (ResourceTargeting.TryGet(_worldResources, _area.Id, tile, facing, itemId,
                         out ResourceState? resource)
@@ -1466,6 +1508,12 @@ internal sealed class DemoScene : IScene
                     _farming.Items, collected.Quality);
                 _farming.Items.TryGet(produceId, out ItemDefinition? produce);
                 ActionFeedback = $"Colhido: {produce?.DisplayName ?? collected.ProduceItemId} x{collected.Quantity}";
+                return;
+            }
+
+            if (HasForageSourceAt(target.TilePosition))
+            {
+                CollectForageAt(target.TilePosition);
                 return;
             }
 
@@ -1663,6 +1711,7 @@ internal sealed class DemoScene : IScene
         DrawFarmSelection();
         DrawPlaceables();
         DrawFruitTrees();
+        DrawForaging();
         if (!HideDemoMarkers)
         {
             _renderer.DrawSprite(_markerTexture!, new Vector2(tileSize * 5 + 4, tileSize * 12 + 4), Color.White);
@@ -1965,7 +2014,21 @@ internal sealed class DemoScene : IScene
         Camera.ClampToWorld(_area.Map.PixelSize.ToVector2(), internalSize);
     }
 
+    /// <summary>
+    /// Aquece apenas efeitos visuais (chuva, neve, folhas) em capturas, sem mover câmera
+    /// nem atores, para que o clima real apareça no frame gravado.
+    /// </summary>
+    internal void CaptureWarmVisuals(TimeSpan step, int steps)
+    {
+        for (int i = 0; i < steps; i++)
+            _effects.Update(step, OutdoorWeather, _season,
+                Camera.GetVisibleWorldBounds(_viewSize), Camera.Zoom, _supportsFootstep);
+    }
+
     /// <summary>Injeta uma fixture visual de pesca no modo de captura, sem executar gameplay.</summary>
+    /// <summary>Executa a coleta real e devolve o resultado para asserts da captura.</summary>
+    internal ForageActionOutcome CaptureCollectForage(Point tile) => CollectForageAt(tile);
+
     internal void CaptureSetFishing(FishingPhase phase, FishingEncounter? encounter,
         FishingMinigame? minigame, TimeSpan timer, Point? facing = null)
     {
@@ -2093,6 +2156,163 @@ internal sealed class DemoScene : IScene
         }
         OnWorldChanged();
         return true;
+    }
+
+    private bool IsForagingPlantTileOccupied(string mapId, int tileX, int tileY)
+    {
+        if (!string.Equals(mapId, _area.Id, StringComparison.Ordinal)) return false;
+        var tile = new Point(tileX, tileY);
+        if (_areaState.TryGetAt(tile, out _)) return true;
+        if (_worldResources.TryGetAt(mapId, tileX, tileY, out _)) return true;
+        if (_fruitTrees.FindAt(mapId, tileX, tileY) is not null) return true;
+        if (_collisionGrid.IsSolid(tileX, tileY)) return true;
+        foreach (DemoNpc npc in _npcs)
+            if (npc.CurrentAreaId == mapId && npc.CurrentTile == tile) return true;
+        return PlayerTile == tile;
+    }
+
+    private bool HasWildTreeNear(Point tile)
+    {
+        foreach (WildTreeView tree in _foraging.TreesForMap(_area.Id))
+        {
+            int distance = Math.Abs(tree.TileX - tile.X) + Math.Abs(tree.TileY - tile.Y);
+            if (distance <= 1) return true;
+        }
+        return false;
+    }
+
+    private bool HasForageSourceAt(Point tile)
+    {
+        foreach (ActiveForageView active in _foraging.ActiveForMap(_area.Id))
+            if (active.TileX == tile.X && active.TileY == tile.Y) return true;
+        foreach (ForageBushView bush in _foraging.BushesForMap(_area.Id, _getDay()))
+            if (bush.TileX == tile.X && bush.TileY == tile.Y) return true;
+        return HasWildTreeNear(tile);
+    }
+
+    /// <summary>
+    /// Caminho único de coleta por CheckAction: usado pelo jogo e pelas capturas para que
+    /// feedback e mutação reais nunca divirjam.
+    /// </summary>
+    private ForageActionOutcome CollectForageAt(Point tile)
+    {
+        ForageActionOutcome outcome = _foraging.CollectAt(_area.Id, tile.X, tile.Y, _getDay(),
+            _farming.Inventory, _farming.Items);
+        ActionFeedback = outcome.Message;
+        return outcome;
+    }
+
+    /// <summary>
+    /// Mantém na grade dinâmica somente as células ocupadas por árvores silvestres já enraizadas.
+    /// A colisão de recursos continua sob posse exclusiva do ResourceCollisionHydrator.
+    /// </summary>
+    private void SyncForagingCollision()
+    {
+        var desired = new HashSet<Point>();
+        foreach (WildTreeView tree in _foraging.TreesForMap(_area.Id))
+            if (tree.Stage >= 1) desired.Add(new Point(tree.TileX, tree.TileY));
+        var removed = new List<Point>();
+        foreach (Point cell in _foragingBlockedCells)
+            if (!desired.Contains(cell)) removed.Add(cell);
+        foreach (Point cell in removed)
+        {
+            _foragingBlockedCells.Remove(cell);
+            _collisionGrid.RemoveObstacle(cell.X, cell.Y);
+        }
+        foreach (Point cell in desired)
+            if (_foragingBlockedCells.Add(cell)) _collisionGrid.AddObstacle(cell.X, cell.Y);
+    }
+
+    private void DrawForaging()
+    {
+        int tileSize = _configuration.TileSize;
+        var viewport = new Point(_configuration.Rendering.InternalWidth, _configuration.Rendering.InternalHeight);
+        Rectangle visible = Camera.GetVisibleWorldBounds(viewport);
+        visible.Inflate(32, 32);
+        bool eventActive = _foraging.IsEventActive(_getDay());
+
+        // Floração de âmbar: sobreposições esparsas na zona de evento autorada.
+        if (eventActive)
+        {
+            foreach (MapAssets.ForageZoneDefinition zone in _area.Data.ForageZones)
+            {
+                if (!string.Equals(zone.ZoneKind, "event", StringComparison.Ordinal)) continue;
+                Rectangle bounds = zone.TileBounds;
+                for (int y = bounds.Top; y < bounds.Bottom; y++)
+                {
+                    for (int x = bounds.Left; x < bounds.Right; x++)
+                    {
+                        if (((x + y) % 5) != 0) continue;
+                        var cellRect = new Rectangle(x * tileSize, y * tileSize, tileSize, tileSize);
+                        if (!cellRect.Intersects(visible)) continue;
+                        int frame = 16 + ((x + y) % 4) * 2;
+                        _renderer.DrawSprite(_foragingSprites,
+                            new Vector2(x * tileSize - 8, y * tileSize - 16), Color.White,
+                            ForagingSpriteAtlas.GetCell(frame));
+                    }
+                }
+            }
+        }
+
+        foreach (ActiveForageView active in _foraging.ActiveForMap(_area.Id))
+        {
+            var cellRect = new Rectangle(active.TileX * tileSize, active.TileY * tileSize, tileSize, tileSize);
+            if (!cellRect.Intersects(visible)) continue;
+            if (!_farming.Items.TryGet(active.ItemId, out ItemDefinition? item)) continue;
+            if (item is not null
+                && string.Equals(item.IconTextureAsset, ForagingIconAtlas.TextureAsset, StringComparison.Ordinal))
+            {
+                int frame = item.IconFrame ?? 0;
+                if (!ForagingIconAtlas.IsValidFrame(frame)) continue;
+                if (active.EventOnly)
+                    _renderer.DrawRectangle(new Rectangle(cellRect.X + 1, cellRect.Y + 13, tileSize - 2, 3),
+                        new Color(236, 174, 64, 150));
+                _renderer.DrawSprite(_foragingIcons, new Vector2(cellRect.X, cellRect.Y), Color.White,
+                    ForagingIconAtlas.GetCell(frame));
+            }
+        }
+
+        foreach (ForageBushView bush in _foraging.BushesForMap(_area.Id, _getDay()))
+        {
+            var cellRect = new Rectangle(bush.TileX * tileSize, bush.TileY * tileSize, tileSize, tileSize);
+            if (!cellRect.Intersects(visible)) continue;
+            int speciesIndex = 0;
+            for (int i = 0; i < _foragingCatalog.BushSpecies.Count; i++)
+                if (string.Equals(_foragingCatalog.BushSpecies[i].Id, bush.SpeciesId, StringComparison.Ordinal))
+                {
+                    speciesIndex = i;
+                    break;
+                }
+            int frame = bush.InSeason && !bush.HarvestedToday ? 12 + Math.Min(speciesIndex, 2) : 15;
+            Color tint = bush.InSeason ? Color.White : new Color(176, 184, 172);
+            _renderer.DrawSprite(_foragingSprites,
+                new Vector2(cellRect.X - 8, cellRect.Y - 16), tint,
+                ForagingSpriteAtlas.GetCell(frame));
+        }
+
+        foreach (WildTreeView tree in _foraging.TreesForMap(_area.Id))
+        {
+            var cellRect = new Rectangle(tree.TileX * tileSize, tree.TileY * tileSize, tileSize, tileSize);
+            if (!cellRect.Intersects(visible)) continue;
+            int speciesIndex = 0;
+            for (int i = 0; i < _foragingCatalog.TreeSpecies.Count; i++)
+                if (string.Equals(_foragingCatalog.TreeSpecies[i].Id, tree.SpeciesId, StringComparison.Ordinal))
+                {
+                    speciesIndex = i;
+                    break;
+                }
+            int stage = Math.Clamp(tree.Stage, 0, 3);
+            int frame = speciesIndex * 4 + stage;
+            var position = new Vector2(cellRect.X - 8, cellRect.Y - 16);
+            _renderer.DrawSprite(_foragingSprites, position, Color.White,
+                ForagingSpriteAtlas.GetCell(frame));
+            if (tree.MossLevel > 0)
+            {
+                int mossFrame = tree.MossLevel >= 2 ? 19 : 17;
+                _renderer.DrawSprite(_foragingSprites, position, Color.White,
+                    ForagingSpriteAtlas.GetCell(mossFrame));
+            }
+        }
     }
 
     private void DrawFruitTrees()

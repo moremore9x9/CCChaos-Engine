@@ -1630,3 +1630,65 @@ com 8 PNGs. O gate N tem arte provisória e capturas reais, mas a **aprovação 
 manual do proprietário permanece `NOT VERIFIED`** e a arte final segue
 `BLOCKED_OWNER_ASSET`; Gate E permanece `PARTIAL`; a Fase 30 não está aceita, sem
 commit/tag/push, e a Fase 31 não foi iniciada.
+
+## D106 — Fase 31: consulta genérica de alcançabilidade/candidatos na Engine, ecologia no Game e arte provisória autorizada (27/12/2026)
+
+**Contexto:** a Fase 31 autorizada exigiu coleta silvestre sazonal completa com
+catálogo/pools/regras no `CCChaos.Game`, sem duplicar na Game mecanismos genéricos de
+RNG, transações de contêiner, consultas espaciais ou ciclo temporal. A auditoria
+mostrou que `DeterministicRandom`, `ContainerTransaction`, `SimulationClock` e o save
+existente atendiam (**KEEP**), enquanto `TileGridQuery` tinha componentes/profundidade/
+`CanPlace`, mas não respondia alcançabilidade a partir de origens nem seleção
+determinística de candidatos com distância/exclusão/limite. O prompt também autorizou
+expressamente pixel art original para a Fase 31, sem copiar/traçar Stardew Valley e
+sem sobrescrever arte autoral existente.
+
+**Decisão:**
+
+1. **Engine (`EXTEND`):** estender `CCChaos.Engine.Maps.TileGridQuery` com
+   `GridReachability`, `Reachable(width, height, origins, isBlocked)` (BFS
+   4-vizinhos determinístico, ignorando origens inválidas/bloqueadas) e
+   `SelectCandidates(candidates, width, height, origin, minimumDistance, excluded?,
+   maxCount?)` (filtra limites/distância/exclusão, ordena por distância quadrada e
+   coordenada, limite inclusivo; `maxCount=0` retorna vazio). Funções puras, sem
+   conceitos de coleta/espécie/estação/bioma e sem referência ao Game; contratos
+   existentes preservados. Testes Engine-only em
+   `tests/CCChaos.Engine.Contracts.Tests/TileGridQueryReachabilityTests.cs` (3) e call
+   sites reais em `ForagingSession`.
+2. **Game (`NEW`/`EXTEND`):** `Content/Data/foraging.json` v1 e `Gameplay/Foraging/*`
+   concentram catálogo, validação, sessão/determinismo, arbustos, árvores silvestres,
+   musgo, evento original `amberBloom`, transação (`ForagingTransaction` sobre
+   `ContainerTransaction`) e persistência aditiva (`ForagingSaveData` em
+   `DemoSaveData`, `null` explícito rejeitado, saves 28–30 com defaults seguros).
+   `ItemCategory.Forage` + 19 itens `forage` + `sap` em `items.json`/`economy.json`
+   (90 itens), `commerce.json` com `forage` em `farm.store`/`farm.buyer`,
+   `ShippingCategoryCatalog` (`sap`→Materiais, `Forage`→Outros). O spawn ocorre no
+   ponto canônico `DayTransitionRunner` (candidato clonado, `AdvanceDay` com clima de
+   despertar, publicação/gravação atômicas).
+3. **Mapa, acesso sul e fade de área:** novo mapa jogável `EcologyGrove.tmj` (60×42,
+   7 zonas, retorno interativo `toFarm` em (3,36) para `farm/fromEcologyGrove`, casos
+   negativos). Atendendo ao pedido adicional de 27/12/2026, a `Farm.tmj` recebeu a
+   trilha sul em `x=60..61`, `y=59..74`, o gatilho de contato `toEcologyGrove` em
+   (60,74) 2×1 (`requiresInteraction=false`, sem `CheckAction`), o spawn
+   `fromEcologyGrove` em (60,72) e a placa sólida em (59,73), removendo o portal/placa
+   antigos do leste; a transição usa o `ScreenFade` existente da Engine (**KEEP**) em
+   `_areaFade` separado de `_dayFade` (fade out 420 ms, publicação da cena no preto,
+   fade in 320 ms, bloqueio de relógio/gameplay/menu/painel e supressão de input).
+4. **Mapa e arte provisória:** arte original provisória
+   (`ForagingIcons.png` 128×64, `ForagingSprites.png` 256×128,
+   `EcologyTerrain*.png` 128×128) gerada por script próprio, registrada como
+   `provisional` em `Content.mgcb`/`assets.json`/manifesto e documentada em
+   `docs/ART_PRODUCTION.md`; nenhuma arte autoral existente foi alterada e os
+   geradores históricos bloqueados não foram executados.
+
+**Consequências:** a Engine permanece sem políticas de ecologia e ganha um mecanismo
+reutilizável de consulta de grade coberto por testes Engine-only; o Game mantém toda
+a política/conteúdo da fase e reutiliza economia/inventário/remessa/agricultura e
+`ScreenFade` existentes. A suíte passou de 1.825 para **1.895/1.895** testes em Debug
+e Release, `--validate-content` 0/0, smoke Release isolado de 180 frames exit 0 e
+captura Release isolada rc=0 com 12 PNGs idênticos à execução Debug. O proprietário
+declarou a Fase 31 **aceita formalmente em 27/12/2026**, consolidada em commit local
+sobre `33dcbb5` e marcada com a tag anotada `phase-31`, sem push; a arte permanece
+provisória e os registros técnicos do agente (Gate O `PARTIAL`, percurso físico manual
+e observação manual do fade `NOT VERIFIED`) permanecem históricos. Fases 32+ não
+iniciadas.

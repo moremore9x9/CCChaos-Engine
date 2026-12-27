@@ -14,6 +14,7 @@ using CCChaos.Game.Farming.FruitTrees;
 using CCChaos.Game.Farming.Greenhouse;
 using CCChaos.Game.Economy;
 using CCChaos.Game.Fishing;
+using CCChaos.Game.Foraging;
 using CCChaos.Game.Resources;
 using Microsoft.Xna.Framework;
 
@@ -119,6 +120,16 @@ internal sealed record DemoSaveData
     {
         get => _fishing;
         init => _fishing = value ?? throw new JsonException("O estado de pesca presente não pode ser nulo.");
+    }
+
+    private readonly ForagingSaveData? _foraging;
+
+    /// <summary>Estado ecológico persistido; ausência indica save anterior à Fase 31 e restaura sessão inicial segura.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ForagingSaveData? Foraging
+    {
+        get => _foraging;
+        init => _foraging = value ?? throw new JsonException("O estado de forragem presente não pode ser nulo.");
     }
 
     private readonly PlayerProfile? _profile;
@@ -377,6 +388,7 @@ internal sealed record DemoSaveData
         ShippingSummary?.ValidateStructure();
         Commerce?.ValidateStructure();
         Fishing?.ValidateStructure();
+        Foraging?.ValidateStructure();
         Profile?.Validate();
         ArgumentNullException.ThrowIfNull(maps);
         ArgumentNullException.ThrowIfNull(Player);

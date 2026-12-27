@@ -108,6 +108,9 @@ public sealed class ContentValidatorTests
         // O fixture legado antecede a Fase 30; fishing.json é aditivo e opcional na validação.
         string legacyFishing = FixturePath(root, "Content/Data/fishing.json");
         if (File.Exists(legacyFishing)) File.Delete(legacyFishing);
+        // Fase 31: foraging.json também é aditivo e o fixture legado antecede o mapa ecológico.
+        string legacyForaging = FixturePath(root, "Content/Data/foraging.json");
+        if (File.Exists(legacyForaging)) File.Delete(legacyForaging);
 
         void LegacyTexture(string name, string relative) =>
             File.Copy(Path.Combine(LegacyContentRoot(), "Textures", name),

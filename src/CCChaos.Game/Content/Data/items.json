@@ -588,6 +588,186 @@
       "atlasFrame": -1,
       "iconFrame": 29,
       "iconTextureAsset": "Sprites/Fishing/FishingIcons"
+    },
+    {
+      "id": "dawnClover",
+      "displayName": "Trevo da Aurora",
+      "category": "forage",
+      "maxStack": 99,
+      "atlasFrame": -1,
+      "iconFrame": 0,
+      "iconTextureAsset": "Sprites/Foraging/ForagingIcons"
+    },
+    {
+      "id": "meadowViolet",
+      "displayName": "Violeta do Prado",
+      "category": "forage",
+      "maxStack": 99,
+      "atlasFrame": -1,
+      "iconFrame": 1,
+      "iconTextureAsset": "Sprites/Foraging/ForagingIcons"
+    },
+    {
+      "id": "amberMorel",
+      "displayName": "Morel Âmbar",
+      "category": "forage",
+      "maxStack": 99,
+      "atlasFrame": -1,
+      "iconFrame": 2,
+      "iconTextureAsset": "Sprites/Foraging/ForagingIcons"
+    },
+    {
+      "id": "sunPeach",
+      "displayName": "Pêssego Solar",
+      "category": "forage",
+      "maxStack": 99,
+      "atlasFrame": -1,
+      "iconFrame": 3,
+      "iconTextureAsset": "Sprites/Foraging/ForagingIcons"
+    },
+    {
+      "id": "fireCaps",
+      "displayName": "Cogumelo Brasa",
+      "category": "forage",
+      "maxStack": 99,
+      "atlasFrame": -1,
+      "iconFrame": 4,
+      "iconTextureAsset": "Sprites/Foraging/ForagingIcons"
+    },
+    {
+      "id": "duneLily",
+      "displayName": "Lírio das Dunas",
+      "category": "forage",
+      "maxStack": 99,
+      "atlasFrame": -1,
+      "iconFrame": 5,
+      "iconTextureAsset": "Sprites/Foraging/ForagingIcons"
+    },
+    {
+      "id": "russetPear",
+      "displayName": "Pera Ruiva",
+      "category": "forage",
+      "maxStack": 99,
+      "atlasFrame": -1,
+      "iconFrame": 6,
+      "iconTextureAsset": "Sprites/Foraging/ForagingIcons"
+    },
+    {
+      "id": "goldenFern",
+      "displayName": "Samambaia Dourada",
+      "category": "forage",
+      "maxStack": 99,
+      "atlasFrame": -1,
+      "iconFrame": 7,
+      "iconTextureAsset": "Sprites/Foraging/ForagingIcons"
+    },
+    {
+      "id": "tideGlass",
+      "displayName": "Vidro de Maré",
+      "category": "forage",
+      "maxStack": 99,
+      "atlasFrame": -1,
+      "iconFrame": 8,
+      "iconTextureAsset": "Sprites/Foraging/ForagingIcons"
+    },
+    {
+      "id": "winterRoot",
+      "displayName": "Raiz Invernal",
+      "category": "forage",
+      "maxStack": 99,
+      "atlasFrame": -1,
+      "iconFrame": 9,
+      "iconTextureAsset": "Sprites/Foraging/ForagingIcons"
+    },
+    {
+      "id": "snowTrumpet",
+      "displayName": "Trombeta Nevada",
+      "category": "forage",
+      "maxStack": 99,
+      "atlasFrame": -1,
+      "iconFrame": 10,
+      "iconTextureAsset": "Sprites/Foraging/ForagingIcons"
+    },
+    {
+      "id": "galeBloom",
+      "displayName": "Flor do Vendaval",
+      "category": "forage",
+      "maxStack": 99,
+      "atlasFrame": -1,
+      "iconFrame": 11,
+      "iconTextureAsset": "Sprites/Foraging/ForagingIcons"
+    },
+    {
+      "id": "springberry",
+      "displayName": "Fruta-Primavera",
+      "category": "forage",
+      "maxStack": 99,
+      "atlasFrame": -1,
+      "iconFrame": 12,
+      "iconTextureAsset": "Sprites/Foraging/ForagingIcons"
+    },
+    {
+      "id": "autumnberry",
+      "displayName": "Fruta-Outonal",
+      "category": "forage",
+      "maxStack": 99,
+      "atlasFrame": -1,
+      "iconFrame": 13,
+      "iconTextureAsset": "Sprites/Foraging/ForagingIcons"
+    },
+    {
+      "id": "winterberry",
+      "displayName": "Fruta-Gélida",
+      "category": "forage",
+      "maxStack": 99,
+      "atlasFrame": -1,
+      "iconFrame": 14,
+      "iconTextureAsset": "Sprites/Foraging/ForagingIcons"
+    },
+    {
+      "id": "sunwillowSeed",
+      "displayName": "Semente de Salgueiro-Solar",
+      "category": "forage",
+      "maxStack": 99,
+      "atlasFrame": -1,
+      "iconFrame": 15,
+      "iconTextureAsset": "Sprites/Foraging/ForagingIcons"
+    },
+    {
+      "id": "ironoakSeed",
+      "displayName": "Bolota de Carvalho-Ferro",
+      "category": "forage",
+      "maxStack": 99,
+      "atlasFrame": -1,
+      "iconFrame": 16,
+      "iconTextureAsset": "Sprites/Foraging/ForagingIcons"
+    },
+    {
+      "id": "mistpineSeed",
+      "displayName": "Pinha de Pinho-Névoa",
+      "category": "forage",
+      "maxStack": 99,
+      "atlasFrame": -1,
+      "iconFrame": 17,
+      "iconTextureAsset": "Sprites/Foraging/ForagingIcons"
+    },
+    {
+      "id": "treeMoss",
+      "displayName": "Musgo Arbóreo",
+      "category": "forage",
+      "maxStack": 99,
+      "atlasFrame": -1,
+      "iconFrame": 18,
+      "iconTextureAsset": "Sprites/Foraging/ForagingIcons"
+    },
+    {
+      "id": "sap",
+      "displayName": "Seiva Arbórea",
+      "category": "produce",
+      "maxStack": 99,
+      "atlasFrame": -1,
+      "iconFrame": 19,
+      "iconTextureAsset": "Sprites/Foraging/ForagingIcons"
     }
   ],
   "iconTextureAsset": "Sprites/Farming/Phase28Icons"

@@ -1,0 +1,966 @@
+{
+  "version": 1,
+  "items": [
+    {
+      "id": "dawnClover",
+      "subcategory": "flower",
+      "origin": "clearing",
+      "usageTags": [
+        "gift",
+        "cooking"
+      ],
+      "futureTags": [
+        "cooking",
+        "crafting",
+        "quests",
+        "museum"
+      ]
+    },
+    {
+      "id": "meadowViolet",
+      "subcategory": "flower",
+      "origin": "clearing",
+      "usageTags": [
+        "gift",
+        "cooking"
+      ],
+      "futureTags": [
+        "cooking",
+        "crafting",
+        "quests",
+        "museum"
+      ]
+    },
+    {
+      "id": "amberMorel",
+      "subcategory": "mushroom",
+      "origin": "shaded/grove",
+      "usageTags": [
+        "cooking",
+        "gift"
+      ],
+      "futureTags": [
+        "cooking",
+        "crafting",
+        "quests",
+        "museum"
+      ]
+    },
+    {
+      "id": "sunPeach",
+      "subcategory": "fruit",
+      "origin": "grove",
+      "usageTags": [
+        "cooking",
+        "gift"
+      ],
+      "futureTags": [
+        "cooking",
+        "crafting",
+        "quests",
+        "museum"
+      ]
+    },
+    {
+      "id": "fireCaps",
+      "subcategory": "mushroom",
+      "origin": "shaded",
+      "usageTags": [
+        "cooking",
+        "gift"
+      ],
+      "futureTags": [
+        "cooking",
+        "crafting",
+        "quests",
+        "museum"
+      ]
+    },
+    {
+      "id": "duneLily",
+      "subcategory": "flower",
+      "origin": "coast",
+      "usageTags": [
+        "gift",
+        "cooking"
+      ],
+      "futureTags": [
+        "cooking",
+        "crafting",
+        "quests",
+        "museum"
+      ]
+    },
+    {
+      "id": "russetPear",
+      "subcategory": "fruit",
+      "origin": "grove",
+      "usageTags": [
+        "cooking",
+        "gift"
+      ],
+      "futureTags": [
+        "cooking",
+        "crafting",
+        "quests",
+        "museum"
+      ]
+    },
+    {
+      "id": "goldenFern",
+      "subcategory": "fern",
+      "origin": "clearing/forest",
+      "usageTags": [
+        "crafting",
+        "gift"
+      ],
+      "futureTags": [
+        "cooking",
+        "crafting",
+        "quests",
+        "museum"
+      ]
+    },
+    {
+      "id": "tideGlass",
+      "subcategory": "coast",
+      "origin": "coast",
+      "usageTags": [
+        "crafting",
+        "gift"
+      ],
+      "futureTags": [
+        "cooking",
+        "crafting",
+        "quests",
+        "museum"
+      ]
+    },
+    {
+      "id": "winterRoot",
+      "subcategory": "root",
+      "origin": "clearing/shaded",
+      "usageTags": [
+        "cooking",
+        "gift"
+      ],
+      "futureTags": [
+        "cooking",
+        "crafting",
+        "quests",
+        "museum"
+      ]
+    },
+    {
+      "id": "snowTrumpet",
+      "subcategory": "flower",
+      "origin": "shaded",
+      "usageTags": [
+        "cooking",
+        "gift"
+      ],
+      "futureTags": [
+        "cooking",
+        "crafting",
+        "quests",
+        "museum"
+      ]
+    },
+    {
+      "id": "galeBloom",
+      "subcategory": "event",
+      "origin": "event",
+      "usageTags": [
+        "cooking",
+        "gift"
+      ],
+      "futureTags": [
+        "cooking",
+        "crafting",
+        "quests",
+        "museum"
+      ]
+    },
+    {
+      "id": "springberry",
+      "subcategory": "berry",
+      "origin": "bush",
+      "usageTags": [
+        "cooking",
+        "gift"
+      ],
+      "futureTags": [
+        "cooking",
+        "crafting",
+        "quests",
+        "museum"
+      ]
+    },
+    {
+      "id": "autumnberry",
+      "subcategory": "berry",
+      "origin": "bush",
+      "usageTags": [
+        "cooking",
+        "gift"
+      ],
+      "futureTags": [
+        "cooking",
+        "crafting",
+        "quests",
+        "museum"
+      ]
+    },
+    {
+      "id": "winterberry",
+      "subcategory": "berry",
+      "origin": "bush",
+      "usageTags": [
+        "cooking",
+        "gift"
+      ],
+      "futureTags": [
+        "cooking",
+        "crafting",
+        "quests",
+        "museum"
+      ]
+    },
+    {
+      "id": "sunwillowSeed",
+      "subcategory": "seed",
+      "origin": "grove",
+      "usageTags": [
+        "crafting",
+        "gift"
+      ],
+      "futureTags": [
+        "cooking",
+        "crafting",
+        "quests",
+        "museum"
+      ]
+    },
+    {
+      "id": "ironoakSeed",
+      "subcategory": "seed",
+      "origin": "grove",
+      "usageTags": [
+        "crafting",
+        "gift"
+      ],
+      "futureTags": [
+        "cooking",
+        "crafting",
+        "quests",
+        "museum"
+      ]
+    },
+    {
+      "id": "mistpineSeed",
+      "subcategory": "seed",
+      "origin": "shaded",
+      "usageTags": [
+        "crafting",
+        "gift"
+      ],
+      "futureTags": [
+        "cooking",
+        "crafting",
+        "quests",
+        "museum"
+      ]
+    },
+    {
+      "id": "treeMoss",
+      "subcategory": "moss",
+      "origin": "trees",
+      "usageTags": [
+        "crafting",
+        "gift"
+      ],
+      "futureTags": [
+        "cooking",
+        "crafting",
+        "quests",
+        "museum"
+      ]
+    }
+  ],
+  "maps": [
+    {
+      "mapId": "ecologyGrove",
+      "seedSalt": "ecology-grove-v1",
+      "dailyBudget": 6,
+      "weeklyBudget": 24,
+      "maxActive": 24,
+      "minimumSpacing": 2,
+      "expiresAfterDays": 3,
+      "spawnMinimumDistanceFromPlayer": 3,
+      "unlockFlag": null,
+      "pools": [
+        {
+          "id": "clearing_spring",
+          "zoneKind": "clearing",
+          "sourceKind": "ground",
+          "terrainTags": [
+            "grass",
+            "meadow"
+          ],
+          "seasons": [
+            0
+          ],
+          "weight": 10,
+          "budgetCost": 1,
+          "entries": [
+            {
+              "itemId": "dawnClover",
+              "weight": 50,
+              "minQuantity": 1,
+              "maxQuantity": 2,
+              "seasons": [
+                0
+              ],
+              "weathers": null,
+              "eventOnly": false
+            },
+            {
+              "itemId": "meadowViolet",
+              "weight": 30,
+              "minQuantity": 1,
+              "maxQuantity": 1,
+              "seasons": [
+                0
+              ],
+              "weathers": null,
+              "eventOnly": false
+            },
+            {
+              "itemId": "sunPeach",
+              "weight": 4,
+              "minQuantity": 1,
+              "maxQuantity": 1,
+              "seasons": [
+                0
+              ],
+              "weathers": null,
+              "eventOnly": false
+            }
+          ]
+        },
+        {
+          "id": "clearing_summer",
+          "zoneKind": "clearing",
+          "sourceKind": "ground",
+          "terrainTags": [
+            "grass",
+            "meadow"
+          ],
+          "seasons": [
+            1
+          ],
+          "weight": 10,
+          "budgetCost": 1,
+          "entries": [
+            {
+              "itemId": "dawnClover",
+              "weight": 30,
+              "minQuantity": 1,
+              "maxQuantity": 1,
+              "seasons": [
+                1
+              ],
+              "weathers": null,
+              "eventOnly": false
+            },
+            {
+              "itemId": "meadowViolet",
+              "weight": 25,
+              "minQuantity": 1,
+              "maxQuantity": 1,
+              "seasons": [
+                1
+              ],
+              "weathers": null,
+              "eventOnly": false
+            },
+            {
+              "itemId": "sunPeach",
+              "weight": 22,
+              "minQuantity": 1,
+              "maxQuantity": 1,
+              "seasons": [
+                1
+              ],
+              "weathers": null,
+              "eventOnly": false
+            }
+          ]
+        },
+        {
+          "id": "clearing_autumn",
+          "zoneKind": "clearing",
+          "sourceKind": "ground",
+          "terrainTags": [
+            "grass",
+            "meadow"
+          ],
+          "seasons": [
+            2
+          ],
+          "weight": 10,
+          "budgetCost": 1,
+          "entries": [
+            {
+              "itemId": "goldenFern",
+              "weight": 45,
+              "minQuantity": 1,
+              "maxQuantity": 1,
+              "seasons": [
+                2
+              ],
+              "weathers": null,
+              "eventOnly": false
+            },
+            {
+              "itemId": "russetPear",
+              "weight": 18,
+              "minQuantity": 1,
+              "maxQuantity": 1,
+              "seasons": [
+                2
+              ],
+              "weathers": null,
+              "eventOnly": false
+            },
+            {
+              "itemId": "meadowViolet",
+              "weight": 10,
+              "minQuantity": 1,
+              "maxQuantity": 1,
+              "seasons": [
+                2
+              ],
+              "weathers": null,
+              "eventOnly": false
+            }
+          ]
+        },
+        {
+          "id": "clearing_winter",
+          "zoneKind": "clearing",
+          "sourceKind": "ground",
+          "terrainTags": [
+            "grass",
+            "meadow"
+          ],
+          "seasons": [
+            3
+          ],
+          "weight": 10,
+          "budgetCost": 1,
+          "entries": [
+            {
+              "itemId": "winterRoot",
+              "weight": 50,
+              "minQuantity": 1,
+              "maxQuantity": 1,
+              "seasons": [
+                3
+              ],
+              "weathers": null,
+              "eventOnly": false
+            },
+            {
+              "itemId": "snowTrumpet",
+              "weight": 8,
+              "minQuantity": 1,
+              "maxQuantity": 1,
+              "seasons": [
+                3
+              ],
+              "weathers": null,
+              "eventOnly": false
+            },
+            {
+              "itemId": "goldenFern",
+              "weight": 6,
+              "minQuantity": 1,
+              "maxQuantity": 1,
+              "seasons": [
+                3
+              ],
+              "weathers": null,
+              "eventOnly": false
+            }
+          ]
+        },
+        {
+          "id": "grove_floor",
+          "zoneKind": "grove",
+          "sourceKind": "ground",
+          "terrainTags": [
+            "forestFloor",
+            "grass"
+          ],
+          "seasons": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "weight": 10,
+          "budgetCost": 1,
+          "entries": [
+            {
+              "itemId": "sunPeach",
+              "weight": 14,
+              "minQuantity": 1,
+              "maxQuantity": 1,
+              "seasons": [
+                1,
+                2
+              ],
+              "weathers": null,
+              "eventOnly": false
+            },
+            {
+              "itemId": "russetPear",
+              "weight": 26,
+              "minQuantity": 1,
+              "maxQuantity": 1,
+              "seasons": [
+                2
+              ],
+              "weathers": null,
+              "eventOnly": false
+            },
+            {
+              "itemId": "goldenFern",
+              "weight": 18,
+              "minQuantity": 1,
+              "maxQuantity": 1,
+              "seasons": [
+                2,
+                3
+              ],
+              "weathers": null,
+              "eventOnly": false
+            },
+            {
+              "itemId": "dawnClover",
+              "weight": 12,
+              "minQuantity": 1,
+              "maxQuantity": 1,
+              "seasons": [
+                0
+              ],
+              "weathers": null,
+              "eventOnly": false
+            },
+            {
+              "itemId": "winterRoot",
+              "weight": 12,
+              "minQuantity": 1,
+              "maxQuantity": 1,
+              "seasons": [
+                3
+              ],
+              "weathers": null,
+              "eventOnly": false
+            }
+          ]
+        },
+        {
+          "id": "shaded_damp",
+          "zoneKind": "shaded",
+          "sourceKind": "ground",
+          "terrainTags": [
+            "wetGround",
+            "forestFloor"
+          ],
+          "seasons": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "weight": 9,
+          "budgetCost": 1,
+          "entries": [
+            {
+              "itemId": "amberMorel",
+              "weight": 30,
+              "minQuantity": 1,
+              "maxQuantity": 1,
+              "seasons": [
+                0,
+                2,
+                3
+              ],
+              "weathers": null,
+              "eventOnly": false
+            },
+            {
+              "itemId": "fireCaps",
+              "weight": 24,
+              "minQuantity": 1,
+              "maxQuantity": 1,
+              "seasons": [
+                1,
+                2
+              ],
+              "weathers": null,
+              "eventOnly": false
+            },
+            {
+              "itemId": "snowTrumpet",
+              "weight": 7,
+              "minQuantity": 1,
+              "maxQuantity": 1,
+              "seasons": [
+                3
+              ],
+              "weathers": null,
+              "eventOnly": false
+            },
+            {
+              "itemId": "winterRoot",
+              "weight": 18,
+              "minQuantity": 1,
+              "maxQuantity": 1,
+              "seasons": [
+                3
+              ],
+              "weathers": null,
+              "eventOnly": false
+            }
+          ]
+        },
+        {
+          "id": "coast_dry",
+          "zoneKind": "coast",
+          "sourceKind": "coast",
+          "terrainTags": [
+            "sand"
+          ],
+          "seasons": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "weight": 8,
+          "budgetCost": 1,
+          "entries": [
+            {
+              "itemId": "tideGlass",
+              "weight": 9,
+              "minQuantity": 1,
+              "maxQuantity": 1,
+              "seasons": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "weathers": null,
+              "eventOnly": false
+            },
+            {
+              "itemId": "duneLily",
+              "weight": 40,
+              "minQuantity": 1,
+              "maxQuantity": 1,
+              "seasons": [
+                0,
+                1
+              ],
+              "weathers": null,
+              "eventOnly": false
+            },
+            {
+              "itemId": "goldenFern",
+              "weight": 8,
+              "minQuantity": 1,
+              "maxQuantity": 1,
+              "seasons": [
+                2
+              ],
+              "weathers": null,
+              "eventOnly": false
+            }
+          ]
+        },
+        {
+          "id": "coast_rain",
+          "zoneKind": "coast",
+          "sourceKind": "coast",
+          "terrainTags": [
+            "sand"
+          ],
+          "seasons": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "weight": 6,
+          "budgetCost": 1,
+          "entries": [
+            {
+              "itemId": "tideGlass",
+              "weight": 45,
+              "minQuantity": 1,
+              "maxQuantity": 1,
+              "seasons": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "weathers": [
+                "Rain",
+                "Storm"
+              ],
+              "eventOnly": false
+            }
+          ]
+        },
+        {
+          "id": "event_bloom",
+          "zoneKind": "event",
+          "sourceKind": "ground",
+          "terrainTags": [
+            "eventMoss",
+            "grass"
+          ],
+          "seasons": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "weight": 12,
+          "budgetCost": 2,
+          "entries": [
+            {
+              "itemId": "galeBloom",
+              "weight": 50,
+              "minQuantity": 1,
+              "maxQuantity": 1,
+              "seasons": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "weathers": null,
+              "eventOnly": true
+            },
+            {
+              "itemId": "amberMorel",
+              "weight": 12,
+              "minQuantity": 1,
+              "maxQuantity": 1,
+              "seasons": [
+                0,
+                1,
+                2,
+                3
+              ],
+              "weathers": null,
+              "eventOnly": true
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "bushes": [
+    {
+      "id": "springBush",
+      "displayName": "Arbusto de Frutas Primas",
+      "itemId": "springberry",
+      "quantity": 2,
+      "windows": [
+        {
+          "season": 0,
+          "firstDay": 5,
+          "lastDay": 18
+        }
+      ]
+    },
+    {
+      "id": "autumnBush",
+      "displayName": "Arbusto de Frutas Outonais",
+      "itemId": "autumnberry",
+      "quantity": 2,
+      "windows": [
+        {
+          "season": 2,
+          "firstDay": 1,
+          "lastDay": 14
+        }
+      ]
+    },
+    {
+      "id": "winterBush",
+      "displayName": "Arbusto de Frutas Gélidas",
+      "itemId": "winterberry",
+      "quantity": 1,
+      "windows": [
+        {
+          "season": 3,
+          "firstDay": 10,
+          "lastDay": 20
+        }
+      ]
+    }
+  ],
+  "trees": [
+    {
+      "id": "sunwillow",
+      "displayName": "Salgueiro-Solar",
+      "seedItemId": "sunwillowSeed",
+      "woodItemId": "wood",
+      "woodQuantity": 6,
+      "sapItemId": "sap",
+      "sapQuantity": 2,
+      "requiredHits": 4,
+      "growthDaysPerStage": [
+        2,
+        2,
+        3,
+        3
+      ],
+      "matureStage": 4,
+      "seedDropChancePercent": 55,
+      "validTerrains": [
+        "grass",
+        "meadow",
+        "forestFloor",
+        "soil"
+      ],
+      "validZoneKinds": [
+        "grove",
+        "planting",
+        "clearing"
+      ],
+      "futureTapperProducts": [
+        "sunwillowSyrup"
+      ],
+      "moss": {
+        "seasons": [
+          0,
+          1,
+          2
+        ],
+        "dailyChancePercent": 20,
+        "rainBonusPercent": 15,
+        "maxLevel": 3,
+        "eventBonusPercent": 10
+      }
+    },
+    {
+      "id": "ironoak",
+      "displayName": "Carvalho-Ferro",
+      "seedItemId": "ironoakSeed",
+      "woodItemId": "wood",
+      "woodQuantity": 8,
+      "sapItemId": "sap",
+      "sapQuantity": 2,
+      "requiredHits": 5,
+      "growthDaysPerStage": [
+        3,
+        3,
+        4,
+        4
+      ],
+      "matureStage": 4,
+      "seedDropChancePercent": 45,
+      "validTerrains": [
+        "grass",
+        "forestFloor",
+        "soil"
+      ],
+      "validZoneKinds": [
+        "grove",
+        "planting",
+        "clearing"
+      ],
+      "futureTapperProducts": [
+        "ironoakResin"
+      ],
+      "moss": {
+        "seasons": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "dailyChancePercent": 15,
+        "rainBonusPercent": 10,
+        "maxLevel": 3,
+        "eventBonusPercent": 10
+      }
+    },
+    {
+      "id": "mistpine",
+      "displayName": "Pinho-Névoa",
+      "seedItemId": "mistpineSeed",
+      "woodItemId": "wood",
+      "woodQuantity": 5,
+      "sapItemId": "sap",
+      "sapQuantity": 1,
+      "requiredHits": 3,
+      "growthDaysPerStage": [
+        2,
+        2,
+        2,
+        3
+      ],
+      "matureStage": 4,
+      "seedDropChancePercent": 35,
+      "validTerrains": [
+        "forestFloor",
+        "wetGround",
+        "soil"
+      ],
+      "validZoneKinds": [
+        "grove",
+        "shaded",
+        "planting"
+      ],
+      "futureTapperProducts": [
+        "mistpineTurpentine"
+      ],
+      "moss": {
+        "seasons": [
+          2,
+          3,
+          0
+        ],
+        "dailyChancePercent": 18,
+        "rainBonusPercent": 12,
+        "maxLevel": 3,
+        "eventBonusPercent": 15
+      }
+    }
+  ],
+  "event": {
+    "id": "amberBloom",
+    "displayName": "Florescimento Âmbar",
+    "description": "Uma maré de pólen âmbar desperta cogumelos e flores raras por poucos dias.",
+    "seasons": [
+      0,
+      1,
+      2
+    ],
+    "startDayFirst": 8,
+    "startDayLast": 20,
+    "chancePercent": 60,
+    "durationDays": 3,
+    "mossBonusPercent": 25
+  }
+}

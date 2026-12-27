@@ -46,6 +46,20 @@
       "consumer": "runtime"
     },
     {
+      "id": "sprite.foraging.icons",
+      "path": "Sprites/Foraging/ForagingIcons.png",
+      "category": "sprite",
+      "state": "provisional",
+      "consumer": "runtime"
+    },
+    {
+      "id": "sprite.foraging.sprites",
+      "path": "Sprites/Foraging/ForagingSprites.png",
+      "category": "sprite",
+      "state": "provisional",
+      "consumer": "runtime"
+    },
+    {
       "id": "sprite.effects.atmosphere",
       "path": "Sprites/Effects/Atmosphere.png",
       "category": "sprite",
@@ -235,6 +249,34 @@
       "consumer": "runtime"
     },
     {
+      "id": "tilesheet.ecologyterrain",
+      "path": "Tilesheets/EcologyTerrain.png",
+      "category": "tilesheet",
+      "state": "provisional",
+      "consumer": "runtime"
+    },
+    {
+      "id": "tilesheet.ecologyterrainseason3",
+      "path": "Tilesheets/EcologyTerrainSeason3.png",
+      "category": "tilesheet",
+      "state": "provisional",
+      "consumer": "runtime"
+    },
+    {
+      "id": "tilesheet.ecologyterrainseason2",
+      "path": "Tilesheets/EcologyTerrainSeason2.png",
+      "category": "tilesheet",
+      "state": "provisional",
+      "consumer": "runtime"
+    },
+    {
+      "id": "tilesheet.ecologyterrainseason1",
+      "path": "Tilesheets/EcologyTerrainSeason1.png",
+      "category": "tilesheet",
+      "state": "provisional",
+      "consumer": "runtime"
+    },
+    {
       "id": "map.farm",
       "path": "Maps/Farm.tmj",
       "category": "map",
@@ -251,6 +293,13 @@
     {
       "id": "map.greenhouse",
       "path": "Maps/Greenhouse.tmj",
+      "category": "map",
+      "state": "provisional",
+      "consumer": "runtime"
+    },
+    {
+      "id": "map.ecologygrove",
+      "path": "Maps/EcologyGrove.tmj",
       "category": "map",
       "state": "provisional",
       "consumer": "runtime"
@@ -274,6 +323,13 @@
       "path": "Data/farmland.json",
       "category": "data",
       "state": "owner-authored",
+      "consumer": "runtime"
+    },
+    {
+      "id": "data.foraging",
+      "path": "Data/foraging.json",
+      "category": "data",
+      "state": "provisional",
       "consumer": "runtime"
     },
     {

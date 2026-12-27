@@ -24,7 +24,8 @@
     "bait": 100,
     "fishingTackle": 100,
     "fishingRod": 100,
-    "crabPot": 100
+    "crabPot": 100,
+    "forage": 100
   },
   "items": [
     {
@@ -444,6 +445,126 @@
     {
       "id": "ancientCoin",
       "basePrice": 120,
+      "buyable": false,
+      "sellable": true
+    },
+    {
+      "id": "dawnClover",
+      "basePrice": 18,
+      "buyable": false,
+      "sellable": true
+    },
+    {
+      "id": "meadowViolet",
+      "basePrice": 22,
+      "buyable": false,
+      "sellable": true
+    },
+    {
+      "id": "amberMorel",
+      "basePrice": 55,
+      "buyable": false,
+      "sellable": true
+    },
+    {
+      "id": "sunPeach",
+      "basePrice": 45,
+      "buyable": false,
+      "sellable": true
+    },
+    {
+      "id": "fireCaps",
+      "basePrice": 65,
+      "buyable": false,
+      "sellable": true
+    },
+    {
+      "id": "duneLily",
+      "basePrice": 30,
+      "buyable": false,
+      "sellable": true
+    },
+    {
+      "id": "russetPear",
+      "basePrice": 52,
+      "buyable": false,
+      "sellable": true
+    },
+    {
+      "id": "goldenFern",
+      "basePrice": 40,
+      "buyable": false,
+      "sellable": true
+    },
+    {
+      "id": "tideGlass",
+      "basePrice": 75,
+      "buyable": false,
+      "sellable": true
+    },
+    {
+      "id": "winterRoot",
+      "basePrice": 35,
+      "buyable": false,
+      "sellable": true
+    },
+    {
+      "id": "snowTrumpet",
+      "basePrice": 95,
+      "buyable": false,
+      "sellable": true
+    },
+    {
+      "id": "galeBloom",
+      "basePrice": 150,
+      "buyable": false,
+      "sellable": true
+    },
+    {
+      "id": "springberry",
+      "basePrice": 26,
+      "buyable": false,
+      "sellable": true
+    },
+    {
+      "id": "autumnberry",
+      "basePrice": 28,
+      "buyable": false,
+      "sellable": true
+    },
+    {
+      "id": "winterberry",
+      "basePrice": 32,
+      "buyable": false,
+      "sellable": true
+    },
+    {
+      "id": "sunwillowSeed",
+      "basePrice": 12,
+      "buyable": false,
+      "sellable": true
+    },
+    {
+      "id": "ironoakSeed",
+      "basePrice": 14,
+      "buyable": false,
+      "sellable": true
+    },
+    {
+      "id": "mistpineSeed",
+      "basePrice": 16,
+      "buyable": false,
+      "sellable": true
+    },
+    {
+      "id": "treeMoss",
+      "basePrice": 20,
+      "buyable": false,
+      "sellable": true
+    },
+    {
+      "id": "sap",
+      "basePrice": 8,
       "buyable": false,
       "sellable": true
     }

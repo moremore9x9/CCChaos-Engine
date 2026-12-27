@@ -1,6 +1,7 @@
 using System.Text.Json;
 using CCChaos.Game.Farming.FruitTrees;
 using CCChaos.Game.Fishing;
+using CCChaos.Game.Foraging;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Content;
 using Microsoft.Xna.Framework.Graphics;
@@ -21,6 +22,8 @@ internal sealed class FarmingAssets : IDisposable
     public Texture2D Texture { get; }
     public Texture2D IconTexture { get; }
     public Texture2D FishingIconTexture { get; }
+    public Texture2D ForagingIconTexture { get; }
+    public Texture2D ForagingSpriteTexture { get; }
     public Texture2D FruitTreeTexture { get; }
 
     /// <summary>Atlas derivado com os frames de cultivo sem o fundo de solo seco.</summary>
@@ -28,6 +31,7 @@ internal sealed class FarmingAssets : IDisposable
 
     private FarmingAssets(ItemCatalog items, CropCatalog crops, FarmlandCatalog farmland,
         FarmingMessages messages, Texture2D texture, Texture2D iconTexture, Texture2D fishingIconTexture,
+        Texture2D foragingIconTexture, Texture2D foragingSpriteTexture,
         Texture2D fruitTreeTexture, Texture2D plantTexture)
     {
         Items = items;
@@ -37,6 +41,8 @@ internal sealed class FarmingAssets : IDisposable
         Texture = texture;
         IconTexture = iconTexture;
         FishingIconTexture = fishingIconTexture;
+        ForagingIconTexture = foragingIconTexture;
+        ForagingSpriteTexture = foragingSpriteTexture;
         FruitTreeTexture = fruitTreeTexture;
         PlantTexture = plantTexture;
     }
@@ -45,7 +51,9 @@ internal sealed class FarmingAssets : IDisposable
     public Texture2D GetIconTexture(ItemDefinition item)
     {
         ArgumentNullException.ThrowIfNull(item);
-        return item.IconTextureAsset == FishingIconAtlas.TextureAsset ? FishingIconTexture : IconTexture;
+        if (item.IconTextureAsset == FishingIconAtlas.TextureAsset) return FishingIconTexture;
+        if (item.IconTextureAsset == ForagingIconAtlas.TextureAsset) return ForagingIconTexture;
+        return IconTexture;
     }
 
     /// <summary>Recorte 16x16 do ícone do item no atlas correspondente.</summary>
@@ -54,9 +62,9 @@ internal sealed class FarmingAssets : IDisposable
         ArgumentNullException.ThrowIfNull(item);
         if (item.IconFrame is not int iconFrame)
             throw new InvalidOperationException($"O item '{item.Id}' não declara iconFrame.");
-        return item.IconTextureAsset == FishingIconAtlas.TextureAsset
-            ? FishingIconAtlas.GetCell(iconFrame)
-            : FarmingIconAtlas.GetCell(iconFrame);
+        if (item.IconTextureAsset == FishingIconAtlas.TextureAsset) return FishingIconAtlas.GetCell(iconFrame);
+        if (item.IconTextureAsset == ForagingIconAtlas.TextureAsset) return ForagingIconAtlas.GetCell(iconFrame);
+        return FarmingIconAtlas.GetCell(iconFrame);
     }
 
     public static FarmingAssets Load(ContentManager content)
@@ -96,6 +104,18 @@ internal sealed class FarmingAssets : IDisposable
                 throw new InvalidDataException(
                     $"O atlas de ícones '{FishingIconAtlas.TextureAsset}' mede {fishingIconTexture.Width}x{fishingIconTexture.Height}; esperado {FishingIconAtlas.TextureWidth}x{FishingIconAtlas.TextureHeight}.");
 
+            Texture2D foragingIconTexture = content.Load<Texture2D>(ForagingIconAtlas.TextureAsset);
+            if (foragingIconTexture.Width != ForagingIconAtlas.TextureWidth
+                || foragingIconTexture.Height != ForagingIconAtlas.TextureHeight)
+                throw new InvalidDataException(
+                    $"O atlas de ícones '{ForagingIconAtlas.TextureAsset}' mede {foragingIconTexture.Width}x{foragingIconTexture.Height}; esperado {ForagingIconAtlas.TextureWidth}x{ForagingIconAtlas.TextureHeight}.");
+
+            Texture2D foragingSpriteTexture = content.Load<Texture2D>(ForagingSpriteAtlas.TextureAsset);
+            if (foragingSpriteTexture.Width != ForagingSpriteAtlas.TextureWidth
+                || foragingSpriteTexture.Height != ForagingSpriteAtlas.TextureHeight)
+                throw new InvalidDataException(
+                    $"O atlas de sprites '{ForagingSpriteAtlas.TextureAsset}' mede {foragingSpriteTexture.Width}x{foragingSpriteTexture.Height}; esperado {ForagingSpriteAtlas.TextureWidth}x{ForagingSpriteAtlas.TextureHeight}.");
+
             const string fruitTreeTextureAsset = "Sprites/Farming/FruitTrees";
             Texture2D fruitTreeTexture = content.Load<Texture2D>(fruitTreeTextureAsset);
             if (fruitTreeTexture.Width != FruitTreeAtlas.TextureWidth
@@ -105,7 +125,7 @@ internal sealed class FarmingAssets : IDisposable
 
             Texture2D plantTexture = CreatePlantTexture(texture);
             return new FarmingAssets(items, crops, farmland, messages, texture, iconTexture,
-                fishingIconTexture, fruitTreeTexture, plantTexture);
+                fishingIconTexture, foragingIconTexture, foragingSpriteTexture, fruitTreeTexture, plantTexture);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException
             or JsonException or ArgumentException or ContentLoadException or InvalidDataException)

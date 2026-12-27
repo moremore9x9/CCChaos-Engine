@@ -58,7 +58,8 @@ internal static class ShippingCategoryCatalog
     public static ShippingCategoryDefinition Classify(ItemDefinition? item)
     {
         if (item is null) return ById[Other];
-        if (item.Id is "wood" or "stone" or "slime") return ById[Materials];
+        if (item.Id is "wood" or "stone" or "slime" or "sap") return ById[Materials];
+        if (item.Category == ItemCategory.Forage) return ById[Other];
         return item.Category switch
         {
             ItemCategory.Produce => ById[Crops],

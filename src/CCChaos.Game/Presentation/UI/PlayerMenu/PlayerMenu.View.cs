@@ -417,6 +417,7 @@ internal sealed partial class DemoGame
         ItemCategory.FishingTackle => (TitleKey.MenuCategoryFishingTackle, TitleKey.MenuFishingTackleDescription),
         ItemCategory.FishingRod => (TitleKey.MenuCategoryFishingRod, TitleKey.MenuFishingRodDescription),
         ItemCategory.CrabPot => (TitleKey.MenuCategoryCrabPot, TitleKey.MenuCrabPotDescription),
+        ItemCategory.Forage => (TitleKey.MenuCategoryForage, TitleKey.MenuForageDescription),
         ItemCategory.Fertilizer or ItemCategory.Sprinkler or ItemCategory.Sapling =>
             (TitleKey.MenuCategoryProduce, TitleKey.MenuProduceDescription),
         _ => (TitleKey.MenuCategoryProduce, TitleKey.MenuProduceDescription),

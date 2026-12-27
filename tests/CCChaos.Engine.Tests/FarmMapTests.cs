@@ -69,7 +69,7 @@ public sealed class FarmMapTests
         TileLayer obstacles = Assert.Single(map.Layers, layer => layer.Name == "Obstacles");
         Assert.Equal(RenderLayer.World, obstacles.RenderLayer);
         Assert.False(obstacles.IsDepthSorted);
-        Assert.Equal(85, CountTiles(obstacles));
+        Assert.Equal(86, CountTiles(obstacles));
         for (int row = 0; row < obstacles.Height; row++)
             for (int column = 0; column < obstacles.Width; column++)
                 if (obstacles.GetTile(column, row) != 0)
@@ -105,11 +105,11 @@ public sealed class FarmMapTests
             Assert.True(layer.Visible);
         });
 
-        Assert.Equal(20, map.Objects.Count);
-        Assert.Equal(5, map.Objects.Count(obj => obj.Type == "spawn" && obj.IsPoint));
-        Assert.Equal(2, map.Objects.Count(obj => obj.Type == "transition"));
+        Assert.Equal(23, map.Objects.Count);
+        Assert.Equal(6, map.Objects.Count(obj => obj.Type == "spawn" && obj.IsPoint));
+        Assert.Equal(3, map.Objects.Count(obj => obj.Type == "transition"));
         Assert.Equal(3, map.Objects.Count(obj => obj.Type == "npc" && obj.IsPoint));
-        Assert.Equal(7, map.Objects.Count(obj => obj.Type == "prop"));
+        Assert.Equal(8, map.Objects.Count(obj => obj.Type == "prop"));
         Assert.Equal(2, map.Objects.Count(obj => obj.Type == "light" && obj.IsPoint));
         Assert.Single(map.Objects, obj => obj.Type == "trainingDummy");
     }
@@ -156,6 +156,18 @@ public sealed class FarmMapTests
         Assert.Equal("dirtPath", path.Id);
         Assert.False(path.Farmable);
         Assert.True(path.Diggable);
+        // A trilha sul da Fase 31 continua o caminho vertical até a saída inferior.
+        for (int row = 59; row <= 74; row++)
+        {
+            for (int column = 60; column <= 61; column++)
+            {
+                TerrainCell trail = TerrainSemantics.GetCell(map, column, row);
+                Assert.Equal("dirtPath", trail.Id);
+                Assert.False(trail.Farmable);
+                Assert.True(trail.Passable);
+                Assert.False(map.IsSolid(column, row));
+            }
+        }
 
         TerrainCell stone = TerrainSemantics.GetCell(map, 0, 0);
         Assert.Equal("stone", stone.Id);
@@ -205,11 +217,16 @@ public sealed class FarmMapTests
             new(65, 24),  // clareira leste
             new(40, 47),  // clareira sul
             new(80, 61),  // área de treino
+            new(60, 59),  // início da trilha sul do Bosque Ecológico
+            new(60, 72),  // chegada do Bosque Ecológico
+            new(60, 74),  // gatilho de contato para o Bosque Ecológico
         ];
         Assert.All(targets, target => Assert.Contains(target, reachable));
         Assert.True(collision.IsSolid(96, 22));
         Assert.DoesNotContain(new Point(2, 15), reachable);
         Assert.Contains(new Point(81, 61), reachable);
+        Assert.True(collision.IsSolid(59, 73));
+        Assert.DoesNotContain(new Point(59, 73), reachable);
 
         int passable = 0;
         for (int row = 0; row < map.Height; row++)
@@ -251,10 +268,10 @@ public sealed class FarmMapTests
         Assert.Equal(new Vector2(80 * 16, 61 * 16), definition.GetSpawn("training"));
         Assert.Equal(new Vector2(14 * 16, 17 * 16), definition.GetSpawn("npcCorner"));
         Assert.Equal(new Vector2(76 * 16, 14 * 16), definition.GetSpawn("greenhouseDoor"));
-        Assert.Equal(5, definition.Spawns.Count);
+        Assert.Equal(6, definition.Spawns.Count);
         Assert.Null(definition.SleepPoint);
 
-        Assert.Equal(2, definition.Transitions.Count);
+        Assert.Equal(3, definition.Transitions.Count);
         MapAssets.Transition exit = Assert.Single(definition.Transitions, transition => transition.TargetMap == "farmhouse");
         Assert.Equal("toFarmhouse", exit.Region.Name);
         Assert.Equal("farmhouse", exit.TargetMap);
@@ -270,6 +287,14 @@ public sealed class FarmMapTests
         Assert.Equal(new Vector2(76 * 16, 11 * 16), greenhousePortal.Region.Position);
         Assert.Equal(new Vector2(16, 16), greenhousePortal.Region.Size);
         Assert.True(greenhousePortal.RequiresInteraction);
+        MapAssets.Transition ecologyPortal = Assert.Single(definition.Transitions,
+            transition => transition.TargetMap == "ecologyGrove");
+        Assert.Equal("toEcologyGrove", ecologyPortal.Region.Name);
+        Assert.Equal("fromFarm", ecologyPortal.TargetSpawn);
+        Assert.False(ecologyPortal.RequiresInteraction);
+        Assert.Equal(new Vector2(60 * 16, 74 * 16), ecologyPortal.Region.Position);
+        Assert.Equal(new Vector2(32, 16), ecologyPortal.Region.Size);
+        Assert.Equal(new Vector2(60 * 16, 72 * 16), definition.GetSpawn("fromEcologyGrove"));
 
         Assert.Equal(3, definition.Npcs.Count);
         MapAssets.NpcDefinition npc = Assert.Single(definition.Npcs, candidate => candidate.Id == "farm.neighbor");
@@ -295,7 +320,7 @@ public sealed class FarmMapTests
         Assert.Equal("farm.itinerant", itinerant.CommerceId);
         Assert.False(string.IsNullOrWhiteSpace(itinerant.ResponseText));
 
-        Assert.Equal(7, definition.Props.Count);
+        Assert.Equal(8, definition.Props.Count);
         MapAssets.PropPlacement house = Assert.Single(definition.Props, prop => prop.Id == "house.farm");
         Assert.Equal(new Vector2(80 * 16, 6 * 16), house.Position);
         MapAssets.PropPlacement chest = Assert.Single(definition.Props, prop => prop.Id == "chest.farmhouse");
@@ -323,6 +348,13 @@ public sealed class FarmMapTests
         Assert.True(map.IsSolid(73, 17));
         MapAssets.PropPlacement sign = Assert.Single(definition.Props, prop => prop.Id == "sign.farm");
         Assert.Equal("farm.sign", sign.DialogueId);
+        MapAssets.PropPlacement ecologySign = Assert.Single(definition.Props,
+            prop => prop.Id == "sign.ecologyTrail");
+        Assert.Equal(new Vector2(59 * 16, 73 * 16), ecologySign.Position);
+        Assert.Equal(ecologySign, definition.FindPropAt(new Point(59, 73)));
+        Assert.True(map.IsSolid(59, 73));
+        Assert.Null(definition.FindPropAt(new Point(85, 18)));
+        Assert.False(map.IsSolid(85, 18));
         Assert.Equal(2, definition.Props.Count(prop => prop.Id.StartsWith("fence.farm.", StringComparison.Ordinal)));
 
         Assert.Equal(2, definition.Lights.Length);

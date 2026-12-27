@@ -1,5 +1,115 @@
 # Progresso
 
+## Aceite formal da Fase 31 e tag `phase-31` (27/12/2026)
+
+Em 27/12/2026 o proprietário declarou que a **Fase 31 está aceita** e autorizou consolidar
+as alterações em commit local com a respectiva tag. O aceite formal encerra a pendência
+de aceite da Fase 31 — Coleta Silvestre e Ecologia Sazonal, incluindo o acesso sul da
+Fazenda ao Bosque Ecológico por contato com fade out/fade in, a arte provisória original
+(`ForagingIcons.png`, `ForagingSprites.png`, `EcologyTerrain*.png`, manifesto
+`provisional`), as 12 capturas runtime e as evidências técnicas. As seções históricas
+abaixo preservam o estado técnico anterior ao aceite.
+
+- **Git:** o conjunto aprovado foi consolidado em commit local sobre `33dcbb5` e marcado
+  com a tag anotada `phase-31`; sem push ou release. Commits e tags anteriores foram
+  preservados; `?? "FASE 31 da CCChaosEngine.md"` permanece não rastreado e fora do
+  commit.
+- **Verificação observada antes do fechamento:** builds Debug/Release 0 warnings/0 erros;
+  **1.895/1.895** testes em Debug e Release (0 falhas/0 skips); `--validate-content
+  src/CCChaos.Game` 0 erros/0 avisos; smoke Release isolado de 180 frames exit 0
+  (`214 updates, 180 frames`, descarte 0/0/0; save temporário removido); captura Release
+  isolada exit 0 (`227 updates, 12 frames`, 12 PNGs byte-idênticos aos de
+  `docs/phases/31/captures/`); `git diff --check` limpo. Logs em
+  `/tmp/opencode/phase31-*-south.log`. Os registros técnicos do agente (Gate O `PARTIAL`,
+  percurso físico manual e observação manual do fade `NOT VERIFIED`) permanecem como
+  histórico de verificação; a arte provisória não é arte final.
+- **Escopo e limites:** a arte de ecologia continua **provisória** (não final, proveniência
+  em D106), a arte final permanece exclusiva do proprietário, a Fase 32 não foi iniciada
+  nem autorizada e as seções históricas abaixo não foram reescritas.
+
+## Fase 31 — Coleta Silvestre e Ecologia Sazonal (27/12/2026)
+
+Registro técnico anterior ao aceite formal: implementação completa e verificação técnica
+da Fase 31 em cima de `33dcbb5` (Fase 30, tag `phase-30`), com o arquivo não rastreado
+`FASE 31 da CCChaosEngine.md` preservado. Naquele momento a fase ainda não havia sido
+aceita pelo proprietário; a revisão visual/estética/manual permanecia
+`OWNER_VISUAL_REVIEW = NOT VERIFIED` (Gate O `PARTIAL`) e a arte é provisória original
+(`provisional`), não final. O aceite formal e a consolidação em commit/tag `phase-31`
+estão registrados na seção acima.
+
+- **Escopo entregue:** catálogo data-driven `Content/Data/foraging.json` v1 (19 itens
+  `Forage` + `sap`; 9 pools sazonais/regionais/clima/evento) e domínio em
+  `Gameplay/Foraging` (`ForagingCatalog`, `ForagingContentValidator`,
+  `ForagingSession`, `ForagingSaveData`, `ForagingTransaction`, `ForagingIconAtlas`);
+  spawn noturno determinístico no ponto canônico da transição
+  diária (`DayTransitionRunner`) com orçamento diário 6/semanal 24, máximo ativo 24,
+  espaçamento 2, expiração 3 dias, distância mínima 3 do jogador, alcançabilidade e
+  callback de ocupação; coleta atômica com inventário cheio preservando a fonte;
+  arbustos sazonais persistentes (`springBush`/`autumnBush`/`winterBush`); costa por
+  areia/água e clima (`coast_dry`/`coast_rain`, sem marés/pesca); três árvores
+  silvestres originais (`sunwillow`/`ironoak`/`mistpine`) com plantio validado,
+  estágios diários, bloqueio no inverno, competição 3×3, madeira/seiva/sementes,
+  autoradas preservadas e corte persistido, `futureTapperProducts` só como metadado;
+  musgo em árvores elegíveis (crescimento/limite/coleta sem derrubar); evento original
+  `amberBloom` “Florescimento Âmbar” (primavera–outono, dias 8–20, chance 60%,
+  duração 3 dias, bônus de musgo +25% reversível, itens `EventOnly`, sem destruir
+  árvores). Integração com inventário/`ContainerTransaction`, economia/remessa Fase
+  29 (`ItemCategory.Forage`, 90 itens, `farm.store`/`farm.buyer` aceitam `forage`) e
+  UI (categoria Coleta, feedback textual); sem XP/profissões/receitas/máquinas/
+  missões/museu/novas regiões.
+- **Engine:** `TileGridQuery` estendido com `GridReachability`, `Reachable` e
+  `SelectCandidates` (genérico, sem conceitos do Game), 3 testes Engine-only em
+  `tests/CCChaos.Engine.Contracts.Tests/TileGridQueryReachabilityTests.cs` e call
+  sites reais em `ForagingSession`. `DeterministicRandom`, `ContainerTransaction`,
+  relógio/save/render/input existentes foram mantidos (KEEP).
+- **Mapa e arte:** novo mapa original `Content/Maps/EcologyGrove.tmj` (60×42, sete
+  zonas: clareira, bosque, sombra/úmido, arbustos, costa com água/ilha inacessível,
+  plantio e evento; 3 arbustos, 8 árvores autoradas, placa, 5 obstáculos, portal
+  interativo de retorno `toFarm` e marcador no mapa/menu), gerado por
+  `docs/phases/31/build_ecology_map.py` e documentado em
+  `docs/phases/31/ECOLOGY_GROVE_MAP.md`. **Acesso sul (pedido adicional de
+  27/12/2026):** a `Farm.tmj` ganhou trilha de terra em `x=60..61`, `y=59..74`
+  (continuação do caminho vertical existente), transição de contato `toEcologyGrove`
+  em (60,74) 2×1 (`requiresInteraction: false`), retorno `fromEcologyGrove` em
+  (60,72) e placa `sign.ecologyTrail` em (59,73) com obstáculo sólido; o antigo
+  portal/placa do leste foram removidos. O `DemoGame` reutiliza o `ScreenFade` da
+  Engine em `_areaFade` para todas as transições de área (fade out 420 ms, publicação
+  da cena no preto, fade in 320 ms, relógio/gameplay/menu/painel bloqueados e input
+  suprimido até soltar); o retorno do Bosque permanece por `CheckAction` em (3,36).
+  Arte provisória original autorizada:
+  `ForagingIcons.png` (128×64, 20 frames), `ForagingSprites.png` (256×128) e
+  `EcologyTerrain.png` + `Season1..3` (128×128), fonte/manifesto/previews em
+  `docs/phases/31/art/` e registro `provisional` em `Content.mgcb`/`assets.json`;
+  nenhuma arte autoral preexistente foi alterada.
+- **Capturas e evidências:** modo opt-in `--phase31-capture <dir absoluto novo/vazio>`
+  (save temporário isolado) gerou **12 capturas reais** em Release
+  (exit 0; `227 updates, 12 frames` na revalidação após o acesso sul/fade, contagem
+  variável entre execuções), byte-idênticas à execução Debug e ao pacote copiado para
+  `docs/phases/31/captures/` com README, fixtures e limitações.
+- **Validação observada no corte final (reexecutada em 27/12/2026 após o acesso
+  sul/fade):** builds Debug e Release 0 warnings/0 erros; **1.895/1.895** testes em
+  Debug e Release (0 falhas/0 skips; +70 vs baseline: 66 Game da Fase 31 + 3
+  Engine-only + 1 `TransitionInteractionTests` do gatilho sul/`CheckAction`);
+  `--validate-content src/CCChaos.Game` 0 erros/0 avisos; smoke Release isolado de
+  180 frames exit 0 (`214 updates, 180 frames`; contagem de updates variável,
+  descarte 0/0/0); captura Release exit 0 com 12 PNGs byte-idênticos aos de
+  `docs/phases/31/captures/`; ciclos de 28/112 dias determinísticos; balanço anual
+  ~207 g/dia (417 itens, 12 espécies, 67 arbustos, 143 musgos). Logs finais em
+  `/tmp/opencode/phase31-build-*-south.log`,
+  `/tmp/opencode/phase31-test-*-south.log`,
+  `/tmp/opencode/phase31-validate-content-south.log`,
+  `/tmp/opencode/phase31-smoke-south.log`,
+  `/tmp/opencode/phase31-capture-south.log` e
+  `/tmp/opencode/phase31-balance.log` (execução anterior; balanceamento inalterado).
+- **Documentação e pendência:** relatório completo com gates A–P em
+  `docs/phases/31/PHASE31_REPORT.md` e plano/roteiro manual de 14 itens em
+  `docs/phases/31/PHASE31_TEST_PLAN.md`. Gate O `PARTIAL`: percurso manual físico
+  completo (incluindo descer a trilha sul e observar o fade out/fade in) e aprovação
+  estética do proprietário não realizados; Fases 32+ não implementadas; nenhuma
+  operação Git mutável executada. Próximo passo permitido: revisão manual/visual do
+  proprietário e decisão de aceite; somente após autorização explícita consolidar
+  commit/tag e iniciar a Fase 32.
+
 ## Aceite formal da Fase 30 e tag `phase-30` (26/12/2026)
 
 Em 26/12/2026 o proprietário declarou que a **Fase 30 está aceita** e autorizou consolidar

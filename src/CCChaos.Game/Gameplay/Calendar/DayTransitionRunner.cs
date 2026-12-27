@@ -9,6 +9,7 @@ using CCChaos.Game.Farming;
 using CCChaos.Game.Farming.FruitTrees;
 using CCChaos.Game.Farming.Greenhouse;
 using CCChaos.Game.Fishing;
+using CCChaos.Game.Foraging;
 using CCChaos.Game.Resources;
 using Microsoft.Xna.Framework;
 
@@ -42,7 +43,10 @@ internal sealed record DayTransitionContext(
     CommerceCatalog? CommerceCatalog = null,
     FishingState? Fishing = null,
     FishingCatalog? FishingCatalog = null,
-    ulong? FishingWorldSeed = null);
+    ulong? FishingWorldSeed = null,
+    ForagingSession? Foraging = null,
+    ForagingCatalog? ForagingCatalog = null,
+    Func<string, int, int, bool>? ForagingOccupied = null);
 
 /// <summary>Candidato validado, entregue para publicação somente após a gravação bem-sucedida.</summary>
 internal sealed record DayTransitionPrepared<TScene>(
@@ -53,7 +57,8 @@ internal sealed record DayTransitionPrepared<TScene>(
     GreenhouseState Greenhouse,
     FruitTreeCollection FruitTrees,
     TScene WakeScene,
-    FishingState? Fishing = null) where TScene : class;
+    FishingState? Fishing = null,
+    ForagingSession? Foraging = null) where TScene : class;
 
 /// <summary>
 /// Orquestra a transação compartilhada por sono voluntário e colapso: prepara um candidato a
@@ -121,6 +126,7 @@ internal static class DayTransitionRunner
             ? FruitTreeCollection.Create()
             : FruitTreeCollectionSaveData.RestoreOrEmpty(context.FruitTrees.CaptureState());
         FishingState? candidateFishing = context.Fishing;
+        ForagingSession? candidateForaging = context.Foraging;
         try
         {
             int wakeHealth = PlayerCombatState.GetWakeHealth(context.PlayerHealth, voluntarySleep);
@@ -159,6 +165,14 @@ internal static class DayTransitionRunner
                     GameDate.FromDayIndex(plan.FarmingDay).SeasonIndex,
                     wakeWeather?.Today ?? WeatherKind.Sunny, context.FishingWorldSeed);
                 candidate = candidate with { Fishing = candidateFishing.Capture() };
+            }
+            if (context.Foraging is not null && context.ForagingCatalog is not null)
+            {
+                candidateForaging = context.Foraging.Clone();
+                candidateForaging.AdvanceDay(plan.FarmingDay,
+                    wakeWeather?.Today ?? WeatherKind.Sunny,
+                    context.FishingWorldSeed ?? context.Weather?.Seed, context.ForagingOccupied);
+                candidate = candidate with { Foraging = candidateForaging.CaptureState() };
             }
             if (context.Wallet is not null) candidate = candidate with { Wallet = context.Wallet };
             if (context.Commerce is not null) candidate = candidate with { Commerce = context.Commerce.Capture() };
@@ -210,7 +224,7 @@ internal static class DayTransitionRunner
 
         // O registro e a ativação do candidato são preparados antes da publicação no disco.
         var prepared = new DayTransitionPrepared<TScene>(plan, sleepIndex, candidate, candidateFarming,
-            candidateGreenhouse, candidateFruitTrees, wakeScene, candidateFishing);
+            candidateGreenhouse, candidateFruitTrees, wakeScene, candidateFishing, candidateForaging);
         SaveWriteResult result = default;
         try { result = write(candidate); }
         finally

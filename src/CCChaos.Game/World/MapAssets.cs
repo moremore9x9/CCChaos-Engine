@@ -35,7 +35,7 @@ internal sealed class MapAssets
     public TileMapRenderer RendererForSeason(int season) => _renderers.Length == 1 ? Renderer : _renderers[season];
 
     internal static string? SeasonalAsset(string baseAsset, int season) => season > 0 && baseAsset is
-        "Tilesheets/Terrain" or "Tilesheets/FarmTerrain" or "Sprites/Objects/FarmProps" ? baseAsset + "Season" + season : null;
+        "Tilesheets/Terrain" or "Tilesheets/FarmTerrain" or "Sprites/Objects/FarmProps" or "Tilesheets/EcologyTerrain" ? baseAsset + "Season" + season : null;
     public IReadOnlyList<Transition> Transitions => _definition.Transitions;
     public IReadOnlyList<NpcDefinition> Npcs => _definition.Npcs;
     public IReadOnlyList<PropPlacement> Props => _definition.Props;
@@ -134,11 +134,16 @@ internal sealed class MapAssets
         public Vector2? ForecastPoint { get; }
         public Vector2? SleepPoint { get; }
         public TrainingDummyPlacement? TrainingDummy { get; }
+        public IReadOnlyList<ForageZoneDefinition> ForageZones { get; }
+        public IReadOnlyList<ForageBushDefinition> ForageBushes { get; }
+        public IReadOnlyList<ForageTreeDefinition> ForageTrees { get; }
 
         private Definition(string id, string? contentRevision, string sourcePath, TileMap map, Dictionary<string, Vector2> spawns,
             Transition[] transitions, NpcDefinition[] npcs, PropPlacement[] props, DepthElement[] depthElements,
             Vector2? sleepPoint, TrainingDummyPlacement? trainingDummy, int tileSize,
-            AreaClimate climate, Light2D[] lights, Vector2? forecastPoint)
+            AreaClimate climate, Light2D[] lights, Vector2? forecastPoint,
+            ForageZoneDefinition[] forageZones, ForageBushDefinition[] forageBushes,
+            ForageTreeDefinition[] forageTrees)
         {
             Id = id;
             ContentRevision = contentRevision;
@@ -155,6 +160,9 @@ internal sealed class MapAssets
             ForecastPoint = forecastPoint;
             SleepPoint = sleepPoint;
             TrainingDummy = trainingDummy;
+            ForageZones = Array.AsReadOnly(forageZones);
+            ForageBushes = Array.AsReadOnly(forageBushes);
+            ForageTrees = Array.AsReadOnly(forageTrees);
         }
 
         public Vector2 GetSpawn(string name) => _spawns.TryGetValue(name, out Vector2 position) ? position
@@ -206,6 +214,10 @@ internal sealed class MapAssets
             };
             var lights = new List<Light2D>();
             var lightIds = new HashSet<string>(StringComparer.Ordinal);
+            var forageZones = new List<ForageZoneDefinition>();
+            var forageZoneIds = new HashSet<string>(StringComparer.Ordinal);
+            var forageBushes = new List<ForageBushDefinition>();
+            var forageTrees = new List<ForageTreeDefinition>();
             Vector2? forecastPoint = null;
             Vector2? sleepPoint = null;
             TrainingDummyPlacement? trainingDummy = null;
@@ -338,6 +350,58 @@ internal sealed class MapAssets
                             $"Boneco de treino '{id}' deve ocupar uma área transitável e não pode criar colisão.");
                     trainingDummy = new TrainingDummyPlacement(id, item.Position, item.Size);
                 }
+                else if (item.Type == "forageZone")
+                {
+                    if (string.IsNullOrWhiteSpace(item.Name) || !forageZoneIds.Add(item.Name)
+                        || item.IsPoint || item.Size.X <= 0 || item.Size.Y <= 0
+                        || !IsTileAligned(item.Position.X, expectedTileSize)
+                        || !IsTileAligned(item.Position.Y, expectedTileSize)
+                        || !IsTileAligned(item.Size.X, expectedTileSize)
+                        || !IsTileAligned(item.Size.Y, expectedTileSize))
+                        throw new InvalidDataException(
+                            "Zona de coleta exige nome único, retângulo alinhado à grade e dimensões positivas.");
+                    if (item.Position.X < 0 || item.Position.Y < 0
+                        || (double)item.Position.X + item.Size.X > map.PixelSize.X
+                        || (double)item.Position.Y + item.Size.Y > map.PixelSize.Y)
+                        throw new InvalidDataException($"Zona de coleta '{item.Name}' fora dos limites do mapa.");
+                    string zoneKind = RequiredText(item.Properties, "zoneKind");
+                    int left = (int)(item.Position.X / expectedTileSize);
+                    int top = (int)(item.Position.Y / expectedTileSize);
+                    int width = (int)(item.Size.X / expectedTileSize);
+                    int height = (int)(item.Size.Y / expectedTileSize);
+                    forageZones.Add(new ForageZoneDefinition(item.Name, zoneKind,
+                        new Rectangle(left, top, width, height)));
+                }
+                else if (item.Type is "forageBush" or "forageTree")
+                {
+                    string entityId = RequiredText(item.Properties, "entityId");
+                    string speciesId = RequiredText(item.Properties, "speciesId");
+                    if (!item.IsPoint || !IsTileAligned(item.Position.X, expectedTileSize)
+                        || !IsTileAligned(item.Position.Y, expectedTileSize))
+                        throw new InvalidDataException(
+                            $"Fonte ecológica '{entityId}' exige ponto alinhado à grade.");
+                    int tileX = (int)(item.Position.X / expectedTileSize);
+                    int tileY = (int)(item.Position.Y / expectedTileSize);
+                    if (!FarmingIdentifier.IsValid(entityId, allowDot: true)
+                        || !FarmingIdentifier.IsValid(speciesId))
+                        throw new InvalidDataException($"Identificador de fonte ecológica inválido: '{entityId}'.");
+                    if (item.Type == "forageBush")
+                    {
+                        forageBushes.Add(new ForageBushDefinition(entityId, speciesId, tileX, tileY));
+                    }
+                    else
+                    {
+                        int stage = OptionalInt(item.Properties, "stage", 3);
+                        if (stage is < 0 or > 6)
+                            throw new InvalidDataException($"Estágio inicial inválido em árvore silvestre '{entityId}'.");
+                        forageTrees.Add(new ForageTreeDefinition(entityId, speciesId, tileX, tileY, stage));
+                    }
+                }
+                else
+                {
+                    throw new InvalidDataException(
+                        $"Objeto Tiled '{item.Name}' possui tipo desconhecido: '{item.Type}'.");
+                }
             }
             if (trainingDummy is TrainingDummyPlacement dummy)
             {
@@ -384,7 +448,8 @@ internal sealed class MapAssets
                 throw new InvalidDataException("contentRevision deve conter apenas letras ASCII, dígitos, hífen, ponto ou underscore.");
             return new Definition(RequiredText(map.Properties, "mapId"), contentRevision, sourcePath, map, spawns,
                 transitions.ToArray(), npcs.ToArray(), props.ToArray(), depthElements, sleepPoint,
-                trainingDummy, expectedTileSize, climate, lights.ToArray(), forecastPoint);
+                trainingDummy, expectedTileSize, climate, lights.ToArray(), forecastPoint,
+                forageZones.ToArray(), forageBushes.ToArray(), forageTrees.ToArray());
         }
 
         /// <summary>
@@ -485,6 +550,16 @@ internal sealed class MapAssets
                     errors.Add(new LinkError(map.SourcePath, "entityId",
                         $"entityId repetido ou reservado: '{dummy.Id}'.",
                         "entityId deve ser globalmente único e diferente de 'player'."));
+                foreach (ForageBushDefinition bush in map.ForageBushes)
+                    if (!entityIds.Add(bush.EntityId))
+                        errors.Add(new LinkError(map.SourcePath, "entityId",
+                            $"entityId repetido ou reservado: '{bush.EntityId}'.",
+                            "entityId deve ser globalmente único e diferente de 'player'."));
+                foreach (ForageTreeDefinition tree in map.ForageTrees)
+                    if (!entityIds.Add(tree.EntityId))
+                        errors.Add(new LinkError(map.SourcePath, "entityId",
+                            $"entityId repetido ou reservado: '{tree.EntityId}'.",
+                            "entityId deve ser globalmente único e diferente de 'player'."));
             }
             if (requireSleepPoint && sleepMap is null)
                 errors.Add(new LinkError(maps.Count > 0 ? maps[0].SourcePath : "Data",
@@ -550,6 +625,14 @@ internal sealed class MapAssets
         return value.GetBoolean();
     }
 
+    private static int OptionalInt(IReadOnlyDictionary<string, JsonElement> properties, string name, int fallback)
+    {
+        if (!properties.TryGetValue(name, out JsonElement value)) return fallback;
+        if (value.ValueKind != JsonValueKind.Number || !value.TryGetInt32(out int number))
+            throw new InvalidDataException($"Propriedade inteira opcional inválida: '{name}'.");
+        return number;
+    }
+
     private static float RequiredNumber(IReadOnlyDictionary<string, JsonElement> properties, string name)
     {
         if (!properties.TryGetValue(name, out JsonElement value) || value.ValueKind != JsonValueKind.Number
@@ -572,6 +655,10 @@ internal sealed class MapAssets
     internal sealed record NpcDefinition(string Id, Vector2 Position, float PatrolDistance, float PatrolSpeed, string ResponseText, string DialogueId, string? CommerceId = null);
     internal sealed record PropPlacement(string Id, Vector2 Position, PropAssets.PropDefinition Definition,
         string? DialogueId = null, string? ContainerId = null, string? ShippingBinId = null, string? CommerceId = null);
+    internal sealed record ForageZoneDefinition(string Id, string ZoneKind, Rectangle TileBounds);
+    internal sealed record ForageBushDefinition(string EntityId, string SpeciesId, int TileX, int TileY);
+    internal sealed record ForageTreeDefinition(string EntityId, string SpeciesId, int TileX, int TileY,
+        int InitialStage);
 
     /// <summary>Uma célula da composição, com bounds próprios para culling e ordem interna estável.</summary>
     internal readonly record struct DepthCell(int Column, int Row, Rectangle Bounds);

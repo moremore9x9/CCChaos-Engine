@@ -10,6 +10,7 @@ internal static class PlayerMenuMap
         new("farm", TitleKey.MenuFarm, new(38, 61), 0),
         new("farmhouse", TitleKey.MenuRoom, new(124, 38), 9),
         new("greenhouse", TitleKey.MenuGreenhouse, new(150, 70), 0),
+        new("ecologyGrove", TitleKey.MenuEcologyGrove, new(98, 88), 0),
     ];
 
     public static ReadOnlySpan<Place> Landmarks => Places;

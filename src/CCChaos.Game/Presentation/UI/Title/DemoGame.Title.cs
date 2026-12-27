@@ -196,6 +196,9 @@ internal sealed partial class DemoGame
     private void DisposeGameplay()
     {
         ResetDeveloperSession();
+        _pendingAreaTransition = null;
+        _dayFade.Reset();
+        _areaFade.Reset();
         _dialogue?.Close();
         ClosePlayerMenu();
         _uiState.CloseSleepPrompt();

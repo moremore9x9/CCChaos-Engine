@@ -19,7 +19,7 @@ public sealed class EconomyPricingTests
         Assert.Equal(int.MaxValue, pricing.MaxGold);
         Assert.Equal(200, pricing.BuyPricePercent);
         Assert.Equal(100, pricing.SellPricePercent);
-        Assert.Equal(70, pricing.Items.Count);
+        Assert.Equal(90, pricing.Items.Count);
         Assert.Equal(catalog.Items.Count, pricing.Items.Count);
 
         Assert.True(pricing.TryGetItemPrice("hoe", out EconomyItemPrice? hoe));

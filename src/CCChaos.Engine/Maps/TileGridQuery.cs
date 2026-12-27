@@ -1,3 +1,4 @@
+using CCChaos.Engine.Randomness;
 using Microsoft.Xna.Framework;
 
 namespace CCChaos.Engine.Maps;
@@ -48,6 +49,33 @@ public sealed class TileGridAnalysis
 
     private bool InBounds(int column, int row) =>
         (uint)column < (uint)_width && (uint)row < (uint)_height;
+}
+
+
+/// <summary>Resultado de alcançabilidade 4-vizinha a partir de origens determinísticas.</summary>
+public sealed class GridReachability
+{
+    private readonly int _width;
+    private readonly int _height;
+    private readonly bool[] _reachable;
+    private readonly Point[] _cells;
+
+    internal GridReachability(int width, int height, bool[] reachable, Point[] cells)
+    {
+        _width = width;
+        _height = height;
+        _reachable = reachable;
+        _cells = cells;
+    }
+
+    public int Width => _width;
+    public int Height => _height;
+    public int ReachableCount => _cells.Length;
+    public IReadOnlyList<Point> Cells => _cells;
+
+    public bool IsReachable(int column, int row) =>
+        (uint)column < (uint)_width && (uint)row < (uint)_height
+        && _reachable[row * _width + column];
 }
 
 public static class TileGridQuery
@@ -165,5 +193,92 @@ public static class TileGridQuery
             }
         }
         return true;
+    }
+
+    /// <summary>
+    /// Calcula as células alcançáveis por 4 vizinhanças a partir de origens arbitrárias.
+    /// A ordem das origens não altera o conjunto resultante; células de origem não passáveis
+    /// ou fora dos limites são ignoradas. A lista de células é ordenada por linha e coluna.
+    /// </summary>
+    public static GridReachability Reachable(int width, int height, IEnumerable<Point> origins,
+        Func<int, int, bool> passable)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(width);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(height);
+        ArgumentNullException.ThrowIfNull(origins);
+        ArgumentNullException.ThrowIfNull(passable);
+        var reachable = new bool[width * height];
+        var queue = new Queue<Point>();
+        foreach (Point origin in origins)
+        {
+            if (origin.X < 0 || origin.Y < 0 || origin.X >= width || origin.Y >= height) continue;
+            int index = origin.Y * width + origin.X;
+            if (reachable[index] || !passable(origin.X, origin.Y)) continue;
+            reachable[index] = true;
+            queue.Enqueue(origin);
+        }
+        while (queue.Count > 0)
+        {
+            Point current = queue.Dequeue();
+            Visit(current.X - 1, current.Y);
+            Visit(current.X + 1, current.Y);
+            Visit(current.X, current.Y - 1);
+            Visit(current.X, current.Y + 1);
+            void Visit(int x, int y)
+            {
+                if ((uint)x >= (uint)width || (uint)y >= (uint)height) return;
+                int index = y * width + x;
+                if (reachable[index] || !passable(x, y)) return;
+                reachable[index] = true;
+                queue.Enqueue(new Point(x, y));
+            }
+        }
+        var cells = new List<Point>();
+        for (int y = 0; y < height; y++)
+            for (int x = 0; x < width; x++)
+                if (reachable[y * width + x]) cells.Add(new Point(x, y));
+        return new GridReachability(width, height, reachable, cells.ToArray());
+    }
+
+    /// <summary>
+    /// Ordena candidatos de forma determinística com um RNG explícito e aceita somente os que
+    /// respeitam limites, exclusão e distância mínima de Chebyshev entre si. A quantidade de
+    /// candidatos e a ordem de entrada não alteram o resultado para a mesma semente.
+    /// </summary>
+    public static IReadOnlyList<Point> SelectCandidates(IReadOnlyList<Point> candidates, int width,
+        int height, int minimumSpacing, Func<int, int, bool>? blocked, int maximumCount,
+        DeterministicRandom random)
+    {
+        ArgumentNullException.ThrowIfNull(candidates);
+        ArgumentNullException.ThrowIfNull(random);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(width);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(height);
+        ArgumentOutOfRangeException.ThrowIfNegative(minimumSpacing);
+        ArgumentOutOfRangeException.ThrowIfNegative(maximumCount);
+        if (maximumCount == 0 || candidates.Count == 0) return Array.Empty<Point>();
+        Point[] unique = candidates
+            .Where(point => point.X >= 0 && point.Y >= 0 && point.X < width && point.Y < height)
+            .Distinct()
+            .OrderBy(point => point.Y)
+            .ThenBy(point => point.X)
+            .ToArray();
+        random.Shuffle(unique);
+        var selected = new List<Point>(Math.Min(maximumCount, unique.Length));
+        foreach (Point candidate in unique)
+        {
+            if (selected.Count >= maximumCount) break;
+            if (blocked is not null && blocked(candidate.X, candidate.Y)) continue;
+            bool tooClose = false;
+            foreach (Point chosen in selected)
+            {
+                if (Math.Max(Math.Abs(chosen.X - candidate.X), Math.Abs(chosen.Y - candidate.Y)) < minimumSpacing)
+                {
+                    tooClose = true;
+                    break;
+                }
+            }
+            if (!tooClose) selected.Add(candidate);
+        }
+        return selected;
     }
 }

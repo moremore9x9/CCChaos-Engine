@@ -30,7 +30,8 @@
   "sceneNames": [
    "Fazenda",
    "Casa da fazenda",
-   "Estufa"
+   "Estufa",
+   "Bosque Ecológico"
   ],
   "seasonNames": [
    "Primavera",
@@ -208,7 +209,8 @@
  "mapFiles": [
   "Maps/Farm.tmj",
   "Maps/Farmhouse.tmj",
-  "Maps/Greenhouse.tmj"
+  "Maps/Greenhouse.tmj",
+  "Maps/EcologyGrove.tmj"
  ],
  "initialSpawn": "start",
  "interactionRange": 24,

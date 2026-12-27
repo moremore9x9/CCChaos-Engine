@@ -20,6 +20,7 @@ using CCChaos.Game.Farming;
 using CCChaos.Game.Farming.FruitTrees;
 using CCChaos.Game.Farming.Greenhouse;
 using CCChaos.Game.Fishing;
+using CCChaos.Game.Foraging;
 using CCChaos.Game.Persistence;
 using CCChaos.Game.Resources;
 using Microsoft.Xna.Framework;
@@ -92,6 +93,8 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
     private FishingCatalog? _fishingCatalog;
     private FishingWaterResolver? _fishingResolver;
     private FishingState _fishing = FishingState.CreateEmpty();
+    private ForagingCatalog? _foragingCatalog;
+    private ForagingSession? _foraging;
     private readonly SimulationPauseController<GamePauseDomain> _fishingPause = new();
     private ResourceSession? _worldResources;
     private EnemyCatalog? _enemyCatalog;
@@ -117,6 +120,7 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
     private bool _collapseBlocked;
     private bool _energyCollapsePending;
     private readonly ScreenFade _dayFade = new();
+    private readonly ScreenFade _areaFade = new();
     private bool _pendingVoluntarySleep;
     private bool _pendingEnergyCollapse;
     private bool _transitionInProgress;
@@ -170,12 +174,14 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
         IStorageLocation? storageLocation = null, DemoPerformanceRun? performanceRun = null,
         LocalProfiles? profiles = null, TitleDiagnostics? titleDiagnostics = null, bool combatDemo = false,
         bool developerToolsEnabled = false, string? phase28CaptureDirectory = null,
-        string? phase29bCaptureDirectory = null, string? phase30CaptureDirectory = null)
+        string? phase29bCaptureDirectory = null, string? phase30CaptureDirectory = null,
+        string? phase31CaptureDirectory = null)
     {
         _configuration = configuration;
         _phase28CaptureDirectory = phase28CaptureDirectory;
         _phase29bCaptureDirectory = phase29bCaptureDirectory;
         _phase30CaptureDirectory = phase30CaptureDirectory;
+        _phase31CaptureDirectory = phase31CaptureDirectory;
         _combatDemo = combatDemo;
         _developerToolsEnabled = developerToolsEnabled;
         _profiles = profiles;
@@ -190,9 +196,9 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
         _mouseSource = new MouseInputSource<DemoAction>(configuration.MouseBindings);
         bool scriptedMode = frameLimit.HasValue || sceneCycles.HasValue || performanceRun is not null
             || phase28CaptureDirectory is not null || phase29bCaptureDirectory is not null
-            || phase30CaptureDirectory is not null;
+            || phase30CaptureDirectory is not null || phase31CaptureDirectory is not null;
         bool captureMode = phase28CaptureDirectory is not null || phase29bCaptureDirectory is not null
-            || phase30CaptureDirectory is not null;
+            || phase30CaptureDirectory is not null || phase31CaptureDirectory is not null;
         _uiState = new DemoUiState(
             new Point(configuration.Rendering.InternalWidth, configuration.Rendering.InternalHeight),
             configuration.UiScalePercent,
@@ -293,6 +299,15 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
             throw new InvalidDataException(
                 $"Pesca inválida em '{error.Path}' ({error.Name}): {error.Message} Requisito: {error.Requirement}");
         }
+        _foragingCatalog = ForagingCatalog.Load();
+        IReadOnlyList<ForagingContentError> foragingErrors =
+            ForagingContentValidator.Validate(_foragingCatalog, _farmingAssets.Items, MapDefinitions());
+        if (foragingErrors.Count > 0)
+        {
+            ForagingContentError error = foragingErrors[0];
+            throw new InvalidDataException(
+                $"Coleta silvestre inválida ({error.Name}): {error.Message}");
+        }
         _ = _dialogues.Get(ArenaVisit.SwordOfferDialogueId);
         _enemyCatalog = EnemyCatalog.Load();
         IReadOnlyList<EnemyContentError> enemyErrors = EnemyValidator.Validate(_enemyCatalog,
@@ -351,6 +366,7 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
         _collapseBlocked = false;
         _energyCollapsePending = false;
         _dayFade.Reset();
+        _areaFade.Reset();
         _pendingVoluntarySleep = false;
         _pendingEnergyCollapse = false;
         _collapseRetryRemaining = TimeSpan.Zero;
@@ -394,6 +410,8 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
             _simulationClock.RestoreState(_simulationClock.CaptureState() with { WorldTicks = fixtureTicks });
             _farming.AdvanceToDay(_weather.Day);
         }
+        _foraging = ForagingSession.CreateStarting(_foragingCatalog!, MapDefinitions(), _weather.Seed,
+            GameCalendar.DayIndex(_simulationClock.WorldTicks));
         _commerceState = CommerceState.Create(_commerceCatalog!,
             GameCalendar.DayIndex(_simulationClock.WorldTicks)).EnsureItinerantOffer(
                 _commerceCatalog!, assets.Items, _economyPricing!, _weather.Seed,
@@ -462,6 +480,7 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
         }
         _input.Update();
         UpdateDayTransitionFade(gameTime.ElapsedGameTime);
+        UpdateAreaTransitionFade(gameTime.ElapsedGameTime);
         if (_showTitle)
         {
             UpdateTitle(gameTime);
@@ -493,6 +512,13 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
         if (_phase30CaptureDirectory is not null)
         {
             UpdatePhase30Capture();
+            UpdateCount++;
+            base.Update(gameTime);
+            return;
+        }
+        if (_phase31CaptureDirectory is not null)
+        {
+            UpdatePhase31Capture();
             UpdateCount++;
             base.Update(gameTime);
             return;
@@ -572,7 +598,7 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
         bool toggledMenu = false;
         if (!dialogueOpen && !sleepPromptOpen && !_collapseBlocked && !_playerCombat.Health.IsDefeated && sceneActive
             && !fishingActive && menuInputAllowed && !_transitionInProgress && !_pendingAreaTransition.HasValue
-            && _input.IsPressed(DemoAction.ToggleMenu))
+            && !_areaFade.IsActive && _input.IsPressed(DemoAction.ToggleMenu))
         {
             if (menuWasOpen) CancelPlayerMenu();
             else OpenPlayerMenu();
@@ -580,7 +606,8 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
         }
         bool menuOpen = _uiState.IsMenuOpen;
         bool modalActive = dialogueOpen || menuWasOpen || menuOpen || sleepPromptOpen || _collapseBlocked
-            || _dayFade.BlocksGameplay || _chestSession is not null || _shippingSession is not null
+            || _dayFade.BlocksGameplay || _areaFade.BlocksGameplay
+            || _chestSession is not null || _shippingSession is not null
             || HasPendingShippingSummary || _commerceModal is not null
             || _playerCombat.Health.IsDefeated || (!IsActive && _performanceRun is null && _sceneCheck is null && _titleDiagnostics is null);
         if (modalActive && _scenes.Current is DemoScene modalScene)
@@ -725,22 +752,6 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
         }
         if (!fishingActive)
         {
-            if (_pendingAreaTransition is MapAssets.Transition transition)
-            {
-                if (string.Equals(transition.TargetMap, GreenhouseDefinition.AreaId, StringComparison.Ordinal)
-                    && !GreenhouseRules.CanEnterInterior(_greenhouse))
-                {
-                    _pendingAreaTransition = null;
-                    Notify("A estufa está bloqueada até a restauração.");
-                    return;
-                }
-                int target = 0;
-                while (target < _maps.Length && _maps[target].Id != transition.TargetMap) target++;
-                if (target == _maps.Length)
-                    throw new InvalidOperationException("O destino validado não está mais registrado.");
-                PublishScene(CreateScene(transition.TargetSpawn, sceneIndex: target), target);
-                return;
-            }
             if (_sceneCheck is not null ? !_sceneCheck.Completed : _input.IsPressed(DemoAction.SwitchScene))
             {
                 int target = (_sceneIndex + 1) % _maps.Length;
@@ -830,6 +841,7 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
                 ShippingBin = _shippingBin!.Capture(),
                 Commerce = _commerceState!.Capture(),
                 Fishing = _fishing.Capture(),
+                Foraging = _foraging!.CaptureState(),
             };
         state = AttachOptionalShippingSummary(state, _shippingSummary);
         if (_playerProfile is not null) state = state with { Profile = _playerProfile };
@@ -999,10 +1011,11 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
             if (HasPendingShippingSummary) DrawShippingSummary(renderer);
             if (_commerceModal is not null) DrawCommerce(renderer);
             if (_developerPanel.IsOpen) DrawDeveloperPanel(renderer);
-            if (_dayFade.Opacity > 0)
+            float fadeOpacity = Math.Max(_dayFade.Opacity, _areaFade.Opacity);
+            if (fadeOpacity > 0)
             {
                 renderer.DrawRectangle(new Rectangle(Point.Zero, _uiState.HudLayout.LogicalSize),
-                    Color.Black * _dayFade.Opacity);
+                    Color.Black * fadeOpacity);
             }
             DrawPhase28CaptureAnnotation(renderer);
             renderer.EndPass();
@@ -1010,6 +1023,7 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
             CapturePhase28Frame(renderer);
             CapturePhase29bFrame(renderer);
             CapturePhase30Frame(renderer);
+            CapturePhase31Frame(renderer);
             renderer.EndFrame();
         }
 
@@ -1025,7 +1039,8 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
 
         // Texto e log são atualizados fora dos trechos medidos; o intervalo real inclui esse custo.
         bool finished = (_frameLimit.HasValue && DrawCount >= _frameLimit.Value) || SceneCheckCompleted
-            || Phase28CaptureCompleted || Phase29bCaptureCompleted || Phase30CaptureCompleted;
+            || Phase28CaptureCompleted || Phase29bCaptureCompleted || Phase30CaptureCompleted
+            || Phase31CaptureCompleted;
         RefreshDiagnostics(finished);
         if (finished)
         {
@@ -1326,11 +1341,14 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
 
     private MapAssets.Definition[] MapDefinitions() => Array.ConvertAll(_maps, map => map.Data);
 
+    private bool IsForagingTileOccupied(string mapId, int tileX, int tileY) =>
+        _worldState?.GetOrCreate(mapId).TryGetAt(new Point(tileX, tileY), out _) == true;
+
     private DemoScene CreateScene(string? spawn = null, DemoSaveData? state = null,
         WorldState? worldState = null, int? sceneIndex = null, FarmingSession? farming = null,
         NpcRoster? roster = null, ResourceSession? resources = null, Vector2? initialPosition = null,
         PlayerEnergyState? energy = null, FruitTreeCollection? fruitTrees = null,
-        FishingState? fishing = null)
+        FishingState? fishing = null, ForagingSession? foraging = null)
     {
         using var measurement = Measure(ProfileStage.SceneConstruction);
         int index = sceneIndex ?? _sceneIndex;
@@ -1355,7 +1373,9 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
             () => _weather.Today,
             () => GameCalendar.DayIndex(_simulationClock.WorldTicks),
             key => _interfaceText[key],
-            () => (ulong)_weather.Seed);
+            () => (ulong)_weather.Seed,
+            foraging ?? _foraging!, _foragingCatalog!,
+            _farmingAssets!.ForagingSpriteTexture, _farmingAssets!.ForagingIconTexture);
     }
 
     private void InitializeWorldAreas(WorldState world)
@@ -1393,7 +1413,8 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
     /// </summary>
     private bool RequestDayTransition(bool voluntarySleep, bool energyCollapse)
     {
-        if (_dayFade.IsActive || _transitionInProgress || _playerCombat.Health.IsDefeated
+        if (_dayFade.IsActive || _areaFade.IsActive || _pendingAreaTransition.HasValue
+            || _transitionInProgress || _playerCombat.Health.IsDefeated
             || _scenes.Current is DemoScene { IsFishingActive: true }) return false;
         long worldTicks = _simulationClock.WorldTicks;
         if (voluntarySleep
@@ -1436,6 +1457,56 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
     }
 
     /// <summary>
+    /// Avança o fade de saída/entrada de área e publica a cena de destino somente no instante
+    /// preto. Enquanto o fade bloqueia o gameplay, relógio e cenas permanecem congelados; o
+    /// input só é liberado depois que as ações físicas são soltas.
+    /// </summary>
+    private void UpdateAreaTransitionFade(TimeSpan elapsed)
+    {
+        _areaFade.Update(elapsed);
+        if (!_areaFade.ReadyToTransition) return;
+        _areaFade.ConsumeTransitionReady();
+        if (_pendingAreaTransition is not MapAssets.Transition transition)
+        {
+            _areaFade.FadeIn();
+            return;
+        }
+        _pendingAreaTransition = null;
+        int target = FindMapIndex(transition.TargetMap);
+        if (target < 0)
+            throw new InvalidOperationException("O destino validado não está mais registrado.");
+        if (string.Equals(transition.TargetMap, GreenhouseDefinition.AreaId, StringComparison.Ordinal)
+            && !GreenhouseRules.CanEnterInterior(_greenhouse))
+        {
+            Notify("A estufa está bloqueada até a restauração.");
+            _areaFade.FadeIn();
+            return;
+        }
+
+        DemoScene scene;
+        try
+        {
+            scene = CreateScene(transition.TargetSpawn, sceneIndex: target);
+        }
+        catch (Exception exception) when (exception is ArgumentException or InvalidDataException
+            or InvalidOperationException)
+        {
+            Notify("Transição de área falhou.", exception.Message);
+            _areaFade.FadeIn();
+            return;
+        }
+        PublishScene(scene, target);
+        _areaFade.FadeIn();
+    }
+
+    private int FindMapIndex(string mapId)
+    {
+        for (int index = 0; index < _maps.Length; index++)
+            if (string.Equals(_maps[index].Id, mapId, StringComparison.Ordinal)) return index;
+        return -1;
+    }
+
+    /// <summary>
     /// Ponto de sono contextual: só abre o modal quando o gameplay está liberado e o instante é
     /// jogável. A confirmação não cria uma tecla de sono; reutiliza CheckAction/AdvanceDialogue.
     /// </summary>
@@ -1443,7 +1514,7 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
     {
         if (_sceneCheck is not null || _performanceRun is not null
             || _dialogue!.IsOpen || _uiState.IsMenuOpen || _uiState.IsSleepPromptOpen
-            || _collapseBlocked || _pendingAreaTransition.HasValue
+            || _collapseBlocked || _pendingAreaTransition.HasValue || _areaFade.IsActive
             || _scenes.Current is DemoScene { IsFishingActive: true }
             || !DayTransitionPlanner.CanSleep(_simulationClock.WorldTicks))
         {
@@ -1501,7 +1572,9 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
                 ShippingBin: _shippingBin!.Capture(), Pricing: _economyPricing!,
                 Commerce: _commerceState, CommerceCatalog: _commerceCatalog,
                 Fishing: _fishing, FishingCatalog: _fishingCatalog,
-                FishingWorldSeed: (ulong?)_weather.Seed);
+                FishingWorldSeed: (ulong?)_weather.Seed,
+                Foraging: _foraging, ForagingCatalog: _foragingCatalog,
+                ForagingOccupied: IsForagingTileOccupied);
             NpcRoster? candidateRoster = null;
             bool transitioned = DayTransitionRunner.TryRun(worldTicks, voluntarySleep, context,
                 (wakeMap, wakeTicks) =>
@@ -1516,7 +1589,10 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
                     farming: candidateFarming, roster: candidateRoster, resources: _worldResources,
                     fruitTrees: candidateFruitTrees,
                     fishing: FishingState.Restore(candidate.Fishing, _fishingCatalog!,
-                        _fishingResolver!, _farmingAssets!.Items)),
+                        _fishingResolver!, _farmingAssets!.Items),
+                    foraging: ForagingSession.Restore(_foragingCatalog!, MapDefinitions(),
+                        candidate.Foraging, candidate.Weather?.Seed ?? _weather.Seed, plan.FarmingDay,
+                        _farmingAssets!.Items)),
                 WriteSave,
                 prepared =>
                 {
@@ -1531,6 +1607,7 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
                     _greenhouse = prepared.Greenhouse;
                     _fruitTrees = prepared.FruitTrees;
                     _fishing = prepared.Fishing ?? _fishing;
+                    _foraging = prepared.Foraging ?? _foraging;
                     _weather = prepared.Candidate.Weather!;
                     _playerEnergy.RestoreState(prepared.Candidate.SavedPlayerEnergy,
                         prepared.Candidate.SavedPlayerMaximumEnergy, prepared.Candidate.SavedPlayerExhausted);
@@ -1726,6 +1803,7 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
         GreenhouseState restoredGreenhouse;
         FruitTreeCollection restoredFruitTrees;
         FishingState restoredFishing;
+        ForagingSession restoredForaging;
         bool legacyContent;
         DemoScene? nextScene = null;
         try
@@ -1775,10 +1853,14 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
                     data.SavedPlayerExhausted);
                 restoredFishing = FishingState.Restore(data.Fishing, _fishingCatalog!, _fishingResolver!,
                     _farmingAssets!.Items);
+                restoredForaging = ForagingSession.Restore(_foragingCatalog!, MapDefinitions(),
+                    data.Foraging, restoredWeather.Seed,
+                    GameCalendar.DayIndex(data.WorldTime.WorldTicks), _farmingAssets!.Items);
             }
             nextScene = CreateScene(state: data, worldState: restoredState.World, sceneIndex: index,
                 farming: restoredFarming, roster: restoredRoster, resources: restoredResources!,
-                energy: restoredEnergy, fruitTrees: restoredFruitTrees, fishing: restoredFishing);
+                energy: restoredEnergy, fruitTrees: restoredFruitTrees, fishing: restoredFishing,
+                foraging: restoredForaging);
             PrepareSceneActivation(nextScene);
             // A cena candidata já rebindou a navegação à colisão correta. Restaurar o estado
             // transitório depois do Enter e antes de publicar evita perder o cursor BFS capturado.
@@ -1814,6 +1896,7 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
         _greenhouse = restoredGreenhouse;
         _fruitTrees = restoredFruitTrees;
         _fishing = restoredFishing;
+        _foraging = restoredForaging;
         _weather = restoredWeather;
         _playerProfile = data.Profile;
         _npcRoster = restoredRoster;
@@ -2004,8 +2087,20 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
 
     private void RequestAreaTransition(MapAssets.Transition transition)
     {
-        if (_pendingAreaTransition.HasValue) throw new InvalidOperationException("Já existe uma transição de área pendente.");
+        if (_pendingAreaTransition.HasValue || _areaFade.IsActive)
+            throw new InvalidOperationException("Já existe uma transição de área em andamento.");
+        if (_dayFade.IsActive || _transitionInProgress) return;
+        int target = FindMapIndex(transition.TargetMap);
+        if (target < 0)
+            throw new InvalidOperationException("O destino validado não está mais registrado.");
+        if (string.Equals(transition.TargetMap, GreenhouseDefinition.AreaId, StringComparison.Ordinal)
+            && !GreenhouseRules.CanEnterInterior(_greenhouse))
+        {
+            Notify("A estufa está bloqueada até a restauração.");
+            return;
+        }
         _pendingAreaTransition = transition;
+        _areaFade.Start();
     }
 
     private void OnClientSizeChanged(object? sender, EventArgs e)
