@@ -6,16 +6,19 @@ namespace CCChaos.Game;
 /// <summary>
 /// Fonte única da geometria do HUD em coordenadas lógicas da UI. Desenho, hit testing, consumo de
 /// ponteiro e testes usam as mesmas regiões; não depende de Game, GraphicsDevice nem de estado mutável.
-/// Em 100% a geometria histórica é preservada. Em escalas maiores, o cabeçalho reflui as instruções
-/// e limita o bloco de diagnósticos antes da hotbar.
+/// Em 100% o HUD mantém as margens e a hotbar históricas, com barras verticais de vida/energia no
+/// canto inferior direito. Em escalas maiores, o cabeçalho reflui as instruções, limita o bloco de
+/// diagnósticos antes da hotbar e as barras sobem quando colidiriam com ela.
 /// </summary>
 internal sealed class DemoHudLayout
 {
     public const int EdgeMargin = 4;
-    public const int HintStripHeight = 18;
+    public const float HintStripTextScale = 0.75f;
+    public const float HeaderTextScale = 0.75f;
+    public const float DiagnosticsTextScale = HeaderTextScale;
     public const int HeaderGap = 4;
     public const int HeaderTitleOffsetY = 4;
-    public const int HeaderInstructionsGapY = 4;
+    public const int HeaderInstructionsGapY = 2;
     public const int HotbarSlotSize = 22;
     public const int HotbarGap = 2;
     public const int HotbarPadding = 4;
@@ -23,11 +26,18 @@ internal sealed class DemoHudLayout
     public const int HintStripTextInsetX = 4;
     public const int HintStripTextInsetY = 2;
     public const int HeaderTextInsetX = 4;
-    public const int DiagnosticsBottomPadding = 24;
+    public const int DiagnosticsTitleGapY = 2;
+    public const int DiagnosticsBottomPadding = 2;
     public const int WeatherIconSize = 16;
     public const int GoldGapY = 2;
     public const int GoldPaddingX = 3;
     public const int GoldPaddingY = 2;
+    public const int PlayerMeterWidth = 12;
+    public const int PlayerMeterGap = 2;
+    public const int PlayerEnergyMeterHeight = 72;
+    public const int PlayerHealthMeterHeight = 54;
+    public const int PlayerMeterTooltipGap = 4;
+    public const int PlayerMeterTooltipOffsetY = 10;
 
     private static readonly string[] DefaultInstructionLines = ["", "", ""];
 
@@ -44,12 +54,16 @@ internal sealed class DemoHudLayout
     /// <summary>Topo do cabeçalho, imediatamente abaixo da barra de dicas com um gap de 4 px.</summary>
     public int HeaderTop => HintStripBounds.Bottom + HeaderGap;
 
-    public int HeaderInstructionsOffsetY => HeaderTitleOffsetY + LineSpacing + HeaderInstructionsGapY;
+    public int HeaderInstructionsOffsetY => HeaderTitleOffsetY + HeaderLineSpacing + HeaderInstructionsGapY;
+
+    public int HeaderLineSpacing { get; }
 
     /// <summary>Offset da linha de áudio; pode não ser desenhada quando o espaço é insuficiente.</summary>
     public int HeaderAudioOffsetY { get; }
 
     public int HeaderDiagnosticsOffsetY { get; }
+
+    public int HeaderDiagnosticsLineSpacing { get; }
 
     public bool ShowAudioLine { get; }
 
@@ -61,25 +75,24 @@ internal sealed class DemoHudLayout
     public int VisibleDiagnosticsLineCount { get; }
 
     private DemoHudLayout(Point logicalSize, Rectangle hintStripBounds, SlotGridLayout hotbarLayout,
-        Rectangle hotbarBounds, IReadOnlyList<string> instructionLines, int lineSpacing, int audioOffset,
-        int diagnosticsOffset, bool showAudioLine, int compactHeight, int diagnosticsHeight,
-        int visibleDiagnosticsLineCount)
+        Rectangle hotbarBounds, Rectangle playerHealthBounds, Rectangle playerEnergyBounds,
+        IReadOnlyList<string> instructionLines, int lineSpacing, int headerLineSpacing,
+        int audioOffset, int diagnosticsOffset, int diagnosticsLineSpacing, bool showAudioLine,
+        int compactHeight, int diagnosticsHeight, int visibleDiagnosticsLineCount)
     {
         LogicalSize = logicalSize;
         LogicalBounds = new Rectangle(Point.Zero, logicalSize);
         HintStripBounds = hintStripBounds;
         HotbarLayout = hotbarLayout;
         HotbarBounds = hotbarBounds;
-        const int healthHeight = 14;
-        int healthWidth = Math.Min(96, logicalSize.X / 3);
-        PlayerHealthBounds = new Rectangle(logicalSize.X - EdgeMargin - healthWidth,
-            hotbarBounds.Top - EdgeMargin - healthHeight, healthWidth, healthHeight);
-        PlayerEnergyBounds = new Rectangle(PlayerHealthBounds.X - 2 - healthWidth,
-            PlayerHealthBounds.Top, healthWidth, healthHeight);
+        PlayerHealthBounds = playerHealthBounds;
+        PlayerEnergyBounds = playerEnergyBounds;
         InstructionLines = instructionLines;
         LineSpacing = lineSpacing;
+        HeaderLineSpacing = headerLineSpacing;
         HeaderAudioOffsetY = audioOffset;
         HeaderDiagnosticsOffsetY = diagnosticsOffset;
+        HeaderDiagnosticsLineSpacing = diagnosticsLineSpacing;
         ShowAudioLine = showAudioLine;
         HeaderCompactHeight = compactHeight;
         HeaderDiagnosticsHeight = diagnosticsHeight;
@@ -121,7 +134,9 @@ internal sealed class DemoHudLayout
             throw new ArgumentOutOfRangeException(nameof(diagnosticsLineCount), "A contagem de diagnósticos não pode ser negativa.");
         }
 
-        var hintStripBounds = new Rectangle(EdgeMargin, EdgeMargin, logicalSize.X - EdgeMargin * 2, HintStripHeight);
+        int hintLineSpacing = ScaledLineSpacing(lineSpacing, HintStripTextScale);
+        int hintStripHeight = hintLineSpacing + HintStripTextInsetY * 2;
+        var hintStripBounds = new Rectangle(EdgeMargin, EdgeMargin, logicalSize.X - EdgeMargin * 2, hintStripHeight);
         int gridWidth = DemoHotbarContent.SlotCount * HotbarSlotSize
             + (DemoHotbarContent.SlotCount - 1) * HotbarGap;
         int gridHeight = HotbarSlotSize;
@@ -133,38 +148,27 @@ internal sealed class DemoHudLayout
             new Point(barX + HotbarPadding, barY + HotbarPadding),
             new Point(HotbarSlotSize, HotbarSlotSize), HotbarGap,
             DemoHotbarContent.SlotCount, DemoHotbarContent.SlotCount);
+        (Rectangle playerHealthBounds, Rectangle playerEnergyBounds) =
+            CalculatePlayerMeterBounds(logicalSize, hotbarBounds);
 
         int headerTop = hintStripBounds.Bottom + HeaderGap;
-        int instructionsOffset = HeaderTitleOffsetY + lineSpacing + HeaderInstructionsGapY;
-        int instructionsBottom = instructionsOffset + instructionLines.Count * lineSpacing;
+        int headerLineSpacing = ScaledLineSpacing(lineSpacing, HeaderTextScale);
+        int instructionsOffset = HeaderTitleOffsetY + headerLineSpacing + HeaderInstructionsGapY;
+        int instructionsBottom = instructionsOffset + instructionLines.Count * headerLineSpacing;
         int available = barY - headerTop;
 
-        // Primeiro candidato: linha de áudio visível e diagnósticos abaixo dela.
+        // O cabeçalho compacto mostra título, instruções e áudio em escala reduzida; o modo de
+        // diagnósticos substitui instruções/áudio pelas métricas logo abaixo do título.
         int audioOffset = instructionsBottom;
-        int compactHeight = audioOffset + lineSpacing;
-        int diagnosticsOffset = audioOffset + lineSpacing + HeaderGap;
+        int audioBottom = audioOffset + headerLineSpacing;
+        bool showAudio = available >= audioBottom + HeaderGap * 2;
+        int compactHeight = showAudio ? audioBottom : instructionsBottom;
+        int diagnosticsLineSpacing = ScaledLineSpacing(lineSpacing, DiagnosticsTextScale);
+        int diagnosticsOffset = HeaderTitleOffsetY + diagnosticsLineSpacing + DiagnosticsTitleGapY;
         int diagnosticsHeight = Math.Min(available,
-            diagnosticsOffset + diagnosticsLineCount * lineSpacing + DiagnosticsBottomPadding);
-        int visibleDiagnostics = VisibleLines(diagnosticsHeight, diagnosticsOffset, lineSpacing, diagnosticsLineCount);
-        bool showAudio = true;
-
-        // Espaço insuficiente para ao menos uma linha de diagnóstico: compacta omitindo o áudio.
-        if (visibleDiagnostics == 0 && diagnosticsLineCount > 0)
-        {
-            int compactDiagnosticsOffset = instructionsBottom + 2;
-            int compactDiagnosticsHeight = Math.Min(available,
-                compactDiagnosticsOffset + diagnosticsLineCount * lineSpacing + DiagnosticsBottomPadding);
-            int compactVisible = VisibleLines(compactDiagnosticsHeight, compactDiagnosticsOffset, lineSpacing,
-                diagnosticsLineCount);
-            if (compactVisible > 0)
-            {
-                showAudio = false;
-                compactHeight = instructionsBottom;
-                diagnosticsOffset = compactDiagnosticsOffset;
-                diagnosticsHeight = compactDiagnosticsHeight;
-                visibleDiagnostics = compactVisible;
-            }
-        }
+            diagnosticsOffset + diagnosticsLineCount * diagnosticsLineSpacing + DiagnosticsBottomPadding);
+        int visibleDiagnostics = VisibleLines(diagnosticsHeight, diagnosticsOffset,
+            diagnosticsLineSpacing, diagnosticsLineCount);
 
         if (diagnosticsLineCount == 0)
         {
@@ -174,16 +178,21 @@ internal sealed class DemoHudLayout
         var headerCompactBounds = new Rectangle(EdgeMargin, headerTop, logicalSize.X - EdgeMargin * 2, compactHeight);
         var headerDiagnosticsBounds = new Rectangle(EdgeMargin, headerTop, logicalSize.X - EdgeMargin * 2,
             diagnosticsHeight);
-        if (!InternalFits(logicalSize, hintStripBounds, hotbarBounds, headerCompactBounds, headerDiagnosticsBounds))
+        if (!InternalFits(logicalSize, hintStripBounds, hotbarBounds, headerCompactBounds,
+            headerDiagnosticsBounds, playerHealthBounds, playerEnergyBounds))
         {
             throw new ArgumentOutOfRangeException(nameof(logicalSize),
-                "A viewport lógica não comporta a barra de dicas, o cabeçalho e a hotbar.");
+                "A viewport lógica não comporta a barra de dicas, o cabeçalho, a hotbar e as barras do jogador.");
         }
 
         return new DemoHudLayout(logicalSize, hintStripBounds, hotbarLayout, hotbarBounds,
-            instructionLines, lineSpacing, audioOffset, diagnosticsOffset, showAudio, compactHeight,
+            playerHealthBounds, playerEnergyBounds, instructionLines, lineSpacing, headerLineSpacing,
+            audioOffset, diagnosticsOffset, diagnosticsLineSpacing, showAudio, compactHeight,
             diagnosticsHeight, visibleDiagnostics);
     }
+
+    private static int ScaledLineSpacing(int lineSpacing, float scale) =>
+        Math.Max(1, (int)MathF.Ceiling(lineSpacing * scale));
 
     private static int VisibleLines(int height, int offset, int lineSpacing, int configuredLines)
     {
@@ -202,22 +211,65 @@ internal sealed class DemoHudLayout
 
     /// <summary>
     /// Retângulo do contador de ouro diretamente abaixo do relógio no canto superior direito,
-    /// como no HUD de Stardew Valley. Fica fora da hotbar e do bloco de energia.
+    /// como no HUD de Stardew Valley. Fica fora da hotbar e das barras do jogador.
     /// </summary>
-    public Rectangle GetPlayerGoldBounds(int textWidth)
+    public Rectangle GetPlayerGoldBounds(int textWidth, int offsetY = 0)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(textWidth);
         int width = textWidth + GoldPaddingX * 2;
         int height = LineSpacing + GoldPaddingY * 2;
         int right = LogicalSize.X - EdgeMargin - HeaderTextInsetX;
-        int top = HeaderTop + HeaderTitleOffsetY + WeatherIconSize + GoldGapY;
+        int top = HeaderTop + HeaderTitleOffsetY + WeatherIconSize + GoldGapY + offsetY;
         return new Rectangle(right - width, top, width, height);
     }
 
-    /// <summary>Posição do texto da barra de dicas.</summary>
-    public Rectangle GetPlayerHealthBounds(bool modalOpen) =>
-        modalOpen ? new Rectangle(PlayerHealthBounds.X, HintStripBounds.Y,
-            PlayerHealthBounds.Width, PlayerHealthBounds.Height) : PlayerHealthBounds;
+    /// <summary>
+    /// Identifica sobre qual barra visível do jogador o ponteiro está. A vida só participa quando
+    /// está realmente exibida; o vão de 2 px entre as barras não ativa nenhuma leitura.
+    /// </summary>
+    public PlayerMeterHover HitTestPlayerMeters(Point pointer, bool healthVisible)
+    {
+        if (healthVisible && PlayerHealthBounds.Contains(pointer))
+        {
+            return PlayerMeterHover.Health;
+        }
+
+        return PlayerEnergyBounds.Contains(pointer) ? PlayerMeterHover.Energy : PlayerMeterHover.None;
+    }
+
+    /// <summary>
+    /// Retângulo do texto atual/máximo exibido ao pairar sobre uma barra, como no HUD de Stardew
+    /// Valley: à esquerda de todas as barras visíveis, próximo ao topo da barra sob o ponteiro e
+    /// sempre dentro da margem lógica da tela.
+    /// </summary>
+    public Rectangle GetPlayerMeterTooltipBounds(PlayerMeterHover hover, bool healthVisible, Point size)
+    {
+        if (hover is not (PlayerMeterHover.Energy or PlayerMeterHover.Health))
+        {
+            throw new ArgumentOutOfRangeException(nameof(hover), "É necessário escolher uma barra visível.");
+        }
+
+        if (size.X <= 0 || size.Y <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(size), "O texto de leitura precisa de dimensões positivas.");
+        }
+
+        Rectangle hoveredBar = hover == PlayerMeterHover.Health
+            ? PlayerHealthBounds
+            : PlayerEnergyBounds;
+        Rectangle leftmostBar = healthVisible || hover == PlayerMeterHover.Health
+            ? PlayerHealthBounds
+            : PlayerEnergyBounds;
+        int minimumX = LogicalBounds.Left + EdgeMargin;
+        int maximumX = LogicalBounds.Right - EdgeMargin - size.X;
+        int x = Math.Clamp(leftmostBar.Left - PlayerMeterTooltipGap - size.X,
+            minimumX, Math.Max(minimumX, maximumX));
+        int minimumY = LogicalBounds.Top + EdgeMargin;
+        int maximumY = LogicalBounds.Bottom - EdgeMargin - size.Y;
+        int y = Math.Clamp(hoveredBar.Top + PlayerMeterTooltipOffsetY,
+            minimumY, Math.Max(minimumY, maximumY));
+        return new Rectangle(x, y, size.X, size.Y);
+    }
 
     public Point GetHintStripTextPosition() => new(
         HintStripBounds.X + HintStripTextInsetX, HintStripBounds.Y + HintStripTextInsetY);
@@ -226,8 +278,36 @@ internal sealed class DemoHudLayout
     public Point GetHeaderTextPosition(int offsetY) => new(
         EdgeMargin + HeaderTextInsetX, HeaderTop + offsetY);
 
+    private static (Rectangle Health, Rectangle Energy) CalculatePlayerMeterBounds(
+        Point logicalSize, Rectangle hotbar)
+    {
+        int bottom = logicalSize.Y - EdgeMargin;
+        Rectangle energy = CreateEnergyMeterBounds(logicalSize, bottom);
+        Rectangle health = CreateHealthMeterBounds(energy);
+        if (energy.Intersects(hotbar) || health.Intersects(hotbar))
+        {
+            bottom = hotbar.Top - EdgeMargin;
+            energy = CreateEnergyMeterBounds(logicalSize, bottom);
+            health = CreateHealthMeterBounds(energy);
+        }
+
+        return (health, energy);
+    }
+
+    private static Rectangle CreateEnergyMeterBounds(Point logicalSize, int bottom) => new(
+        logicalSize.X - EdgeMargin - PlayerMeterWidth,
+        bottom - PlayerEnergyMeterHeight,
+        PlayerMeterWidth,
+        PlayerEnergyMeterHeight);
+
+    private static Rectangle CreateHealthMeterBounds(Rectangle energy) => new(
+        energy.Left - PlayerMeterGap - PlayerMeterWidth,
+        energy.Bottom - PlayerHealthMeterHeight,
+        PlayerMeterWidth,
+        PlayerHealthMeterHeight);
+
     private static bool InternalFits(Point logicalSize, Rectangle hintStrip, Rectangle hotbar,
-        Rectangle headerCompact, Rectangle headerDiagnostics) =>
+        Rectangle headerCompact, Rectangle headerDiagnostics, Rectangle playerHealth, Rectangle playerEnergy) =>
         hintStrip.Left >= 0 && hintStrip.Top >= 0
         && hintStrip.Right <= logicalSize.X && hintStrip.Bottom <= logicalSize.Y
         && headerCompact.Left >= 0 && headerCompact.Top >= 0
@@ -236,9 +316,25 @@ internal sealed class DemoHudLayout
         && headerDiagnostics.Right <= logicalSize.X && headerDiagnostics.Bottom <= logicalSize.Y
         && hotbar.Left >= 0 && hotbar.Top >= 0
         && hotbar.Right <= logicalSize.X && hotbar.Bottom <= logicalSize.Y
+        && playerHealth.Left >= 0 && playerHealth.Top >= 0
+        && playerHealth.Right <= logicalSize.X && playerHealth.Bottom <= logicalSize.Y
+        && playerEnergy.Left >= 0 && playerEnergy.Top >= 0
+        && playerEnergy.Right <= logicalSize.X && playerEnergy.Bottom <= logicalSize.Y
         && !hintStrip.Intersects(headerCompact)
         && !hintStrip.Intersects(headerDiagnostics)
         && !hintStrip.Intersects(hotbar)
+        && !hintStrip.Intersects(playerHealth)
+        && !hintStrip.Intersects(playerEnergy)
         && !headerCompact.Intersects(hotbar)
-        && !headerDiagnostics.Intersects(hotbar);
+        && !headerDiagnostics.Intersects(hotbar)
+        && !playerHealth.Intersects(hotbar)
+        && !playerEnergy.Intersects(hotbar)
+        && !playerHealth.Intersects(playerEnergy);
+}
+
+internal enum PlayerMeterHover
+{
+    None,
+    Energy,
+    Health,
 }

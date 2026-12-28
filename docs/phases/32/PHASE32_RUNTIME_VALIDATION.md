@@ -1,0 +1,182 @@
+# Fase 32 — Validação de runtime (28/12/2026)
+
+## Escopo e isolamento
+
+- Execuções Release com `--frames 180` e `--save-directory` apontando para diretórios
+  temporários novos em `/tmp/opencode/phase32-audit/` (`smoke-save`, `smoke-save-2`).
+- Nenhum save pessoal foi lido ou gravado; os diretórios de save permaneceram vazios
+  (nenhum `save.json` criado).
+- Execuções sequenciais, não concorrentes.
+
+## Resultados
+
+| Execução | Resultado | Log |
+|---|---|---|
+| Smoke Release #1 | exit 0; `3738 updates, 180 frames`; descarte cenas=0, texturas=0, entidades=0; iluminação=0; save vazio | `smoke-release.log` |
+| Smoke Release #2 (repetição isolada) | exit 0; `194 updates, 180 frames`; descarte 0/0/0; iluminação 0; save vazio | `smoke-release-repeat.log` |
+
+Configuração observada no boot: 4 recursos próprios de iluminação; overlay de
+diagnósticos visível; cena inicial Fazenda; escala inteira.
+
+## Tempo de quadro e throttling
+
+- **#1:** primeiros intervalos muito lentos — FPS 0.1 (intervalo 10.967,24 ms), depois
+  FPS 1.9 (523,89 ms), FPS 1.0 (~1.000 ms, UPS 30), antes de subir para ~58–59 FPS
+  (intervalos ~17 ms) na fase final. A sessão acumulou 3.738 updates para 180 frames
+  (recuperação de atraso do MonoGame).
+- **#2:** início em FPS 47,0/UPS 60,0 (21,29 ms) e ~59–60 FPS nos intervalos seguintes;
+  sem o padrão de throttling observado em #1.
+- **Conclusão:** o padrão inicial de #1 não se repetiu na repetição isolada; causa não
+  atribuída. Registrado como `F32-006` (`NOT_VERIFIED`). Não há evidência suficiente
+  para atribuir o evento ao código da Fase 32; o log inicial foi preservado.
+
+## Alocações observadas (`FrameDiagnostics`, acumuladores zerados por intervalo)
+
+| Execução | Intervalos (update/draw em bytes) |
+|---|---|
+| #1 | `3960/157824`, `40/148264`, `0/1648` (repetidos na fase lenta), depois `3840/19776`, `3872/75808` |
+| #2 | `6744/233632`, `5760/243848`, `4064/98880`, `416/21424` |
+
+- Os valores de draw são não nulos em estado estacionário; o guia do projeto assume
+  alocação controlada/zero no desenho em estado estacionário. Fontes confirmadas por
+  inspeção incluem `DrawForaging` (`F32-002`) e possível boxing em `GetAll()` (`F32-003`);
+  a atribuição do total medido entre essas fontes e chamadas de `DrawString`/MonoGame
+  não foi isolada (`PARTIAL`).
+- `GC no intervalo (gen 0/1/2)` permaneceu `0/0/0` nos intervalos registrados.
+
+## Descarte e recursos
+
+- Após encerramento normal: cenas=0, texturas=0, entidades=0; recursos de iluminação=0
+  nos dois smokes. Nenhuma cena pendente ao término.
+
+## Limitações não verificadas
+
+- **Visual/manual:** não houve inspeção visual nova nem percurso físico de gameplay nesta
+  entrega; capturas existentes são da Fase 31. Aprovação estética é do proprietário;
+  arte permanece provisória (`BLOCKED_OWNER_ASSET` para arte final).
+- **Plataformas:** apenas Linux/DesktopGL executado; Windows/Android não validados.
+- **Benchmark:** os smokes não são benchmark isolado de frame time; sem perfil dedicado
+  (`--profile`) nesta primeira passagem.
+- **Áudio/entrada física:** não exercitados nesta entrega.
+
+## Atualização após Auto Run (28/12/2026)
+
+- **Smoke Release isolado** `--frames 180` com save temporário em
+  `/tmp/opencode/autorun-smoke-save-20261228` (diretório sem `save.json` criado, ausente
+  após a prova): rc=0; `237 updates, 180 frames`; descarte cenas=0, texturas=0,
+  entidades=0; iluminação=0 (`/tmp/opencode/autorun-smoke-release.log`).
+- O primeiro intervalo registrou lentidão inicial (FPS 0.2/UPS 4.3, 6.516,54 ms; draw
+  6.019,964 ms) antes de ~59,6–59,8 FPS (~16,75 ms); mesmo padrão de F32-006, sem causa
+  atribuída nesta entrega.
+- Alocações observadas nos intervalos (update/draw): `3672/157824`,
+  `8544/243848`, `2464/98880` e `1888/97232` bytes; GC `0/0/0`. Sem alegação de
+  otimização; F32-002/F32-003 permanecem abertos.
+- **Limitação mantida:** sem revisão visual/manual nem interação física do menu/`Shift`;
+  o smoke prova inicialização/encerramento e descarte, não o comportamento visual nem a
+  sensação de corrida/caminhada.
+
+## Atualização após HUD vertical de estamina/vida (28/12/2026)
+
+- **Builds Debug/Release:** 0 warnings, 0 erros.
+- **`--validate-content src/CCChaos.Game` (Release):** 0 erros, 0 avisos
+  (`/tmp/opencode/stamina-validate-content.log`).
+- **Smoke Release isolado** `--frames 180` com diretório de save novo em
+  `/tmp/opencode/stamina-smoke-save-*`: rc=0; `243 updates, 180 frames`; descarte
+  cenas/texturas/entidades 0/0/0; iluminação 0; diretório de save permaneceu ausente;
+  ~59,5–59,8 FPS nos intervalos finais (`/tmp/opencode/stamina-smoke-release.log`).
+- **Captura Phase 31 isolada** em `/tmp/opencode/stamina-capture`: rc=0, 12 PNGs
+  gerados; o quadro nativo `12-clareira-nativa-480x270.png` foi inspecionado e mostra a
+  barra vertical de energia cheia (270/270) no canto inferior direito, com moldura
+  âmbar, placa `E` e preenchimento verde. A vida não estava visível nesse quadro (fora
+  de arena e com vida cheia); baixa energia, dano/guarda e escalas 75–150% não foram
+  observados interativamente. Nenhuma captura rastreada da Fase 31 foi sobrescrita.
+- **Limitação mantida:** revisão estética/manual do proprietário `NOT VERIFIED`.
+
+## Atualização após leitura ao pairar sobre estamina/vida (28/12/2026)
+
+- **Builds Debug/Release:** 0 warnings, 0 erros.
+- **Testes Debug/Release:** **1.907/1.907** em cada configuração, 0 falhas/0 skips.
+- **`--validate-content src/CCChaos.Game` (Release):** 0 erros, 0 avisos
+  (`/tmp/opencode/hover-validate-content.log`).
+- **Smoke Release isolado** `--frames 180` com diretório de save temporário novo:
+  rc=0; `192 updates, 180 frames`; descarte cenas/texturas/entidades 0/0/0;
+  iluminação 0; diretório de save permaneceu ausente; ~59,8 FPS nos intervalos finais
+  (`/tmp/opencode/hover-smoke-release.log`).
+- **Sem nova captura/interação:** a leitura do hover não foi observada em execução
+  interativa nem em captura nesta entrega (o PNG da captura anterior não tem ponteiro
+  sobre as barras). Hit testing, posição e formatação foram verificados por testes
+  puros; a confirmação visual/manual de energia/vida, valores baixos e escalas 75–150%
+  permanece `NOT VERIFIED` e pertence ao proprietário.
+- **`git diff --check`:** limpo.
+
+## Atualização após colapso de energia e snapshot opcional (28/12/2026)
+
+- **Builds Debug/Release:** 0 warnings, 0 erros.
+- **Testes Debug/Release:** **1.911/1.911** em cada configuração, 0 falhas/0 skips.
+- **`--validate-content src/CCChaos.Game` (Release):** 0 erros, 0 avisos
+  (`/tmp/opencode/collapse-validate-content.log`).
+- **Smoke Release isolado** `--frames 180` com diretório de save temporário novo
+  `/tmp/opencode/collapse-smoke-save-20261228`: rc=0; `229 updates, 180 frames`;
+  descarte cenas/texturas/entidades 0/0/0; iluminação 0; diretório de save permaneceu
+  ausente. O primeiro intervalo registrou 5.945,28 ms antes de ~59,5–60,1 FPS nos
+  intervalos finais (`/tmp/opencode/collapse-smoke-release.log`), mesmo padrão inicial
+  de F32-006 sem causa atribuída.
+- **Sem prova interativa do colapso:** não houve captura nem direção física do
+  personagem até energia ≤ -15 ou 26:00 nesta entrega; a correção foi verificada por
+  testes puros do helper de snapshot e da transação do runner (remessa/resumo). A
+  confirmação em `./play` de um único fade, avanço para 06:00 e exibição/dispensa do
+  resumo noturno permanece `NOT VERIFIED` e pertence ao proprietário.
+- **`git diff --check`:** limpo.
+
+## Atualização após repetição contínua ao segurar UseTool (28/12/2026)
+
+- **Builds Debug/Release:** 0 warnings, 0 erros (Debug 16,87 s; Release 18,19 s).
+- **Testes Debug/Release:** **1.916/1.916** em cada configuração, 0 falhas/0 skips
+  (Debug 30 s 046 ms; Release 30 s 331 ms; logs `/tmp/opencode/hold-test-*.log`).
+- **`--validate-content src/CCChaos.Game` (Release):** 0 erros, 0 avisos
+  (`/tmp/opencode/hold-validate.log`).
+- **Smoke Release isolado** `--frames 180` com diretório de save temporário novo:
+  rc=0; `214 updates, 180 frames`; descarte cenas/texturas/entidades 0/0/0;
+  iluminação 0; diretório de save permaneceu ausente (`/tmp/opencode/hold-smoke.log`).
+- **Sem prova interativa do hold:** não houve clique/tecla segurados em árvore/recurso
+  nem captura nesta entrega; a regra foi verificada por testes puros de
+  `ToolUseHold` combinados a `ToolActionState`. A confirmação manual em `./play` do
+  machado/picareta sobre árvore/recurso, da parada ao soltar/trocar item/modal/foco e
+  do `C` segurado no alvo direcional permanece `NOT VERIFIED` e pertence ao
+  proprietário.
+- **`git diff --check`:** limpo.
+
+## Atualização após janela de dicas apenas sob preferência (28/12/2026)
+
+- **Builds Debug/Release:** 0 warnings, 0 erros (Debug 13,37 s; Release 15,66 s).
+- **Testes Debug/Release:** **1.917/1.917** em cada configuração, 0 falhas/0 skips
+  (Debug 34 s 936 ms; Release 28 s 250 ms; logs `/tmp/opencode/hint-test-*.log`).
+- **`--validate-content src/CCChaos.Game` (Release):** 0 erros, 0 avisos
+  (`/tmp/opencode/hint-validate.log`).
+- **Smoke Release isolado** `--frames 180` com diretório de save temporário novo:
+  rc=0; `200 updates, 180 frames`; descarte cenas/texturas/entidades 0/0/0;
+  iluminação 0; diretório de save permaneceu ausente (`/tmp/opencode/hint-smoke.log`).
+- **Sem prova visual/interativa da ausência da faixa:** não houve captura nem interação
+  física em `./play` nesta entrega; a regra foi verificada pela condição de estado e
+  pelo teste puro de `DemoUiState`. A confirmação de que a janela preta não aparece ao
+  usar ferramenta/coleta/pesca com **Dicas e diagnósticos** desligada permanece
+  `NOT VERIFIED` e pertence ao proprietário.
+- **`git diff --check`:** limpo.
+
+## Atualização após hotbar dinâmica, Travar barra de ferramentas e HUD superior (28/12/2026)
+
+- **Builds Debug/Release:** 0 warnings, 0 erros (Debug 14,26 s; Release 11,96 s).
+- **Testes Debug/Release:** **1.930/1.930** em cada configuração, 0 falhas/0 skips
+  (Debug 39,01 s; Release 28,83 s).
+- **`--validate-content src/CCChaos.Game` (Release):** 0 erros, 0 avisos.
+- **Smoke Release isolado** `--frames 180`: rc=0 nas duas rodadas de verificação —
+  `/tmp/opencode/smoke-32-11.log` (`337 updates, 180 frames`, descarte 0/0/0,
+  iluminação 0) e `/tmp/opencode/smoke-32-11b.log` (`230 updates, 180 frames`,
+  descarte 0/0/0, iluminação 0), com saves temporários isolados.
+- **Sem prova visual/interativa:** não houve captura nem direção física em `./play` da
+  subida da hotbar ao se aproximar da base, do topo real, da opção **Travar barra de
+  ferramentas**, do fade atrás do personagem ou do deslocamento de relógio/ouro; a
+  geometria, a transição e a opacidade foram verificadas por testes puros de
+  `DemoHotbarPlacement`/`DemoUiState`/`DemoUiPointer`/`PlayerMenu`. A confirmação
+  visual/manual permanece `NOT VERIFIED` e pertence ao proprietário.
+- **`git diff --check`:** limpo.

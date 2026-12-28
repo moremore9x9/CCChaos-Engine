@@ -183,9 +183,13 @@ public sealed class TitleIntegrationTests : IDisposable
         var text = new TitleText(resource);
         Assert.Equal("CARREGAR", text[TitleKey.Load]);
         Assert.Equal("Apagar", text[TitleKey.Delete]);
+        Assert.Equal("Corrida automática", text[TitleKey.MenuAutoRun]);
+        Assert.Equal("Travar barra de ferramentas", text[TitleKey.MenuLockToolbar]);
         text.SetLanguage("en");
         Assert.Equal("Return to title", text[TitleKey.Return]);
         Assert.Equal("Delete", text[TitleKey.Delete]);
+        Assert.Equal("Auto Run", text[TitleKey.MenuAutoRun]);
+        Assert.Equal("Lock Toolbar", text[TitleKey.MenuLockToolbar]);
         text.SetLanguage("invalid");
         Assert.Equal("pt-BR", text.Language);
         using var duplicate = new MemoryStream("""{"en": {}, "en": {}}"""u8.ToArray());

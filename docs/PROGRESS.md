@@ -1,5 +1,371 @@
 # Progresso
 
+## Fase 32 — revisão contínua: hotbar dinâmica no topo e HUD superior deslocada (28/12/2026)
+
+Dentro da Fase 32 contínua e aberta, a pedido do proprietário, a hotbar passou a
+imitar o comportamento padrão de toolbar do Stardew Valley: quando o personagem se
+aproxima da borda inferior/fica atrás da barra, ela sobe para o topo da tela; a opção
+**Travar barra de ferramentas** (`Lock Toolbar`, padrão desligada) no menu Opções
+mantém a barra fixa na base e reduz sua opacidade quando o personagem fica atrás, como
+no jogo de referência. Na entrega seguinte, também a pedido do proprietário, a hotbar
+elevada passou a ocupar de fato o topo (`y = 4` em 480×270 quando **Dicas e
+diagnósticos** está desligada) e o relógio/calendário e o ouro do HUD superior descem
+juntos para não sobreporem a barra.
+
+- **Colocação pura:** `src/CCChaos.Game/Presentation/UI/DemoHotbarPlacement.cs` (novo,
+  Game) concentra `ShouldRaise` (com histerese `ReleaseMargin = 2`), `Opacity` para a
+  barra travada (`LockedMinimumOpacity = 0.35`, progressivo conforme a penetração
+  vertical) e `RaisedBounds` (mesma coluna/largura/altura da barra base; topo em
+  `DemoHudLayout.EdgeMargin = 4` sem HUD superior visível, ou logo abaixo do cabeçalho
+  em `y = 76`/`105` em 480×270 com dicas/diagnósticos). `TopHudOffsetY` devolve 0 na
+  base ou quando a hotbar não ocupa o topo e 15 em 480×270 na hotbar elevada sem
+  cabeçalho, valor aplicado ao calendário/relógio e ao ouro (base do HUD em `y = 23`).
+- **Estado e entrada:** `DemoUiState` passou a manter `HotbarBounds`/`HotbarLayout`
+  dinâmicos (`IsHotbarRaised`, `HotbarOpacity`, `TopHudOffsetY`,
+  `UpdateHotbarPlacement`), com cache do layout elevado e reset em `ApplyLayout`;
+  hover, seleção e clique usam a geometria atual. `DemoGame.Update` calcula os bounds
+  lógicos do personagem a partir da câmera/`PlayerSize` (`16×16` exposto por
+  `DemoScene`) e atualiza a colocação antes do hover; `DemoUiPointer.IsConsumedByUi`
+  aceita `hotbarBounds` atual; `DemoGame.DrawFishingHud` evita sobrepor a barra
+  elevada; `DemoHudLayout.GetPlayerGoldBounds` aceita deslocamento vertical opcional.
+- **Desenho e opção:** `DemoHotbarView` aplica `HotbarOpacity` sem alocação a todas as
+  cores/ícones; `DemoGame.DrawCalendarText` desloca relógio, clima, fundo e ícone por
+  `TopHudOffsetY`; `DrawEconomyHud` desloca o ouro pelo mesmo valor.
+  `PlayerMenuPreferences.LockToolbar { get; init; }` tem default `false` fora do
+  construtor posicional para preservar `title-options.json` legado;
+  `TitleKey.MenuLockToolbar` (`Travar barra de ferramentas` / `Lock Toolbar`) entrou
+  nas Opções após `MenuAutoRun`, com toggle, cache/refresh e persistência existentes.
+- **Ownership:** Game **EXTEND**; Engine **KEEP** — nenhuma alteração em
+  `src/CCChaos.Engine` (`SlotGridLayout`, `UiScaleTransform`, `Camera2D` existentes
+  bastam). Sem novo `Dnnn` (extensão local do Game; D107 segue único registro da Fase
+  32), sem arte/textura nova, sem commit/tag/push.
+- **Testes:** `DemoHotbarPlacementTests` (novo; 5 fatos + `Theory` de 4 casos cobrindo
+  subida/histerese, lock, bounds no topo/cabeçalho, `TopHudOffsetY`, encaixe sem
+  sobreposição em 75–150% e fade), casos novos em `DemoUiStateTests` (hotbar elevada
+  seleciona/volta à base e lock fixa/esmaece), `DemoUiPointerTests` (consumo elevado e
+  liberação da base), `PlayerMenuTests` (legado default false e round-trip true) e
+  asserções pt/en em `TitleIntegrationTests`. Suíte **1.930/1.930** em Debug e Release.
+- **Verificação real:** builds Debug e Release 0 warnings/0 erros; testes **1.930/1.930**
+  em Debug (39,01 s) e Release (28,83 s), 0 falhas/0 skips; `--validate-content
+  src/CCChaos.Game` (Release) 0 erros/0 avisos; smokes Release isolados `--frames 180`
+  rc=0 (`337` e `230` updates, 180 frames, descarte 0/0/0; logs
+  `/tmp/opencode/smoke-32-11.log` e `/tmp/opencode/smoke-32-11b.log`);
+  `git diff --check` limpo.
+- **Limites:** a confirmação visual/manual em `./play` (subida ao chegar à base do
+  mapa, opção nas Opções, fade com a barra travada, topo real e deslocamento de
+  relógio/ouro) permanece `NOT VERIFIED` e exclusiva do proprietário; a Fase 32 segue
+  aberta e as Fases 33+ não foram iniciadas.
+
+## Fase 32 — revisão contínua: janela de dicas só sob preferência (28/12/2026)
+
+Dentro da Fase 32 contínua, a pedido do proprietário, a faixa preta de dicas do topo
+deixou de aparecer durante uso de ferramenta, coleta, pesca, combate ou avisos de
+liberação quando a preferência **Dicas e diagnósticos** está desligada. Ela volta a
+renderizar somente quando essa preferência é ativada e não há diálogo, menu, prompt de
+sono ou painel de desenvolvedor aberto.
+
+- **Causa:** o desenho em `DemoGame.Draw` ainda forçava a faixa quando havia
+  `DemoScene.EssentialFeedback` (mensagens temporárias de ferramentas/recursos/pesca) ou
+  aviso de combate, apesar de `ShowDiagnosticsAndHints` permanecer desligado por padrão.
+- **Implementação:** `DemoUiState.ShouldShowHintStrip(developerPanelOpen)` centraliza a
+  regra (`ShowDiagnosticsAndHints` ligado, sem menu/prompt de sono/painel) e
+  `DemoGame.Draw` a usa como única condição da faixa; `DemoScene.EssentialFeedback` e o
+  temporizador `_feedbackRemaining` foram removidos, mantendo `_farmingStatusText` para
+  o texto de status quando a faixa estiver visível. O consumo de ponteiro pela faixa já
+  seguia `headerVisible`/preferência. Game **EXTEND**, Engine **KEEP** (nenhuma
+  alteração em `src/CCChaos.Engine`).
+- **Testes:** `DemoUiStateTests.HintStripIsVisibleOnlyWhenDiagnosticsAndHintsAreEnabledWithoutModals`
+  cobre preferência desligada, ligada, menu, prompt de sono e painel de desenvolvedor.
+- **Verificação real:** builds Debug 0/0 (13,37 s) e Release 0/0 (15,66 s); testes
+  **1.917/1.917** em Debug (34 s 936 ms) e Release (28 s 250 ms), 0 falhas/0 skips;
+  `--validate-content` 0 erros/0 avisos; smoke Release isolado `--frames 180` rc=0
+  (`200 updates, 180 frames`, descarte 0/0/0, iluminação 0, save temporário ausente);
+  logs `/tmp/opencode/hint-*.log`; `git diff --check` limpo.
+- **Limites:** a ausência visual da faixa em `./play` não foi observada por captura ou
+  interação física nesta entrega; validação visual/manual permanece `NOT VERIFIED` com
+  o proprietário. Sem novo `Dnnn` (correção local do Game; D107 segue único registro da
+  Fase 32), sem commit/tag/push; Fase 32 aberta e Fases 33+ não iniciadas.
+
+## Fase 32 — revisão contínua: repetição contínua ao segurar UseTool (28/12/2026)
+
+Dentro da Fase 32 contínua e aberta, a pedido do proprietário, segurar o uso da
+ferramenta passou a repetir golpes em alvos danificáveis, como no uso contínuo do
+machado sobre uma árvore no Stardew Valley. A regra vale para `UseTool` por clique
+esquerdo segurado ou `C` segurado: após um impacto repetível, o próximo golpe só começa
+quando a timeline termina, se o botão continuar pressionado e o alvo permanecer
+danificável.
+
+- **Implementação:** `src/CCChaos.Game/Gameplay/Tools/ToolUseHold.cs` (novo helper puro,
+  Game **EXTEND**) lembra item e origem, marca repetição apenas para impacto repetível
+  e avalia disponibilidade do alvo; mouse exige ponteiro não consumido, layout atual e
+  alvo de cursor, teclado usa o alvo direcional. `DemoScene` arma o helper no início do
+  golpe, marca repetível somente árvore silvestre danificada (`ForagingSession`
+  `Damaged`) e recurso com `Blocks` após sucesso (`ResourceActionExecutor`), inicia o
+  próximo golpe somente após a conclusão da timeline e reseta em cancelamento/saída;
+  `Observe` desarma ao soltar ou trocar o item. Impacto concluído/removido, falha,
+  muda, semente, rega, sprinkler e árvore frutífera não repetem; clique/tecla isolado
+  continua um único golpe, sem fila ou mutação dupla no mesmo update. Engine **KEEP**
+  (`AttackTimeline`, `ActionInput`, `MouseInputSource` e barreira existentes).
+- **Testes:** `tests/CCChaos.Engine.Tests/ToolUseHoldTests.cs` (novo, 5 fatos puros,
+  incluindo integração com `ToolActionState` e cadência de 475 ms).
+- **Verificação real:** builds Debug e Release 0 warnings/0 erros (Debug 16,87 s;
+  Release 18,19 s); testes **1.916/1.916** em Debug (30 s 046 ms) e Release
+  (30 s 331 ms), 0 falhas/0 skips; `--validate-content src/CCChaos.Game` (Release)
+  0 erros/0 avisos; smoke Release isolado `--frames 180` rc=0 (`214 updates, 180
+  frames`, descarte 0/0/0, iluminação 0, save temporário ausente); logs
+  `/tmp/opencode/hold-*.log`.
+- **Ownership/decisões:** Game **EXTEND** (`ToolUseHold`, `DemoScene`); Engine **KEEP**
+  — nenhuma alteração em `src/CCChaos.Engine`; sem novo `Dnnn` (extensão local de
+  comportamento sobre input/timeline existentes; `docs/DECISIONS.md` mantém D107).
+- **Limites/pendências:** o clique/tecla segurados em árvore/recurso não foram dirigidos
+  interativamente; revisão manual do proprietário permanece `NOT VERIFIED`. Sem
+  commit/tag/push; Fase 32 continua aberta e Fases 33+ não iniciadas.
+
+## Fase 32 — revisão contínua: consolidação documental (28/12/2026)
+
+Passagem exclusivamente documental para concluir os ponteiros da Fase 32 após as cinco
+entregas (auditoria/linha de base, Auto Run, HUD vertical, leitura no hover e colapso
+obrigatório sob `--dev-tools`):
+
+- **Atualizado:** `README.md` (item 6e do roteiro manual, link do relatório da Fase 32
+  e `D001`–`D107`), `docs/README.md`, `docs/planning/CCChaos_Roadmap_Longo_Prazo_Fases_27-51.md`,
+  `docs/ARCHITECTURE.md` (snapshot 28/12/2026 com 1.911/1.911 e seções finais de
+  HUD/hover e colapso), `docs/GAME_DEVELOPMENT_GUIDE.md` (metadados e seção final),
+  `docs/phases/32/PHASE32_BASELINE_REPORT.md`, `PHASE32_ARCHITECTURE_REVIEW.md`
+  (seção do HUD vertical), `PHASE32_REPORT.md` e `PHASE32_CHANGELOG.md`;
+  `.omo/state.md` (ignorado pelo Git).
+- **Ownership:** todas as entregas da fase foram **Game EXTEND** com **Engine KEEP**;
+  nenhuma alteração em `src/CCChaos.Engine`. `docs/DECISIONS.md` mantém D107 (Auto Run)
+  sem novo `Dnnn` para HUD vertical, hover ou colapso, por serem extensões/correções
+  locais do Game sem novo contrato arquitetural, migração ou exceção.
+- **Sem alteração de código/testes:** nenhum rebuild ou nova regressão foi executado
+  nesta passagem documental; permanecem como última evidência builds Debug/Release 0/0,
+  **1.911/1.911** testes em Debug e Release, `--validate-content` 0/0 e smoke Release
+  isolado rc=0 (`/tmp/opencode/collapse-*.log`). Verificação desta passagem: revisão de
+  links e `git diff --check`.
+- **Pendências/limites:** revisão visual/manual do proprietário de Auto Run, HUD
+  vertical, leitura no hover e colapso interativo em `./play` permanece `NOT VERIFIED`;
+  Fase 32 continua aberta, sem aceite, commit, tag, push ou início das Fases 33+.
+
+## Fase 32 — revisão contínua: colapso de energia e transição garantida (28/12/2026)
+
+Dentro da Fase 32 contínua e aberta, a pedido do proprietário, o colapso por energia
+deixou de ficar preso ao fade de ida e volta e passou a concluir o dia, despertar às
+06:00 do dia seguinte e exibir a remessa noturna quando houver itens enviados, como no
+Stardew Valley (colapso em energia ≤ -15 ou às 26:00, despertar no dia seguinte e
+resumo noturno de remessas).
+
+- **Causa raiz:** `DemoGame.TryStartDayTransition` tratava o snapshot de `--dev-tools`
+  como pré-requisito de qualquer transição. Ao colapsar em `CurrentEnergy <= -15`,
+  `EnergySaveData.Capture` rejeitava corretamente o estado (validação estrita mantida),
+  o snapshot falhava e `UpdateDayTransitionFade` reabria o fade e rearmava o retry de
+  1 s indefinidamente, produzindo a tela piscando sem avançar o dia.
+- **Correção (`DeveloperTransitionSnapshotAttempt`):** `CaptureDeveloperTransitionSnapshot`
+  devolve o snapshot ou a falha para o chamador decidir. O snapshot segue obrigatório
+  no sono voluntário e no avanço explícito do painel (falha mantém bloqueio e
+  notificação), mas é opcional no colapso obrigatório (energia ou 26:00) e no avanço
+  forçado do relógio. Quando a captura falha no colapso, a única transação canônica do
+  `DayTransitionRunner` conclui e o status do painel registra
+  `Transição canônica concluída; rewind indisponível: ...`, com `_developerDirty=false`,
+  `_developerOverrideUnsimulated=false` e checkpoint de clima limpo; save e rewind
+  explícito continuam estritos.
+- **Fluxo e remessa:** o candidato do runner calcula a energia de despertar, limpa a
+  exaustão, vende a caixa de remessa uma vez, credita o pagamento e anexa o
+  `ShippingSummary` pendente; `DemoGame` publica o resumo e a apresentação noturna
+  bloqueia o gameplay até a dispensa. Falhas reais de validação/escrita preservam o
+  retry do colapso; a falha de snapshot não aciona mais fade repetido.
+- **Ownership:** Game **EXTEND** (`DemoGame`, `DemoGame.DeveloperTools`,
+  `DeveloperPanelState`); Engine **KEEP** — nenhuma alteração em `src/CCChaos.Engine`;
+  o runner transacional e o relógio existentes já atendiam.
+- **Testes e verificação:** 2 fatos novos em `DeveloperPanelStateTests` (snapshot
+  desabilitado/falho/obrigatório x voluntário, snapshot válido e propagação de erro
+  inesperado) e `Theory` com 2 casos em `DayTransitionTransactionTests` (colapso em
+  `-15` e `-16.5` antes de 26:00 com energia de despertar > 0, exaustão limpa, remessa
+  vendida, ouro creditado e `ShippingSummary` pendente); builds Debug/Release 0/0;
+  **1.911/1.911** testes em Debug e Release; `--validate-content` 0 erros/0 avisos;
+  smoke Release isolado `--frames 180` rc=0 (`229 updates, 180 frames`, descarte 0/0/0,
+  iluminação 0, save temporário ausente; primeiro intervalo com 5.945,28 ms antes de
+  ~59,5–60,1 FPS, coerente com F32-006); logs em `/tmp/opencode/collapse-*.log`;
+  `git diff --check` limpo.
+- **Limites:** o colapso em si (energia ≤ -15 e 26:00) não foi dirigido
+  interativamente nesta entrega; a prova é de helpers/runner/validação e o proprietário
+  deve confirmar em execução com `./play` que o fade ocorre uma vez, o dia avança e o
+  resumo aparece e pode ser dispensado. Revisões visuais anteriores do HUD/hover/Auto
+  Run permanecem `NOT VERIFIED`; sem commit/tag/push; Fase 32 aberta e Fases 33+ não
+  iniciadas.
+
+## Fase 32 — revisão contínua: leitura ao pairar sobre estamina e vida (28/12/2026)
+
+Dentro da Fase 32 contínua e aberta, a pedido do proprietário, passar o ponteiro sobre
+a barra de estamina ou de vida passou a exibir a quantidade restante no formato
+`atual/máximo`, como no HUD do Stardew Valley. A entrega preserva a aparência e a
+geometria das barras verticais aprovadas anteriormente.
+
+- **Hit testing (`DemoHudLayout`):** `PlayerMeterHover` (`None`/`Energy`/`Health`) e
+  `HitTestPlayerMeters(pointer, healthVisible)` usam exatamente os retângulos visíveis
+  das barras; a vida só responde quando está exibida e o vão de 2 px entre as barras não
+  ativa leitura. `GetPlayerMeterTooltipBounds(hover, healthVisible, size)` posiciona o
+  texto à esquerda de todas as barras visíveis, 4 px distante e 10 px abaixo do topo da
+  barra apontada, limitado à margem lógica de 4 px; não cobre barras nem hotbar em
+  320×180, 480×270 ou 720×405.
+- **Apresentação (`DemoPlayerMeterTooltipView`, `DemoGame`):** texto sem caixa, em
+  fonte `Diagnostics` com sombra de 1 px; energia em tom marfim claro e vida em salmão,
+  valores em cultura invariante. Energia usa `MathF.Round` no máximo e trunca o atual
+  em ≥ 0 (ex.: `-2.4` → `0/270`); vida limita atual a `0..máximo`. O desenho só ocorre
+  no mesmo bloco de gameplay normal das barras: diálogo, menu, prompt de sono e painel
+  de desenvolvedor ocultam barras e leitura; sem ponteiro lógico ou em escala/layout
+  não atual, nada é exibido. A leitura não cria recursos, não participa do hit testing e
+  não consome cliques; o tooltip de item mantém sua colocação e reserva.
+- **Ownership:** Game **EXTEND** (`DemoHudLayout`, `DemoPlayerMeterTooltipView`,
+  `DemoGame`); Engine **KEEP** — `SpriteRenderer.DrawText`/`DrawRectangle` e a geometria
+  de tooltip existentes já bastavam; nenhuma alteração em `src/CCChaos.Engine`.
+- **Testes e verificação:** 3 fatos novos em `DemoHudLayoutTests` (hit test, posição e
+  escala 150%) e 3 em `DemoPlayerMeterTooltipTests` (formatação de energia/vida e
+  limites); builds Debug/Release 0 warnings/0 erros; **1.907/1.907** testes em Debug e
+  Release; `--validate-content src/CCChaos.Game` 0 erros/0 avisos; smoke Release
+  isolado `--frames 180` rc=0 (`192 updates, 180 frames`, descarte 0/0/0, iluminação 0,
+  save temporário não criado); logs em `/tmp/opencode/hover-*.log`; `git diff --check`
+  limpo.
+- **Limites:** a confirmação visual/manual do hover durante o jogo (incluindo vida
+  visível em combate, baixa energia e escalas 75–150%) permanece `NOT VERIFIED` e
+  pertence ao proprietário; sem alteração de arte, sem commit/tag/push; Fase 32 aberta
+  e Fases 33+ não iniciadas.
+
+## Fase 32 — revisão contínua: HUD vertical de estamina e vida (28/12/2026)
+
+Dentro da Fase 32 contínua e aberta, a pedido do proprietário, a estamina deixou de ser
+uma barra horizontal com texto e passou a seguir o HUD de Stardew Valley: barra vertical
+no canto inferior direito. A vida foi alinhada ao mesmo conjunto, à esquerda da estamina.
+
+- **Geometria (`DemoHudLayout`):** `PlayerMeterWidth=12`, `PlayerMeterGap=2`,
+  `PlayerEnergyMeterHeight=72` e `PlayerHealthMeterHeight=54`. Em 480×270 a energia ocupa
+  `(464,194,12,72)` e a vida `(450,212,12,54)`, com bases no fundo da hotbar (`266`) e
+  margem direita 4. Quando o conjunto colidiria com a hotbar (ex.: 150%, 320×180), ambas
+  sobem para acima dela: energia `(304,70,12,72)` e vida `(290,88,12,54)`. `InternalFits`
+  valida contenção, hotbar, barra de dicas e separação entre as barras.
+- **Aparência (`DemoGame`):** `DrawPlayerMeter` desenha pixels lógicos originais em
+  código via `SpriteRenderer.DrawRectangle`, sem PNG/MGCB/manifesto/validador e sem copiar
+  sprites, pixels ou paleta do Stardew Valley. Moldura âmbar em bisel, contorno escuro,
+  placa superior com `E` amarelo ou `H` salmão em glifo 3×5, interior marfim e
+  preenchimento de baixo para cima com realce/sombra. Energia mantém verde, amarelo abaixo
+  de 20 e vermelho abaixo de 15 (`PlayerEnergyState`); vida mantém verde/amarelo/vermelho
+  (>50/>25/≤25), flash de dano e acento azul de guarda. Os rótulos numéricos e os campos
+  de texto em cache foram removidos. Diálogo, menu, prompt de sono e painel de
+  desenvolvedor ocultam ambas as barras; não há mais reposicionamento horizontal da vida
+  para a barra de dicas.
+- **Ownership:** Game **EXTEND** (`DemoHudLayout`, `DemoGame`); Engine **KEEP** — o
+  contrato `SpriteRenderer.DrawRectangle`/UI já atendia, sem alteração em
+  `src/CCChaos.Engine`.
+- **Testes e verificação:** builds Debug/Release 0 warnings/0 erros; **1.901/1.901**
+  testes em Debug e Release; `--validate-content src/CCChaos.Game` 0 erros/0 avisos;
+  smoke Release isolado `--frames 180` rc=0 (`243 updates, 180 frames`, descarte
+  0/0/0, iluminação 0, diretório de save novo permaneceu ausente); captura Phase 31
+  isolada em `/tmp/opencode/stamina-capture` rc=0 (12 PNGs), com inspeção do quadro
+  nativo 480×270 confirmando a barra de energia em 270/270 no canto inferior direito.
+  Logs em `/tmp/opencode/stamina-*.log`; `git diff --check` limpo.
+- **Limites:** revisão estética/manual do proprietário e observação dos estados de
+  energia baixa/crítica, dano/guarda e escalas 75–150% em execução interativa permanecem
+  `NOT VERIFIED`; os pixels lógicos são apresentação provisória original até aprovação
+  do proprietário. Sem commit/tag/push; Fase 32 continua aberta e Fases 33+ não iniciadas.
+
+## Fase 32 — revisão contínua: Corrida automática (Auto Run) no menu Opções (28/12/2026)
+
+Dentro da Fase 32 — Revisão estrutural e técnica abrangente (contínua, aberta), o
+proprietário pediu uma opção no menu do jogador para correr sem `Shift`, com `Shift`
+desacelerando, seguindo o **Auto Run** do Stardew Valley (padrão ligado). Esta entrega
+não encerra a fase.
+
+- **Preferência e compatibilidade:** `PlayerMenuPreferences` ganhou
+  `public bool AutoRun { get; init; } = true;` fora do construtor posicional; o envelope
+  v1 de `title-options.json` continua estrito e catálogos antigos sem `autoRun` carregam
+  com a opção ligada. A alteração é persistida por `LocalProfiles.SavePreferences` antes
+  de aplicar.
+- **UI e localização:** `TitleKey.MenuAutoRun` (`Corrida automática` / `Auto Run`) entrou
+  na aba Opções entre `MenuSnow` e `MenuControls`; `AdjustPlayerMenuOption` alterna e
+  `_lastMenuAutoRun`/`_optionValues[12]`/`RefreshMenuOptions` atualizam o cache.
+  `Content/Data/settings.json` passou a exibir `Shift: correr/andar`.
+- **Movimento:** `DemoGame.CreateScene` injeta `() => AutoRunEnabled` em `DemoScene`;
+  `DemoScene.CalculateMoveSpeed` usa `running = autoRun != sprintHeld` e preserva
+  `PlayerSpeed`, `RunSpeedMultiplier` e o multiplicador de energia. `DemoAction.Sprint`
+  permanece inalterado como modificador direto de comércio (Shift+clique direito vende
+  metade) e demais usos existentes.
+- **Ownership:** **Game** (`EXTEND` em persistência/UI/movimento já existentes);
+  **Engine KEEP** — nenhum mecanismo genérico novo em input, tempo ou simulação; não
+  houve alteração em `src/CCChaos.Engine`.
+- **Testes e verificação (logs em `/tmp/opencode/autorun-*.log`):** builds Debug/Release
+  0 warnings/0 erros; **1.900/1.900** testes em Debug e Release (0 falhas/skips), com
+  `PlayerMenuTests` (legado/round-trip de `AutoRun`), `PlayerAutoRunTests` (4 combinações
+  com energia) e `TitleIntegrationTests` (pt/en); `--validate-content src/CCChaos.Game`
+  0 erros/0 avisos; smoke Release isolado `--frames 180` rc=0 (`237 updates, 180 frames`,
+  descarte cenas/texturas/entidades 0/0/0, iluminação 0, save em
+  `/tmp/opencode/autorun-smoke-save-20261228` sem arquivo criado). O primeiro intervalo
+  do smoke voltou a mostrar lentidão inicial (6.516,54 ms) antes de ~59,6–59,8 FPS,
+  coerente com F32-006 sem causa atribuída.
+- **Documentação sincronizada:** `README.md`, `docs/ARCHITECTURE.md`,
+  `docs/GAME_DEVELOPMENT_GUIDE.md`, `docs/DECISIONS.md` (D107), `docs/README.md`,
+  `docs/planning/CCChaos_Roadmap_Longo_Prazo_Fases_27-51.md` e os registros em
+  `docs/phases/32/` (`PHASE32_REPORT.md`, `PHASE32_ARCHITECTURE_REVIEW.md`,
+  `PHASE32_BASELINE_REPORT.md`, `PHASE32_TEST_MATRIX.md`,
+  `PHASE32_RUNTIME_VALIDATION.md`, `PHASE32_CHANGELOG.md`).
+- **Limites:** sem alteração de arte; revisão visual/manual, interação física com o menu
+  e a sensação de corrida/caminhada pelo proprietário permanecem `NOT VERIFIED`; sem
+  commit/tag/push; a Fase 32 continua aberta e as Fases 33+ não foram iniciadas.
+
+## Fase 32 — Revisão estrutural e técnica abrangente: linha de base e auditoria inicial (28/12/2026)
+
+Em 28/12/2026 o proprietário autorizou a **Fase 32 — Revisão estrutural e técnica
+abrangente** como revisão contínua, iterativa e sem tamanho/escopo predeterminados; a
+fase só termina quando o proprietário declarar explicitamente seu encerramento. Esta
+primeira entrega é somente de auditoria e documentação: nenhum código, conteúdo, arte
+ou save foi alterado.
+
+- **Estado inicial e Git:** HEAD `bf0871b` (`phase-31`), branch `main` 4 commits à
+  frente de `origin/main`, árvore trabalhista limpa; sem operações Git mutáveis, push,
+  release ou tag.
+- **Linha de base real (logs em `/tmp/opencode/phase32-audit/`):** SDK local 10.0.403 /
+  runtime 10.0.14; build Debug e Release 0 warnings/0 erros; **1.895/1.895** testes em
+  Debug e Release (0 falhas/0 skips); `--validate-content src/CCChaos.Game` 0 erros/0
+  avisos; smoke Release isolado `--frames 180` com save temporário rc=0 (`3738 updates,
+  180 frames`, descarte 0/0/0, iluminação 0, save vazio); repetição isolada rc=0 (`194
+  updates, 180 frames`, descarte 0/0/0). O primeiro smoke mostrou throttling inicial
+  (~0,1–1 FPS/UPS até 30, intervalo de ~10,97 s) antes de ~58–59 FPS; a repetição não
+  reproduziu o padrão — causa não atribuída.
+- **Achados iniciais (registro completo em `docs/phases/32/PHASE32_FINDINGS.md`):**
+  `F32-001` `POTENTIAL_IMPROVEMENT` P4 `FIXED_PENDING_OWNER_REVIEW` — documentos
+  canônicos afirmavam "Fase 32 não iniciada"; ponteiros atuais sincronizados nesta
+  entrega, preservando histórico datado. `F32-002` `PERFORMANCE_FINDING` P4 `OPEN`
+  (`PARTIAL`) — `DemoScene.DrawForaging` chama `ForagingSession.ActiveForMap`/
+  `TreesForMap`/`BushesForMap` em todo frame, alocando LINQ/arrays e fazendo busca
+  linear de espécie; smokes mostram draw alocado não nulo (`1648`–`243848` B por
+  intervalo), atribuição completa não isolada. `F32-003` `POTENTIAL_IMPROVEMENT` P4
+  `OPEN` (`NOT VERIFIED`) — `AreaWorldState.GetAll()` como `IReadOnlyCollection` sobre
+  `Dictionary.Values` pode boxar enumerador struct em `foreach` por frame
+  (`DrawPlaceables`, `RebuildStaticDrawItems`); não medido. `F32-004`
+  `POTENTIAL_IMPROVEMENT` P4 `OPEN` (`PARTIAL`) — `JsonSaveStore.Save` serializa antes
+  de checar `_maxFileBytes`; rejeita sem publicar/corromper, custo ocorre antes do
+  limite. `F32-005` `OWNER_DECISION_REQUIRED` P4 `OPEN` — roadmap ainda reserva
+  "Fase 32 — Minas" enquanto o número 32 foi usado para esta revisão contínua.
+  `F32-006` `NOT_VERIFIED` P3 `OPEN` — throttling inicial divergente entre smokes
+  isolados. `F32-007` `POTENTIAL_IMPROVEMENT` P4 `OPEN` (`PARTIAL`) — referências
+  diretas esparsas em testes para alguns componentes (`ForagingTransaction`,
+  `SpriteRenderer`, contratos pontuais de Engine).
+- **Auditoria sem defeito confirmado:** fronteira Engine/Game (Engine sem referência a
+  `CCChaos.Game`; `Contracts.Tests` referencia somente a Engine); save/load F9 e
+  transição diária validam/restauram candidato antes de publicar e descartam cena em
+  falha; `SimulationClock`/`SimulationScheduler`/`SimulationPauseController`;
+  `Inventory`/`InventoryEdit`/`ContainerTransaction`/`DeterministicRandom`;
+  `Camera2D`/`PresentationLayout`/`SpriteRenderer`/`ScreenFade`; `ActionInput`/
+  `GameplayInputGate`/`DemoGameplayBarrier`; `TileMapRenderer`; `SceneEffects`.
+- **Documentação e entrega:** documentos em `docs/phases/32/` (`PHASE32_REPORT.md`,
+  `PHASE32_BASELINE_REPORT.md`, `PHASE32_ARCHITECTURE_REVIEW.md`,
+  `PHASE32_FINDINGS.md`, `PHASE32_TEST_MATRIX.md`, `PHASE32_RUNTIME_VALIDATION.md`,
+  `PHASE32_CHANGELOG.md`); ponteiros de estado sincronizados em `README.md`,
+  `docs/ARCHITECTURE.md`, `docs/GAME_DEVELOPMENT_GUIDE.md`, `docs/README.md` e no
+  roadmap. A Fase 32 permanece aberta; Fases 33+ não iniciadas.
+- **Pendências / próximo passo permitido:** aguardar exigências específicas do
+  proprietário para a Fase 32; não encerrar a fase sem declaração explícita; não iniciar
+  Fases 33+; não executar operações Git mutáveis sem autorização.
+
 ## Aceite formal da Fase 31 e tag `phase-31` (27/12/2026)
 
 Em 27/12/2026 o proprietário declarou que a **Fase 31 está aceita** e autorizou consolidar

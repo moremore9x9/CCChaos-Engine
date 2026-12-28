@@ -33,15 +33,25 @@ internal static class DemoHotbarView
         ArgumentNullException.ThrowIfNull(iconAtlas);
         ArgumentNullException.ThrowIfNull(fishingIconAtlas);
 
-        renderer.DrawRectangle(state.HotbarBounds, BarColor);
+        float opacity = Math.Clamp(state.HotbarOpacity, 0f, 1f);
+        Color barColor = Fade(BarColor, opacity);
+        Color slotColor = Fade(SlotColor, opacity);
+        Color hoverColor = Fade(HoverColor, opacity);
+        Color selectedColor = Fade(SelectedColor, opacity);
+        Color borderColor = Fade(BorderColor, opacity);
+        Color selectedBorderColor = Fade(SelectedBorderColor, opacity);
+        Color quantityColor = Fade(QuantityColor, opacity);
+        Color quantityBackdropColor = Fade(QuantityBackdropColor, opacity);
+        Color iconColor = Fade(Color.White, opacity);
+        renderer.DrawRectangle(state.HotbarBounds, barColor);
         SlotGridLayout layout = state.HotbarLayout;
         for (int index = 0; index < layout.Count; index++)
         {
             Rectangle bounds = layout.GetBounds(index);
             bool selected = index == state.HotbarSelection.Index;
             bool hovered = index == state.HoveredHotbarIndex;
-            renderer.DrawRectangle(bounds, selected ? SelectedColor : hovered ? HoverColor : SlotColor);
-            DrawBorder(renderer, bounds, selected ? SelectedBorderColor : BorderColor, selected ? 2 : 1);
+            renderer.DrawRectangle(bounds, selected ? selectedColor : hovered ? hoverColor : slotColor);
+            DrawBorder(renderer, bounds, selected ? selectedBorderColor : borderColor, selected ? 2 : 1);
 
             DemoHotbarEntry entry = state.HotbarEntries[index];
             if (!entry.IsEmpty && entry.IconFrame is int iconFrame)
@@ -51,12 +61,12 @@ internal static class DemoHotbarView
                     ? FishingIconAtlas.GetCell(iconFrame)
                     : FarmingIconAtlas.GetCell(iconFrame);
                 renderer.DrawSprite(fishing ? fishingIconAtlas : iconAtlas,
-                    new Vector2(bounds.X + 3, bounds.Y + 3), Color.White, source);
+                    new Vector2(bounds.X + 3, bounds.Y + 3), iconColor, source);
             }
             else if (!entry.IsEmpty && entry.AtlasFrame is int frame)
             {
                 FarmAtlasCell cell = FarmingAtlas.GetCell(frame);
-                renderer.DrawSprite(atlas, new Vector2(bounds.X + 3, bounds.Y + 3), Color.White,
+                renderer.DrawSprite(atlas, new Vector2(bounds.X + 3, bounds.Y + 3), iconColor,
                     new Rectangle(cell.X, cell.Y, cell.Width, cell.Height));
             }
             else if (!entry.IsEmpty)
@@ -65,15 +75,19 @@ internal static class DemoHotbarView
                 string initial = entry.DisplayName.Length > 0 ? entry.DisplayName[..1].ToUpperInvariant() : "?";
                 Vector2 size = font.MeasureString(initial);
                 renderer.DrawText(font, initial,
-                    new Vector2(bounds.Center.X - size.X / 2f, bounds.Y + 3), QuantityColor);
+                    new Vector2(bounds.Center.X - size.X / 2f, bounds.Y + 3), quantityColor);
             }
 
             if (entry.IsEmpty) continue;
             Rectangle quantityBounds = new(bounds.X + 1, bounds.Bottom - 9, bounds.Width - 2, 8);
-            renderer.DrawRectangle(quantityBounds, QuantityBackdropColor);
-            renderer.DrawText(font, entry.Quantity, new Vector2(quantityBounds.X + 1, quantityBounds.Y), QuantityColor);
+            renderer.DrawRectangle(quantityBounds, quantityBackdropColor);
+            renderer.DrawText(font, entry.Quantity, new Vector2(quantityBounds.X + 1, quantityBounds.Y), quantityColor);
         }
     }
+
+    private static Color Fade(Color color, float opacity) => opacity >= 1f
+        ? color
+        : new Color(color.R, color.G, color.B, (byte)MathF.Round(color.A * opacity));
 
     private static void DrawBorder(SpriteRenderer renderer, Rectangle bounds, Color color, int thickness)
     {

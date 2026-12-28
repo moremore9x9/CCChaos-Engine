@@ -588,6 +588,64 @@ public sealed class DayTransitionTransactionTests
         Assert.False(prepared.Candidate.SavedPlayerExhausted);
     }
 
+    [Theory]
+    [InlineData(-15f)]
+    [InlineData(-16.5f)]
+    public void EnergyCollapseAtOrBelowThresholdPublishesWakeAndPendingShippingSummary(float collapsedEnergy)
+    {
+        var world = new DayTransitionTestWorld();
+        long ticks = 2 * GameCalendar.DayLengthTicks + 10 * TimeSpan.TicksPerHour;
+        var time = new SimulationClockState(ticks, 0,
+            DemoSaveData.SimulationRateNumerator, DemoSaveData.SimulationRateDenominator);
+        EconomyPricing pricing = EconomyTestData.ProductionPricing();
+        ItemCatalog catalog = world.Farming.Items;
+        Wallet wallet = Wallet.Create(pricing);
+        ShippingBin bin = ShippingBin.Create(catalog);
+        bin.Append(new ItemStack("cropAProduce", 2, InventoryQuality.ToAttributes(CropQuality.Silver)));
+        bin.Append(new ItemStack("wood", 3));
+        bin.Append(new ItemStack("cropASeed", 1));
+        DayTransitionPrepared<WakeScene>? prepared = null;
+        int published = 0;
+        int invalid = 0;
+
+        bool result = DayTransitionRunner.TryRun(ticks, voluntarySleep: false,
+            world.Context(time) with
+            {
+                PlayerEnergy = collapsedEnergy,
+                PlayerMaximumEnergy = 270f,
+                PlayerExhausted = true,
+                ShippingBin = bin.Capture(),
+                Wallet = wallet.CaptureState(),
+                Pricing = pricing,
+            },
+            AuthoredNpcStates, (_, _, _, _, _) => new WakeScene(),
+            _ => new SaveWriteResult(true),
+            value => { published++; prepared = value; }, _ => { },
+            _ => invalid++, _ => { }, prepareActivation: null, energyCollapse: true);
+
+        Assert.True(result);
+        Assert.Equal(1, published);
+        Assert.Equal(0, invalid);
+        DemoSaveData candidate = prepared!.Candidate;
+        Assert.Equal(3 * GameCalendar.DayLengthTicks, candidate.WorldTime.WorldTicks);
+        Assert.Equal(PlayerEnergyState.CalculateWakeEnergy(collapsedEnergy, 270f, true, ticks),
+            candidate.SavedPlayerEnergy, 3);
+        Assert.True(candidate.SavedPlayerEnergy > 0);
+        Assert.False(candidate.SavedPlayerExhausted);
+        Assert.NotNull(candidate.Wallet);
+        Assert.Equal(626, candidate.Wallet!.Gold);
+        Assert.Equal(1, candidate.Wallet.Revision);
+        Assert.Equal("shipping", candidate.Wallet.Entries[^1].Reason);
+        Assert.Equal(126, candidate.Wallet.Entries[^1].Delta);
+        Assert.NotNull(candidate.ShippingBin);
+        Assert.Empty(candidate.ShippingBin!.Items!);
+        Assert.NotNull(candidate.ShippingSummary);
+        Assert.Equal(prepared.Plan.FarmingDay, candidate.ShippingSummary!.Day);
+        Assert.Equal(126, candidate.ShippingSummary.TotalGold);
+        Assert.True(candidate.ShippingSummary.IsPendingPresentation);
+        candidate.ShippingSummary.Validate(pricing, catalog);
+    }
+
     /// <summary>Roster mínimo válido: cada NPC da área de despertar na posição autoral.</summary>
     private static DemoNpc.State[] AuthoredNpcStates(MapAssets.Definition wakeMap, long _) =>
         wakeMap.Npcs.Select(npc => new DemoNpc.State(

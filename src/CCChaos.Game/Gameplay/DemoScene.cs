@@ -29,6 +29,7 @@ internal sealed class DemoScene : IScene
     private readonly SpriteRenderer _renderer;
     private readonly DemoConfiguration _configuration;
     private readonly ActionInput<DemoAction> _input;
+    private readonly Func<bool> _isAutoRun;
     private readonly IMouseInputState _mouseInput;
     private readonly Func<Point> _getWindowSize;
     private readonly Func<Vector2, Point, bool> _isMouseInputConsumed;
@@ -105,6 +106,7 @@ internal sealed class DemoScene : IScene
     private readonly PlayerEnergyState _playerEnergy;
     private readonly CombatActionExecutor _combat;
     private readonly ToolActionState _toolAction = new();
+    private readonly ToolUseHold _toolHold = new();
     private readonly Func<string?> _getSelectedItemId;
     private readonly FishingState _fishing;
     private readonly FishingCatalog? _fishingCatalog;
@@ -142,16 +144,10 @@ internal sealed class DemoScene : IScene
     private TileTarget? _farmTarget;
     private string? _selectedTargetStatusText;
     private string? _farmingStatusText;
-    private TimeSpan _feedbackRemaining;
-    public string? EssentialFeedback => _feedbackRemaining > TimeSpan.Zero ? _farmingStatusText : null;
 
     private string? ActionFeedback
     {
-        set
-        {
-            _farmingStatusText = value;
-            _feedbackRemaining = value is null ? TimeSpan.Zero : TimeSpan.FromSeconds(2);
-        }
+        set => _farmingStatusText = value;
     }
     private Texture2D? _markerTexture;
     private bool _markerInvalid;
@@ -166,6 +162,7 @@ internal sealed class DemoScene : IScene
     internal bool HideDemoMarkers { get; set; }
     public string AreaId => _area.Id;
     public Vector2 PlayerPosition => _player.Entity.Position;
+    public Vector2 PlayerSize => _player.Entity.Size;
     public int EntityCount => _entities.Count;
     public TileTarget? SelectedTarget => _selectedTarget;
     public HealthState PlayerHealth => _playerCombat.Health;
@@ -249,12 +246,14 @@ internal sealed class DemoScene : IScene
         Func<WeatherKind>? getWeather = null, Func<long>? getDay = null,
         Func<TitleKey, string>? getText = null, Func<ulong>? getWorldSeed = null,
         ForagingSession? foraging = null, ForagingCatalog? foragingCatalog = null,
-        Texture2D? foragingSpriteTexture = null, Texture2D? foragingIconTexture = null)
+        Texture2D? foragingSpriteTexture = null, Texture2D? foragingIconTexture = null,
+        Func<bool>? isAutoRun = null)
     {
         _graphicsDevice = graphicsDevice;
         _renderer = renderer;
         _configuration = configuration;
         _input = input;
+        _isAutoRun = isAutoRun ?? (() => true);
         _mouseInput = mouseInput;
         _getWindowSize = getWindowSize;
         _isMouseInputConsumed = isMouseInputConsumed;
@@ -441,6 +440,7 @@ internal sealed class DemoScene : IScene
         _selectedTargetStatusText = null;
         _combat.Cancel();
         _toolAction.Cancel();
+        _toolHold.Reset();
         ResetFishing();
         _holdInput.Reset();
         _effects.Clear();
@@ -451,11 +451,21 @@ internal sealed class DemoScene : IScene
         _resources.SceneExited();
     }
 
+    /// <summary>
+    /// Com Auto Run ativo, correr é o padrão e segurar Sprint reduz para caminhada; desativado,
+    /// Sprint volta a multiplicar a velocidade. A exaustão continua escalando ambos os modos.
+    /// </summary>
+    internal static float CalculateMoveSpeed(float playerSpeed, float runSpeedMultiplier,
+        float energyMultiplier, bool autoRun, bool sprintHeld)
+    {
+        bool running = autoRun != sprintHeld;
+        return playerSpeed * (running ? runSpeedMultiplier : 1f) * energyMultiplier;
+    }
+
     public void Update(TimeSpan elapsed)
     {
         if (!_entered) throw new InvalidOperationException("A cena precisa estar ativa para atualizar.");
         if (elapsed == TimeSpan.Zero || _playerCombat.Health.IsDefeated) return;
-        _feedbackRemaining = elapsed >= _feedbackRemaining ? TimeSpan.Zero : _feedbackRemaining - elapsed;
         _effects.Update(elapsed, OutdoorWeather, _season, Camera.GetVisibleWorldBounds(_viewSize), Camera.Zoom,
             _supportsFootstep);
         UpdateTrees((float)elapsed.TotalSeconds);
@@ -472,6 +482,7 @@ internal sealed class DemoScene : IScene
         if (!IsFishingActive && _fishing.PendingCatches.Count > 0) DeliverPendingCatches();
         if (selectedItem is not { IsWeapon: true }) _playerCombat.CancelGuard();
         _combat.CancelIfSelectionChanged(selectedItem);
+        _toolHold.Observe(_input.IsHeld(DemoAction.UseTool), selectedItem?.Id);
         _toolAction.CancelIfSelectionChanged(selectedItem?.Id);
         ToolActionAdvance toolAdvance = _toolAction.Advance(elapsed);
         if (toolAdvance.Impact) ResolveToolImpact();
@@ -482,9 +493,8 @@ internal sealed class DemoScene : IScene
         _player.OutlineColor = _playerCombat.IsHitFlashing ? new Color(255, 120, 100) : null;
         if (_input.IsPressed(DemoAction.ToggleCamera)) FreeCamera = !FreeCamera;
         Vector2 direction = _input.GetMovement(DemoAction.MoveLeft, DemoAction.MoveRight, DemoAction.MoveUp, DemoAction.MoveDown);
-        float moveSpeed = _configuration.PlayerSpeed
-            * (_input.IsHeld(DemoAction.Sprint) ? _configuration.RunSpeedMultiplier : 1f)
-            * _playerEnergy.MovementSpeedMultiplier;
+        float moveSpeed = CalculateMoveSpeed(_configuration.PlayerSpeed, _configuration.RunSpeedMultiplier,
+            _playerEnergy.MovementSpeedMultiplier, _isAutoRun(), _input.IsHeld(DemoAction.Sprint));
         Point internalSize = GetInternalSize();
         if (FreeCamera)
         {
@@ -556,35 +566,44 @@ internal sealed class DemoScene : IScene
             }
 
             bool mouseUse = _mouseInput.WasLeftPressed;
+            bool usePressed = _input.IsPressed(DemoAction.UseTool);
             if (!_defeatPending && !IsFishingActive && !fishingActiveAtStart
-                && _input.IsPressed(DemoAction.UseTool) && !(mouseUse && pointerConsumed)
                 && !_playerCombat.IsGuarding)
             {
-                if (selectedItem is { Category: ItemCategory.FishingRod })
+                if (usePressed && !(mouseUse && pointerConsumed))
                 {
-                    TryStartFishingCast(selectedItem, mouseUse ? cursorTarget : directionalTarget);
-                }
-                else if (selectedItem is { Category: ItemCategory.CrabPot })
-                {
-                    TryPlaceCrabPot(selectedItem, mouseUse ? cursorTarget : directionalTarget);
-                }
-                else if (selectedItem is { IsWeapon: true })
-                {
-                    Vector2? pointerWorld = null;
-                    if (mouseUse
-                        && _targetResolver.TryCursorToWorld(_mouseInput.Position, windowSize, Camera,
-                            _renderer.Layout, out Vector2 world))
-                        pointerWorld = world;
-                    if (_combat.TryBegin(selectedItem, _player.Entity.Position, _player.Entity.Size,
-                            _player.FacingDirection, pointerWorld))
+                    if (selectedItem is { Category: ItemCategory.FishingRod })
                     {
-                        _player.Face(_combat.Direction);
-                        ActionFeedback = null;
+                        TryStartFishingCast(selectedItem, mouseUse ? cursorTarget : directionalTarget);
+                    }
+                    else if (selectedItem is { Category: ItemCategory.CrabPot })
+                    {
+                        TryPlaceCrabPot(selectedItem, mouseUse ? cursorTarget : directionalTarget);
+                    }
+                    else if (selectedItem is { IsWeapon: true })
+                    {
+                        Vector2? pointerWorld = null;
+                        if (mouseUse
+                            && _targetResolver.TryCursorToWorld(_mouseInput.Position, windowSize, Camera,
+                                _renderer.Layout, out Vector2 world))
+                            pointerWorld = world;
+                        if (_combat.TryBegin(selectedItem, _player.Entity.Position, _player.Entity.Size,
+                                _player.FacingDirection, pointerWorld))
+                        {
+                            _player.Face(_combat.Direction);
+                            ActionFeedback = null;
+                        }
+                    }
+                    else
+                    {
+                        StartToolAction(selectedItem, mouseUse ? cursorTarget : directionalTarget, mouseUse);
                     }
                 }
-                else
+                else if (!usePressed && _toolHold.WantsRepeat(_toolAction.IsActive, pointerConsumed,
+                             cursorTarget is not null, directionalTarget is not null))
                 {
-                    StartToolAction(selectedItem, mouseUse ? cursorTarget : directionalTarget);
+                    StartToolAction(selectedItem, _toolHold.UsesMouse ? cursorTarget : directionalTarget,
+                        _toolHold.UsesMouse);
                 }
             }
 
@@ -641,6 +660,7 @@ internal sealed class DemoScene : IScene
     public void CancelToolAction()
     {
         _toolAction.Cancel();
+        _toolHold.Reset();
         _effects.CancelPose();
         _playerPose = null;
         if (_fishingPhase != FishingPhase.Idle)
@@ -1290,9 +1310,10 @@ internal sealed class DemoScene : IScene
 
     /// <summary>
     /// Aceita uma ação de ferramenta e trava item, direção e tile até o impacto. O input
-    /// durante a linha de tempo é ignorado; não há fila de golpes.
+    /// durante a linha de tempo não é enfileirado; após um impacto repetível, a mesma
+    /// pressão contínua pode iniciar o próximo golpe quando a ação terminar.
     /// </summary>
-    private void StartToolAction(ItemDefinition? selectedItem, TileTarget? actionTarget)
+    private void StartToolAction(ItemDefinition? selectedItem, TileTarget? actionTarget, bool usesMouse)
     {
         if (_toolAction.IsActive) return;
         bool wildSeed = selectedItem is not null
@@ -1310,6 +1331,7 @@ internal sealed class DemoScene : IScene
         if (!_toolAction.Begin(selectedItem.Id, facing, actionTarget?.TilePosition, _playerEnergy.IsExhausted))
             return;
 
+        _toolHold.Arm(selectedItem.Id, usesMouse);
         _player.Face(facing);
         _effects.CancelPose();
         ActionFeedback = null;
@@ -1327,6 +1349,7 @@ internal sealed class DemoScene : IScene
         if (itemId is not null) _farming.Items.TryGet(itemId, out item);
 
         bool succeeded = false;
+        bool repeatable = false;
         if (itemId is null || item is null)
         {
             ActionFeedback = _farming.Messages.SelectTool;
@@ -1381,6 +1404,7 @@ internal sealed class DemoScene : IScene
                     ForageActionOutcome outcome = _foraging.ChopWildTree(_area.Id, tile.X, tile.Y,
                         itemId, _farming.Inventory, _farming.Items);
                     succeeded = outcome.Result is ForageActionResult.Damaged or ForageActionResult.Chopped;
+                    repeatable = outcome.Result == ForageActionResult.Damaged;
                     ActionFeedback = outcome.Message;
                     if (outcome.Result == ForageActionResult.Chopped)
                     {
@@ -1393,6 +1417,7 @@ internal sealed class DemoScene : IScene
                     && resource is not null)
                 {
                     succeeded = ExecuteResourceHit(resource, itemId, facing);
+                    repeatable = succeeded && resource.Blocks;
                 }
                 else if (!IsFarmingTarget(tile))
                 {
@@ -1421,6 +1446,7 @@ internal sealed class DemoScene : IScene
             }
         }
 
+        _toolHold.MarkImpact(repeatable);
         float cost = ToolActionState.EnergyCost(itemId, succeeded);
         if (cost > 0) _playerEnergy.Spend(cost);
     }

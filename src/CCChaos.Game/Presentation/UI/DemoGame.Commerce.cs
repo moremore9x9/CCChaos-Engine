@@ -877,7 +877,7 @@ internal sealed partial class DemoGame
         if (string.IsNullOrEmpty(_economyHudText)) return;
         SpriteFont font = _font!;
         int width = (int)MathF.Ceiling(font.MeasureString(_economyHudText).X);
-        Rectangle bounds = hud.GetPlayerGoldBounds(width);
+        Rectangle bounds = hud.GetPlayerGoldBounds(width, _uiState.TopHudOffsetY);
         renderer.DrawRectangle(bounds, new Color(0, 0, 0, 210));
         renderer.DrawText(font, _economyHudText,
             new Vector2(bounds.X + DemoHudLayout.GoldPaddingX,

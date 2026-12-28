@@ -135,6 +135,49 @@ public sealed class DeveloperPanelStateTests
         Assert.Equal(new EntityState("neighbor", 16, 32), snapshot.State.Npcs[0].Entity);
     }
 
+    [Fact]
+    public void MissingOptionalTransitionSnapshotDoesNotBlockMandatoryCollapse()
+    {
+        int captures = 0;
+        DeveloperTransitionSnapshotAttempt disabled = DemoGame.CaptureDeveloperTransitionSnapshot(
+            enabled: false, () => { captures++; return CreateSnapshot(Guid.NewGuid(), 1); });
+        Assert.Equal(0, captures);
+        Assert.False(disabled.Captured);
+        Assert.Null(disabled.Failure);
+        Assert.False(disabled.BlocksTransition(voluntarySleep: false));
+        Assert.False(disabled.BlocksTransition(voluntarySleep: true));
+
+        DeveloperTransitionSnapshotAttempt failed = DemoGame.CaptureDeveloperTransitionSnapshot(
+            enabled: true, () =>
+            {
+                captures++;
+                throw new InvalidDataException("Energia salva no limiar de colapso ou abaixo dele.");
+            });
+        Assert.Equal(1, captures);
+        Assert.False(failed.Captured);
+        Assert.Null(failed.Snapshot);
+        Assert.Equal("Energia salva no limiar de colapso ou abaixo dele.", failed.Failure);
+        Assert.False(failed.BlocksTransition(voluntarySleep: false));
+        Assert.True(failed.BlocksTransition(voluntarySleep: true));
+    }
+
+    [Fact]
+    public void ValidTransitionSnapshotIsPreservedAndUnexpectedFailuresPropagate()
+    {
+        DeveloperSnapshot expected = CreateSnapshot(Guid.NewGuid(), 12);
+        DeveloperTransitionSnapshotAttempt captured = DemoGame.CaptureDeveloperTransitionSnapshot(
+            enabled: true, () => expected);
+
+        Assert.True(captured.Captured);
+        Assert.Same(expected, captured.Snapshot);
+        Assert.Null(captured.Failure);
+        Assert.False(captured.BlocksTransition(voluntarySleep: false));
+        Assert.False(captured.BlocksTransition(voluntarySleep: true));
+
+        Assert.Throws<NullReferenceException>(() => DemoGame.CaptureDeveloperTransitionSnapshot(
+            enabled: true, () => throw new NullReferenceException("erro inesperado")));
+    }
+
     private static DeveloperSnapshot CreateSnapshot(Guid session, int tick) =>
         DeveloperSnapshot.Create(session, "profile-test", new DemoSaveData
         {

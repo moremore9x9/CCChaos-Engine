@@ -72,6 +72,45 @@ public sealed class DemoUiStateTests
     }
 
     [Fact]
+    public void HotbarRaisesToTheTopWhenThePlayerIsNearItsBase()
+    {
+        DemoUiState state = NewState();
+        state.UpdateHotbarPlacement(new Rectangle(232, 230, 16, 16), lockToolbar: false,
+            hintsVisible: false, diagnosticsVisible: false);
+
+        Assert.True(state.IsHotbarRaised);
+        Assert.Equal(new Rectangle(93, 4, 294, 30), state.HotbarBounds);
+        Assert.Equal(new Point(97, 8), state.HotbarLayout.Origin);
+        Assert.Equal(1f, state.HotbarOpacity);
+        Assert.Equal(15, state.TopHudOffsetY);
+        Assert.True(state.TrySelectHotbar(new Point(220, 12)));
+        Assert.Equal(5, state.HotbarSelection.Index);
+        Assert.False(state.TrySelectHotbar(new Point(220, 245)));
+
+        state.UpdateHotbarPlacement(new Rectangle(232, 100, 16, 16), lockToolbar: false,
+            hintsVisible: false, diagnosticsVisible: false);
+        Assert.False(state.IsHotbarRaised);
+        Assert.Equal(new Rectangle(93, 236, 294, 30), state.HotbarBounds);
+        Assert.Equal(new Point(97, 240), state.HotbarLayout.Origin);
+        Assert.Equal(0, state.TopHudOffsetY);
+    }
+
+    [Fact]
+    public void LockedToolbarStaysAtTheBaseAndFadesBehindThePlayer()
+    {
+        DemoUiState state = NewState();
+        state.UpdateHotbarPlacement(new Rectangle(200, 240, 16, 16), lockToolbar: true,
+            hintsVisible: false, diagnosticsVisible: false);
+        Assert.False(state.IsHotbarRaised);
+        Assert.Equal(new Rectangle(93, 236, 294, 30), state.HotbarBounds);
+        Assert.Equal(DemoHotbarPlacement.LockedMinimumOpacity, state.HotbarOpacity, 3);
+
+        state.UpdateHotbarPlacement(new Rectangle(200, 100, 16, 16), lockToolbar: true,
+            hintsVisible: false, diagnosticsVisible: false);
+        Assert.Equal(1f, state.HotbarOpacity);
+    }
+
+    [Fact]
     public void HotbarSelectionWrapsInBothDirections()
     {
         DemoUiState state = NewState();
@@ -457,6 +496,24 @@ public sealed class DemoUiStateTests
         Assert.Equal(8, state.HotbarSelection.Index);
         Assert.False(state.ToggleDiagnosticsAndHints());
         Assert.False(state.ShowDiagnosticsAndHints);
+    }
+
+    [Fact]
+    public void HintStripIsVisibleOnlyWhenDiagnosticsAndHintsAreEnabledWithoutModals()
+    {
+        var state = NewState();
+        Assert.False(state.ShouldShowHintStrip(developerPanelOpen: false));
+        Assert.True(state.OpenMenu());
+        Assert.True(state.ToggleDiagnosticsAndHints());
+        Assert.False(state.ShouldShowHintStrip(developerPanelOpen: false));
+        Assert.True(state.CloseMenu());
+        Assert.True(state.ShouldShowHintStrip(developerPanelOpen: false));
+        Assert.False(state.ShouldShowHintStrip(developerPanelOpen: true));
+        Assert.True(state.OpenSleepPrompt());
+        Assert.False(state.ShouldShowHintStrip(developerPanelOpen: false));
+        Assert.True(state.CloseSleepPrompt());
+        Assert.False(state.ToggleDiagnosticsAndHints());
+        Assert.False(state.ShouldShowHintStrip(developerPanelOpen: false));
     }
 
     [Fact]

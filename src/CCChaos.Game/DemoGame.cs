@@ -102,8 +102,6 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
     private PlayerEnergyState _playerEnergy = null!;
     private bool _showCombatNotice;
     private ArenaVisit? _arenaVisit;
-    private string[] _playerHealthTexts = [];
-    private string[] _playerEnergyTexts = [];
     private DemoDialogue? _dialogue;
     private DialogueCatalog? _dialogues;
     private NpcScheduleCatalog? _schedules;
@@ -134,6 +132,29 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
     private int _diagnosticsLineCount;
     private const long DiagnosticBoundaryTicks = TimeSpan.TicksPerHour;
     private static readonly TimeSpan CollapseRetryDelay = TimeSpan.FromSeconds(1);
+
+    // Paleta original do HUD vertical de vida/energia; pixels desenhados em código, sem asset.
+    private static readonly Color PlayerMeterOutline = new(44, 31, 25, 255);
+    private static readonly Color PlayerMeterFrame = new(172, 101, 45, 255);
+    private static readonly Color PlayerMeterHighlight = new(226, 153, 78, 255);
+    private static readonly Color PlayerMeterShadow = new(104, 58, 31, 255);
+    private static readonly Color PlayerMeterCapField = new(58, 41, 33, 255);
+    private static readonly Color PlayerMeterInterior = new(238, 223, 188, 255);
+    private static readonly Color PlayerMeterInteriorShadow = new(199, 177, 136, 255);
+    private static readonly Color PlayerMeterHitOutline = new(145, 45, 39, 255);
+    private static readonly Color PlayerMeterHitInterior = new(244, 213, 198, 255);
+    private static readonly Color PlayerMeterEnergyGlyph = new(252, 214, 98, 255);
+    private static readonly Color PlayerMeterHealthGlyph = new(248, 158, 128, 255);
+    private static readonly Color PlayerMeterGuard = new(148, 210, 252, 255);
+    private static readonly Color PlayerMeterGreenFill = new(100, 188, 84, 255);
+    private static readonly Color PlayerMeterGreenHighlight = new(148, 218, 114, 255);
+    private static readonly Color PlayerMeterGreenShadow = new(56, 128, 58, 255);
+    private static readonly Color PlayerMeterYellowFill = new(226, 174, 60, 255);
+    private static readonly Color PlayerMeterYellowHighlight = new(250, 214, 108, 255);
+    private static readonly Color PlayerMeterYellowShadow = new(156, 108, 36, 255);
+    private static readonly Color PlayerMeterRedFill = new(210, 74, 60, 255);
+    private static readonly Color PlayerMeterRedHighlight = new(240, 120, 92, 255);
+    private static readonly Color PlayerMeterRedShadow = new(142, 42, 42, 255);
 
     /// <summary>Teclas numéricas 1–0 mapeadas para os dez primeiros slots da hotbar, na ordem.</summary>
     private static readonly DemoAction[] SlotActions =
@@ -318,13 +339,6 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
             throw new InvalidDataException(
                 $"Inimigos inválidos em 'Data/enemies.json' ({error.Name}): {error.Message} Requisito: {error.Requirement}");
         }
-        _playerHealthTexts = new string[PlayerCombatState.MaximumHealth + 1];
-        for (int health = 0; health < _playerHealthTexts.Length; health++)
-            _playerHealthTexts[health] = $"HP {health}/{PlayerCombatState.MaximumHealth}";
-        int maximumEnergy = (int)PlayerEnergyState.StartingMaximumEnergy;
-        _playerEnergyTexts = new string[maximumEnergy + 1];
-        for (int energy = 0; energy < _playerEnergyTexts.Length; energy++)
-            _playerEnergyTexts[energy] = $"Energia {energy}/{maximumEnergy}";
         ResourceCatalog resourceCatalog = ResourceCatalog.Load();
         IReadOnlyList<ResourceContentError> resourceErrors = ResourceValidator.Validate(resourceCatalog,
             MapDefinitions(), _farmingAssets!.Farmland, _playerAssets!.Sheet.FrameSize.ToVector2(),
@@ -620,6 +634,11 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
         bool pointerLayoutCurrent = IsPresentationLayoutCurrent();
         bool hasCursor = !dialogueOpen && !sleepPromptOpen && pointerLayoutCurrent
             && TryGetLogicalCursor(out cursor);
+        DemoScene? placementScene = _scenes.Current as DemoScene;
+        bool placementVisible = placementScene is not null && !dialogueOpen && !menuOpen && !_developerPanel.IsOpen;
+        _uiState.UpdateHotbarPlacement(placementVisible ? GetPlayerLogicalBounds(placementScene!) : null,
+            LockToolbarEnabled, hintsVisible: _uiState.ShowDiagnosticsAndHints,
+            diagnosticsVisible: _uiState.ShowDiagnosticsAndHints && _diagnosticsVisible);
         _uiState.UpdateHover(sceneActive && hasCursor ? cursor : null);
         if (sceneActive && !dialogueOpen && !sleepPromptOpen && !_collapseBlocked && !_playerCombat.Health.IsDefeated)
         {
@@ -939,17 +958,9 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
             if (_uiState.ShowDiagnosticsAndHints && !_uiState.IsMenuOpen && !_developerPanel.IsOpen)
             {
                 renderer.DrawRectangle(hud.GetHeaderBounds(diagnosticsVisible), new Color(0, 0, 0, 210));
-                DrawHudText(renderer, _configuration.Text.Heading, hud.GetHeaderTextPosition(DemoHudLayout.HeaderTitleOffsetY), Color.White);
-                Point instructionsPosition = hud.GetHeaderTextPosition(hud.HeaderInstructionsOffsetY);
-                for (int index = 0; index < hud.InstructionLines.Count; index++)
-                {
-                    DrawHudText(renderer, hud.InstructionLines[index],
-                        new Point(instructionsPosition.X, instructionsPosition.Y + index * hud.LineSpacing), Color.LightGray);
-                }
-                if (hud.ShowAudioLine)
-                {
-                    DrawHudText(renderer, _audioText, hud.GetHeaderTextPosition(hud.HeaderAudioOffsetY), Color.LightBlue);
-                }
+                float headerTextScale = DemoHudLayout.HeaderTextScale;
+                DrawHudText(renderer, _configuration.Text.Heading,
+                    hud.GetHeaderTextPosition(DemoHudLayout.HeaderTitleOffsetY), Color.White, headerTextScale);
                 if (diagnosticsVisible && hud.VisibleDiagnosticsLineCount > 0)
                 {
                     Point diagnosticsPosition = hud.GetHeaderTextPosition(hud.HeaderDiagnosticsOffsetY);
@@ -957,7 +968,25 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
                     for (int index = 0; index < count; index++)
                     {
                         DrawHudText(renderer, _diagnosticsLines[index],
-                            new Point(diagnosticsPosition.X, diagnosticsPosition.Y + index * hud.LineSpacing), Color.LightGreen);
+                            new Point(diagnosticsPosition.X,
+                                diagnosticsPosition.Y + index * hud.HeaderDiagnosticsLineSpacing),
+                            Color.LightGreen, DemoHudLayout.DiagnosticsTextScale);
+                    }
+                }
+                else
+                {
+                    Point instructionsPosition = hud.GetHeaderTextPosition(hud.HeaderInstructionsOffsetY);
+                    for (int index = 0; index < hud.InstructionLines.Count; index++)
+                    {
+                        DrawHudText(renderer, hud.InstructionLines[index],
+                            new Point(instructionsPosition.X,
+                                instructionsPosition.Y + index * hud.HeaderLineSpacing),
+                            Color.LightGray, headerTextScale);
+                    }
+                    if (hud.ShowAudioLine)
+                    {
+                        DrawHudText(renderer, _audioText, hud.GetHeaderTextPosition(hud.HeaderAudioOffsetY),
+                            Color.LightBlue, headerTextScale);
                     }
                 }
             }
@@ -970,23 +999,20 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
 
             DemoScene? scene = _scenes.Current as DemoScene;
             bool dialogueOpen = _dialogue!.IsOpen;
-            bool modalOpen = dialogueOpen || _uiState.IsMenuOpen || _uiState.IsSleepPromptOpen || _developerPanel.IsOpen;
             bool showHealth = scene?.ShowPlayerHealth == true;
-            Rectangle healthBounds = hud.GetPlayerHealthBounds(modalOpen);
+            Rectangle healthBounds = hud.PlayerHealthBounds;
             Rectangle energyBounds = hud.PlayerEnergyBounds;
             Rectangle reservedHudBounds = showHealth ? Rectangle.Union(healthBounds, energyBounds) : energyBounds;
             if (scene is not null && !dialogueOpen)
             {
-                bool combatNotice = _playerCombat.Health.IsDefeated || (_showCombatNotice && _notificationRemaining > TimeSpan.Zero);
-                string? actionFeedback = scene.EssentialFeedback;
-                if (!_uiState.IsMenuOpen && !_uiState.IsSleepPromptOpen && !_developerPanel.IsOpen
-                    && (_uiState.ShowDiagnosticsAndHints || combatNotice || actionFeedback is not null))
+                if (_uiState.ShouldShowHintStrip(_developerPanel.IsOpen))
                 {
+                    bool combatNotice = _playerCombat.Health.IsDefeated || (_showCombatNotice && _notificationRemaining > TimeSpan.Zero);
                     renderer.DrawRectangle(hud.HintStripBounds, new Color(0, 0, 0, 210));
                     string status = combatNotice ? _notification! :
                         _gameplayInput.WaitingForRelease ? _configuration.Text.DialogueReleaseHint
-                        : actionFeedback ?? (_notificationRemaining > TimeSpan.Zero ? _notification!
-                            : scene.IsFishingActive ? FishingStatusText(scene) : scene.StatusText);
+                        : _notificationRemaining > TimeSpan.Zero ? _notification!
+                            : scene.IsFishingActive ? FishingStatusText(scene) : scene.StatusText;
                     DrawHintText(renderer, hud, status);
                 }
                 if (!_uiState.IsMenuOpen && !_developerPanel.IsOpen)
@@ -1002,8 +1028,10 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
                 && !_developerPanel.IsOpen)
             {
                 DrawPlayerEnergy(renderer, energyBounds, scene);
+                if (showHealth) DrawPlayerHealth(renderer, healthBounds, scene);
+                DemoPlayerMeterTooltipView.Draw(renderer, _font!, hud, _uiState.PointerPosition,
+                    showHealth, scene.PlayerEnergy, scene.PlayerHealth.CurrentHealth);
             }
-            if (showHealth && !_uiState.IsMenuOpen && !_developerPanel.IsOpen) DrawPlayerHealth(renderer, healthBounds, scene!);
             _dialogue.Draw(renderer);
             if (_uiState.IsMenuOpen) DrawPlayerMenu(renderer);
             if (_chestSession is not null) DrawChest(renderer);
@@ -1049,58 +1077,140 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
     }
 
     /// <summary>
-    /// HP essencial do jogador, independente de diagnósticos/dicas. A região fica acima da hotbar
-    /// e só é desenhada quando a área é de combate ou a vida está incompleta.
+    /// HP essencial do jogador em barra vertical original de 12×54, imediatamente à esquerda
+    /// da energia e alinhada pela base. Só aparece em área de combate ou com a vida incompleta.
     /// </summary>
     private void DrawPlayerHealth(SpriteRenderer renderer, Rectangle bounds, DemoScene scene)
     {
         int health = Math.Clamp(scene.PlayerHealth.CurrentHealth, 0, PlayerCombatState.MaximumHealth);
-        Color backdrop = scene.IsPlayerHitFlashing ? new Color(92, 28, 28, 235) : new Color(12, 14, 20, 225);
-        renderer.DrawRectangle(bounds, backdrop);
-        renderer.DrawRectangle(new Rectangle(bounds.X, bounds.Y, bounds.Width, 1), new Color(70, 80, 96, 230));
-        DrawHudText(renderer, _playerHealthTexts[health], new Point(bounds.X + 3, bounds.Y + 1),
-            Color.White);
-        int innerWidth = bounds.Width - 6;
-        int fillWidth = (int)MathF.Round(innerWidth
-            * (health / (float)PlayerCombatState.MaximumHealth), MidpointRounding.AwayFromZero);
-        var bar = new Rectangle(bounds.X + 3, bounds.Bottom - 4, innerWidth, 2);
-        renderer.DrawRectangle(bar, new Color(32, 36, 44, 240));
-        Color fill = health > PlayerCombatState.MaximumHealth / 2 ? new Color(92, 204, 108)
-            : health > PlayerCombatState.MaximumHealth / 4 ? new Color(235, 190, 64)
-            : new Color(224, 82, 74);
-        if (fillWidth > 0) renderer.DrawRectangle(new Rectangle(bar.X, bar.Y, fillWidth, bar.Height), fill);
-        if (scene.IsPlayerGuarding)
-            renderer.DrawRectangle(new Rectangle(bounds.Right - 4, bounds.Y + 1, 2, bounds.Height - 2),
-                new Color(150, 210, 255, 240));
+        float fillRatio = health / (float)PlayerCombatState.MaximumHealth;
+        Color fill, highlight, shadow;
+        if (health > PlayerCombatState.MaximumHealth / 2)
+        {
+            (fill, highlight, shadow) = (PlayerMeterGreenFill, PlayerMeterGreenHighlight, PlayerMeterGreenShadow);
+        }
+        else if (health > PlayerCombatState.MaximumHealth / 4)
+        {
+            (fill, highlight, shadow) = (PlayerMeterYellowFill, PlayerMeterYellowHighlight, PlayerMeterYellowShadow);
+        }
+        else
+        {
+            (fill, highlight, shadow) = (PlayerMeterRedFill, PlayerMeterRedHighlight, PlayerMeterRedShadow);
+        }
+
+        DrawPlayerMeter(renderer, bounds, fillRatio, fill, highlight, shadow,
+            energyGlyph: false, hitFlashing: scene.IsPlayerHitFlashing, guarding: scene.IsPlayerGuarding);
     }
 
     /// <summary>
-    /// Energia essencial do jogador, sempre visível durante o gameplay normal. A região vive no
-    /// espaço lógico da UI, acima da vida, e não recebe a câmera nem o zoom do mundo.
+    /// Energia essencial do jogador em barra vertical no canto inferior direito, como no HUD de
+    /// Stardew Valley. Vive no espaço lógico da UI, sem câmera/zoom, e não usa texto numérico.
     /// </summary>
     private void DrawPlayerEnergy(SpriteRenderer renderer, Rectangle bounds, DemoScene scene)
     {
         PlayerEnergyState energyState = scene.PlayerEnergy;
-        int maximum = Math.Max(1, (int)MathF.Round(energyState.MaximumEnergy, MidpointRounding.AwayFromZero));
-        int energy = Math.Clamp((int)MathF.Round(energyState.CurrentEnergy, MidpointRounding.AwayFromZero),
-            0, maximum);
-        Color backdrop = energyState.IsCritical ? new Color(82, 38, 24, 230) : new Color(12, 14, 20, 225);
-        renderer.DrawRectangle(bounds, backdrop);
-        renderer.DrawRectangle(new Rectangle(bounds.X, bounds.Y, bounds.Width, 1), new Color(70, 80, 96, 230));
-        string text = maximum == (int)PlayerEnergyState.StartingMaximumEnergy
-            && energy < _playerEnergyTexts.Length
-            ? _playerEnergyTexts[energy]
-            : $"Energia {energy}/{maximum}";
-        DrawHudText(renderer, text, new Point(bounds.X + 3, bounds.Y + 1), Color.White);
-        int innerWidth = bounds.Width - 6;
-        int fillWidth = (int)MathF.Round(innerWidth * Math.Clamp(energyState.FillRatio, 0f, 1f),
+        Color fill, highlight, shadow;
+        if (energyState.IsCritical)
+        {
+            (fill, highlight, shadow) = (PlayerMeterRedFill, PlayerMeterRedHighlight, PlayerMeterRedShadow);
+        }
+        else if (energyState.IsLow)
+        {
+            (fill, highlight, shadow) = (PlayerMeterYellowFill, PlayerMeterYellowHighlight, PlayerMeterYellowShadow);
+        }
+        else
+        {
+            (fill, highlight, shadow) = (PlayerMeterGreenFill, PlayerMeterGreenHighlight, PlayerMeterGreenShadow);
+        }
+
+        DrawPlayerMeter(renderer, bounds, energyState.FillRatio, fill, highlight, shadow,
+            energyGlyph: true, hitFlashing: false, guarding: false);
+    }
+
+    /// <summary>
+    /// Desenha uma barra vertical pixelada com moldura em bisel, placa superior E/H e preenchimento
+    /// de baixo para cima. A geometria vem de DemoHudLayout; não há alocação nem textura extra.
+    /// </summary>
+    private static void DrawPlayerMeter(SpriteRenderer renderer, Rectangle bounds, float fillRatio,
+        Color fill, Color highlight, Color shadow, bool energyGlyph, bool hitFlashing, bool guarding)
+    {
+        const int capOffsetY = 2;
+        const int capFieldHeight = 7;
+        const int interiorOffsetY = 10;
+        const int bottomFrameHeight = 3;
+        if (bounds.Width < 8 || bounds.Height < interiorOffsetY + bottomFrameHeight + 4)
+        {
+            return;
+        }
+
+        int x = bounds.X;
+        int y = bounds.Y;
+        int width = bounds.Width;
+        int height = bounds.Height;
+        Color outline = hitFlashing ? PlayerMeterHitOutline : PlayerMeterOutline;
+
+        // Silhueta com cantos chanfrados de 1 px lógico.
+        renderer.DrawRectangle(new Rectangle(x + 1, y, width - 2, height), outline);
+        renderer.DrawRectangle(new Rectangle(x, y + 1, width, height - 2), outline);
+
+        // Moldura âmbar e bisel superior/esquerdo claro, inferior/direito escuro.
+        renderer.DrawRectangle(new Rectangle(x + 1, y + 1, width - 2, height - 2), PlayerMeterFrame);
+        renderer.DrawRectangle(new Rectangle(x + 1, y + 1, width - 2, 1), guarding ? PlayerMeterGuard : PlayerMeterHighlight);
+        renderer.DrawRectangle(new Rectangle(x + 1, y + 2, guarding ? 2 : 1, height - 4),
+            guarding ? PlayerMeterGuard : PlayerMeterHighlight);
+        renderer.DrawRectangle(new Rectangle(x + width - 2, y + 2, 1, height - 4), PlayerMeterShadow);
+        renderer.DrawRectangle(new Rectangle(x + 1, y + height - 2, width - 2, 1), PlayerMeterShadow);
+
+        // Placa da letra, separador e interior de marfim.
+        renderer.DrawRectangle(new Rectangle(x + 2, y + capOffsetY, width - 4, capFieldHeight), PlayerMeterCapField);
+        renderer.DrawRectangle(new Rectangle(x + 2, y + interiorOffsetY - 1, width - 4, 1), outline);
+
+        int interiorX = x + 3;
+        int interiorWidth = width - 6;
+        int interiorY = y + interiorOffsetY;
+        int interiorHeight = height - interiorOffsetY - bottomFrameHeight;
+        renderer.DrawRectangle(new Rectangle(interiorX, interiorY, interiorWidth, interiorHeight),
+            hitFlashing ? PlayerMeterHitInterior : PlayerMeterInterior);
+        renderer.DrawRectangle(new Rectangle(interiorX, interiorY, interiorWidth, 1), PlayerMeterInteriorShadow);
+        renderer.DrawRectangle(new Rectangle(x + 2, y + height - bottomFrameHeight, width - 4, 1), PlayerMeterShadow);
+
+        // Preenchimento de baixo para cima, preservando a proporção contínua do estado.
+        int fillHeight = (int)MathF.Round(interiorHeight * Math.Clamp(fillRatio, 0f, 1f),
             MidpointRounding.AwayFromZero);
-        var bar = new Rectangle(bounds.X + 3, bounds.Bottom - 4, innerWidth, 2);
-        renderer.DrawRectangle(bar, new Color(32, 36, 44, 240));
-        Color fill = energyState.IsCritical ? new Color(224, 82, 74)
-            : energyState.IsLow ? new Color(235, 190, 64)
-            : new Color(92, 204, 108);
-        if (fillWidth > 0) renderer.DrawRectangle(new Rectangle(bar.X, bar.Y, fillWidth, bar.Height), fill);
+        if (fillHeight > 0)
+        {
+            fillHeight = Math.Min(fillHeight, interiorHeight);
+            int fillY = interiorY + interiorHeight - fillHeight;
+            renderer.DrawRectangle(new Rectangle(interiorX, fillY, interiorWidth, fillHeight), fill);
+            if (interiorWidth > 2)
+            {
+                renderer.DrawRectangle(new Rectangle(interiorX, fillY, 1, fillHeight), highlight);
+                renderer.DrawRectangle(new Rectangle(interiorX + interiorWidth - 1, fillY, 1, fillHeight), shadow);
+                renderer.DrawRectangle(new Rectangle(interiorX + 1, fillY, interiorWidth - 2, 1), highlight);
+            }
+        }
+
+        DrawPlayerMeterGlyph(renderer, x + 4, y + capOffsetY + 1, energyGlyph);
+    }
+
+    private static void DrawPlayerMeterGlyph(SpriteRenderer renderer, int x, int y, bool energyGlyph)
+    {
+        Color color = energyGlyph ? PlayerMeterEnergyGlyph : PlayerMeterHealthGlyph;
+        if (energyGlyph)
+        {
+            // "E" 3×5 em pixels lógicos.
+            renderer.DrawRectangle(new Rectangle(x, y, 3, 1), color);
+            renderer.DrawRectangle(new Rectangle(x, y + 1, 1, 1), color);
+            renderer.DrawRectangle(new Rectangle(x, y + 2, 2, 1), color);
+            renderer.DrawRectangle(new Rectangle(x, y + 3, 1, 1), color);
+            renderer.DrawRectangle(new Rectangle(x, y + 4, 3, 1), color);
+            return;
+        }
+
+        // "H" 3×5 em pixels lógicos.
+        renderer.DrawRectangle(new Rectangle(x, y, 1, 5), color);
+        renderer.DrawRectangle(new Rectangle(x + 2, y, 1, 5), color);
+        renderer.DrawRectangle(new Rectangle(x, y + 2, 3, 1), color);
     }
 
     private string FishingStatusText(DemoScene scene) => scene.CurrentFishingPhase switch
@@ -1121,7 +1231,18 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
         const int width = 196;
         const int height = 104;
         int x = (hud.LogicalSize.X - width) / 2;
-        int y = Math.Max(hud.HintStripBounds.Bottom + 4, hud.HotbarBounds.Top - height - 8);
+        Rectangle hotbarBounds = _uiState.HotbarBounds;
+        int y = Math.Max(hud.HintStripBounds.Bottom + 4, hotbarBounds.Top - height - 8);
+        if (_uiState.IsHotbarRaised)
+        {
+            int below = hotbarBounds.Bottom + DemoHudLayout.EdgeMargin;
+            if (below + height <= hud.LogicalBounds.Bottom) y = below;
+            else
+            {
+                int above = hotbarBounds.Top - height - DemoHudLayout.EdgeMargin;
+                if (above >= hud.HintStripBounds.Bottom + 4) y = above;
+            }
+        }
         var panel = new Rectangle(x, y, width, height);
         renderer.DrawRectangle(panel, new Color(18, 22, 30, 230));
         renderer.DrawRectangle(new Rectangle(panel.X, panel.Y, panel.Width, 1), new Color(228, 166, 97, 230));
@@ -1221,6 +1342,7 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
         float textWidth = font.MeasureString(_calendarText).X;
         float left = right - textWidth;
         Point title = hud.GetHeaderTextPosition(DemoHudLayout.HeaderTitleOffsetY);
+        title = new Point(title.X, title.Y + _uiState.TopHudOffsetY);
         float minimum = title.X + font.MeasureString(_configuration.Text.Heading).X + 8;
         if (!_uiState.ShowDiagnosticsAndHints)
         {
@@ -1255,10 +1377,11 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
         {
             _hintSource = text;
             _hintWidth = width;
-            _hintDisplay = FitSingleLine(text, width);
+            _hintDisplay = FitSingleLine(text, width, DemoHudLayout.HintStripTextScale);
         }
 
-        DrawHudText(renderer, _hintDisplay, hud.GetHintStripTextPosition(), Color.White);
+        DrawHudText(renderer, _hintDisplay, hud.GetHintStripTextPosition(), Color.White,
+            DemoHudLayout.HintStripTextScale);
     }
 
     private string FitSingleLine(string text, float maxWidth, float textScale = 1f)
@@ -1297,6 +1420,9 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
 
     private void DrawHudText(SpriteRenderer renderer, string text, Point position, Color color) =>
         renderer.DrawText(_font!, text, new Vector2(position.X, position.Y), color);
+
+    private void DrawHudText(SpriteRenderer renderer, string text, Point position, Color color, float scale) =>
+        renderer.DrawText(_font!, text, new Vector2(position.X, position.Y), color, scale);
 
     private void DrawHudText(SpriteRenderer renderer, StringBuilder text, Point position, Color color) =>
         renderer.DrawText(_font!, text, new Vector2(position.X, position.Y), color);
@@ -1375,7 +1501,8 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
             key => _interfaceText[key],
             () => (ulong)_weather.Seed,
             foraging ?? _foraging!, _foragingCatalog!,
-            _farmingAssets!.ForagingSpriteTexture, _farmingAssets!.ForagingIconTexture);
+            _farmingAssets!.ForagingSpriteTexture, _farmingAssets!.ForagingIconTexture,
+            () => AutoRunEnabled);
     }
 
     private void InitializeWorldAreas(WorldState world)
@@ -1534,22 +1661,14 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
         if (_transitionInProgress || _playerCombat.Health.IsDefeated
             || _scenes.Current is DemoScene { IsFishingActive: true }) return false;
 
-        DeveloperSnapshot? developerSnapshot = null;
-        if (_developerToolsEnabled)
+        DeveloperTransitionSnapshotAttempt snapshotAttempt = CaptureDeveloperTransitionSnapshot(
+            _developerToolsEnabled, CaptureDeveloperSnapshot);
+        if (snapshotAttempt.BlocksTransition(voluntarySleep))
         {
-            try
-            {
-                developerSnapshot = CaptureDeveloperSnapshot();
-                if (!developerSnapshot.Validate(developerSnapshot.SessionId, developerSnapshot.ProfileIdentity))
-                    throw new InvalidDataException("Snapshot de desenvolvimento inválido.");
-            }
-            catch (Exception exception) when (exception is ArgumentException or InvalidDataException
-                or InvalidOperationException or JsonException)
-            {
-                Notify("Transição bloqueada: snapshot de desenvolvimento incompleto.", exception.Message);
-                return false;
-            }
+            Notify("Transição bloqueada: snapshot de desenvolvimento incompleto.", snapshotAttempt.Failure!);
+            return false;
         }
+        DeveloperSnapshot? developerSnapshot = snapshotAttempt.Snapshot;
 
         long worldTicks = _simulationClock.WorldTicks;
         if (voluntarySleep
@@ -1641,15 +1760,23 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
                     $"Transição de dia inválida: {message}"),
                 result => Notify(_configuration.Text.SaveFailed, result.Error),
                 PrepareSceneActivation, energyCollapse);
-            if (transitioned && developerSnapshot is not null)
+            if (transitioned && _developerToolsEnabled)
             {
-                bool snapshotAdded = true;
-                try { _developerSnapshots.Add(developerSnapshot); }
-                catch (Exception exception) when (exception is ArgumentException or InvalidDataException
-                    or InvalidOperationException)
+                bool snapshotAdded = false;
+                if (developerSnapshot is not null)
                 {
-                    snapshotAdded = false;
-                    _developerStatus = $"Transição canônica concluída; rewind indisponível: {exception.Message}";
+                    snapshotAdded = true;
+                    try { _developerSnapshots.Add(developerSnapshot); }
+                    catch (Exception exception) when (exception is ArgumentException or InvalidDataException
+                        or InvalidOperationException)
+                    {
+                        snapshotAdded = false;
+                        _developerStatus = $"Transição canônica concluída; rewind indisponível: {exception.Message}";
+                    }
+                }
+                else if (snapshotAttempt.Failure is string snapshotFailure)
+                {
+                    _developerStatus = $"Transição canônica concluída; rewind indisponível: {snapshotFailure}";
                 }
                 _developerDirty = false;
                 if (snapshotAdded)
@@ -2015,11 +2142,31 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
 
     private bool IsPresentationLayoutCurrent() => _renderer!.IsLayoutCurrent(GetDisplayMetrics());
 
+    /// <summary>
+    /// Retângulo lógico ocupado pelo sprite atual do jogador, usando a mesma projeção quantizada
+    /// da câmera e a escala da UI. Serve à hotbar móvel e nunca participa de colisão ou alvo.
+    /// </summary>
+    private Rectangle GetPlayerLogicalBounds(DemoScene scene)
+    {
+        Vector2 internalPosition = scene.Camera.WorldToInternal(scene.PlayerPosition);
+        internalPosition = new Vector2(
+            MathF.Round(internalPosition.X, MidpointRounding.AwayFromZero),
+            MathF.Round(internalPosition.Y, MidpointRounding.AwayFromZero));
+        Vector2 internalSize = scene.PlayerSize * scene.Camera.Zoom;
+        Vector2 topLeft = _uiState.UiScale.ToLogical(internalPosition);
+        Vector2 bottomRight = _uiState.UiScale.ToLogical(internalPosition + internalSize);
+        int left = (int)MathF.Floor(topLeft.X);
+        int top = (int)MathF.Floor(topLeft.Y);
+        int right = (int)MathF.Ceiling(bottomRight.X);
+        int bottom = (int)MathF.Ceiling(bottomRight.Y);
+        return new Rectangle(left, top, Math.Max(1, right - left), Math.Max(1, bottom - top));
+    }
+
     private bool IsMouseInputConsumedByUi(Vector2 windowPosition, Point windowSize) =>
         DemoUiPointer.IsConsumedByUi(_renderer!.Layout, _uiState.HudLayout, windowPosition, windowSize,
             _dialogue!.IsOpen, _uiState.IsMenuOpen, _diagnosticsVisible, _scenes.Current is DemoScene,
             _uiState.MenuBounds, _uiState.IsSleepPromptOpen, _uiState.UiScale.Scale,
-            headerVisible: _uiState.ShowDiagnosticsAndHints);
+            headerVisible: _uiState.ShowDiagnosticsAndHints, hotbarBounds: _uiState.HotbarBounds);
 
     /// <summary>
     /// Converte o ponteiro físico para coordenadas lógicas da UI. O mundo continua usando a

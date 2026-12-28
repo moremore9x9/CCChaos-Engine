@@ -31,7 +31,7 @@ internal sealed partial class DemoGame
         TitleKey.MenuLanguage, TitleKey.MenuSound, TitleKey.MenuMusic, TitleKey.MenuEffects,
         TitleKey.MenuMute, TitleKey.MenuDisplay, TitleKey.MenuScale, TitleKey.MenuZoom,
         TitleKey.MenuSize, TitleKey.MenuHints, TitleKey.MenuFlashes, TitleKey.MenuSnow,
-        TitleKey.MenuControls, TitleKey.MenuBindings,
+        TitleKey.MenuAutoRun, TitleKey.MenuLockToolbar, TitleKey.MenuControls, TitleKey.MenuBindings,
     ];
 
     private readonly PlayerMenuState _playerMenu = new();
@@ -53,8 +53,12 @@ internal sealed partial class DemoGame
     private int _lastMenuSnow;
     private bool _lastMenuHints;
     private bool _lastMenuFlashes;
+    private bool _lastMenuAutoRun;
+    private bool _lastMenuLockToolbar;
     private string? _optionTextCache;
     private readonly string[] _optionValues = new string[Options.Length];
+    private bool AutoRunEnabled => _menuPreferences?.AutoRun ?? true;
+    private bool LockToolbarEnabled => _menuPreferences?.LockToolbar ?? false;
 
     internal bool IsPlayerMenuOpen => _uiState.IsMenuOpen;
     internal long MenuWorldTicks => _simulationClock.WorldTicks;
@@ -499,7 +503,11 @@ internal sealed partial class DemoGame
         if ((uint)index >= Options.Length) return;
         _playerMenu.Focus = index;
         var current = new PlayerMenuPreferences(_uiState.UiScalePercent, _worldZoom, _renderer!.ScalingMode,
-            _uiState.ShowDiagnosticsAndHints, _uiState.LightFlashes, _uiState.SnowOpacity, _menuPreferences?.Audio);
+            _uiState.ShowDiagnosticsAndHints, _uiState.LightFlashes, _uiState.SnowOpacity, _menuPreferences?.Audio)
+        {
+            AutoRun = AutoRunEnabled,
+            LockToolbar = LockToolbarEnabled,
+        };
         DemoAudioSettings audio = _audio!.Settings;
         string language = _interfaceText.Language;
         PlayerMenuPreferences next = Options[index] switch
@@ -513,6 +521,8 @@ internal sealed partial class DemoGame
             TitleKey.MenuHints => current with { Hints = !current.Hints },
             TitleKey.MenuFlashes => current with { Flashes = !current.Flashes },
             TitleKey.MenuSnow => current with { SnowOpacity = Math.Clamp(current.SnowOpacity + direction * 10, 0, 100) },
+            TitleKey.MenuAutoRun => current with { AutoRun = !current.AutoRun },
+            TitleKey.MenuLockToolbar => current with { LockToolbar = !current.LockToolbar },
             _ => current,
         };
         if (Options[index] == TitleKey.MenuLanguage) language = language == "en" ? "pt-BR" : "en";
@@ -572,7 +582,8 @@ internal sealed partial class DemoGame
         DemoAudioSettings settings = _audio!.Settings;
         if (_optionValues[0] == _interfaceText.Language && _lastMenuAudio == settings && _lastMenuScale == _uiState.UiScalePercent
             && _lastMenuZoom == _worldZoom && _lastMenuMode == _renderer!.ScalingMode && _lastMenuSnow == _uiState.SnowOpacity
-            && _lastMenuHints == _uiState.ShowDiagnosticsAndHints && _lastMenuFlashes == _uiState.LightFlashes)
+            && _lastMenuHints == _uiState.ShowDiagnosticsAndHints && _lastMenuFlashes == _uiState.LightFlashes
+            && _lastMenuAutoRun == AutoRunEnabled && _lastMenuLockToolbar == LockToolbarEnabled)
             return;
 
         _lastMenuAudio = settings;
@@ -582,6 +593,8 @@ internal sealed partial class DemoGame
         _lastMenuSnow = _uiState.SnowOpacity;
         _lastMenuHints = _uiState.ShowDiagnosticsAndHints;
         _lastMenuFlashes = _uiState.LightFlashes;
+        _lastMenuAutoRun = AutoRunEnabled;
+        _lastMenuLockToolbar = LockToolbarEnabled;
         _optionValues[0] = _interfaceText.Language;
         _optionValues[2] = FormattableString.Invariant($"{settings.MusicVolume:P0}");
         _optionValues[3] = FormattableString.Invariant($"{settings.EffectsVolume:P0}");
@@ -592,6 +605,8 @@ internal sealed partial class DemoGame
         _optionValues[9] = MenuToggle(_uiState.ShowDiagnosticsAndHints);
         _optionValues[10] = MenuToggle(_uiState.LightFlashes);
         _optionValues[11] = FormattableString.Invariant($"{_uiState.SnowOpacity}%");
+        _optionValues[12] = MenuToggle(AutoRunEnabled);
+        _optionValues[13] = MenuToggle(LockToolbarEnabled);
     }
 
     private string MenuToggle(bool value) => _interfaceText[value ? TitleKey.MenuOn : TitleKey.MenuOff];

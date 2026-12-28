@@ -110,6 +110,20 @@ internal sealed class DeveloperPanelState
     }
 }
 
+/// <summary>
+/// Resultado da tentativa de capturar o snapshot opcional antes de uma transição diária.
+/// O snapshot permite rewind, mas só o sono voluntário é bloqueado por sua ausência; o
+/// colapso obrigatório (energia ou 26:00) precisa concluir mesmo sem um snapshot restaurável.
+/// </summary>
+internal readonly record struct DeveloperTransitionSnapshotAttempt(
+    DeveloperSnapshot? Snapshot, string? Failure)
+{
+    public bool Captured => Snapshot is not null;
+
+    public bool BlocksTransition(bool voluntarySleep) =>
+        Snapshot is null && Failure is not null && voluntarySleep;
+}
+
 internal sealed class DeveloperSnapshot
 {
     public const int CurrentVersion = 1;

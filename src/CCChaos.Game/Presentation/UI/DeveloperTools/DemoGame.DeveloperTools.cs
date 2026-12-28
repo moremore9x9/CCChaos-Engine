@@ -801,6 +801,29 @@ internal sealed partial class DemoGame
         }
     }
 
+    /// <summary>
+    /// Captura opcional do snapshot de transição. Uma falha é devolvida para que o chamador
+    /// decida entre bloquear o sono voluntário ou seguir com o colapso obrigatório.
+    /// </summary>
+    internal static DeveloperTransitionSnapshotAttempt CaptureDeveloperTransitionSnapshot(
+        bool enabled, Func<DeveloperSnapshot> capture)
+    {
+        if (!enabled) return default;
+        ArgumentNullException.ThrowIfNull(capture);
+        try
+        {
+            DeveloperSnapshot snapshot = capture();
+            if (!snapshot.Validate(snapshot.SessionId, snapshot.ProfileIdentity))
+                throw new InvalidDataException("Snapshot de desenvolvimento inválido.");
+            return new(snapshot, null);
+        }
+        catch (Exception exception) when (exception is ArgumentException or InvalidDataException
+            or InvalidOperationException or JsonException)
+        {
+            return new(null, exception.Message);
+        }
+    }
+
     private DeveloperSnapshot CaptureDeveloperSnapshot()
     {
         if (_scenes.Current is not DemoScene scene)

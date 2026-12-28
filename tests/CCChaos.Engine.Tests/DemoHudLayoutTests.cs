@@ -15,19 +15,26 @@ public sealed class DemoHudLayoutTests
         DemoHudLayout layout = DemoHudLayout.Create(InternalSize);
 
         Assert.Equal(new Rectangle(0, 0, 480, 270), layout.LogicalBounds);
-        Assert.Equal(new Rectangle(4, 4, 472, 18), layout.HintStripBounds);
-        Assert.Equal(26, layout.HeaderTop);
-        Assert.Equal(new Rectangle(4, 26, 472, 68), layout.GetHeaderBounds(diagnosticsVisible: false));
-        Assert.Equal(new Rectangle(4, 26, 472, 180), layout.GetHeaderBounds(diagnosticsVisible: true));
+        Assert.Equal(new Rectangle(4, 4, 472, 13), layout.HintStripBounds);
+        Assert.Equal(21, layout.HeaderTop);
+        Assert.Equal(new Rectangle(4, 21, 472, 51), layout.GetHeaderBounds(diagnosticsVisible: false));
+        Assert.Equal(new Rectangle(4, 21, 472, 80), layout.GetHeaderBounds(diagnosticsVisible: true));
+        Assert.Equal(9, layout.HeaderLineSpacing);
+        Assert.Equal(9, layout.HeaderDiagnosticsLineSpacing);
+        Assert.True(layout.HeaderDiagnosticsHeight <= layout.LogicalSize.Y / 2);
         Assert.Equal(new Rectangle(93, 236, 294, 30), layout.HotbarBounds);
         Assert.Equal(new Rectangle(97, 240, 286, 22), layout.HotbarLayout.Bounds);
         Assert.Equal(266, layout.HotbarBounds.Bottom);
-        Assert.Equal(new Rectangle(380, 218, 96, 14), layout.PlayerHealthBounds);
-        Assert.Equal(new Rectangle(282, 218, 96, 14), layout.PlayerEnergyBounds);
+        Assert.Equal(new Rectangle(450, 212, 12, 54), layout.PlayerHealthBounds);
+        Assert.Equal(new Rectangle(464, 194, 12, 72), layout.PlayerEnergyBounds);
+        Assert.Equal(2, layout.PlayerEnergyBounds.Left - layout.PlayerHealthBounds.Right);
+        Assert.Equal(layout.PlayerEnergyBounds.Bottom, layout.PlayerHealthBounds.Bottom);
+        Assert.Equal(layout.HotbarBounds.Bottom, layout.PlayerEnergyBounds.Bottom);
+        Assert.Equal(layout.LogicalBounds.Right - DemoHudLayout.EdgeMargin, layout.PlayerEnergyBounds.Right);
     }
 
     [Fact]
-    public void HudElementsNeverOverlapInsideScreen()
+    public void PrimaryHudElementsDoNotOverlapInsideScreen()
     {
         DemoHudLayout layout = DemoHudLayout.Create(InternalSize);
         Rectangle screen = layout.LogicalBounds;
@@ -51,12 +58,13 @@ public sealed class DemoHudLayoutTests
         Assert.False(headerCompact.Intersects(hotbar));
         Assert.False(headerDiag.Intersects(hotbar));
         Assert.False(health.Intersects(strip));
-        Assert.False(health.Intersects(headerDiag));
+        Assert.False(health.Intersects(headerCompact));
         Assert.False(health.Intersects(hotbar));
         Assert.False(energy.Intersects(strip));
-        Assert.False(energy.Intersects(headerDiag));
+        Assert.False(energy.Intersects(headerCompact));
         Assert.False(energy.Intersects(hotbar));
         Assert.False(energy.Intersects(health));
+        // Em 480×270 o painel de diagnósticos compacto termina acima das barras e da hotbar.
     }
 
     [Fact]
@@ -65,7 +73,7 @@ public sealed class DemoHudLayoutTests
         DemoHudLayout layout = DemoHudLayout.Create(InternalSize);
         Rectangle gold = layout.GetPlayerGoldBounds(42);
 
-        Assert.Equal(new Rectangle(424, 48, 48, 16), gold);
+        Assert.Equal(new Rectangle(424, 43, 48, 16), gold);
         Assert.True(layout.LogicalBounds.Contains(gold));
         Assert.True(gold.X > layout.LogicalBounds.Center.X);
         Assert.True(gold.Y > layout.HeaderTop + DemoHudLayout.HeaderTitleOffsetY);
@@ -81,10 +89,10 @@ public sealed class DemoHudLayoutTests
         DemoHudLayout layout = DemoHudLayout.Create(InternalSize);
 
         Assert.Equal(new Point(8, 6), layout.GetHintStripTextPosition());
-        Assert.Equal(new Point(8, 30), layout.GetHeaderTextPosition(DemoHudLayout.HeaderTitleOffsetY));
-        Assert.Equal(new Point(8, 46), layout.GetHeaderTextPosition(layout.HeaderInstructionsOffsetY));
-        Assert.Equal(new Point(8, 82), layout.GetHeaderTextPosition(layout.HeaderAudioOffsetY));
-        Assert.Equal(new Point(8, 98), layout.GetHeaderTextPosition(layout.HeaderDiagnosticsOffsetY));
+        Assert.Equal(new Point(8, 25), layout.GetHeaderTextPosition(DemoHudLayout.HeaderTitleOffsetY));
+        Assert.Equal(new Point(8, 36), layout.GetHeaderTextPosition(layout.HeaderInstructionsOffsetY));
+        Assert.Equal(new Point(8, 63), layout.GetHeaderTextPosition(layout.HeaderAudioOffsetY));
+        Assert.Equal(new Point(8, 36), layout.GetHeaderTextPosition(layout.HeaderDiagnosticsOffsetY));
     }
 
     [Fact]
@@ -130,7 +138,101 @@ public sealed class DemoHudLayoutTests
         Assert.False(layout.GetHeaderBounds(diagnosticsVisible: true).Intersects(layout.HotbarBounds));
         Assert.False(layout.PlayerEnergyBounds.Intersects(layout.PlayerHealthBounds));
         Assert.False(layout.PlayerEnergyBounds.Intersects(layout.HotbarBounds));
+        Assert.False(layout.PlayerHealthBounds.Intersects(layout.HotbarBounds));
+        Assert.Equal(DemoHudLayout.PlayerMeterWidth, layout.PlayerEnergyBounds.Width);
+        Assert.Equal(DemoHudLayout.PlayerMeterWidth, layout.PlayerHealthBounds.Width);
+        Assert.Equal(logicalSize.X - DemoHudLayout.EdgeMargin, layout.PlayerEnergyBounds.Right);
+        Assert.Equal(DemoHudLayout.PlayerMeterGap,
+            layout.PlayerEnergyBounds.Left - layout.PlayerHealthBounds.Right);
+        Assert.Equal(layout.PlayerEnergyBounds.Bottom, layout.PlayerHealthBounds.Bottom);
         Assert.True(layout.HotbarBounds.Bottom <= logicalSize.Y);
+
+        var readoutSize = new Point(38, 10);
+        Rectangle energyReadout = layout.GetPlayerMeterTooltipBounds(PlayerMeterHover.Energy, true, readoutSize);
+        Assert.True(layout.LogicalBounds.Contains(energyReadout));
+        Assert.False(energyReadout.Intersects(layout.PlayerEnergyBounds));
+        Assert.False(energyReadout.Intersects(layout.PlayerHealthBounds));
+        Assert.False(energyReadout.Intersects(layout.HotbarBounds));
+        Rectangle healthReadout = layout.GetPlayerMeterTooltipBounds(PlayerMeterHover.Health, true, readoutSize);
+        Assert.True(layout.LogicalBounds.Contains(healthReadout));
+        Assert.False(healthReadout.Intersects(layout.PlayerHealthBounds));
+        Assert.False(healthReadout.Intersects(layout.HotbarBounds));
+    }
+
+    [Fact]
+    public void PlayerMeterHitTestDetectsOnlyVisibleBarBounds()
+    {
+        DemoHudLayout layout = DemoHudLayout.Create(InternalSize);
+
+        Assert.Equal(PlayerMeterHover.Energy, layout.HitTestPlayerMeters(new Point(464, 194), false));
+        Assert.Equal(PlayerMeterHover.Energy, layout.HitTestPlayerMeters(new Point(475, 265), true));
+        Assert.Equal(PlayerMeterHover.None, layout.HitTestPlayerMeters(new Point(450, 212), false));
+        Assert.Equal(PlayerMeterHover.Health, layout.HitTestPlayerMeters(new Point(450, 212), true));
+        Assert.Equal(PlayerMeterHover.Health, layout.HitTestPlayerMeters(new Point(461, 265), true));
+        Assert.Equal(PlayerMeterHover.None, layout.HitTestPlayerMeters(new Point(449, 212), true));
+        Assert.Equal(PlayerMeterHover.None, layout.HitTestPlayerMeters(new Point(450, 211), true));
+        Assert.Equal(PlayerMeterHover.None, layout.HitTestPlayerMeters(new Point(463, 212), true));
+        Assert.Equal(PlayerMeterHover.None, layout.HitTestPlayerMeters(new Point(464, 266), true));
+    }
+
+    [Fact]
+    public void PlayerMeterReadoutSitsLeftOfVisibleBarsNearTheirTop()
+    {
+        DemoHudLayout layout = DemoHudLayout.Create(InternalSize);
+        var size = new Point(38, 10);
+
+        Rectangle energyReadout = layout.GetPlayerMeterTooltipBounds(PlayerMeterHover.Energy, false, size);
+        Assert.Equal(new Rectangle(422, 204, 38, 10), energyReadout);
+        Assert.Equal(layout.PlayerEnergyBounds.Left - DemoHudLayout.PlayerMeterTooltipGap,
+            energyReadout.Right);
+
+        Rectangle energyWithHealth = layout.GetPlayerMeterTooltipBounds(PlayerMeterHover.Energy, true, size);
+        Assert.Equal(new Rectangle(408, 204, 38, 10), energyWithHealth);
+        Assert.Equal(layout.PlayerHealthBounds.Left - DemoHudLayout.PlayerMeterTooltipGap,
+            energyWithHealth.Right);
+
+        Rectangle healthReadout = layout.GetPlayerMeterTooltipBounds(PlayerMeterHover.Health, true, size);
+        Assert.Equal(new Rectangle(408, 222, 38, 10), healthReadout);
+        Assert.Equal(layout.PlayerHealthBounds.Left - DemoHudLayout.PlayerMeterTooltipGap,
+            healthReadout.Right);
+        Assert.Equal(layout.PlayerHealthBounds.Top + DemoHudLayout.PlayerMeterTooltipOffsetY,
+            healthReadout.Top);
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => layout.GetPlayerMeterTooltipBounds(PlayerMeterHover.None, true, size));
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => layout.GetPlayerMeterTooltipBounds(PlayerMeterHover.Energy, true, new Point(0, 10)));
+    }
+
+    [Fact]
+    public void PlayerMeterReadoutTracksBarsAboveHotbarAtHighScale()
+    {
+        Point logicalSize = UiScaleTransform.FromPercent(150).GetLogicalSize(InternalSize);
+        DemoHudLayout layout = DemoHudLayout.Create(logicalSize);
+        var size = new Point(38, 10);
+
+        Rectangle energyReadout = layout.GetPlayerMeterTooltipBounds(PlayerMeterHover.Energy, true, size);
+        Assert.Equal(new Rectangle(248, 80, 38, 10), energyReadout);
+        Assert.False(energyReadout.Intersects(layout.PlayerHealthBounds));
+        Assert.False(energyReadout.Intersects(layout.HotbarBounds));
+
+        Rectangle healthReadout = layout.GetPlayerMeterTooltipBounds(PlayerMeterHover.Health, true, size);
+        Assert.Equal(new Rectangle(248, 98, 38, 10), healthReadout);
+        Assert.False(healthReadout.Intersects(layout.PlayerHealthBounds));
+        Assert.False(healthReadout.Intersects(layout.HotbarBounds));
+    }
+
+    [Fact]
+    public void VerticalMetersMoveAboveHotbarWhenBottomRightWouldOverlapAtHighScale()
+    {
+        Point logicalSize = UiScaleTransform.FromPercent(150).GetLogicalSize(InternalSize);
+        DemoHudLayout layout = DemoHudLayout.Create(logicalSize);
+
+        Assert.Equal(new Point(320, 180), logicalSize);
+        Assert.Equal(new Rectangle(290, 88, 12, 54), layout.PlayerHealthBounds);
+        Assert.Equal(new Rectangle(304, 70, 12, 72), layout.PlayerEnergyBounds);
+        Assert.Equal(layout.HotbarBounds.Top - DemoHudLayout.EdgeMargin, layout.PlayerEnergyBounds.Bottom);
+        Assert.False(layout.PlayerEnergyBounds.Intersects(layout.HotbarBounds));
+        Assert.False(layout.PlayerHealthBounds.Intersects(layout.HotbarBounds));
     }
 
     [Fact]
@@ -146,11 +248,15 @@ public sealed class DemoHudLayoutTests
             "F2/F4: escala/câmera",
             "F5/F9: salvar/carregar | F12: diagnósticos",
             "F10: sair",
+            "F11: captura",
+            "F12: diagnósticos",
+            "Del: remover",
+            "P: colocar",
         };
 
         DemoHudLayout layout = DemoHudLayout.Create(logicalSize, instructions, 12, 7);
 
-        Assert.Equal(7, layout.InstructionLines.Count);
+        Assert.Equal(11, layout.InstructionLines.Count);
         Assert.False(layout.ShowAudioLine);
         Assert.InRange(layout.VisibleDiagnosticsLineCount, 1, 7);
         Assert.True(layout.GetHeaderBounds(diagnosticsVisible: true).Bottom <= layout.HotbarBounds.Top);
@@ -161,7 +267,7 @@ public sealed class DemoHudLayoutTests
     public void TooManyInstructionLinesAreRejectedInsteadOfOverlappingTheHotbar()
     {
         Point logicalSize = UiScaleTransform.FromPercent(150).GetLogicalSize(InternalSize);
-        string[] instructions = Enumerable.Repeat("linha de instrução", 10).ToArray();
+        string[] instructions = Enumerable.Repeat("linha de instrução", 13).ToArray();
 
         Assert.Throws<ArgumentOutOfRangeException>(() => DemoHudLayout.Create(logicalSize, instructions, 12, 7));
     }

@@ -18,8 +18,12 @@ internal sealed class DemoUiState
     public Point LogicalSize => HudLayout.LogicalSize;
     public Rectangle LogicalBounds => HudLayout.LogicalBounds;
     public Rectangle HintStripBounds => HudLayout.HintStripBounds;
-    public SlotGridLayout HotbarLayout => HudLayout.HotbarLayout;
-    public Rectangle HotbarBounds => HudLayout.HotbarBounds;
+    public SlotGridLayout HotbarLayout { get; private set; } = null!;
+    public Rectangle HotbarBounds { get; private set; }
+    public bool IsHotbarRaised { get; private set; }
+    public float HotbarOpacity { get; private set; } = 1f;
+    /// <summary>Deslocamento vertical do HUD de data/horário/clima/ouro para liberar o topo.</summary>
+    public int TopHudOffsetY => DemoHotbarPlacement.TopHudOffsetY(HudLayout, HotbarBounds, IsHotbarRaised);
     public int UiScalePercent { get; private set; }
     public UiScaleTransform UiScale { get; private set; }
     public string UiScaleText { get; private set; } = "100%";
@@ -44,6 +48,8 @@ internal sealed class DemoUiState
     /// instrumentação nem o save.
     /// </summary>
     public bool ShowDiagnosticsAndHints { get; private set; }
+    public bool ShouldShowHintStrip(bool developerPanelOpen) =>
+        ShowDiagnosticsAndHints && !IsMenuOpen && !IsSleepPromptOpen && !developerPanelOpen;
     public bool IsSleepPromptOpen { get; private set; }
     public Rectangle SleepPromptBounds { get; private set; }
     public Point? PointerPosition { get; private set; }
@@ -53,6 +59,8 @@ internal sealed class DemoUiState
     private Inventory? _inventory;
     private ItemCatalog? _catalog;
     private long _inventoryRevision = -1;
+    private SlotGridLayout? _raisedHotbarLayout;
+    private Rectangle _raisedHotbarBounds;
 
     public int TooltipIndex => IsMenuOpen || IsSleepPromptOpen ? -1 : HoveredHotbarIndex;
     public Point? TooltipAnchor => TooltipIndex < 0 ? null : PointerPosition;
@@ -85,6 +93,7 @@ internal sealed class DemoUiState
         HudLayout = instructionLines is null
             ? DemoHudLayout.Create(logicalSize)
             : DemoHudLayout.Create(logicalSize, instructionLines, lineSpacing, diagnosticsLineCount);
+        ResetHotbarPlacementCore();
         RebuildPanels();
     }
 
@@ -107,7 +116,77 @@ internal sealed class DemoUiState
         UiScaleText = FormatScale(uiScalePercent);
         HoveredHotbarIndex = -1;
         PointerPosition = null;
+        ResetHotbarPlacementCore();
         RebuildPanels();
+    }
+
+    /// <summary>
+    /// Recalcula a posição e a opacidade da hotbar para o estado atual da cena. Fora do jogo
+    /// (sem jogador visível) ou com a barra travada, ela permanece na base. A escolha de subir
+    /// usa histerese para não oscilar no limiar; a geometria levantada fica no topo da tela
+    /// (ou logo abaixo do cabeçalho de dicas/diagnósticos quando visível).
+    /// </summary>
+    public void UpdateHotbarPlacement(Rectangle? playerLogicalBounds, bool lockToolbar,
+        bool hintsVisible, bool diagnosticsVisible)
+    {
+        Rectangle baseBounds = HudLayout.HotbarBounds;
+        SlotGridLayout baseLayout = HudLayout.HotbarLayout;
+        if (playerLogicalBounds is not Rectangle player)
+        {
+            SetHotbarPlacement(baseBounds, baseLayout, raised: false, opacity: 1f);
+            return;
+        }
+
+        if (lockToolbar)
+        {
+            float opacity = DemoHotbarPlacement.Opacity(player, baseBounds, lockToolbar: true);
+            SetHotbarPlacement(baseBounds, baseLayout, raised: false, opacity: opacity);
+            return;
+        }
+
+        bool raise = DemoHotbarPlacement.ShouldRaise(player, baseBounds, lockToolbar: false, IsHotbarRaised);
+        if (!raise)
+        {
+            SetHotbarPlacement(baseBounds, baseLayout, raised: false, opacity: 1f);
+            return;
+        }
+
+        Rectangle raisedBounds = DemoHotbarPlacement.RaisedBounds(HudLayout, hintsVisible, diagnosticsVisible);
+        if (raisedBounds == baseBounds)
+        {
+            SetHotbarPlacement(baseBounds, baseLayout, raised: false, opacity: 1f);
+            return;
+        }
+
+        if (_raisedHotbarLayout is null || _raisedHotbarBounds != raisedBounds)
+        {
+            _raisedHotbarBounds = raisedBounds;
+            _raisedHotbarLayout = new SlotGridLayout(
+                new Point(raisedBounds.X + DemoHudLayout.HotbarPadding, raisedBounds.Y + DemoHudLayout.HotbarPadding),
+                baseLayout.SlotSize, baseLayout.Gap, baseLayout.Columns, baseLayout.Count);
+        }
+
+        SetHotbarPlacement(raisedBounds, _raisedHotbarLayout, raised: true, opacity: 1f);
+    }
+
+    private void ResetHotbarPlacementCore()
+    {
+        HotbarLayout = HudLayout.HotbarLayout;
+        HotbarBounds = HudLayout.HotbarBounds;
+        IsHotbarRaised = false;
+        HotbarOpacity = 1f;
+        _raisedHotbarLayout = null;
+        _raisedHotbarBounds = default;
+    }
+
+    private void SetHotbarPlacement(Rectangle bounds, SlotGridLayout layout, bool raised, float opacity)
+    {
+        bool changed = HotbarBounds != bounds || !ReferenceEquals(HotbarLayout, layout) || IsHotbarRaised != raised;
+        HotbarBounds = bounds;
+        HotbarLayout = layout;
+        IsHotbarRaised = raised;
+        HotbarOpacity = opacity;
+        if (changed) HoveredHotbarIndex = -1;
     }
 
     /// <summary>

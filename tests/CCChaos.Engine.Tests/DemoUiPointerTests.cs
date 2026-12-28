@@ -88,29 +88,29 @@ public sealed class DemoUiPointerTests
     [Fact]
     public void HeaderConsumesClicksWithAndWithoutDiagnostics()
     {
-        Assert.True(Consumed(new Point(4, 26)));
-        Assert.True(Consumed(new Point(475, 26)));
-        Assert.False(Consumed(new Point(3, 26)));
-        Assert.False(Consumed(new Point(476, 26)));
-        Assert.False(Consumed(new Point(4, 25)));
-        Assert.True(Consumed(new Point(4, 93)));
-        Assert.False(Consumed(new Point(4, 94)));
+        Assert.True(Consumed(new Point(4, 21)));
+        Assert.True(Consumed(new Point(475, 21)));
+        Assert.False(Consumed(new Point(3, 21)));
+        Assert.False(Consumed(new Point(476, 21)));
+        Assert.False(Consumed(new Point(4, 20)));
+        Assert.True(Consumed(new Point(4, 71)));
+        Assert.False(Consumed(new Point(4, 72)));
 
-        Assert.True(Consumed(new Point(4, 94), diagnosticsVisible: true));
-        Assert.True(Consumed(new Point(4, 205), diagnosticsVisible: true));
-        Assert.False(Consumed(new Point(4, 206), diagnosticsVisible: true));
+        Assert.True(Consumed(new Point(4, 72), diagnosticsVisible: true));
+        Assert.True(Consumed(new Point(4, 100), diagnosticsVisible: true));
+        Assert.False(Consumed(new Point(4, 101), diagnosticsVisible: true));
     }
 
     [Fact]
     public void HeaderFloorsTheInternalPointer()
     {
-        Assert.True(DemoUiPointer.IsConsumedByUi(Layout(), Hud, new Vector2(9, 53), WindowSize,
+        Assert.True(DemoUiPointer.IsConsumedByUi(Layout(), Hud, new Vector2(9, 42), WindowSize,
             dialogueOpen: false, menuOpen: false, diagnosticsVisible: false, sceneActive: true,
             menuBounds: Rectangle.Empty));
-        Assert.False(DemoUiPointer.IsConsumedByUi(Layout(), Hud, new Vector2(7, 53), WindowSize,
+        Assert.False(DemoUiPointer.IsConsumedByUi(Layout(), Hud, new Vector2(7, 42), WindowSize,
             dialogueOpen: false, menuOpen: false, diagnosticsVisible: false, sceneActive: true,
             menuBounds: Rectangle.Empty));
-        Assert.False(DemoUiPointer.IsConsumedByUi(Layout(), Hud, new Vector2(9, 51), WindowSize,
+        Assert.False(DemoUiPointer.IsConsumedByUi(Layout(), Hud, new Vector2(9, 40), WindowSize,
             dialogueOpen: false, menuOpen: false, diagnosticsVisible: false, sceneActive: true,
             menuBounds: Rectangle.Empty));
     }
@@ -121,11 +121,11 @@ public sealed class DemoUiPointerTests
         Assert.True(Consumed(new Point(4, 4)));
         Assert.True(Consumed(new Point(475, 4)));
         Assert.True(Consumed(new Point(200, 4)));
-        Assert.True(Consumed(new Point(200, 21)));
+        Assert.True(Consumed(new Point(200, 16)));
         Assert.False(Consumed(new Point(3, 4)));
         Assert.False(Consumed(new Point(476, 4)));
         Assert.False(Consumed(new Point(200, 3)));
-        Assert.False(Consumed(new Point(200, 22)));
+        Assert.False(Consumed(new Point(200, 17)));
         Assert.False(Consumed(new Point(200, 4), sceneActive: false));
         Assert.True(Consumed(new Point(200, 4), dialogueOpen: true));
     }
@@ -133,7 +133,7 @@ public sealed class DemoUiPointerTests
     [Fact]
     public void ClicksOutsideTheHudAreNotConsumed()
     {
-        Assert.False(Consumed(new Point(200, 25)));
+        Assert.False(Consumed(new Point(200, 19)));
         Assert.False(Consumed(new Point(200, 100)));
         Assert.False(Consumed(new Point(200, 220)));
         Assert.False(Consumed(new Point(50, 248)));
@@ -153,6 +153,23 @@ public sealed class DemoUiPointerTests
         Assert.False(Consumed(new Point(92, 240)));
         Assert.False(Consumed(new Point(100, 235)));
         Assert.False(Consumed(new Point(100, 266)));
+    }
+
+    [Fact]
+    public void ElevatedHotbarConsumesRaisedBoundsAndReleasesTheBase()
+    {
+        var raised = new Rectangle(93, 4, 294, 30);
+        PresentationLayout layout = Layout();
+        bool ConsumedAt(Point position) => DemoUiPointer.IsConsumedByUi(layout, Hud,
+            new Vector2(position.X * 2, position.Y * 2), WindowSize, dialogueOpen: false, menuOpen: false,
+            diagnosticsVisible: false, sceneActive: true, menuBounds: Rectangle.Empty,
+            headerVisible: false, hotbarBounds: raised);
+
+        Assert.True(ConsumedAt(new Point(100, 10)));
+        Assert.True(ConsumedAt(new Point(93, 4)));
+        Assert.True(ConsumedAt(new Point(386, 33)));
+        Assert.False(ConsumedAt(new Point(100, 240)));
+        Assert.False(ConsumedAt(new Point(100, 3)));
     }
 
     [Fact]

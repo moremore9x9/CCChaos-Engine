@@ -319,12 +319,24 @@ public sealed class CombatEncounterTests
         {
             DemoHudLayout hud = DemoHudLayout.Create(size);
             Rectangle health = hud.PlayerHealthBounds;
+            Rectangle energy = hud.PlayerEnergyBounds;
             Assert.False(health.Intersects(hud.HotbarBounds));
+            Assert.False(energy.Intersects(hud.HotbarBounds));
             Assert.True(health.Left >= hud.LogicalBounds.Left);
             Assert.True(health.Right <= hud.LogicalBounds.Right);
             Assert.True(health.Top >= hud.LogicalBounds.Top);
             Assert.True(health.Bottom <= hud.LogicalBounds.Bottom);
-            Assert.True(health.Width >= 80);
+            Assert.True(energy.Left >= hud.LogicalBounds.Left);
+            Assert.True(energy.Right <= hud.LogicalBounds.Right);
+            Assert.True(energy.Top >= hud.LogicalBounds.Top);
+            Assert.True(energy.Bottom <= hud.LogicalBounds.Bottom);
+            Assert.Equal(DemoHudLayout.PlayerMeterWidth, health.Width);
+            Assert.Equal(DemoHudLayout.PlayerHealthMeterHeight, health.Height);
+            Assert.Equal(DemoHudLayout.PlayerMeterWidth, energy.Width);
+            Assert.Equal(DemoHudLayout.PlayerEnergyMeterHeight, energy.Height);
+            Assert.Equal(energy.Bottom, health.Bottom);
+            Assert.Equal(DemoHudLayout.PlayerMeterGap, energy.Left - health.Right);
+            Assert.Equal(hud.LogicalBounds.Right - DemoHudLayout.EdgeMargin, energy.Right);
         }
     }
 

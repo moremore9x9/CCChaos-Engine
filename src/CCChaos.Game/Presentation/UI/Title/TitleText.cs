@@ -16,7 +16,7 @@ internal enum TitleKey
     MenuAnimalCare, MenuSpecial, MenuBooks, MenuShipping, MenuFish, MenuArtifacts,
     MenuMinerals, MenuCooking, MenuAchievements, MenuLetters, MenuNotes, MenuSound,
     MenuMusic, MenuEffects, MenuMute, MenuDisplay, MenuScale, MenuZoom,
-    MenuHints, MenuFlashes, MenuSnow, MenuControls, MenuBindings, MenuSize,
+    MenuHints, MenuFlashes, MenuSnow, MenuAutoRun, MenuLockToolbar, MenuControls, MenuBindings, MenuSize,
     MenuFit, MenuInteger, MenuOn, MenuOff, MenuDesktop, MenuDiscard,
     MenuProtected, MenuExitNote, MenuPreferencesFailed, MenuReturnError, MenuCategoryTool, MenuCategorySeed, MenuCategoryProduce,
     MenuCategoryWeapon, MenuToolDescription, MenuSeedDescription, MenuProduceDescription, MenuWeaponDescription, MenuQuantity,

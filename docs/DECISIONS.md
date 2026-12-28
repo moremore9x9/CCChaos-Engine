@@ -1692,3 +1692,44 @@ sobre `33dcbb5` e marcada com a tag anotada `phase-31`, sem push; a arte permane
 provisória e os registros técnicos do agente (Gate O `PARTIAL`, percurso físico manual
 e observação manual do fade `NOT VERIFIED`) permanecem históricos. Fases 32+ não
 iniciadas.
+
+## D107 — Fase 32: Corrida automática (Auto Run) no menu Opções (28/12/2026)
+
+**Contexto:** dentro da Fase 32 — Revisão estrutural e técnica abrangente (contínua,
+aberta), o proprietário pediu uma opção nas opções do menu do jogador para correr sem
+`Shift`, com `Shift` desacelerando em vez de acelerar, como no Stardew Valley. A wiki
+`Options`/`Advanced_Options` documenta **Auto Run** marcado por padrão; com Auto Run
+ligado, a tecla Run/walk (`LeftShift`) faz andar; desligado, faz correr. O fluxo atual
+já tinha `DemoAction.Sprint` em `settings.json` (`leftShift`), `PlayerMenuPreferences`
+persistido em `title-options.json` via envelope v1 estrito e `DemoScene.Update`
+multiplicando a velocidade por `RunSpeedMultiplier` apenas enquanto `Sprint` estava
+segurado.
+
+**Decisão:**
+
+1. **Preferência e compatibilidade:** adicionar `AutoRun` como propriedade `init` com
+   inicializador `true` em `PlayerMenuPreferences`, mantendo-a fora do construtor
+   posicional para que catálogos `title-options.json` legados sem o campo carreguem
+   com Auto Run ligado sob `JsonSaveStore` (`RespectRequiredConstructorParameters`,
+   camelCase, `UnmappedMemberHandling.Disallow`). A gravação continua atômica no
+   catálogo local, separada do save do mundo.
+2. **UI e localização:** adicionar `TitleKey.MenuAutoRun` (`Corrida automática` /
+   `Auto Run`) e a linha na aba Opções entre `MenuSnow` e `MenuControls`; alternar via
+   `AdjustPlayerMenuOption`, persistir antes de aplicar e atualizar o cache
+   (`_lastMenuAutoRun`, `_optionValues[12]`).
+3. **Movimento:** expor `AutoRunEnabled` do `DemoGame` ao `DemoScene` por callback e
+   calcular a velocidade com `running = autoRun != sprintHeld`:
+   `PlayerSpeed * (running ? RunSpeedMultiplier : 1) * MovementSpeedMultiplier`.
+   `DemoAction.Sprint` permanece inalterado como modificador direto de comércio
+   (Shift+clique direito vende metade) e de paginação.
+4. **Ownership:** política do `CCChaos.Game`; `CCChaos.Engine` permanece **KEEP** por
+   não haver mecanismo genérico novo em input, tempo ou renderização. Texto de
+   instruções em `settings.json` passa a `Shift: correr/andar`.
+
+**Consequências:** o padrão fiel ao Stardew Valley é correr sem `Shift` e caminhar
+segurando `Shift`, reversível na opção; preferências antigas não são invalidadas. A
+suíte passou de 1.895 para **1.900/1.900** testes em Debug e Release (persistência
+legada/round-trip, fórmula nas quatro combinações com energia e traduções pt/en);
+builds 0 warnings/0 erros, `--validate-content` 0/0 e smoke Release isolado 180 frames
+exit 0. A Fase 32 permanece contínua e aberta; sem alteração de arte, sem tocar saves
+pessoais e sem commit, tag ou push.

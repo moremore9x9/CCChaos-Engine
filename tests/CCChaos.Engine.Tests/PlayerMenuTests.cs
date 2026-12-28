@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using CCChaos.Engine.Input;
 using CCChaos.Engine.Rendering;
 using CCChaos.Game;
@@ -188,6 +189,66 @@ public sealed class PlayerMenuTests
             Assert.Empty(profiles.List());
             FileInfo settingsFile = Assert.Single(directory.GetFiles());
             Assert.DoesNotContain("isValid", File.ReadAllText(settingsFile.FullName), StringComparison.Ordinal);
+        }
+        finally { directory.Delete(recursive: true); }
+    }
+
+    [Fact]
+    public void LegacyPreferencesDefaultToAutoRunAndExplicitValueRoundTrips()
+    {
+        var directory = Directory.CreateTempSubdirectory("cc24-autorun-");
+        try
+        {
+            var profiles = new LocalProfiles(directory.FullName, false);
+            var options = new PlayerMenuPreferences(100, 100, ScalingMode.Integer, false, false, 65, null);
+            Assert.True(options.AutoRun);
+            Assert.True(profiles.SavePreferences(new("pt-BR") { Menu = options }));
+            string file = Path.Combine(directory.FullName, "title-options.json");
+            JsonObject envelope = JsonNode.Parse(File.ReadAllText(file))!.AsObject();
+            Assert.True(envelope["data"]!["menu"]!.AsObject().Remove("autoRun"));
+            File.WriteAllText(file, envelope.ToJsonString());
+
+            LocalProfiles.Preferences legacy = new LocalProfiles(directory.FullName, false)
+                .ReadPreferences(ignoreCorrupt: false)!;
+            Assert.True(legacy.Menu!.AutoRun);
+
+            PlayerMenuPreferences disabled = options with { AutoRun = false };
+            Assert.True(profiles.SavePreferences(new("pt-BR") { Menu = disabled }));
+            LocalProfiles.Preferences reopened = new LocalProfiles(directory.FullName, false)
+                .ReadPreferences(ignoreCorrupt: false)!;
+            Assert.False(reopened.Menu!.AutoRun);
+            Assert.Equal(disabled, reopened.Menu);
+            Assert.True(reopened.Menu.IsValid);
+        }
+        finally { directory.Delete(recursive: true); }
+    }
+
+    [Fact]
+    public void LegacyPreferencesDefaultToLockToolbarOffAndExplicitValueRoundTrips()
+    {
+        var directory = Directory.CreateTempSubdirectory("cc24-lock-toolbar-");
+        try
+        {
+            var profiles = new LocalProfiles(directory.FullName, false);
+            var options = new PlayerMenuPreferences(100, 100, ScalingMode.Integer, false, false, 65, null);
+            Assert.False(options.LockToolbar);
+            Assert.True(profiles.SavePreferences(new("pt-BR") { Menu = options }));
+            string file = Path.Combine(directory.FullName, "title-options.json");
+            JsonObject envelope = JsonNode.Parse(File.ReadAllText(file))!.AsObject();
+            Assert.True(envelope["data"]!["menu"]!.AsObject().Remove("lockToolbar"));
+            File.WriteAllText(file, envelope.ToJsonString());
+
+            LocalProfiles.Preferences legacy = new LocalProfiles(directory.FullName, false)
+                .ReadPreferences(ignoreCorrupt: false)!;
+            Assert.False(legacy.Menu!.LockToolbar);
+
+            PlayerMenuPreferences locked = options with { LockToolbar = true };
+            Assert.True(profiles.SavePreferences(new("pt-BR") { Menu = locked }));
+            LocalProfiles.Preferences reopened = new LocalProfiles(directory.FullName, false)
+                .ReadPreferences(ignoreCorrupt: false)!;
+            Assert.True(reopened.Menu!.LockToolbar);
+            Assert.Equal(locked, reopened.Menu);
+            Assert.True(reopened.Menu.IsValid);
         }
         finally { directory.Delete(recursive: true); }
     }
