@@ -358,3 +358,90 @@ proximidade, não prova de cobertura por ramo.
   confirmação visual de dois sprites 8×8 separados no chão e do nome nítido nas
   notificações em `./play` permanece `NOT VERIFIED` e é do proprietário. F32-007
   permanece aberto.
+
+## Janela de compra no estilo do Stardew Valley, aba única e inventário no rodapé (29/12/2026)
+
+- `CommerceMenuLayoutTests` (atualizado): cobre 480×270, 320×200, 320×180 e 800×600
+  com `InventoryCount` 12 (e 24/36 no teste de inventário sempre visível); valida painel
+  de ofertas acima do inventário, `Close`/`BuyTab` única/`Title`/`Status`/`Detail`/
+  `Feedback`, `InventoryPanel` colado ao rodapé e `GoldBox` à esquerda, sem sobreposição
+  ou saída da tela; `OfferRowMetrics` (480/800 = pitch 34/ícone 32/escala 1,5; 320×200 =
+  26/25/1,25; 320×180 = 21/20/1,25); `InventorySizes` (pitch 20 em 320×180/320×200 e 28
+  em 480×270/800×600); `ScrollBarExistsOnlyWhenEntriesExceedVisibleRows` (barra só com
+  overflow); `InventoryIsAlwaysVisibleAndHitTestsEveryCapacity` (12/24/36 slots em 12
+  colunas, pitch, célula, `InventorySlotAt` sempre ativo e rejeições de índice/posição);
+  ausência de `Selling`, `SellTab`, `FooterClose`, `TabAt`, `InventoryLabel` e
+  `DetailFirst`/`DetailSecond`.
+- `BackpackUpgradeTests` (atualizado): `CommerceViewports` inclui 320×180;
+  `ExpandedCommerceInventoryFitsAndHitTestsAtEveryCapacity` confirma que cada slot
+  cabe em `InventoryPanel`, que o painel não sobrepõe `Panel`/`Close`/`BuyTab`/`GoldBox`
+  e que o layout acompanha 12/24/36 slots.
+- **Resultado:** builds Debug (2,94 s) e Release (2,70 s) 0 warnings/0 erros; suíte
+  **2.014/2.014** em Debug e Release, 0 falhas/0 skips; `--validate-content
+  src/CCChaos.Game` Release 0 erros/0 avisos; smoke Release isolado `--frames 180
+  --save-directory /tmp/opencode/commerce-smoke-20261229-YcVGsA` rc=0 (`189 updates,
+  180 frames`, descarte 0/0/0, iluminação 0); `git diff --check` limpo.
+- **Limites:** os testes cobrem geometria pura, hit testing, capacidades e ausência de
+  símbolos/abas antigos sem `GraphicsDevice`/`DemoScene`; a aparência/encaixe do painel,
+  caixa de ouro, ajuda contextual, repetição do botão direito e venda em `./play`
+  permanecem `NOT VERIFIED` e são do proprietário; o smoke não exercita o modal. F32-007
+  permanece aberto.
+
+## Refino do modal de compra: painel compacto sem abas, sem estoque/limite visível e sem legenda inferior (29/12/2026)
+
+- `CommerceMenuLayoutTests` (atualizado): cobre 480×270, 320×200, 320×180 e 800×600
+  com `InventoryCount` 12 (e 24/36 nos testes de inventário/compactação); valida painel
+  compacto acima do inventário, `Close`/`Title`/`Status`, ausência reflexiva de
+  `BuyTab`/`Detail`/`Feedback`/`TabWidth`/`TabHeight`/`BuyTabIndex`
+  (`WindowHasNoTabOrBottomDetailAndHelpRegions`), `InventoryPanel` colado ao rodapé e
+  `GoldBox` à esquerda, sem sobreposição ou saída da tela; `OfferRowMetrics` atualizado
+  (480/800 = pitch 34/ícone 32/escala 1,5; 320×200 = 33/32/1,25; 320×180 = 28/27/1,25);
+  `InventorySizes` (pitch 20 em 320×180/320×200 e 28 em 480×270/800×600);
+  `ScrollBarExistsOnlyWhenEntriesExceedVisibleRows` (barra só com overflow);
+  `InventoryIsAlwaysVisibleAndHitTestsEveryCapacity` (12/24/36 slots em 12 colunas,
+  pitch, célula, `InventorySlotAt` sempre ativo e rejeições de índice/posição); teoria
+  `CompactPanelAdaptsVisibleRowsAboveExpandedInventory` (320×180 com 12/24/36, 320×200
+  com 36, 480×270 com 36 → 3 linhas/pitch 24, 4/23, 4/34); ausência de `Selling`,
+  `SellTab`, `FooterClose`, `TabAt`, `InventoryLabel` e `DetailFirst`/`DetailSecond`.
+- `BackpackUpgradeTests` (atualizado): `CommerceViewports` inclui 320×180;
+  `ExpandedCommerceInventoryFitsAndHitTestsAtEveryCapacity` confirma que cada slot
+  cabe em `InventoryPanel`, que o painel não sobrepõe `Panel`/`Close`/`GoldBox`
+  (a asserção de `BuyTab` foi removida) e que o layout acompanha 12/24/36 slots.
+- **Resultado:** builds Debug (34,19 s) e Release (20,33 s) 0 warnings/0 erros; suíte
+  **2.020/2.020** em Debug (35,75 s) e Release (33,42 s), 0 falhas/0 skips;
+  `--validate-content src/CCChaos.Game` Release 0 erros/0 avisos; smoke Release isolado
+  `--frames 180 --save-directory /tmp/opencode/commerce-refine-smoke-KsFVCf` rc=0
+  (`275 updates, 180 frames`, descarte 0/0/0, iluminação 0); `git diff --check` limpo.
+  Logs em `/tmp/opencode/commerce-refine-*.log`.
+- **Limites:** os testes cobrem geometria pura, hit testing, capacidades, ofertas
+  esgotadas omitidas pela lógica de montagem da lista (`AddBuyEntry`/`RefreshCommerceEntries`
+  não testados diretamente com `DemoGame` sem `GraphicsDevice`) e ausência de
+  símbolos/abas/legenda antigos; a aparência/encaixe do painel compacto, tooltip,
+  feedback no cabeçalho, caixa de ouro, repetição do botão direito e venda em `./play`
+  permanecem `NOT VERIFIED` e são do proprietário; o smoke não exercita o modal. F32-007
+  permanece aberto.
+
+## Lançamento de pesca com barra de carga e mordida por timing (29/12/2026)
+
+- **Novo `FishingCastTests` (8 fatos):** `FishingConfigUsesStardew800MsBiteWindow`
+  (`fishing.json` com `BiteWindowSeconds == 0.8`), `PowerMeterRisesAndFallsOverTwoSecondCycle`
+  (0→1→0 em 2 s, ciclo completo e duração negativa), `MaxPowerRequiresMoreThan99Percent`
+  (0,99 falso; 0,9901/1 verdadeiro), `DistanceTilesUsesMinimumTwoAndRoundsNearest`
+  (mínimo 2, arredondamento, alcance 0/1/2/3/4/5, clamps), `BobberShakeIsDeterministicBoundedAndAdvancesEach50Ms`
+  (mesmo passo <50 ms, mudança em 50 ms, 40 passos em -1..1, repetível),
+  `PowerCastUsesChargeDistanceAndRequiresExactWaterLanding` (água/lago em
+  `(15,48)` ao sul com forças/alcances; falha para alcance 0, direção diagonal, terra
+  e mapa desconhecido), `CastDirectionUsesAimedWaterProjectionWithFacingFallback`
+  (clique na água projeta eixo, fallback para facing, alvos fora de alcance/terra,
+  alcance 0 e facing inválido) e `RecurringBiteRollsStayDeterministicAndRespectRules`
+  (seeds por índice/canal, repetibilidade, faixa 2,2–4,8 s com multiplicadores e
+  clamps 0,25–4, mínimo 0,5 s).
+- **Resultado real:** builds Debug/Release 0 warnings/0 erros; suíte **2.031/2.031**
+  em Debug e Release, 0 falhas/0 skips; `--validate-content` 0/0; smoke Release isolado
+  rc=0 (`193 updates, 180 frames`); captura `--phase30-capture` isolada rc=0
+  (`92 updates, 9 frames`, 9 PNGs); `git diff --check` limpo.
+- **Limites:** os testes cobrem regras puras, resolução de mapa e configuração; não
+  há teste com `DemoScene`/`GraphicsDevice` para o loop de input charge/release,
+  desenho da barra/bóia/`!`, áudio ou minijogo em tela. A revisão visual/interativa
+  manual permanece `NOT VERIFIED`; as capturas 09 e 02 foram inspecionadas apenas
+  como imagens estáticas. F32-007 permanece aberto.

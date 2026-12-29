@@ -1218,6 +1218,7 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
 
     private string FishingStatusText(DemoScene scene) => scene.CurrentFishingPhase switch
     {
+        FishingPhase.Casting => _interfaceText[TitleKey.FishingCastHint],
         FishingPhase.Waiting => _interfaceText[TitleKey.FishingWaiting],
         FishingPhase.BiteWindow => _interfaceText[TitleKey.FishingBite],
         FishingPhase.Quick => _interfaceText[TitleKey.FishingQuickRetrieve],
@@ -1226,11 +1227,13 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
     };
 
     /// <summary>
-    /// HUD de pesca com os ícones provisórios originais do atlas de pesca para boia, espécie e
-    /// tesouro; retângulos continuam como fallback para itens sem ícone.
+    /// HUD de pesca: durante o carregamento, a espera e a mordida a leitura fica no mundo
+    /// (barra sobre a cabeça, linha, boia e exclamação), sem a antiga janela preta de diagnóstico.
+    /// O painel escuro permanece apenas no minijogo, com os ícones provisórios originais.
     /// </summary>
     private void DrawFishingHud(SpriteRenderer renderer, DemoHudLayout hud, DemoScene scene)
     {
+        if (scene.CurrentFishingPhase != FishingPhase.Minigame) return;
         const int width = 196;
         const int height = 104;
         int x = (hud.LogicalSize.X - width) / 2;
@@ -1253,36 +1256,6 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
         int ty = panel.Y + 4;
         DrawHudText(renderer, _interfaceText[TitleKey.FishingTitle], new Point(tx, ty), Color.White);
         ty += _font!.LineSpacing + 1;
-        if (scene.CurrentFishingPhase == FishingPhase.Waiting)
-        {
-            DrawFishingItemIcon(renderer, "bobber", new Rectangle(panel.Right - 24, panel.Y + 4, 16, 16));
-            DrawHudText(renderer, _interfaceText[TitleKey.FishingWaiting], new Point(tx, ty), Color.LightGray);
-            if (scene.ActiveFishingEncounter is FishingEncounter encounter)
-            {
-                string regionName = _fishingCatalog is not null
-                    && _fishingCatalog.Regions.Any(region => region.Id == encounter.RegionId)
-                    ? _fishingCatalog.GetRegion(encounter.RegionId).Name : encounter.RegionId;
-                string depth = string.Format(CultureInfo.InvariantCulture,
-                    _interfaceText[TitleKey.FishingDepthFormat], encounter.Depth);
-                DrawHudText(renderer, string.Format(CultureInfo.InvariantCulture,
-                    _interfaceText[TitleKey.FishingCastTargetFormat], regionName, depth),
-                    new Point(tx, ty + _font.LineSpacing), Color.LightGray);
-            }
-            return;
-        }
-        if (scene.CurrentFishingPhase == FishingPhase.BiteWindow)
-        {
-            DrawFishingItemIcon(renderer, "bobber", new Rectangle(panel.Right - 24, panel.Y + 4, 16, 16));
-            DrawHudText(renderer, _interfaceText[TitleKey.FishingBite], new Point(tx, ty), Color.Gold);
-            return;
-        }
-        if (scene.CurrentFishingPhase == FishingPhase.Quick)
-        {
-            DrawFishingItemIcon(renderer, "bobber", new Rectangle(panel.Right - 24, panel.Y + 4, 16, 16));
-            DrawHudText(renderer, _interfaceText[TitleKey.FishingQuickRetrieve], new Point(tx, ty),
-                Color.LightGray);
-            return;
-        }
         FishingMinigame? minigame = scene.ActiveFishingMinigame;
         if (minigame is null) return;
         _farmingAssets!.Items.TryGet(minigame.ItemId, out ItemDefinition? species);
@@ -1315,6 +1288,21 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
             if (!DrawFishingItemIcon(renderer, "sunkenChest",
                     new Rectangle(barX + 2, Math.Clamp(treasureY - 2, barY, barY + barHeight - 8), 8, 8)))
                 renderer.DrawRectangle(new Rectangle(barX + 3, treasureY, 6, 4), new Color(228, 166, 97));
+            if (minigame.TreasureProgress > 0)
+            {
+                const int treasureBarWidth = 32;
+                int chestCenterY = barY + (int)MathF.Round((float)(Math.Clamp(minigame.TreasureY, 0, 1)
+                    * (barHeight - 1)));
+                int treasureBarX = barX - treasureBarWidth - 4;
+                int treasureBarY = Math.Clamp(chestCenterY - 2, barY, barY + barHeight - 4);
+                renderer.DrawRectangle(new Rectangle(treasureBarX, treasureBarY, treasureBarWidth, 4),
+                    new Color(32, 36, 44, 240));
+                int treasureFill = (int)MathF.Round(treasureBarWidth
+                    * (float)Math.Clamp(minigame.TreasureProgress, 0, 1));
+                if (treasureFill > 0)
+                    renderer.DrawRectangle(new Rectangle(treasureBarX, treasureBarY, treasureFill, 4),
+                        new Color(238, 153, 64));
+            }
         }
         int progressY = panel.Bottom - 10;
         int progressWidth = panel.Width - 12;

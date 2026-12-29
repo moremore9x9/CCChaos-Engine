@@ -5,18 +5,19 @@ using Xunit;
 namespace CCChaos.Engine.Tests;
 
 /// <summary>
-/// Geometria pura do modal de comércio: abas Comprar/Inventário no topo, ofertas em largura
-/// total com até quatro linhas visíveis e barra de rolagem lateral na vista Comprar (sem
-/// botões de paginação, quantidade ou ação), e o inventário completo de 12 slots (como o
-/// baú) na vista Inventário. O mesmo layout serve desenho e hit testing em 480x270, 320x200
-/// e 800x600.
+/// Geometria pura do modal de comércio no estilo da loja do Stardew Valley: painel
+/// compacto de ofertas sem abas (até quatro ofertas visíveis e rolagem lateral) logo
+/// acima do inventário completo do jogador, sempre visível no rodapé ao lado da caixa
+/// de ouro. O mesmo layout serve desenho e hit testing em 480x270, 320x200, 320x180 e
+/// 800x600.
 /// </summary>
 public sealed class CommerceMenuLayoutTests
 {
     public static TheoryData<int, int, int> Sizes() => new()
     {
         { 480, 270, 4 },
-        { 320, 200, 2 },
+        { 320, 200, 4 },
+        { 320, 180, 4 },
         { 800, 600, 4 },
     };
 
@@ -29,22 +30,26 @@ public sealed class CommerceMenuLayoutTests
             SelectedIndex: 0, ScrollOffset: 0);
         Rectangle panel = layout.Panel;
 
-        Assert.True(panel.X >= 0 && panel.Y >= 0 && panel.Right <= width && panel.Bottom <= height);
-        Assert.True(panel.Width <= 452 && panel.Height <= 264);
+        Assert.True(panel.X >= CommerceMenuLayout.ScreenMargin);
+        Assert.True(panel.Y >= CommerceMenuLayout.ScreenMargin);
+        Assert.True(panel.Right <= width - CommerceMenuLayout.ScreenMargin);
+        Assert.True(panel.Bottom <= height);
+        Assert.True(panel.Width <= CommerceMenuLayout.MaximumPanelWidth);
         Assert.Equal(expectedRows, layout.VisibleRows);
         Assert.InRange(layout.VisibleRows, CommerceMenuLayout.MinimumVisibleOffers,
             CommerceMenuLayout.MaximumVisibleOffers);
+        Assert.Equal(CommerceMenuLayout.HeaderHeight
+            + layout.VisibleRows * layout.RowPitch - 1 + CommerceMenuLayout.PanelBottomPadding,
+            panel.Height);
         Assert.True(panel.Contains(layout.Close));
-        Assert.False(layout.Close.Contains(layout.Status));
-
-        Assert.True(panel.Contains(layout.BuyTab));
-        Assert.True(panel.Contains(layout.SellTab));
-        Assert.Equal(layout.BuyTab.Right + CommerceMenuLayout.TabGap, layout.SellTab.Left);
-        Assert.False(layout.BuyTab.Intersects(layout.SellTab));
-        Assert.False(layout.BuyTab.Intersects(layout.Close));
-        Assert.False(layout.SellTab.Intersects(layout.Close));
-        Assert.True(layout.SellTab.Right < layout.Status.X);
-        Assert.True(layout.SellTab.Bottom < layout.Row(0).Top);
+        Assert.True(layout.Title.X > panel.X);
+        Assert.True(layout.Title.X < layout.Status.X);
+        Assert.True(layout.Status.X < layout.Close.X);
+        Assert.Equal(layout.Close.Y, layout.Title.Y - 3);
+        Assert.Equal(layout.Close.Y, layout.Status.Y - 3);
+        Assert.False(layout.Close.Contains(layout.Row(0)));
+        Assert.True(layout.Close.Bottom <= layout.Row(0).Top);
+        Assert.Equal(panel.Y + CommerceMenuLayout.HeaderHeight, layout.Row(0).Top);
 
         for (int index = 0; index < layout.VisibleRows; index++)
         {
@@ -57,21 +62,40 @@ public sealed class CommerceMenuLayoutTests
             Assert.Equal(layout.OfferIconSize, icon.Width);
             Assert.Equal(layout.OfferIconSize, icon.Height);
             Assert.True(icon.Right <= row.X + layout.OfferTextOffset);
-            Assert.True(row.Bottom < layout.DetailFirst.Y);
             if (index > 0) Assert.True(layout.Row(index - 1).Bottom < row.Top);
         }
 
-        Assert.True(layout.DetailFirst.Y < layout.DetailSecond.Y);
-        Assert.True(layout.DetailSecond.Y < layout.Feedback.Y);
-        Assert.True(layout.Feedback.Y < layout.FooterClose.Y);
-        Assert.True(panel.Contains(layout.FooterClose));
-        Assert.False(layout.FooterClose.Contains(layout.Feedback));
+        Assert.Equal(panel.Bottom - CommerceMenuLayout.PanelBottomPadding,
+            layout.Row(layout.VisibleRows - 1).Bottom);
+
+        Assert.Equal(height - CommerceMenuLayout.ScreenMargin, layout.InventoryPanel.Bottom);
+        Assert.True(layout.InventoryPanel.Right <= width - CommerceMenuLayout.ScreenMargin);
+        Assert.False(panel.Intersects(layout.InventoryPanel));
+        Assert.False(panel.Intersects(layout.GoldBox));
+        Assert.False(layout.GoldBox.Intersects(layout.InventoryPanel));
+        Assert.True(layout.GoldBox.X >= CommerceMenuLayout.ScreenMargin);
+        Assert.Equal(layout.InventoryPanel.X - CommerceMenuLayout.GoldGap, layout.GoldBox.Right);
+        Assert.Equal(panel.Bottom + CommerceMenuLayout.PanelGap, layout.InventoryPanel.Top);
+    }
+
+    [Fact]
+    public void WindowHasNoTabOrBottomDetailAndHelpRegions()
+    {
+        foreach (string name in new[]
+        {
+            "BuyTab", "Detail", "Feedback", "TabWidth", "TabHeight", "BuyTabIndex",
+        })
+        {
+            Assert.Null(typeof(CommerceMenuLayout).GetProperty(name));
+            Assert.Null(typeof(CommerceMenuLayout).GetField(name));
+        }
     }
 
     public static TheoryData<int, int, int, int, int, float> OfferRowMetrics() => new()
     {
         { 480, 270, 4, 34, 32, 1.5f },
-        { 320, 200, 2, 34, 32, 1.25f },
+        { 320, 200, 4, 33, 32, 1.25f },
+        { 320, 180, 4, 28, 27, 1.25f },
         { 800, 600, 4, 34, 32, 1.5f },
     };
 
@@ -90,12 +114,14 @@ public sealed class CommerceMenuLayoutTests
         Assert.Equal(CommerceMenuLayout.OfferIconPadding + expectedIconSize
             + CommerceMenuLayout.OfferTextGap, layout.OfferTextOffset);
         Assert.Equal(expectedTextScale, layout.OfferTextScale, precision: 2);
-        Assert.True(layout.RowPitch > 20);
-        Assert.True(layout.OfferIconSize > 19);
+        Assert.True(layout.RowPitch >= CommerceMenuLayout.MinimumRowPitch);
+        Assert.True(layout.RowPitch <= CommerceMenuLayout.MaximumRowPitch);
+        Assert.True(layout.OfferIconSize >= CommerceMenuLayout.MinimumOfferIconSize);
+        Assert.True(layout.OfferIconSize <= CommerceMenuLayout.MaximumOfferIconSize);
 
         Rectangle last = layout.Row(layout.VisibleRows - 1);
-        Assert.True(last.Bottom <= layout.DetailFirst.Y - 4);
-        Assert.True(last.Bottom >= layout.DetailFirst.Y - 28);
+        Assert.Equal(layout.Panel.Bottom - CommerceMenuLayout.PanelBottomPadding, last.Bottom);
+        Assert.Equal(layout.Panel.Bottom + CommerceMenuLayout.PanelGap, layout.InventoryPanel.Top);
         Rectangle icon = layout.OfferIcon(layout.VisibleRows - 1);
         Assert.True(icon.Height <= layout.RowHeight);
         Assert.Equal(layout.OfferIconSize, icon.Height);
@@ -204,81 +230,114 @@ public sealed class CommerceMenuLayoutTests
     }
 
     [Fact]
-    public void ScrollBarExistsOnlyInBuyViewWhenEntriesExceedVisibleRows()
+    public void ScrollBarExistsOnlyWhenEntriesExceedVisibleRows()
     {
-        var buy = new CommerceMenuLayout(new Point(480, 270), EntryCount: 4,
+        var layout = new CommerceMenuLayout(new Point(480, 270), EntryCount: 4,
             SelectedIndex: 0, ScrollOffset: 0);
-        Assert.False(buy.HasScrollBar);
-        Assert.False(buy.CanScrollUp);
-        Assert.False(buy.CanScrollDown);
-        Assert.Equal(0, buy.MaxScroll);
+        Assert.False(layout.HasScrollBar);
+        Assert.False(layout.CanScrollUp);
+        Assert.False(layout.CanScrollDown);
+        Assert.Equal(0, layout.MaxScroll);
 
-        var overflowing = buy with { EntryCount = 5 };
+        var overflowing = layout with { EntryCount = 5 };
         Assert.True(overflowing.HasScrollBar);
         Assert.True(overflowing.CanScrollDown);
 
-        Assert.False((buy with { EntryCount = 5, Selling = true }).HasScrollBar);
-        var empty = buy with { EntryCount = 0 };
+        var empty = layout with { EntryCount = 0 };
         Assert.False(empty.HasScrollBar);
         Assert.Equal(0, empty.VisibleEntries);
-        Assert.False(empty.HasScrollBar);
     }
 
     public static TheoryData<int, int, int> InventorySizes() => new()
     {
-        { 320, 200, 23 },
+        { 320, 180, 20 },
+        { 320, 200, 20 },
         { 480, 270, 28 },
         { 800, 600, 28 },
     };
 
     [Theory]
     [MemberData(nameof(InventorySizes))]
-    public void TabsSwitchViewsAndOnlyInventoryViewHitTestsChestStyleSlots(int width, int height,
+    public void InventoryIsAlwaysVisibleAndHitTestsEveryCapacity(int width, int height,
         int expectedPitch)
     {
-        var buy = new CommerceMenuLayout(new Point(width, height), EntryCount: 5, SelectedIndex: 0,
-            ScrollOffset: 0);
-        Assert.Equal(CommerceMenuLayout.BuyTabIndex, buy.TabAt(Center(buy.BuyTab)));
-        Assert.Equal(CommerceMenuLayout.SellTabIndex, buy.TabAt(Center(buy.SellTab)));
-        Assert.Equal(-1, buy.TabAt(new Point(buy.Panel.X, buy.Panel.Y)));
-        Assert.True(buy.EntryAt(Center(buy.Row(0))) >= 0);
-        Assert.Equal(-1, buy.InventorySlotAt(Center(buy.InventorySlot(0))));
-
-        var sell = buy with { Selling = true, ScrollOffset = 3 };
-        Assert.Equal(CommerceMenuLayout.BuyTabIndex, sell.TabAt(Center(sell.BuyTab)));
-        Assert.Equal(CommerceMenuLayout.SellTabIndex, sell.TabAt(Center(sell.SellTab)));
-        Assert.False(sell.HasScrollBar);
-        Assert.Equal(-1, sell.EntryAt(Center(sell.Row(0))));
-        Assert.Equal(-1, sell.EntryAt(Center(sell.ScrollThumb)));
-
         Assert.Equal(12, CommerceMenuLayout.InventoryColumns);
-        Assert.Equal(1, sell.InventoryRows);
-        Assert.Equal(12, sell.InventorySlotCount);
-        Assert.Equal(expectedPitch, sell.InventoryPitch);
-        Assert.Equal(12 * expectedPitch, sell.InventoryWidth);
+        Assert.Equal(28, CommerceMenuLayout.MaximumInventoryPitch);
 
-        var slots = new Rectangle[sell.InventorySlotCount];
-        for (int index = 0; index < slots.Length; index++)
+        foreach (int count in new[] { 12, 24, 36 })
         {
-            Rectangle slot = sell.InventorySlot(index);
-            slots[index] = slot;
-            Assert.Equal(expectedPitch - 2, slot.Width);
-            Assert.Equal(expectedPitch - 2, slot.Height);
-            Assert.True(sell.Panel.Contains(slot));
-            Assert.False(slot.Intersects(sell.Close));
-            Assert.False(slot.Intersects(sell.BuyTab));
-            Assert.False(slot.Intersects(sell.SellTab));
-            Assert.True(slot.Top > sell.InventoryLabel.Y);
-            Assert.True(slot.Bottom < sell.Feedback.Y);
-            Assert.Equal(index, sell.InventorySlotAt(Center(slot)));
-            for (int earlier = 0; earlier < index; earlier++)
-                Assert.False(slots[earlier].Intersects(slot));
+            var layout = new CommerceMenuLayout(new Point(width, height), EntryCount: 5,
+                SelectedIndex: 0, ScrollOffset: 0, InventoryCount: count);
+            Assert.Equal(count, layout.InventorySlotCount);
+            Assert.Equal(count / 12, layout.InventoryRows);
+            Assert.Equal(expectedPitch, layout.InventoryPitch);
+            Assert.Equal(12 * expectedPitch, layout.InventoryWidth);
+            Assert.Equal(layout.InventoryWidth + 2 * CommerceMenuLayout.InventoryPanelPadding,
+                layout.InventoryPanel.Width);
+            Assert.Equal(layout.InventoryRows * expectedPitch + 6, layout.InventoryPanel.Height);
+            Assert.True(layout.EntryAt(Center(layout.Row(0))) >= 0);
+            Assert.True(layout.InventorySlotAt(Center(layout.InventorySlot(0))) == 0);
+
+            var slots = new Rectangle[count];
+            for (int index = 0; index < slots.Length; index++)
+            {
+                Rectangle slot = layout.InventorySlot(index);
+                slots[index] = slot;
+                Assert.Equal(expectedPitch - 2, slot.Width);
+                Assert.Equal(expectedPitch - 2, slot.Height);
+                Assert.True(layout.InventoryPanel.Contains(slot));
+                Assert.False(slot.Intersects(layout.Panel));
+                Assert.False(slot.Intersects(layout.Close));
+                Assert.False(slot.Intersects(layout.GoldBox));
+                Assert.Equal(index, layout.InventorySlotAt(Center(slot)));
+                for (int earlier = 0; earlier < index; earlier++)
+                    Assert.False(slots[earlier].Intersects(slot));
+            }
+            Assert.True(layout.Panel.Y >= CommerceMenuLayout.ScreenMargin);
+            Assert.Equal(layout.InventoryPanel.Y - CommerceMenuLayout.PanelGap, layout.Panel.Bottom);
+            Assert.Equal(layout.Panel.Bottom - CommerceMenuLayout.PanelBottomPadding,
+                layout.Row(layout.VisibleRows - 1).Bottom);
+            Assert.Equal(layout.InventoryPanel.X + CommerceMenuLayout.InventoryPanelPadding,
+                slots[0].X);
+            Assert.Equal(layout.InventoryPanel.Y + CommerceMenuLayout.InventoryPanelPadding,
+                slots[0].Y);
+            Assert.Equal(-1, layout.InventorySlotAt(new Point(layout.Panel.X, layout.Panel.Y)));
+            Assert.Equal(-1, layout.InventorySlotAt(new Point(layout.InventoryPanel.X,
+                layout.InventoryPanel.Y)));
+            Assert.Equal(-1, layout.InventorySlotAt(new Point(slots[0].Left - 1,
+                slots[0].Center.Y)));
+            Assert.Throws<ArgumentOutOfRangeException>(() => layout.InventorySlot(-1));
+            Assert.Throws<ArgumentOutOfRangeException>(() => layout.InventorySlot(count));
         }
-        Assert.Equal(slots[0].X, sell.InventoryLabel.X);
-        Assert.Equal(-1, sell.InventorySlotAt(new Point(sell.Panel.X, sell.Panel.Y)));
-        Assert.Equal(-1, sell.InventorySlotAt(new Point(slots[0].Left - 1, slots[0].Center.Y)));
-        Assert.Throws<ArgumentOutOfRangeException>(() => sell.InventorySlot(-1));
-        Assert.Throws<ArgumentOutOfRangeException>(() => sell.InventorySlot(12));
+    }
+
+    public static TheoryData<int, int, int, int, int> CompactRowsWithExpandedInventory() => new()
+    {
+        { 320, 180, 12, 4, 28 },
+        { 320, 180, 24, 4, 23 },
+        { 320, 180, 36, 3, 24 },
+        { 320, 200, 36, 4, 23 },
+        { 480, 270, 36, 4, 34 },
+    };
+
+    [Theory]
+    [MemberData(nameof(CompactRowsWithExpandedInventory))]
+    public void CompactPanelAdaptsVisibleRowsAboveExpandedInventory(int width, int height,
+        int inventoryCount, int expectedRows, int expectedPitch)
+    {
+        var layout = new CommerceMenuLayout(new Point(width, height), EntryCount: 15,
+            SelectedIndex: 0, ScrollOffset: 0, InventoryCount: inventoryCount);
+        Assert.Equal(expectedRows, layout.VisibleRows);
+        Assert.Equal(expectedPitch, layout.RowPitch);
+        Assert.True(layout.Panel.Y >= CommerceMenuLayout.ScreenMargin);
+        Assert.Equal(layout.InventoryPanel.Y - CommerceMenuLayout.PanelGap, layout.Panel.Bottom);
+        Assert.Equal(layout.Panel.Bottom - CommerceMenuLayout.PanelBottomPadding,
+            layout.Row(layout.VisibleRows - 1).Bottom);
+        Assert.True(layout.Panel.Contains(layout.ScrollUp));
+        Assert.True(layout.Panel.Contains(layout.ScrollDown));
+        Assert.True(layout.Panel.Contains(layout.ScrollRunner));
+        Assert.True(layout.ScrollUp.Bottom < layout.ScrollDown.Top);
+        Assert.True(layout.ScrollRunner.Height > 0);
     }
 
     private static Point Center(Rectangle rectangle) =>

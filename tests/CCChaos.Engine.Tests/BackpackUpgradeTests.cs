@@ -470,14 +470,22 @@ public sealed class BackpackUpgradeTests
         { 800, 600 },
     };
 
+    public static TheoryData<int, int> CommerceViewports() => new()
+    {
+        { 480, 270 },
+        { 320, 200 },
+        { 320, 180 },
+        { 800, 600 },
+    };
+
     [Theory]
-    [MemberData(nameof(Viewports))]
+    [MemberData(nameof(CommerceViewports))]
     public void ExpandedCommerceInventoryFitsAndHitTestsAtEveryCapacity(int width, int height)
     {
         foreach (int count in new[] { 12, 24, 36 })
         {
             var layout = new CommerceMenuLayout(new Point(width, height), EntryCount: 5,
-                SelectedIndex: 0, ScrollOffset: 0, Selling: true, InventoryCount: count);
+                SelectedIndex: 0, ScrollOffset: 0, InventoryCount: count);
             Assert.Equal(count / 12, layout.InventoryRows);
             Assert.Equal(count, layout.InventorySlotCount);
 
@@ -485,17 +493,16 @@ public sealed class BackpackUpgradeTests
             for (int index = 0; index < slots.Length; index++)
             {
                 Rectangle slot = slots[index];
-                Assert.True(layout.Panel.Contains(slot), $"slot {index} fora do painel");
+                Assert.True(layout.InventoryPanel.Contains(slot), $"slot {index} fora do painel");
                 Assert.Equal(index, layout.InventorySlotAt(Center(slot)));
-                Assert.True(slot.Top > layout.InventoryLabel.Y);
-                Assert.True(slot.Bottom < layout.DetailFirst.Y);
+                Assert.False(slot.Intersects(layout.Panel));
                 Assert.False(slot.Intersects(layout.Close));
-                Assert.False(slot.Intersects(layout.BuyTab));
-                Assert.False(slot.Intersects(layout.SellTab));
+                Assert.False(slot.Intersects(layout.GoldBox));
                 for (int earlier = 0; earlier < index; earlier++)
                     Assert.False(slots[earlier].Intersects(slot));
             }
-            Assert.Equal(layout.InventoryLabel.X, slots[0].X);
+            Assert.Equal(layout.InventoryPanel.X + CommerceMenuLayout.InventoryPanelPadding,
+                slots[0].X);
             Assert.Equal(-1, layout.InventorySlotAt(new Point(layout.Panel.X, layout.Panel.Y)));
             Assert.Throws<ArgumentOutOfRangeException>(() => layout.InventorySlot(-1));
             Assert.Throws<ArgumentOutOfRangeException>(() => layout.InventorySlot(count));

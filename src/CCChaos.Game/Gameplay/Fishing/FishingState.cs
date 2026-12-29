@@ -3,7 +3,7 @@ using CCChaos.Game.Farming;
 
 namespace CCChaos.Game.Fishing;
 
-internal enum FishingPhase { Idle, Waiting, BiteWindow, Quick, Minigame }
+internal enum FishingPhase { Idle, Casting, Waiting, BiteWindow, Quick, Minigame }
 
 internal enum GamePauseDomain { Fishing }
 

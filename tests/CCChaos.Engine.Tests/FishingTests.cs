@@ -159,6 +159,149 @@ public sealed class FishingTests
     }
 
     [Fact]
+    public void FacingCastReachesFarthestContiguousWaterAndNotOnlyCarp()
+    {
+        FishingCatalog catalog = FishingTestData.Catalog();
+        FishingWaterResolver resolver = FishingTestData.Resolver(catalog);
+
+        Assert.True(resolver.TryResolveFacingCast("farm", 15, 48, 0, 1, 3, out FishingWaterTarget reach3));
+        Assert.Equal("farm.lake", reach3.RegionId);
+        Assert.Equal(51, reach3.TileY);
+        Assert.Equal(3, reach3.Depth);
+
+        Assert.True(resolver.TryResolveFacingCast("farm", 15, 48, 0, 1, 5, out FishingWaterTarget reach5));
+        Assert.Equal(53, reach5.TileY);
+        Assert.Equal(5, reach5.Depth);
+
+        Assert.False(resolver.TryResolveFacingCast("farm", 15, 48, 0, 1, 0, out _));
+        Assert.False(resolver.TryResolveFacingCast("farm", 15, 48, 1, 1, 3, out _));
+        Assert.False(resolver.TryResolveFacingCast("farm", -5, -5, 0, 1, 3, out _));
+        Assert.False(resolver.TryResolveFacingCast("farm", 15, 48, 0, -1, 3, out _));
+
+        // Clique na margem rasa também projeta o lançamento nos eixos mirados.
+        Assert.True(resolver.TryResolveAimedCast("farm", 15, 48, 15, 49, 3, out FishingWaterTarget aimed));
+        Assert.Equal(reach3, aimed);
+        Assert.True(resolver.TryResolveAimedCast("farm", 15, 48, 16, 50, 3, out FishingWaterTarget diagonal));
+        Assert.Equal(reach3, diagonal);
+        // Diagonal com empate horizontal: o eixo horizontal fica em terra, mas o vertical alcança o lago.
+        Assert.True(resolver.TryResolveAimedCast("farm", 15, 48, 16, 49, 3, out FishingWaterTarget tie));
+        Assert.Equal(reach3, tie);
+        // Margem norte do lago leste, clique diagonal raso: escolhe a água mais profunda dos dois eixos.
+        Assert.True(resolver.TryResolveAimedCast("farm", 83, 43, 84, 44, 3, out FishingWaterTarget pondAim));
+        Assert.Equal(83, pondAim.TileX);
+        Assert.Equal(46, pondAim.TileY);
+        Assert.Equal(3, pondAim.Depth);
+        Assert.False(resolver.TryResolveAimedCast("farm", 15, 48, 15, 48, 3, out _));
+        Assert.False(resolver.TryResolveAimedCast("farm", 15, 48, 15, 52, 3, out _));
+        Assert.True(resolver.TryResolveAimedCast("farm", 15, 48, 15, 52, 4, out FishingWaterTarget reach4));
+        Assert.Equal(52, reach4.TileY);
+        Assert.Equal(4, reach4.Depth);
+        Assert.False(resolver.TryResolveAimedCast("farm", 15, 48, 15, 53, 4, out _));
+
+        var springLake = new HashSet<string>(StringComparer.Ordinal);
+        for (ulong seedIndex = 1; seedIndex <= 200; seedIndex++)
+        {
+            ulong seed = DeterministicRandom.DeriveSeed(20260430, 0, seedIndex);
+            springLake.Add(FishingEncounterRules.SelectSpecies(catalog, reach3.RegionId, reach3.Depth,
+                0, 600, WeatherKind.Sunny, seed).ItemId);
+        }
+        Assert.Contains("carp", springLake);
+        Assert.Contains("bass", springLake);
+
+        Assert.True(resolver.TryResolveFacingCast("farm", 83, 43, 0, 1, 3, out FishingWaterTarget pond));
+        foreach (FishingWaterTarget target in new[] { reach3, pond })
+        {
+            for (int season = 0; season < 4; season++)
+            {
+                FishingSpeciesDefinition[] eligible = catalog.Species
+                    .Where(species => species.IsCatch && species.ItemId != "carp"
+                        && species.MatchesRegion(target.RegionId)
+                        && species.MatchesDepth(target.Depth)
+                        && species.MatchesSeason(season)
+                        && species.MatchesTime(600)
+                        && species.MatchesWeather(WeatherKind.Sunny))
+                    .ToArray();
+                Assert.True(eligible.Length > 0,
+                    $"{target.RegionId} na estação {season} deveria ter peixe além da carpa em profundidade {target.Depth}.");
+            }
+        }
+    }
+
+    [Fact]
+    public void EastPondExcludesCarpAndEveryFishSpeciesIsReachable()
+    {
+        FishingCatalog catalog = FishingTestData.Catalog();
+        FishingWaterResolver resolver = FishingTestData.Resolver(catalog);
+        Assert.True(resolver.TryResolveFacingCast("farm", 15, 48, 0, 1, 5, out FishingWaterTarget lake));
+        Assert.True(resolver.TryResolveFacingCast("farm", 83, 43, 0, 1, 3, out FishingWaterTarget pond));
+        Assert.Equal("farm.lake", lake.RegionId);
+        Assert.Equal(5, lake.Depth);
+        Assert.Equal("farm.eastPond", pond.RegionId);
+        Assert.Equal(3, pond.Depth);
+
+        FishingSpeciesDefinition carp = catalog.Species.Single(entry => entry.ItemId == "carp");
+        Assert.False(carp.MatchesRegion("farm.eastPond"));
+
+        var pondSpecies = new HashSet<string>(StringComparer.Ordinal);
+        foreach (int season in Enumerable.Range(0, 4))
+        {
+            foreach (WeatherKind weather in Enum.GetValues<WeatherKind>())
+            {
+                foreach (int minute in new[] { 0, 360, 600, 720, 1000, 1200, 1500 })
+                {
+                    for (ulong seed = 1; seed <= 8; seed++)
+                    {
+                        FishingSpeciesDefinition selected = FishingEncounterRules.SelectSpecies(catalog,
+                            pond.RegionId, pond.Depth, season, minute, weather, seed);
+                        Assert.NotEqual("carp", selected.ItemId);
+                        Assert.True(selected.MatchesRegion(pond.RegionId));
+                        Assert.True(selected.MatchesDepth(pond.Depth));
+                        Assert.True(selected.MatchesSeason(season));
+                        Assert.True(selected.MatchesTime(minute));
+                        Assert.True(selected.MatchesWeather(weather));
+                        pondSpecies.Add(selected.ItemId);
+                    }
+                }
+            }
+        }
+        foreach (string expected in new[] { "sunfish", "flounder", "herring", "perch", "pike", "eel" })
+            Assert.Contains(expected, pondSpecies);
+
+        foreach (FishingSpeciesDefinition species in catalog.Species.Where(entry => entry.IsCatch))
+        {
+            FishingWaterTarget target = species.MatchesRegion(lake.RegionId) ? lake : pond;
+            int season = species.SeasonIndexes.Length > 0 ? species.SeasonIndexes[0] : 0;
+            WeatherKind weather = Enum.GetValues<WeatherKind>().First(species.MatchesWeather);
+            int minute = Enumerable.Range(0, FishingCatalog.LatestMinute + 1).First(species.MatchesTime);
+            bool found = false;
+            for (ulong seed = 1; seed <= 2000 && !found; seed++)
+            {
+                FishingSpeciesDefinition selected = FishingEncounterRules.SelectSpecies(catalog,
+                    target.RegionId, target.Depth, season, minute, weather, seed);
+                found = selected.ItemId == species.ItemId;
+            }
+            Assert.True(found,
+                $"{species.ItemId} deveria ser selecionável em {target.RegionId} na profundidade {target.Depth}.");
+
+            bool captured = false;
+            for (ulong index = 1; index <= 64 && !captured; index++)
+            {
+                ulong minigameSeed = DeterministicRandom.DeriveSeed(0xCA7C4, index, 0);
+                var minigame = new FishingMinigame(minigameSeed, catalog.Minigame, species, 0.05, 0.85,
+                    catalog.GetBehavior(species.Behavior));
+                int guard = 0;
+                while (!minigame.IsFinished && guard++ < 6000)
+                {
+                    bool held = minigame.BarY - minigame.FishY + minigame.BarVelocity * 0.14 > 0;
+                    minigame.Step(held);
+                }
+                captured = minigame.Captured;
+            }
+            Assert.True(captured, $"{species.ItemId} deveria ser capturável no minijogo.");
+        }
+    }
+
+    [Fact]
     public void EncounterSeedsAreDeterministicAndSensitiveToInputs()
     {
         ulong a = FishingEncounterRules.CreateSeed(20260430, 12, 7);
@@ -550,19 +693,89 @@ public sealed class FishingTests
         FishingSpeciesDefinition carp = catalog.Species.Single(entry => entry.ItemId == "carp");
         ulong seed = 1;
         var game = new FishingMinigame(seed, catalog.Minigame, carp, 0, 1);
-        while (!game.TreasurePresent && seed < 200)
+        while (!game.TreasureScheduled && seed < 200)
             game = new FishingMinigame(++seed, catalog.Minigame, carp, 0, 1);
-        Assert.True(game.TreasurePresent);
+        Assert.True(game.TreasureScheduled);
+        Assert.False(game.TreasurePresent);
+        Assert.InRange(game.TreasureAppearDelaySeconds, 1.0, 3.0);
 
-        // Primeiro alinha à posição do tesouro para coletar e depois persegue o peixe.
+        double appearedAt = -1;
+        double collectedAt = -1;
+        // Antes do baú surgir, persegue o peixe; depois alinha ao baú e então volta ao peixe.
         while (!game.IsFinished)
         {
             double target = !game.TreasureCollected && game.TreasurePresent ? game.TreasureY : game.FishY;
             bool held = game.BarY - target + game.BarVelocity * 0.18 > 0;
             game.Step(held);
+            if (game.TreasurePresent && !game.TreasureCollected && appearedAt < 0)
+                appearedAt = game.ElapsedSeconds;
+            if (game.TreasureCollected && collectedAt < 0) collectedAt = game.ElapsedSeconds;
         }
         Assert.True(game.TreasureCollected);
         Assert.True(game.IsFinished);
+        Assert.InRange(appearedAt, 1.0, 3.0 + 0.05);
+        Assert.True(collectedAt - appearedAt >= catalog.Minigame.TreasureHoldSeconds - 0.001,
+            $"O baú exigiu apenas {collectedAt - appearedAt:0.000}s sobreposto.");
+    }
+
+    [Fact]
+    public void MinigameTreasureProgressDecaysInsteadOfResettingWhenBarLeaves()
+    {
+        FishingCatalog catalog = FishingTestData.Catalog(doc =>
+        {
+            JsonObject minigame = doc["minigame"]!.AsObject();
+            minigame["timeoutSeconds"] = 30;
+            minigame["baseGainPerSecond"] = 0.01;
+            minigame["baseLossPerSecond"] = 0.01;
+            minigame["treasureChance"] = 0.9;
+            minigame["treasureHoldSeconds"] = 1.0;
+            minigame["treasureWindowSeconds"] = 20.0;
+        });
+        FishingSpeciesDefinition carp = catalog.Species.Single(entry => entry.ItemId == "carp");
+        ulong seed = 1;
+        var game = new FishingMinigame(seed, catalog.Minigame, carp, 0, 1);
+        while (!game.TreasureScheduled && seed < 200)
+            game = new FishingMinigame(++seed, catalog.Minigame, carp, 0, 1);
+        Assert.True(game.TreasureScheduled);
+
+        while (!game.IsFinished && !game.TreasurePresent)
+        {
+            bool held = game.BarY - game.FishY + game.BarVelocity * 0.18 > 0;
+            game.Step(held);
+        }
+        Assert.True(game.TreasurePresent);
+        while (!game.IsFinished && game.TreasureProgress < 0.5)
+        {
+            bool held = game.BarY - game.TreasureY + game.BarVelocity * 0.12 > 0;
+            game.Step(held);
+        }
+        Assert.InRange(game.TreasureProgress, 0.5, 0.99);
+
+        double awayTarget = game.TreasureY < 0.5 ? 0.95 : 0.05;
+        int guard = 0;
+        while (!game.IsFinished
+            && Math.Abs(game.BarY - game.TreasureY) <= game.BarSize / 2 + 0.03 && guard++ < 100)
+        {
+            bool held = game.BarY - awayTarget + game.BarVelocity * 0.12 > 0;
+            game.Step(held);
+        }
+        double separated = game.TreasureProgress;
+        Assert.True(separated > 0);
+        for (int step = 0; step < 5 && !game.IsFinished; step++)
+        {
+            bool held = game.BarY - awayTarget + game.BarVelocity * 0.12 > 0;
+            game.Step(held);
+        }
+        Assert.True(game.TreasureProgress > 0 && game.TreasureProgress < separated,
+            $"Progresso deveria decair sem zerar ({separated:0.000} -> {game.TreasureProgress:0.000}).");
+
+        while (!game.IsFinished && !game.TreasureCollected)
+        {
+            bool held = game.BarY - game.TreasureY + game.BarVelocity * 0.12 > 0;
+            game.Step(held);
+        }
+        Assert.True(game.TreasureCollected);
+        Assert.Equal(1.0, game.TreasureProgress, 6);
     }
 
     [Fact]

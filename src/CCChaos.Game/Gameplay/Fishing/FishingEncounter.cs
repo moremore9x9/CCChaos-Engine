@@ -37,6 +37,7 @@ internal static class FishingEncounterRules
     private const ulong SizeChannel = 0x53;
     private const ulong TreasureChannel = 0x54;
     private const ulong PotChannel = 0x55;
+    private const ulong RecurringBiteChannel = 0x56;
 
     public static ulong CreateSeed(ulong worldSeed, long day, long encounterCounter) =>
         DeterministicRandom.DeriveSeed(
@@ -102,6 +103,23 @@ internal static class FishingEncounterRules
     {
         ArgumentNullException.ThrowIfNull(rules);
         var random = new DeterministicRandom(DeterministicRandom.DeriveSeed(seed, BiteChannel));
+        double baseSeconds = random.NextDouble(rules.BaseBiteMinSeconds, rules.BaseBiteMaxSeconds);
+        return Math.Max(0.5, baseSeconds * Math.Clamp(multiplier, 0.25, 4.0));
+    }
+
+    /// <summary>
+    /// Sorteio determinístico da próxima espera após uma mordida não fisgada dentro da janela:
+    /// o peixe permanece na linha e volta a morder, como no Stardew Valley, sem registrar fuga.
+    /// </summary>
+    public static ulong DeriveRecurringBiteSeed(ulong encounterSeed, long missedBiteIndex) =>
+        DeterministicRandom.DeriveSeed(encounterSeed, RecurringBiteChannel,
+            unchecked((ulong)Math.Max(1, missedBiteIndex)));
+
+    public static double RollRecurringBiteSeconds(FishingMinigameRules rules, ulong encounterSeed,
+        long missedBiteIndex, double multiplier)
+    {
+        ArgumentNullException.ThrowIfNull(rules);
+        var random = new DeterministicRandom(DeriveRecurringBiteSeed(encounterSeed, missedBiteIndex));
         double baseSeconds = random.NextDouble(rules.BaseBiteMinSeconds, rules.BaseBiteMaxSeconds);
         return Math.Max(0.5, baseSeconds * Math.Clamp(multiplier, 0.25, 4.0));
     }

@@ -9,11 +9,10 @@ using Microsoft.Xna.Framework.Graphics;
 
 namespace CCChaos.Game;
 
-internal sealed record CommerceEntry(bool Buy, string ItemId, CropQuality Quality, long UnitPrice,
-    int Available, int Limit, int InventoryCount)
+internal sealed record CommerceEntry(string ItemId, CropQuality Quality, long UnitPrice)
 {
     public bool SameIdentity(CommerceEntry other) =>
-        Buy == other.Buy && Quality == other.Quality
+        Quality == other.Quality
         && string.Equals(ItemId, other.ItemId, StringComparison.Ordinal);
 }
 
@@ -23,7 +22,6 @@ internal sealed class CommerceModal
     public List<CommerceEntry> Entries { get; } = [];
     public int SelectedIndex { get; set; }
     public int ScrollOffset { get; set; }
-    public bool Selling { get; set; }
 
     public CommerceEntry? Selected =>
         (uint)SelectedIndex < (uint)Entries.Count ? Entries[SelectedIndex] : null;
@@ -77,8 +75,7 @@ internal sealed partial class DemoGame
         _commerceScrollGrabOffset = 0;
         _commerceBuyRepeat.Reset();
         _commerceLayout = new CommerceMenuLayout(_uiState.LogicalSize, modal.Entries.Count,
-            modal.SelectedIndex, modal.ScrollOffset, modal.Selling,
-            _farming.Inventory.Slots.Count);
+            modal.SelectedIndex, modal.ScrollOffset, _farming.Inventory.Slots.Count);
         _commercePointer = null;
         _commerceFeedback = null;
         _commerceFeedbackError = false;
@@ -121,8 +118,7 @@ internal sealed partial class DemoGame
                 && itinerant.VisitDay == day)
             {
                 foreach (CommerceItinerantOfferState offer in itinerant.Offers)
-                    AddBuyEntry(entries, offer.ItemId, offer.UnitPrice, offer.RemainingStock,
-                        offer.MaxPerTransaction);
+                    AddBuyEntry(entries, offer.ItemId, offer.UnitPrice, offer.RemainingStock);
             }
         }
         else
@@ -133,7 +129,7 @@ internal sealed partial class DemoGame
                 int remaining = string.Equals(offer.StockRule, "infinite", StringComparison.Ordinal)
                     ? -1
                     : _commerceState!.RemainingShopStock(_commerceCatalog, definition.Id, offer.ItemId);
-                AddBuyEntry(entries, offer.ItemId, unitPrice, remaining, offer.MaxPerTransaction);
+                AddBuyEntry(entries, offer.ItemId, unitPrice, remaining);
             }
         }
 
@@ -147,8 +143,7 @@ internal sealed partial class DemoGame
         modal.SelectedIndex = entries.Count == 0 ? -1 : Math.Max(0, selectedIndex);
         if (modal.SelectedIndex < 0) modal.ScrollOffset = 0;
         var probe = new CommerceMenuLayout(_uiState.LogicalSize, entries.Count,
-            modal.SelectedIndex, modal.ScrollOffset, modal.Selling,
-            _farming!.Inventory.Slots.Count);
+            modal.SelectedIndex, modal.ScrollOffset, _farming!.Inventory.Slots.Count);
         if (modal.SelectedIndex >= 0)
         {
             if (modal.SelectedIndex < probe.FirstEntry) modal.ScrollOffset = modal.SelectedIndex;
@@ -156,32 +151,26 @@ internal sealed partial class DemoGame
                 modal.ScrollOffset = modal.SelectedIndex - probe.VisibleRows + 1;
         }
         modal.ScrollOffset = new CommerceMenuLayout(_uiState.LogicalSize, entries.Count,
-            modal.SelectedIndex, modal.ScrollOffset, modal.Selling,
-            _farming!.Inventory.Slots.Count).CurrentScroll;
+            modal.SelectedIndex, modal.ScrollOffset, _farming!.Inventory.Slots.Count).CurrentScroll;
     }
 
     private void AddBuyEntry(List<CommerceEntry> entries, string itemId, long unitPrice,
-        int remaining, int limit)
+        int remaining)
     {
+        if (remaining == 0) return;
         if (!_farming!.Items.TryGet(itemId, out ItemDefinition? item) || item is null
             || !_economyPricing!.TryGetItemPrice(itemId, out EconomyItemPrice? price)
             || price is null || !price.Buyable) return;
         if (item.IsBackpack && CommerceService.IsBackpackOwned(_farming.Inventory, itemId)) return;
-        int owned = 0;
-        foreach (InventorySlot slot in _farming.Inventory.Slots)
-            if (!slot.IsEmpty && string.Equals(slot.ItemId, itemId, StringComparison.Ordinal))
-                owned = checked(owned + slot.Quantity);
-        entries.Add(new CommerceEntry(true, itemId, CropQuality.Normal, unitPrice, remaining,
-            limit, owned));
+        entries.Add(new CommerceEntry(itemId, CropQuality.Normal, unitPrice));
     }
 
     private CommerceMenuLayout BuildCommerceLayout(CommerceModal modal) =>
         new(_uiState.LogicalSize, modal.Entries.Count, modal.SelectedIndex,
-            modal.ScrollOffset, modal.Selling, _farming!.Inventory.Slots.Count);
+            modal.ScrollOffset, _farming!.Inventory.Slots.Count);
 
     private void SetCommerceScroll(CommerceModal modal, int offset)
     {
-        if (modal.Selling) return;
         CommerceMenuLayout layout = BuildCommerceLayout(modal);
         int target = Math.Clamp(offset, 0, layout.MaxScroll);
         if (target == layout.CurrentScroll)
@@ -206,23 +195,10 @@ internal sealed partial class DemoGame
 
     private void MoveCommerceSelection(CommerceModal modal, int delta)
     {
-        if (modal.Selling || modal.Entries.Count == 0) return;
+        if (modal.Entries.Count == 0) return;
         int current = modal.SelectedIndex < 0 ? 0 : modal.SelectedIndex;
         int target = Math.Clamp(current + delta, 0, modal.Entries.Count - 1);
         if (target != modal.SelectedIndex) SelectCommerceEntry(modal, target);
-    }
-
-    private void SetCommerceTab(CommerceModal modal, bool selling)
-    {
-        if (modal.Selling == selling) return;
-        modal.Selling = selling;
-        _commerceScrollDragging = false;
-        _commerceScrollGrabOffset = 0;
-        _commerceBuyRepeat.Reset();
-        _commerceFeedback = null;
-        _commerceFeedbackError = false;
-        _commerceLayout = BuildCommerceLayout(modal);
-        _audio!.PlayInteraction();
     }
 
     private void SelectCommerceEntry(CommerceModal modal, int index, bool playSound = true)
@@ -260,7 +236,7 @@ internal sealed partial class DemoGame
 
         if (_commerceScrollDragging)
         {
-            if (modal.Selling || !_mouseSource.IsLeftDown)
+            if (!_mouseSource.IsLeftDown)
             {
                 _commerceScrollDragging = false;
                 _commerceScrollGrabOffset = 0;
@@ -276,70 +252,82 @@ internal sealed partial class DemoGame
             else return;
         }
 
-        if (!modal.Selling)
-        {
-            int wheelSteps = _mouseSource.WheelDelta / 120;
-            if (wheelSteps != 0) MoveCommerceSelection(modal, -wheelSteps);
-            if (_input.IsPressed(DemoAction.HotbarNext)) MoveCommerceSelection(modal, 1);
-            else if (_input.IsPressed(DemoAction.HotbarPrevious)) MoveCommerceSelection(modal, -1);
-            if (_input.IsPressed(DemoAction.MoveUp)) MoveCommerceSelection(modal, -1);
-            else if (_input.IsPressed(DemoAction.MoveDown)) MoveCommerceSelection(modal, 1);
-        }
+        int wheelSteps = _mouseSource.WheelDelta / 120;
+        if (wheelSteps != 0) MoveCommerceSelection(modal, -wheelSteps);
+        if (_input.IsPressed(DemoAction.HotbarNext)) MoveCommerceSelection(modal, 1);
+        else if (_input.IsPressed(DemoAction.HotbarPrevious)) MoveCommerceSelection(modal, -1);
+        if (_input.IsPressed(DemoAction.MoveUp)) MoveCommerceSelection(modal, -1);
+        else if (_input.IsPressed(DemoAction.MoveDown)) MoveCommerceSelection(modal, 1);
         _commerceLayout = BuildCommerceLayout(modal);
 
         if (pointer is Point point && _mouseSource.WasLeftPressed)
         {
             _commerceBuyRepeat.Reset();
-            if (_commerceLayout.Close.Contains(point) || _commerceLayout.FooterClose.Contains(point))
+            if (_commerceLayout.Close.Contains(point))
             {
                 _ = TryCloseCommerceModal();
                 return;
             }
-            int tab = _commerceLayout.TabAt(point);
-            if (tab >= 0)
+            int inventorySlot = _commerceLayout.InventorySlotAt(point);
+            if (inventorySlot >= 0)
             {
-                SetCommerceTab(modal, tab == CommerceMenuLayout.SellTabIndex);
+                HandleCommerceInventorySlot(modal, inventorySlot);
                 _commerceLayout = BuildCommerceLayout(modal);
                 return;
             }
-            if (modal.Selling)
+            if (_commerceLayout.HasScrollBar)
             {
-                int inventorySlot = _commerceLayout.InventorySlotAt(point);
-                if (inventorySlot >= 0)
-                    HandleCommerceInventorySlot(modal, inventorySlot);
-            }
-            else
-            {
-                if (_commerceLayout.HasScrollBar)
+                if (_commerceLayout.ScrollUp.Contains(point))
                 {
-                    if (_commerceLayout.ScrollUp.Contains(point))
-                    {
-                        if (_commerceLayout.CanScrollUp)
-                            SetCommerceScroll(modal, _commerceLayout.CurrentScroll - 1);
-                        return;
-                    }
-                    if (_commerceLayout.ScrollDown.Contains(point))
-                    {
-                        if (_commerceLayout.CanScrollDown)
-                            SetCommerceScroll(modal, _commerceLayout.CurrentScroll + 1);
-                        return;
-                    }
-                    if (_commerceLayout.ScrollThumb.Contains(point))
-                    {
-                        _commerceScrollDragging = true;
-                        _commerceScrollGrabOffset = point.Y - _commerceLayout.ScrollThumb.Y;
-                        return;
-                    }
-                    if (_commerceLayout.ScrollRunner.Contains(point))
-                    {
-                        SetCommerceScroll(modal, _commerceLayout.ScrollForThumbCenter(point.Y));
-                        _commerceLayout = BuildCommerceLayout(modal);
-                        return;
-                    }
+                    if (_commerceLayout.CanScrollUp)
+                        SetCommerceScroll(modal, _commerceLayout.CurrentScroll - 1);
+                    return;
                 }
-                int entry = _commerceLayout.EntryAt(point);
+                if (_commerceLayout.ScrollDown.Contains(point))
+                {
+                    if (_commerceLayout.CanScrollDown)
+                        SetCommerceScroll(modal, _commerceLayout.CurrentScroll + 1);
+                    return;
+                }
+                if (_commerceLayout.ScrollThumb.Contains(point))
+                {
+                    _commerceScrollDragging = true;
+                    _commerceScrollGrabOffset = point.Y - _commerceLayout.ScrollThumb.Y;
+                    return;
+                }
+                if (_commerceLayout.ScrollRunner.Contains(point))
+                {
+                    SetCommerceScroll(modal, _commerceLayout.ScrollForThumbCenter(point.Y));
+                    _commerceLayout = BuildCommerceLayout(modal);
+                    return;
+                }
+            }
+            int entry = _commerceLayout.EntryAt(point);
+            if (entry >= 0)
+            {
+                SelectCommerceEntry(modal, entry, playSound: false);
+                TryBuyCommerceEntry(modal, modal.Entries[entry], fromRepeat: false);
+            }
+            _commerceLayout = BuildCommerceLayout(modal);
+            return;
+        }
+
+        if (_mouseSource.WasRightPressed)
+        {
+            _commerceBuyRepeat.Reset();
+            if (_commercePointer is Point rightPoint)
+            {
+                int inventorySlot = _commerceLayout.InventorySlotAt(rightPoint);
+                if (inventorySlot >= 0)
+                {
+                    HandleCommerceInventoryRightClick(modal, inventorySlot);
+                    _commerceLayout = BuildCommerceLayout(modal);
+                    return;
+                }
+                int entry = _commerceLayout.EntryAt(rightPoint);
                 if (entry >= 0)
                 {
+                    _commerceBuyRepeat.Begin();
                     SelectCommerceEntry(modal, entry, playSound: false);
                     TryBuyCommerceEntry(modal, modal.Entries[entry], fromRepeat: false);
                 }
@@ -347,12 +335,30 @@ internal sealed partial class DemoGame
             _commerceLayout = BuildCommerceLayout(modal);
             return;
         }
-        if (modal.Selling)
+        if (_mouseSource.IsRightDown)
         {
-            _commerceBuyRepeat.Reset();
-            if (_input.IsPressed(DemoAction.CheckAction) && _commercePointer is Point sellPoint)
+            if (_commercePointer is Point repeatPoint && _commerceLayout.EntryAt(repeatPoint) >= 0)
             {
-                int inventorySlot = _commerceLayout.InventorySlotAt(sellPoint);
+                int entry = _commerceLayout.EntryAt(repeatPoint);
+                if (_commerceBuyRepeat.Advance(gameTime.ElapsedGameTime))
+                {
+                    if (entry != modal.SelectedIndex)
+                        SelectCommerceEntry(modal, entry, playSound: false);
+                    if (!TryBuyCommerceEntry(modal, modal.Entries[entry], fromRepeat: true))
+                        _commerceBuyRepeat.Reset();
+                    _commerceLayout = BuildCommerceLayout(modal);
+                }
+            }
+            else _commerceBuyRepeat.Reset();
+            return;
+        }
+        _commerceBuyRepeat.Reset();
+
+        if (_input.IsPressed(DemoAction.CheckAction))
+        {
+            if (_commercePointer is Point checkPoint)
+            {
+                int inventorySlot = _commerceLayout.InventorySlotAt(checkPoint);
                 if (inventorySlot >= 0)
                 {
                     if (_commerceSession is { IsHolding: true })
@@ -367,50 +373,30 @@ internal sealed partial class DemoGame
                             SellCommerceSlot(modal, inventorySlot, quantity);
                         }
                     }
-                }
-            }
-            return;
-        }
-
-        if (_mouseSource.WasRightPressed)
-        {
-            _commerceBuyRepeat.Begin();
-            if (_commercePointer is Point buyPoint)
-            {
-                int entry = _commerceLayout.EntryAt(buyPoint);
-                if (entry >= 0)
-                {
-                    SelectCommerceEntry(modal, entry, playSound: false);
-                    TryBuyCommerceEntry(modal, modal.Entries[entry], fromRepeat: false);
-                }
-            }
-            _commerceLayout = BuildCommerceLayout(modal);
-            return;
-        }
-        if (_mouseSource.IsRightDown)
-        {
-            if (_commerceBuyRepeat.Advance(gameTime.ElapsedGameTime)
-                && _commercePointer is Point repeatPoint)
-            {
-                int entry = _commerceLayout.EntryAt(repeatPoint);
-                if (entry >= 0)
-                {
-                    if (entry != modal.SelectedIndex)
-                        SelectCommerceEntry(modal, entry, playSound: false);
-                    if (!TryBuyCommerceEntry(modal, modal.Entries[entry], fromRepeat: true))
-                        _commerceBuyRepeat.Reset();
                     _commerceLayout = BuildCommerceLayout(modal);
+                    return;
                 }
             }
+            if (modal.Selected is { } selected)
+            {
+                TryBuyCommerceEntry(modal, selected, fromRepeat: false);
+                _commerceLayout = BuildCommerceLayout(modal);
+            }
+        }
+    }
+
+    private void HandleCommerceInventoryRightClick(CommerceModal modal, int slotIndex)
+    {
+        if (_commerceSession is { IsHolding: true })
+        {
+            HandleCommerceInventorySlot(modal, slotIndex);
             return;
         }
-        _commerceBuyRepeat.Reset();
-
-        if (_input.IsPressed(DemoAction.CheckAction) && modal.Selected is { } selected)
-        {
-            TryBuyCommerceEntry(modal, selected, fromRepeat: false);
-            _commerceLayout = BuildCommerceLayout(modal);
-        }
+        if (_farming is null) return;
+        InventorySlot slot = _farming.Inventory.Slots[slotIndex];
+        if (slot.IsEmpty) return;
+        int quantity = _input.IsHeld(DemoAction.Sprint) ? (slot.Quantity + 1) / 2 : 1;
+        SellCommerceSlot(modal, slotIndex, quantity);
     }
 
     private void HandleCommerceInventorySlot(CommerceModal modal, int slotIndex)
@@ -663,17 +649,8 @@ internal sealed partial class DemoGame
         CenterMenuText(renderer, glyph, bounds, enabled ? Ink : MutedInk);
     }
 
-    private void DrawCommerceTab(SpriteRenderer renderer, Rectangle bounds, TitleKey labelKey, bool active)
-    {
-        bool hovered = _commercePointer is Point point && bounds.Contains(point);
-        MenuFrame(renderer, bounds, active || hovered ? LightPaper : TintPaper, active);
-        CenterMenuText(renderer, _interfaceText[labelKey], bounds, active ? Ink : MutedInk);
-    }
-
     private void DrawCommerceInventory(SpriteRenderer renderer, CommerceModal modal, CommerceMenuLayout layout)
     {
-        MenuText(renderer, _interfaceText[TitleKey.MenuInventory], layout.InventoryLabel.X,
-            layout.InventoryLabel.Y, Ink);
         IReadOnlyList<InventorySlot> inventorySlots = _farming!.Inventory.Slots;
         for (int index = 0; index < layout.InventorySlotCount; index++)
         {
@@ -717,98 +694,77 @@ internal sealed partial class DemoGame
         if (_commerceModal is not { } modal) return;
         CommerceDefinition definition = _commerceCatalog!.Get(modal.CommerceId);
         var layout = new CommerceMenuLayout(_uiState.LogicalSize, modal.Entries.Count,
-            modal.SelectedIndex, modal.ScrollOffset, modal.Selling,
-            _farming!.Inventory.Slots.Count);
+            modal.SelectedIndex, modal.ScrollOffset, _farming!.Inventory.Slots.Count);
         renderer.DrawRectangle(_uiState.LogicalBounds, Color.Black * .42f);
+        MenuFrame(renderer, layout.InventoryPanel, Paper, false);
+        MenuFrame(renderer, layout.GoldBox, TintPaper, false);
         MenuFrame(renderer, layout.Panel, Paper, false);
-        MenuText(renderer, definition.Name, layout.Panel.X + 10, layout.Panel.Y + 7);
+
+        TitleKey statusKey = CommerceStatusKey(definition);
+        string rightText = _commerceFeedback ?? _interfaceText[statusKey];
+        int headerAvailable = Math.Max(8, layout.Status.X - 8 - layout.Title.X);
+        int rightReserve = Math.Min(TextWidth(rightText), Math.Max(24, headerAvailable / 3));
+        string title = FitSingleLine(definition.Name,
+            Math.Max(8, headerAvailable - 8 - rightReserve));
+        int rightMaxWidth = Math.Max(8, headerAvailable - 8 - TextWidth(title));
+        rightText = FitSingleLine(rightText, rightMaxWidth);
+        MenuText(renderer, title, layout.Title.X, layout.Title.Y);
+        MenuText(renderer, rightText, layout.Status.X - TextWidth(rightText), layout.Status.Y,
+            _commerceFeedback is not null
+                ? (_commerceFeedbackError ? new Color(151, 66, 52) : MutedInk)
+                : statusKey == TitleKey.CommerceStatusOpen ? new Color(58, 121, 72) : MutedInk);
         bool closeHovered = _commercePointer is Point closePoint && layout.Close.Contains(closePoint);
         MenuFrame(renderer, layout.Close,
             closeHovered ? new Color(235, 136, 102) : new Color(186, 99, 71), true);
         CenterMenuText(renderer, "X", layout.Close, LightPaper);
 
-        DrawCommerceTab(renderer, layout.BuyTab, TitleKey.CommerceBuy, !modal.Selling);
-        DrawCommerceTab(renderer, layout.SellTab, TitleKey.MenuInventory, modal.Selling);
+        DrawCommerceInventory(renderer, modal, layout);
+        int coinX = layout.GoldBox.X + 2;
+        int coinY = layout.GoldBox.Y + 1;
+        renderer.DrawSprite(_hudCardAtlas, new Vector2(coinX, coinY), Color.White,
+            HudCardAtlas.Cell(HudCardAtlas.Coin));
+        int goldMaxWidth = Math.Max(4, layout.GoldBox.Right - (coinX + HudCardAtlas.CellSize) - 4);
+        string gold = FitSingleLine(_economyMenuText, goldMaxWidth);
+        int goldX = layout.GoldBox.Right - 4 - TextWidth(gold);
+        int goldY = layout.GoldBox.Center.Y - (int)MathF.Ceiling(_font!.LineSpacing) / 2;
+        MenuText(renderer, gold, goldX, goldY, Ink);
 
-        TitleKey statusKey = CommerceStatusKey(definition);
-        string status = _interfaceText[statusKey];
-        MenuText(renderer, status, layout.Status.X, layout.Status.Y,
-            statusKey == TitleKey.CommerceStatusOpen ? new Color(58, 121, 72) : MutedInk);
-
-        if (modal.Selling)
-            DrawCommerceInventory(renderer, modal, layout);
-        else
+        for (int visible = 0; visible < layout.VisibleEntries; visible++)
         {
-            for (int visible = 0; visible < layout.VisibleEntries; visible++)
-            {
-                int index = layout.FirstEntry + visible;
-                CommerceEntry entry = modal.Entries[index];
-                Rectangle row = layout.Row(visible);
-                bool hovered = _commercePointer is Point rowPoint && row.Contains(rowPoint);
-                bool selected = index == modal.SelectedIndex;
-                if (selected || hovered)
-                    renderer.DrawRectangle(row, selected ? LightPaper : TintPaper);
-                if (selected)
-                    renderer.DrawRectangle(new Rectangle(row.X, row.Y, 2, row.Height), GoldEdge);
-                DrawMenuItem(renderer,
-                    new InventorySlot(entry.ItemId, 1, entry.Quality), layout.OfferIcon(visible),
-                    layout.OfferIconSize);
-                string left = CommerceItemName(entry);
-                string right = string.Format(CultureInfo.InvariantCulture,
-                    _interfaceText[TitleKey.CommerceUnitPriceFormat], entry.UnitPrice);
-                float textScale = layout.OfferTextScale;
-                int textX = row.X + layout.OfferTextOffset;
-                int rightWidth = TextWidth(right, textScale);
-                left = FitSingleLine(left,
-                    Math.Max(8, row.Right - textX - rightWidth - 10), textScale);
-                int lineHeight = (int)MathF.Ceiling(_font!.LineSpacing * textScale);
-                int textY = row.Y + Math.Max(0, (row.Height - lineHeight) / 2);
-                renderer.DrawText(_font!, left, new Vector2(textX, textY), Ink, textScale);
-                renderer.DrawText(_font!, right, new Vector2(row.Right - rightWidth - 2, textY),
-                    Ink, textScale);
-            }
-            if (modal.Entries.Count == 0)
-                MenuText(renderer, _interfaceText[TitleKey.CommerceErrorNotOffered], layout.Panel.X + 12,
-                    layout.Panel.Y + 38, MutedInk);
-
-            CommerceEntry? selectedEntry = modal.Selected;
-            if (selectedEntry is not null)
-            {
-                string detailName = CommerceItemName(selectedEntry);
-                string stockValue = selectedEntry.Available < 0
-                    ? _interfaceText[TitleKey.CommerceInfinite]
-                    : selectedEntry.Available == 0
-                        ? _interfaceText[TitleKey.CommerceOutOfStock]
-                        : selectedEntry.Available.ToString(CultureInfo.InvariantCulture);
-                string stock = string.Format(CultureInfo.InvariantCulture,
-                    _interfaceText[TitleKey.CommerceStockFormat], stockValue);
-                string limit = selectedEntry.Limit > 0
-                    ? string.Format(CultureInfo.InvariantCulture, _interfaceText[TitleKey.CommerceLimitFormat],
-                        selectedEntry.Limit)
-                    : _interfaceText[TitleKey.CommerceNoLimit];
-                string detailOne = FitSingleLine($"{detailName} | {stock} | {limit}",
-                    Math.Max(8, layout.Panel.Width - 20));
-                MenuText(renderer, detailOne, layout.DetailFirst.X, layout.DetailFirst.Y, Ink);
-                string detailTwo = string.Format(CultureInfo.InvariantCulture,
-                    _interfaceText[TitleKey.CommerceDetailPriceFormat], selectedEntry.UnitPrice);
-                MenuText(renderer, FitSingleLine(detailTwo, Math.Max(8, layout.Panel.Width - 20)),
-                    layout.DetailSecond.X, layout.DetailSecond.Y, Ink);
-            }
+            int index = layout.FirstEntry + visible;
+            CommerceEntry entry = modal.Entries[index];
+            Rectangle row = layout.Row(visible);
+            bool hovered = _commercePointer is Point rowPoint && row.Contains(rowPoint);
+            bool selected = index == modal.SelectedIndex;
+            if (selected || hovered)
+                renderer.DrawRectangle(row, selected ? LightPaper : TintPaper);
+            if (selected)
+                renderer.DrawRectangle(new Rectangle(row.X, row.Y, 2, row.Height), GoldEdge);
+            DrawMenuItem(renderer,
+                new InventorySlot(entry.ItemId, 1, entry.Quality), layout.OfferIcon(visible),
+                layout.OfferIconSize);
+            string left = CommerceItemName(entry);
+            string right = string.Format(CultureInfo.InvariantCulture,
+                _interfaceText[TitleKey.CommerceUnitPriceFormat], entry.UnitPrice);
+            float textScale = layout.OfferTextScale;
+            int textX = row.X + layout.OfferTextOffset;
+            int rightWidth = TextWidth(right, textScale);
+            left = FitSingleLine(left,
+                Math.Max(8, row.Right - textX - rightWidth - 10), textScale);
+            int lineHeight = (int)MathF.Ceiling(_font!.LineSpacing * textScale);
+            int textY = row.Y + Math.Max(0, (row.Height - lineHeight) / 2);
+            renderer.DrawText(_font!, left, new Vector2(textX, textY), Ink, textScale);
+            renderer.DrawText(_font!, right, new Vector2(row.Right - rightWidth - 2, textY),
+                Ink, textScale);
         }
-
-        string feedback = _commerceFeedback ?? _interfaceText[modal.Selling
-            ? TitleKey.CommerceSellHelp : TitleKey.CommerceHelp];
-        MenuText(renderer, FitSingleLine(feedback, Math.Max(8, layout.Panel.Width - 20)),
-            layout.Feedback.X, layout.Feedback.Y,
-            _commerceFeedback is not null && _commerceFeedbackError
-                ? new Color(151, 66, 52) : MutedInk);
+        if (modal.Entries.Count == 0)
+            MenuText(renderer,
+                FitSingleLine(_interfaceText[TitleKey.CommerceErrorNotOffered],
+                    Math.Max(8, layout.Panel.Width - 24)),
+                layout.Panel.X + 12, layout.Panel.Y + 32, MutedInk);
 
         if (layout.HasScrollBar)
             DrawCommerceScrollBar(renderer, layout);
-        bool footerHovered = _commercePointer is Point footerPoint
-            && layout.FooterClose.Contains(footerPoint);
-        MenuFrame(renderer, layout.FooterClose, footerHovered ? LightPaper : TintPaper, false);
-        CenterMenuText(renderer, _interfaceText[TitleKey.CommerceClose], layout.FooterClose, Ink);
 
         if (_commercePointer is Point tooltipPoint)
         {
@@ -822,22 +778,15 @@ internal sealed partial class DemoGame
                 {
                     CommerceEntry hovered = modal.Entries[hoveredIndex];
                     ItemDefinition item = _farming!.Items.Get(hovered.ItemId);
-                    string stockValue = hovered.Available < 0
-                        ? _interfaceText[TitleKey.CommerceInfinite]
-                        : hovered.Available == 0
-                            ? _interfaceText[TitleKey.CommerceOutOfStock]
-                            : hovered.Available.ToString(CultureInfo.InvariantCulture);
-                    string stock = string.Format(CultureInfo.InvariantCulture,
-                        _interfaceText[TitleKey.CommerceStockFormat], stockValue);
                     MenuTooltip(renderer, tooltipPoint, CommerceItemName(hovered),
-                        _interfaceText[CommerceCategoryDescription(item.Category)], stock);
+                        _interfaceText[CommerceCategoryDescription(item.Category)]);
                 }
             }
         }
 
         if (_commerceSession is { Held: ItemStack held } sessionHeld)
         {
-            Point anchor = _commercePointer ?? layout.Panel.Center;
+            Point anchor = _commercePointer ?? layout.InventoryPanel.Center;
             var heldBox = new Rectangle(anchor.X + 4, anchor.Y + 4, 22, 22);
             MenuFrame(renderer, heldBox, LightPaper, true);
             DrawMenuItem(renderer, new InventorySlot(held.ItemId, held.Quantity,

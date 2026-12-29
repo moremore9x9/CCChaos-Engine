@@ -312,3 +312,77 @@ diagnósticos visível; cena inicial Fazenda; escala inteira.
   itens.
 - **`git diff --check`:** limpo (0 erros; 98 caminhos no `git status --short`, sem
   commit/tag/push).
+
+## Atualização após janela de compra no estilo do Stardew Valley (29/12/2026)
+
+- **Builds:** `dotnet build CCChaos.sln -c Debug --no-restore -m:1` (2,94 s) e
+  `-c Release` (2,70 s) terminaram com 0 warnings/0 erros
+  (`/tmp/opencode/commerce-build-debug.log`,
+  `/tmp/opencode/commerce-build-release.log`).
+- **Testes:** `dotnet test --solution CCChaos.sln -c Debug --no-build` e Release:
+  **2.014/2.014** em ambas, 0 falhas/0 skips
+  (`/tmp/opencode/commerce-test-debug.log`,
+  `/tmp/opencode/commerce-test-release.log`).
+- **Validação de conteúdo:** `--validate-content src/CCChaos.Game` Release 0 erros/0
+  avisos (`/tmp/opencode/commerce-validate-content.log`).
+- **Smoke Release isolado:** `--frames 180 --save-directory
+  /tmp/opencode/commerce-smoke-20261229-YcVGsA` rc=0; `189 updates, 180 frames`;
+  descarte cenas/texturas/entidades 0/0/0; iluminação 0
+  (`/tmp/opencode/commerce-smoke-release.log`). Nenhum save pessoal foi tocado; o
+  diretório de save permaneceu isolado.
+- **Sem prova visual/interativa em `./play`:** não houve captura nem abertura do modal
+  de compra para inspecionar aba única, painel de ofertas, inventário no rodapé, caixa
+  de ouro, ajuda contextual, repetição do botão direito ou venda; permanecem
+  `NOT VERIFIED` e são do proprietário. O smoke não exercita o modal.
+- **`git diff --check`:** limpo (0 erros; 13 caminhos no `git status --short` — 4 de
+  código/testes + 9 documentos —, sem commit/tag/push).
+
+## Atualização após refino do modal de compra (29/12/2026)
+
+- **Builds:** `dotnet build CCChaos.sln -c Debug --no-restore -m:1` (34,19 s) e
+  `-c Release` (20,33 s) terminaram com 0 warnings/0 erros
+  (`/tmp/opencode/commerce-refine-build-debug.log`,
+  `/tmp/opencode/commerce-refine-build-release.log`).
+- **Testes:** `dotnet test --solution CCChaos.sln -c Debug --no-build` (35,75 s) e
+  Release (33,42 s): **2.020/2.020** em ambas, 0 falhas/0 skips
+  (`/tmp/opencode/commerce-refine-test-debug.log`,
+  `/tmp/opencode/commerce-refine-test-release.log`).
+- **Validação de conteúdo:** `--validate-content src/CCChaos.Game` Release 0 erros/0
+  avisos (`/tmp/opencode/commerce-refine-validate-content.log`).
+- **Smoke Release isolado:** `--frames 180 --save-directory
+  /tmp/opencode/commerce-refine-smoke-KsFVCf` rc=0; `275 updates, 180 frames`;
+  descarte cenas/texturas/entidades 0/0/0; iluminação 0
+  (`/tmp/opencode/commerce-refine-smoke-release.log`). Nenhum save pessoal foi tocado; o
+  diretório de save permaneceu isolado.
+- **Sem prova visual/interativa em `./play`:** não houve captura nem abertura do modal
+  de compra para inspecionar o painel compacto sem abas/legenda, ausência de
+  estoque/limite, ofertas esgotadas omitidas, tooltip, feedback no cabeçalho,
+  inventário no rodapé, caixa de ouro, repetição do botão direito ou venda; permanecem
+  `NOT VERIFIED` e são do proprietário. O smoke não exercita o modal.
+- **`git diff --check`:** limpo (0 erros; `git status --short` mantém 13 caminhos
+  modificados — 4 de código/testes + 9 documentos —, sem commit/tag/push).
+
+## Atualização após lançamento de pesca com barra de carga e mordida (29/12/2026)
+
+- **Builds:** Debug (15,58 s) e Release (12,71 s) concluídos com 0 warnings/0 erros
+  (`/tmp/opencode/fishing-final-build-release.log`; build Debug observado no log da
+  execução de testes).
+- **Testes:** `dotnet test --solution CCChaos.sln -c Debug --no-build` e Release:
+  **2.031/2.031** em ambas, 0 falhas/0 skips
+  (`/tmp/opencode/fishing-final-test-release.log` e saída Debug da sessão).
+- **Validação de conteúdo:** `--validate-content src/CCChaos.Game` Release 0 erros/0
+  avisos (`/tmp/opencode/fishing-final-validate.log`).
+- **Smoke Release isolado:** `--frames 180 --save-directory
+  /tmp/opencode/fishing-final-smoke-QMIOEJ` rc=0; `193 updates, 180 frames`; descarte
+  cenas/texturas/entidades 0/0/0; iluminação 0; nenhum save pessoal acessado
+  (`/tmp/opencode/fishing-final-smoke.log`).
+- **Captura Phase 30 isolada:** `--phase30-capture
+  /tmp/opencode/fishing-final-capture-I3zQFK` rc=0; `92 updates, 9 frames`; 9 PNGs
+  gravados e copiados para `docs/phases/30/captures/`, incluindo
+  `09-carregamento-lancamento-960x540.png`
+  (`/tmp/opencode/fishing-final-capture.log`).
+- **Inspeção de imagens estáticas:** a captura 09 exibe a barra cheia (verde) com
+  `Máx` acima da cabeça no Grande Lago; a 02 exibe a bóia com `!` sobre o jogador no
+  Lago Leste e nenhum painel preto de diagnóstico. Não houve teste interativo em
+  `./play`, entrada física, áudio ou aceite estético; permanecem `NOT VERIFIED`.
+- **`git diff --check`:** limpo (sem commit/tag/push).

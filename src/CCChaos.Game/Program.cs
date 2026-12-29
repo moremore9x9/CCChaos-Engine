@@ -448,9 +448,9 @@ internal static class Program
             }
             if (phase30CaptureDirectory is not null)
             {
-                if (draws != 8 || updates < 8)
+                if (draws != 9 || updates < 9)
                 {
-                    Console.Error.WriteLine("As 8 capturas da Fase 30 não foram concluídas.");
+                    Console.Error.WriteLine("As 9 capturas da Fase 30 não foram concluídas.");
                     return 1;
                 }
                 Console.WriteLine($"Capturas Phase 30 gravadas em: {phase30CaptureDirectory}");

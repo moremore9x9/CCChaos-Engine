@@ -133,6 +133,13 @@ internal sealed class DemoScene : IScene
     private double _fishingBarSizeBonus;
     private double _fishingEscapePenaltyMultiplier = 1.0;
     private double _fishingTreasureChanceBonus;
+    private TimeSpan _fishingCastElapsed;
+    private float _fishingCastPower;
+    private string? _fishingCastRodItemId;
+    private Point _fishingCastDirection = new(0, 1);
+    private double _fishingBiteTimeMultiplier = 1.0;
+    private long _fishingMissedBites;
+    private TimeSpan _fishingVisualElapsed;
     private bool _defeatPending;
     private readonly FarmSlot[] _farmSlots;
     private readonly DrawItem[] _farmDrawOrder;
@@ -178,9 +185,11 @@ internal sealed class DemoScene : IScene
     public bool IsFishingActive => _fishingPhase != FishingPhase.Idle;
     public bool FishingPausesWorldClock => _fishingPhase == FishingPhase.Minigame;
     public FishingPhase CurrentFishingPhase => _fishingPhase;
-    public FishingEncounter? ActiveFishingEncounter => _fishingPhase == FishingPhase.Idle ? null : _fishingEncounter;
+    public FishingEncounter? ActiveFishingEncounter => _fishingPhase is FishingPhase.Idle or FishingPhase.Casting
+        ? null : _fishingEncounter;
     public FishingMinigame? ActiveFishingMinigame => _fishingPhase == FishingPhase.Minigame ? _fishingMinigame : null;
     public TimeSpan FishingTimerRemaining => _fishingPhase == FishingPhase.BiteWindow ? _fishingTimer : TimeSpan.Zero;
+    public float FishingCastPower => _fishingPhase == FishingPhase.Casting ? _fishingCastPower : 0f;
     internal FishingState FishingState => _fishing;
     public int SlimeCount => _farming.Inventory.Count(FarmingItemIds.Slime);
     public int EnemyChases { get; private set; }
@@ -575,7 +584,7 @@ internal sealed class DemoScene : IScene
                 {
                     if (selectedItem is { Category: ItemCategory.FishingRod })
                     {
-                        TryStartFishingCast(selectedItem, mouseUse ? cursorTarget : directionalTarget);
+                        BeginFishingCharge(selectedItem, mouseUse ? cursorTarget : directionalTarget);
                     }
                     else if (selectedItem is { Category: ItemCategory.CrabPot })
                     {
@@ -754,12 +763,32 @@ internal sealed class DemoScene : IScene
         _fishingBarSizeBonus = 0;
         _fishingEscapePenaltyMultiplier = 1.0;
         _fishingTreasureChanceBonus = 0;
+        _fishingCastElapsed = TimeSpan.Zero;
+        _fishingCastPower = 0f;
+        _fishingCastRodItemId = null;
+        _fishingCastDirection = new Point(0, 1);
+        _fishingBiteTimeMultiplier = 1.0;
+        _fishingMissedBites = 0;
+        _fishingVisualElapsed = TimeSpan.Zero;
     }
 
     private void UpdateFishing(TimeSpan elapsed)
     {
         if (_fishingPhase == FishingPhase.Idle) return;
-        if (_fishingCatalog is null || _fishingResolver is null || _fishingEncounter is null)
+        if (_fishingCatalog is null || _fishingResolver is null)
+        {
+            ResetFishing();
+            return;
+        }
+        _fishingVisualElapsed += elapsed;
+        if (_fishingPhase == FishingPhase.Casting)
+        {
+            _fishingCastElapsed += elapsed;
+            _fishingCastPower = FishingCastRules.EvaluatePower(_fishingCastElapsed);
+            if (_input.IsReleased(DemoAction.UseTool)) ReleaseFishingCast(_fishingCastPower);
+            return;
+        }
+        if (_fishingEncounter is null)
         {
             ResetFishing();
             return;
@@ -810,9 +839,16 @@ internal sealed class DemoScene : IScene
                     _fishingTimer -= elapsed;
                     if (_fishingTimer <= TimeSpan.Zero)
                     {
-                        _fishing.RecordEscape();
-                        ActionFeedback = FishingText(TitleKey.FishingEscaped, "O peixe escapou.");
-                        ResetFishing();
+                        // Como no Stardew Valley, perder a janela de mordida não solta o peixe:
+                        // ele permanece na linha e volta a morder após uma nova espera determinística.
+                        _fishingMissedBites++;
+                        double nextBite = FishingEncounterRules.RollRecurringBiteSeconds(
+                            _fishingCatalog.Minigame, _fishingEncounter.Seed, _fishingMissedBites,
+                            _fishingBiteTimeMultiplier);
+                        _fishingEncounter = _fishingEncounter with { BiteSeconds = nextBite };
+                        _fishingPhase = FishingPhase.Waiting;
+                        _fishingTimer = TimeSpan.FromSeconds(nextBite);
+                        ActionFeedback = null;
                     }
                 }
                 break;
@@ -977,28 +1013,6 @@ internal sealed class DemoScene : IScene
         _ => FishingText(TitleKey.QualityNormal, "Comum"),
     };
 
-    private bool TryResolveFishingTarget(TileTarget? preferred, int reach, out FishingWaterTarget water)
-    {
-        water = default;
-        if (_fishingResolver is null) return false;
-        Point playerTile = PlayerTile;
-        if (preferred is TileTarget target)
-        {
-            Point tile = target.TilePosition;
-            if (Math.Abs(tile.X - playerTile.X) <= reach && Math.Abs(tile.Y - playerTile.Y) <= reach
-                && _fishingResolver.TryResolve(AreaId, tile.X, tile.Y, out water))
-                return true;
-        }
-        Point facing = _player.FacingDirection;
-        for (int step = 1; step <= reach; step++)
-        {
-            int x = playerTile.X + facing.X * step;
-            int y = playerTile.Y + facing.Y * step;
-            if (_fishingResolver.TryResolve(AreaId, x, y, out water)) return true;
-        }
-        return false;
-    }
-
     private bool TryResolveCrabPotTarget(TileTarget? preferred, out FishingWaterTarget water)
     {
         water = default;
@@ -1017,7 +1031,7 @@ internal sealed class DemoScene : IScene
         return _fishingResolver.TryResolve(AreaId, fx, fy, out water) && water.Depth <= 1;
     }
 
-    private void TryStartFishingCast(ItemDefinition selected, TileTarget? target)
+    private void BeginFishingCharge(ItemDefinition selected, TileTarget? target)
     {
         if (_fishingCatalog is null || _fishingResolver is null) return;
         if (!_fishingCatalog.TryGetRod(selected.Id, out FishingRodDefinition? rod) || rod is null
@@ -1026,15 +1040,52 @@ internal sealed class DemoScene : IScene
             ActionFeedback = FishingText(TitleKey.FishingNoRod, "Selecione uma vara de pesca.");
             return;
         }
-        // Como no nível 0 de Stardew, todo lançamento consome 8 de energia, inclusive ao falhar.
-        _playerEnergy.Spend(FishingCatalog.RodCastEnergyCost);
-        if (!TryResolveFishingTarget(target, rod.Reach, out FishingWaterTarget water))
+        Point playerTile = PlayerTile;
+        Point facing = _player.FacingDirection;
+        if (!_fishingResolver.TryResolveCastDirection(AreaId, playerTile.X, playerTile.Y,
+                facing.X, facing.Y, target?.TilePosition.X, target?.TilePosition.Y, rod.Reach,
+                out Point direction))
         {
             ActionFeedback = FishingText(TitleKey.FishingCastFailed, "Não há água ao alcance.");
             return;
         }
-        if (!string.Equals(_fishing.EquippedRodItemId, selected.Id, StringComparison.Ordinal))
-            _fishing.TryEquipRod(selected.Id, _fishingCatalog);
+        _toolAction.Cancel();
+        _combat.Cancel();
+        _effects.CancelPose();
+        _playerPose = null;
+        ResetFishing();
+        _fishingPhase = FishingPhase.Casting;
+        _fishingCastRodItemId = selected.Id;
+        _fishingCastDirection = direction;
+        ActionFeedback = null;
+        _holdInput.Reset();
+        _player.Face(direction);
+    }
+
+    private void ReleaseFishingCast(float power)
+    {
+        string? rodId = _fishingCastRodItemId;
+        Point direction = _fishingCastDirection;
+        ResetFishing();
+        _holdInput.Reset();
+        if (_fishingCatalog is null || _fishingResolver is null) return;
+        if (rodId is null || !_fishingCatalog.TryGetRod(rodId, out FishingRodDefinition? rod)
+            || rod is null || _farming.Inventory.Count(rodId) < 1)
+        {
+            ActionFeedback = FishingText(TitleKey.FishingNoRod, "Selecione uma vara de pesca.");
+            return;
+        }
+        // Como no nível 0 de Stardew, todo lançamento consome 8 de energia, inclusive ao falhar.
+        _playerEnergy.Spend(FishingCatalog.RodCastEnergyCost);
+        Point playerTile = PlayerTile;
+        if (!_fishingResolver.TryResolvePowerCast(AreaId, playerTile.X, playerTile.Y,
+                direction.X, direction.Y, power, rod.Reach, out FishingWaterTarget water))
+        {
+            ActionFeedback = FishingText(TitleKey.FishingCastFailed, "Não há água ao alcance.");
+            return;
+        }
+        if (!string.Equals(_fishing.EquippedRodItemId, rodId, StringComparison.Ordinal))
+            _fishing.TryEquipRod(rodId, _fishingCatalog);
         if (_fishing.EquippedRodItemId is null
             || !_fishingCatalog.TryGetRod(_fishing.EquippedRodItemId, out FishingRodDefinition? equippedRod)
             || equippedRod is null)
@@ -1110,6 +1161,8 @@ internal sealed class DemoScene : IScene
         _fishingBarSizeBonus = barBonus;
         _fishingEscapePenaltyMultiplier = escapePenalty;
         _fishingTreasureChanceBonus = treasureChanceBonus;
+        _fishingBiteTimeMultiplier = biteMultiplier;
+        _fishingMissedBites = 0;
         _fishingPhase = FishingPhase.Waiting;
         _fishingTimer = TimeSpan.FromSeconds(biteSeconds);
         _toolAction.Cancel();
@@ -1120,13 +1173,7 @@ internal sealed class DemoScene : IScene
         _player.Face(FacingTarget(new Vector2(
             (water.TileX + 0.5f) * _configuration.TileSize,
             (water.TileY + 0.5f) * _configuration.TileSize)));
-        string regionName = _fishingCatalog.GetRegion(water.RegionId).Name;
-        string depth = string.Format(CultureInfo.InvariantCulture,
-            FishingText(TitleKey.FishingDepthFormat, "Profundidade {0}"), water.Depth);
-        ActionFeedback = string.Format(CultureInfo.InvariantCulture,
-                FishingText(TitleKey.FishingCastTargetFormat, "Alvo: {0} ({1})"), regionName, depth)
-            + " · " + string.Format(CultureInfo.InvariantCulture,
-                FishingText(TitleKey.FishingRangeFormat, "Alcance {0}"), rod.Reach);
+        ActionFeedback = null;
     }
 
     private void TryPlaceCrabPot(ItemDefinition selected, TileTarget? target)
@@ -1914,8 +1961,131 @@ internal sealed class DemoScene : IScene
         DrawEnemyHealthBars(view);
         DrawActiveAttack(view);
         DrawPlayerGuard();
+        DrawFishing(font);
         _effects.DrawLabels(_renderer, font, view);
         _renderer.EndPass();
+    }
+
+    /// <summary>
+    /// Desenha os elementos mundiais da pesca no estilo Stardew: barra de força sobre a cabeça
+    /// durante o carregamento, linha e boia na água, tremor na mordida e exclamação sobre o jogador.
+    /// Tudo usa retângulos procedurais e o ícone provisório já existente da boia, sem novos assets.
+    /// </summary>
+    private void DrawFishing(SpriteFont font)
+    {
+        if (_fishingPhase == FishingPhase.Idle) return;
+        if (_fishingPhase == FishingPhase.Casting)
+        {
+            DrawFishingCastMeter(font);
+            return;
+        }
+        if (_fishingEncounter is not FishingEncounter encounter) return;
+        int tileSize = _configuration.TileSize;
+        int bobberX = (int)MathF.Round((encounter.TileX + 0.5f) * tileSize);
+        int bobberY = (int)MathF.Round((encounter.TileY + 0.5f) * tileSize);
+        if (_fishingPhase == FishingPhase.BiteWindow)
+        {
+            double window = _fishingCatalog?.Minigame.BiteWindowSeconds ?? 0.8;
+            TimeSpan biteElapsed = TimeSpan.FromSeconds(Math.Max(0.0,
+                window - (_fishingTimer > TimeSpan.Zero ? _fishingTimer.TotalSeconds : 0)));
+            Point shake = FishingCastRules.BobberShakeOffset(biteElapsed);
+            bobberX += shake.X * 2;
+            bobberY += shake.Y * 2;
+        }
+        else
+        {
+            int bob = (int)MathF.Round(MathF.Sin((float)_fishingVisualElapsed.TotalSeconds * 2.6f) * 1.0f);
+            bobberY += bob;
+        }
+        Point facing = PlayerFacing;
+        int handX = (int)MathF.Round(PlayerCenter.X + facing.X * 5 - facing.Y * 2);
+        int handY = (int)MathF.Round(PlayerCenter.Y - 1 + facing.Y * 2);
+        DrawFishingLine(handX, handY, bobberX, bobberY);
+        if (!DrawFishingBobber(bobberX, bobberY))
+        {
+            _renderer.DrawRectangle(new Rectangle(bobberX - 2, bobberY - 2, 4, 2),
+                new Color(214, 73, 61));
+            _renderer.DrawRectangle(new Rectangle(bobberX - 2, bobberY, 4, 2),
+                new Color(238, 234, 224));
+            _renderer.DrawRectangle(new Rectangle(bobberX - 1, bobberY + 2, 2, 1),
+                new Color(40, 42, 48));
+        }
+        if (_fishingPhase == FishingPhase.BiteWindow) DrawFishingBiteMark();
+    }
+
+    private void DrawFishingCastMeter(SpriteFont font)
+    {
+        float power = Math.Clamp(_fishingCastPower, 0f, 1f);
+        const int width = 38;
+        const int height = 9;
+        int x = (int)MathF.Round(PlayerCenter.X) - width / 2;
+        int y = (int)MathF.Round(_player.Entity.Position.Y) - 15;
+        _renderer.DrawRectangle(new Rectangle(x, y, width, height), new Color(16, 16, 20, 230));
+        _renderer.DrawRectangle(new Rectangle(x + 1, y + 1, width - 2, height - 2),
+            new Color(34, 34, 40, 235));
+        _renderer.DrawRectangle(new Rectangle(x + 2, y + 2, width - 4, height - 4),
+            new Color(78, 70, 58, 235));
+        int innerWidth = width - 4;
+        int fill = (int)MathF.Round(innerWidth * power);
+        if (fill > 0)
+        {
+            Color low = new Color(224, 75, 57);
+            Color mid = new Color(241, 205, 76);
+            Color high = new Color(102, 197, 90);
+            Color fillColor = power < 0.5f
+                ? Color.Lerp(low, mid, power * 2f)
+                : Color.Lerp(mid, high, (power - 0.5f) * 2f);
+            _renderer.DrawRectangle(new Rectangle(x + 2, y + 2, fill, height - 4), fillColor);
+        }
+        if (!FishingCastRules.IsMaxPower(power)) return;
+        string text = FishingText(TitleKey.FishingCastMax, "Max");
+        Vector2 size = font.MeasureString(text);
+        var position = new Vector2((int)MathF.Round(x + (width - size.X) / 2f), y - font.LineSpacing - 1);
+        _renderer.DrawText(font, text, position + new Vector2(1, 1), new Color(16, 16, 20, 230));
+        _renderer.DrawText(font, text, position, new Color(255, 226, 120));
+    }
+
+    private void DrawFishingLine(int startX, int startY, int endX, int endY)
+    {
+        int steps = Math.Max(Math.Abs(endX - startX), Math.Abs(endY - startY));
+        Color color = new Color(235, 243, 248, 190);
+        if (steps == 0)
+        {
+            _renderer.DrawRectangle(new Rectangle(startX, startY, 1, 1), color);
+            return;
+        }
+        for (int index = 0; index <= steps; index++)
+        {
+            float t = index / (float)steps;
+            int x = (int)MathF.Round(startX + (endX - startX) * t);
+            int sag = (int)MathF.Round(3f * t * (1f - t));
+            int y = (int)MathF.Round(startY + (endY - startY) * t) + sag;
+            _renderer.DrawRectangle(new Rectangle(x, y, 1, 1), color);
+        }
+    }
+
+    private bool DrawFishingBobber(int centerX, int centerY)
+    {
+        if (!_farmingAssets.Items.TryGet("bobber", out ItemDefinition? item) || item is null
+            || item.IconFrame is null || item.IconTextureAsset != FishingIconAtlas.TextureAsset)
+            return false;
+        _renderer.DrawSprite(_farmingAssets.GetIconTexture(item),
+            new Rectangle(centerX - 4, centerY - 4, 8, 8), Color.White,
+            _farmingAssets.GetIconCell(item));
+        return true;
+    }
+
+    private void DrawFishingBiteMark()
+    {
+        int bounce = (int)MathF.Round(MathF.Sin((float)_fishingVisualElapsed.TotalSeconds * 14f) * 1f);
+        int centerX = (int)MathF.Round(PlayerCenter.X);
+        int top = (int)MathF.Round(_player.Entity.Position.Y) - 17 - bounce;
+        Color fill = new Color(255, 214, 86);
+        Color outline = new Color(34, 24, 20);
+        _renderer.DrawRectangle(new Rectangle(centerX - 2, top - 1, 5, 8), outline);
+        _renderer.DrawRectangle(new Rectangle(centerX - 2, top + 6, 5, 5), outline);
+        _renderer.DrawRectangle(new Rectangle(centerX - 1, top, 3, 6), fill);
+        _renderer.DrawRectangle(new Rectangle(centerX - 1, top + 7, 3, 3), fill);
     }
 
     private void UpdatePose(string? selection)
@@ -2147,13 +2317,24 @@ internal sealed class DemoScene : IScene
     internal ForageActionOutcome CaptureCollectForage(Point tile) => CollectForageAt(tile);
 
     internal void CaptureSetFishing(FishingPhase phase, FishingEncounter? encounter,
-        FishingMinigame? minigame, TimeSpan timer, Point? facing = null)
+        FishingMinigame? minigame, TimeSpan timer, Point? facing = null, float castPower = 0f)
     {
+        ResetFishing();
         _fishingPhase = phase;
         _fishingEncounter = encounter;
         _fishingMinigame = minigame;
         _fishingTimer = timer;
-        if (facing is Point direction) _player.Face(direction);
+        if (facing is Point direction)
+        {
+            _player.Face(direction);
+            _fishingCastDirection = direction;
+        }
+        if (phase == FishingPhase.Casting)
+        {
+            _fishingCastPower = Math.Clamp(castPower, 0f, 1f);
+            _fishingCastElapsed = TimeSpan.FromSeconds(
+                FishingCastRules.PowerOneWaySeconds * _fishingCastPower);
+        }
     }
 
     private bool TryPlaceSprinkler(Point targetTile, string itemId)

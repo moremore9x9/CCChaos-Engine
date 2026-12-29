@@ -1,5 +1,196 @@
 # Progresso
 
+## Fase 32 — revisão contínua: lançamento de pesca com barra de carga, bóia tremendo e fisgada no estilo Stardew Valley (29/12/2026)
+
+Dentro da Fase 32 contínua e aberta, a pedido explícito do proprietário, a pesca passou a
+seguir o fluxo de lançamento e fisgada do Stardew Valley. Segurando `UseTool` com uma vara
+selecionada, uma barra de força aparece acima da cabeça do jogador (onda triangular
+completa de 2 s: 0→1 em 1 s e 1→0 em 1 s) com preenchimento vermelho→amarelo→verde e
+destaque `Máx` acima de 99%; soltar lança a bóia a uma distância proporcional à força
+(mínimo de 2 tiles, limitada ao alcance da vara: 3/4/5), exigindo que o tile exato de
+pouso seja água. Enquanto a bóia está na água, o antigo painel preto de diagnóstico
+(local/profundidade/alcance) não é mais desenhado; a linha da vara e a bóia aparecem no
+mundo com balanço suave. Quando o peixe morde, a bóia treme de forma determinística por
+25–75 ms equivalentes em passos de 50 ms (±2 px, limitado a -1..1) e um `!` saltitante
+aparece sobre o jogador durante a janela de **0,8 s** (`maxTimeToNibble=800`, confirmado
+no decompilado `FishingRod.cs`); pressionar `UseTool` dentro da janela inicia o minijogo
+(ou conclui o `Quick` de lixo/alga). Se a janela expirar sem fisgada, o peixe não foge:
+o contador `_fishingMissedBites` avança e uma nova espera de mordida é sorteada por
+`FishingEncounterRules.RollRecurringBiteSeconds` (canal determinístico `0x56`). O painel
+escuro da UI permanece apenas no minijogo; a faixa de dica continua condicionada à
+preferência `ShowDiagnosticsAndHints`.
+
+- **Evidência Stardew Valley:** Wiki `Fishing` (segurar `Use Tool` mostra o medidor e soltar
+  lança; bóia balança com `!` e som; clicar em `Use Tool` inicia o minijogo; >99% mostra
+  `Max`; mínimo de 2 tiles) e decompilado `StardewValley.Tools.FishingRod` (onda de carga
+  `castingTimerSpeed=0.001` por ms, mínimo 2 tiles, `maxTimeToNibble=800 ms`, tremor
+  aleatório de 25–75 ms com ±5 px e escala ±0,2, balanço senoidal na espera, `!` sobre o
+  jogador, recaída de mordida após expirar sem fuga, popup `Max` de 800 ms no pós-soltura
+  e wind-up de 350 ms com arco da bóia). A pesquisa orientou o comportamento; não foi
+  copiado código ou arte proprietária.
+- **Código (Game EXTEND, Engine KEEP):** `Gameplay/Fishing/FishingCastRules.cs` (novo:
+  `EvaluatePower`, `IsMaxPower`, `ResolveDistanceTiles`, `BobberShakeOffset`);
+  `FishingWaterResolver.cs` (`TryResolveFacingCast`, `TryResolveAimedCast`,
+  `TryResolveCastDirection`, `TryResolvePowerCast`); `FishingEncounter.cs`
+  (`RecurringBiteChannel`, `DeriveRecurringBiteSeed`, `RollRecurringBiteSeconds`);
+  `DemoScene.cs` (`FishingPhase` agora `{Idle,Casting,Waiting,BiteWindow,Quick,Minigame}`,
+  `BeginFishingCharge`, `ReleaseFishingCast`, cancelamento na espera, recorrência de
+  mordida, `DrawFishing` com barra procedural 38×9 acima da cabeça, linha, bóia e `!`);
+  `DemoGame.cs` (`FishingStatusText`, `DrawFishingHud` só no minijogo);
+  `DemoGame.Phase30Capture.cs`/`Program.cs` (9ª captura, `09-carregamento-lancamento-960x540.png`);
+  `Content/Data/fishing.json` (`biteWindowSeconds` 0,8; tesouro 1,234 s/30 s já do ajuste
+  anterior); `Content/Localization/title-text.json` (`FishingCastHint`, `FishingCastMax`).
+  A barra, linha, `!` e fallback são retângulos procedurais; a bóia reutiliza o ícone
+  provisório `bobber` existente, sem criar ou alterar pixels.
+- **Testes:** novo `tests/CCChaos.Engine.Tests/FishingCastTests.cs` (8 fatos cobrindo
+  configuração 0,8 s, onda de potência, limiar de máximo, distância mínima/arredondamento/
+  alcance, tremor determinístico em 50 ms, pouso exato na água, direção por clique com
+  fallback e recorrência de mordida por índice/canal). Suíte total **2.031/2.031** em Debug
+  e Release, 0 falhas/0 skips; builds Debug e Release 0 warnings/0 erros;
+  `--validate-content src/CCChaos.Game` Release 0 erros/0 avisos; smoke Release isolado
+  `--frames 180 --save-directory /tmp/opencode/fishing-final-smoke-QMIOEJ` rc=0
+  (`193 updates, 180 frames`, descarte 0/0/0, iluminação 0); `--phase30-capture` isolado
+  rc=0 (`92 updates, 9 frames`) com 9 PNGs atualizados em `docs/phases/30/captures/`;
+  `git diff --check` limpo. Logs em `/tmp/opencode/fishing-final-*.log`.
+- **Ownership e limites:** **Game EXTEND**; **Engine KEEP** — nenhuma alteração em
+  `src/CCChaos.Engine`; `DeterministicRandom`, input/hold, relógio/update, grade e mapa
+  existentes atendem às regras de pesca específicas do Game. Sem novo asset, MGCB, save,
+  mapa, dado ou `Dnnn`. Simplificações conhecidas em relação ao SDV: medidor lógico 38×9
+  em vez de fundo 47×12 escalado; `Máx` aparece durante a carga em vez de popup pós-soltura
+  de 800 ms; não há wind-up de 350 ms nem arco de voo da bóia; tremor determinístico de
+  50 ms/±2 px em vez de aleatório 25–75 ms/±5 px com escala; espera-base de mordida
+  2,2–4,8 s (com multiplicadores de isca/acessório existentes) em vez de 0,6–30 s por
+  nível e sem fator de primeira fisgada 0,75; sem áudio e sem XP/níveis. A inspeção visual
+  manual/interativa em `./play` (input, sensação de timing, áudio e aceite estético)
+  permanece `NOT VERIFIED`; as capturas 09 (barra verde com `Máx`) e 02 (bóia com `!`, sem
+  painel preto) foram apenas inspecionadas como imagens estáticas. Sem commit, tag ou push;
+  a Fase 32 continua aberta e Fases 33+ não foram iniciadas.
+
+## Fase 32 — revisão contínua: modal de compra compacto, sem abas, sem estoque/limite visível e sem legenda inferior (29/12/2026)
+
+Dentro da Fase 32 contínua e aberta, a pedido explícito do proprietário, o modal de compra
+foi refinado para ficar mais próximo do Stardew Valley e substitui o layout de aba única
+registrado na seção seguinte: a aba **Comprar** foi removida (não há mais abas), o painel
+de ofertas passou a ser compacto e ancorado imediatamente acima do inventário, e a linha
+inferior de detalhe (nome, estoque, limite e preço) e a legenda/ajuda contextual
+(`CommerceHelp`/`CommerceSellHelp`/feedback inferior) deixaram de existir. O inventário
+real continua sempre visível no rodapé central em 1–3 linhas de 12 slots (12/24/36
+conforme a mochila), com a caixa de ouro à esquerda alinhada ao topo do grid, o X no
+canto superior direito e a rolagem lateral quando há overflow. Como a janela não exibe
+mais estoque/limite, ofertas com estoque zerado são omitidas da lista; o tooltip de
+oferta mostra apenas nome e descrição de categoria, e o feedback transitório aparece no
+cabeçalho à direita substituindo o status quando presente (cor de erro ou texto suave).
+O estoque/limites, o restock diário, o comportamento de compra única das mochilas e o
+save continuam inalterados no domínio (`commerce.json`, `CommerceService`,
+`CommerceSession`); as chaves antigas de localização permanecem em `title-text.json`/
+`TitleKey` sem uso na UI. As interações PC 1.6 e a guarda de 180 ms foram preservadas.
+
+- **Geometria (`CommerceMenuLayout`, Game):** record
+  `(Point Size, int EntryCount, int SelectedIndex, int ScrollOffset, int InventoryCount = 12)`;
+  removidos `TabWidth`, `TabHeight`, `BuyTabIndex`, `BuyTab`, `MaximumPanelHeight`,
+  `Detail` e `Feedback`. `HeaderHeight = 24`, `PanelBottomPadding = 4`;
+  `PanelWidth = min(Size.X - 12, 452)`;
+  `AvailableRowsHeight = max(0, InventoryPanel.Y - PanelGap - ScreenMargin - HeaderHeight - PanelBottomPadding)`;
+  `VisibleRows = clamp(AvailableRowsHeight / 20, 2, 4)`;
+  `RowPitch = clamp(AvailableRowsHeight / VisibleRows, 20, 34)`;
+  `PanelHeight = HeaderHeight + VisibleRows * RowPitch - 1 + PanelBottomPadding`;
+  `Panel` fica centralizado com base em `InventoryPanel.Y - PanelGap`; `Close = (Panel.Right - 22, Panel.Y + 4, 17, 17)`,
+  `Title = (Panel.X + 8, Panel.Y + 7)`, `Status = (Panel.Right - 26, Panel.Y + 7)`,
+  `RowsStart = Panel.Y + HeaderHeight`. Métricas verificadas em `InventoryCount = 12`:
+  480×270 → 4 linhas, pitch 34, ícone 32, escala 1,5, altura 163, y 65; 320×200 →
+  4/33/32/1,25, altura 159, y 7; 320×180 → 4/28/27/1,25, altura 139, y 7; 800×600 →
+  4/34/32/1,5, altura 163, y 395. Com 36 slots: 320×180 → 3 linhas/pitch 24; 320×200 →
+  4/23; 480×270 → 4/34; 800×600 → 4/34.
+- **UI e dados (`DemoGame.Commerce.cs`, Game):** removidos `DrawCommerceTab`/aba e o
+  bloco inferior de detalhe/legenda; `CommerceEntry` passou a
+  `(string ItemId, CropQuality Quality, long UnitPrice)` e `AddBuyEntry` ignora ofertas
+  com `remaining == 0`; o cabeçalho ajusta título e texto direito com
+  `FitSingleLine` para não sobrepor, usando `_commerceFeedback` quando presente e o
+  status do comércio caso contrário; a lista vazia usa mensagem em uma linha em
+  `Panel.Y + 32`. Compra, repetição do botão direito, venda/cursor, rejeitados
+  esmaecidos, tooltips de inventário e item carregado seguem as regras anteriores.
+- **Arquivos e testes:** `src/CCChaos.Game/Presentation/UI/CommerceMenuLayout.cs`,
+  `src/CCChaos.Game/Presentation/UI/DemoGame.Commerce.cs`,
+  `tests/CCChaos.Engine.Tests/CommerceMenuLayoutTests.cs` (geometria compacta, ausência
+  reflexiva de `BuyTab`/`Detail`/`Feedback`/`TabWidth`/`TabHeight`/`BuyTabIndex`,
+  `OfferRowMetrics` atualizado, teoria `CompactPanelAdaptsVisibleRowsAboveExpandedInventory`
+  em 320×180/320×200/480×270 com 12/24/36 slots) e
+  `tests/CCChaos.Engine.Tests/BackpackUpgradeTests.cs` (removida a asserção de
+  `BuyTab`). Documentação atualizada nesta passagem: `README.md`, `docs/README.md`,
+  `docs/PROGRESS.md`, `docs/ARCHITECTURE.md`, `docs/GAME_DEVELOPMENT_GUIDE.md`,
+  `docs/phases/32/PHASE32_CHANGELOG.md`, `PHASE32_TEST_MATRIX.md`,
+  `PHASE32_RUNTIME_VALIDATION.md` e `PHASE32_REPORT.md`.
+- **Verificações executadas:** builds Debug (34,19 s) e Release (20,33 s) 0 warnings/0
+  erros; suíte **2.020/2.020** em Debug (35,75 s) e Release (33,42 s), 0 falhas/0 skips;
+  `--validate-content src/CCChaos.Game` Release 0 erros/0 avisos; smoke Release isolado
+  `--frames 180 --save-directory /tmp/opencode/commerce-refine-smoke-KsFVCf` rc=0
+  (`275 updates, 180 frames`, descarte 0/0/0, iluminação 0); `git diff --check` limpo.
+  Logs em `/tmp/opencode/commerce-refine-*.log`.
+- **Ownership e limites:** **Game EXTEND** (layout, UI e testes do Game); **Engine KEEP**
+  — nenhuma alteração em `src/CCChaos.Engine`; `ItemContainer`, `ContainerTransaction`,
+  `ItemCatalogContainerPolicy`, geometria/input/atlas existentes bastavam. Sem novo
+  asset, `Dnnn`, MGCB, save, mapa ou dado. A inspeção visual/manual do modal refinado em
+  `./play` (painel compacto sem abas/legenda, encaixe acima do inventário, tooltip e
+  feedback no cabeçalho) e o aceite do proprietário permanecem `NOT VERIFIED`; o smoke
+  não exercita o modal. Sem commit, tag ou push; Fase 32 continua aberta e Fases 33+ não
+  foram iniciadas.
+
+## Fase 32 — revisão contínua: janela de compra no estilo do Stardew Valley, com aba única e inventário no rodapé (29/12/2026)
+
+> **Substituída no mesmo dia:** o refino registrado na seção de topo removeu a aba única,
+> o detalhe inferior e a ajuda contextual, mantendo o inventário no rodapé e a caixa de
+> ouro. Consulte o modal de compra compacto para o contrato atual.
+
+Dentro da Fase 32 contínua e aberta, a pedido explícito do proprietário, a janela de
+compra foi reorganizada para se aproximar do layout do Stardew Valley: deixou de ter
+as abas **Comprar** e **Inventário** e passou a manter uma única aba **Comprar** no
+painel superior de ofertas (até 4 linhas visíveis, com ícone, nome e preço unitário,
+barra de rolagem lateral quando há overflow e roda do mouse movendo a seleção),
+enquanto o inventário real permanece sempre visível no rodapé central em 1–3 linhas
+de 12 slots (12/24/36 conforme as expansões de mochila) e a caixa de ouro fica
+imediatamente à esquerda do inventário, alinhada ao topo do grid. O fechamento
+ocorre pelo X superior (ou teclas de menu/cancelar), sem botão "Fechar" no rodapé.
+As interações seguem o fluxo do PC 1.6: clique esquerdo em oferta compra 1 e
+seleciona; `X`/`CheckAction` compra 1 da oferta selecionada; pressionar o botão
+direito compra 1 e segurá-lo repete após >650 ms (reinício de 600 ms por repetição);
+com o cursor vazio, clique esquerdo em slot do inventário vende a pilha inteira,
+clique direito vende 1 e Shift+clique direito vende a metade arredondada para cima;
+`CheckAction` sobre um slot do inventário vende 1 (ou metade com Shift); item
+comprado no cursor só move/empilha e fechar devolve a pilha ou bloqueia sem perda;
+itens rejeitados ficam esmaecidos; o rodapé do painel mostra ajuda contextual
+(compra ou venda) e feedback.
+
+- **Arquivos e testes:** `src/CCChaos.Game/Presentation/UI/CommerceMenuLayout.cs`
+  (novo record sem `Selling`, `SellTab`, `FooterClose`, `TabAt`, `SellTabIndex`,
+  `InventoryLabel`, `DetailFirst` e `DetailSecond`; painel de ofertas acima do
+  `InventoryPanel`, `GoldBox` à esquerda, `InventorySlotAt` sempre ativo para
+  12/24/36, `HasScrollBar` por overflow; viewports 480×270, 320×200, 320×180 e
+  800×600, pitch de inventário 20–28 e linhas de oferta 2–4);
+  `src/CCChaos.Game/Presentation/UI/DemoGame.Commerce.cs` (aba única Comprar,
+  inventário sempre desenhado e testado no rodapé, caixa de ouro com
+  `HudCardAtlas.Coin` + `_economyMenuText`, sem `SetCommerceTab`/aba vender/botão
+  Fechar de rodapé, clique direito com repetição somente sobre oferta, ajuda
+  contextual, tooltips); testes atualizados em
+  `tests/CCChaos.Engine.Tests/CommerceMenuLayoutTests.cs` (layout e rejeições,
+  `OfferRowMetrics` em 480/800/320×200/320×180, `ScrollBarExistsOnlyWhenEntriesExceedVisibleRows`,
+  `InventoryIsAlwaysVisibleAndHitTestsEveryCapacity` em 12/24/36) e
+  `tests/CCChaos.Engine.Tests/BackpackUpgradeTests.cs` (`CommerceViewports` com
+  320×180 e verificação de `InventoryPanel` sem sobreposição com painel/X/aba/ouro).
+- **Verificações executadas:** builds Debug (2,94 s) e Release (2,70 s) 0 warnings/0
+  erros; suíte **2.014/2.014** em Debug e Release (0 falhas/0 skips);
+  `--validate-content src/CCChaos.Game` Release 0 erros/0 avisos; smoke Release
+  isolado `--frames 180 --save-directory /tmp/opencode/commerce-smoke-20261229-YcVGsA`
+  rc=0 (`189 updates, 180 frames`, descarte 0/0/0, iluminação 0); `git diff --check`
+  limpo. Logs em `/tmp/opencode/commerce-*.log`.
+- **Ownership e limites:** **Game EXTEND** (layout, UI e testes do Game); **Engine
+  KEEP** — nenhuma alteração em `src/CCChaos.Engine`; `ItemContainer`,
+  `ContainerTransaction`, `ItemCatalogContainerPolicy`, atlas/UI e input existentes
+  já bastavam. Sem novo asset, sem novo `Dnnn` (D107 mantido), sem mudança de save,
+  mapas ou dados. A inspeção visual/manual em `./play` (encaixe do painel e do
+  inventário, caixa de ouro, ajuda contextual, repetição do botão direito e venda)
+  e o aceite do proprietário permanecem `NOT VERIFIED`; o smoke não exercita o modal.
+  Sem commit, tag ou push; Fase 32 continua aberta e Fases 33+ não foram iniciadas.
+
 ## Fase 32 — revisão contínua: itens no chão sem sobreposição e texto das notificações nítido (29/12/2026)
 
 Dentro da Fase 32 contínua e aberta, a pedido explícito do proprietário, dois ajustes

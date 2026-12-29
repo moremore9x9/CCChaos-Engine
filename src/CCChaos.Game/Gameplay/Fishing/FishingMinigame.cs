@@ -35,6 +35,7 @@ internal sealed class FishingMinigame
     private readonly int _decisionSteps;
     private int _decisionCountdown;
     private bool _finished;
+    private double _treasureAppearRemaining;
 
     public double BarY { get; private set; }
     public double BarVelocity { get; private set; }
@@ -42,10 +43,13 @@ internal sealed class FishingMinigame
     public double FishTargetY { get; private set; }
     public double Progress { get; private set; }
     public double ElapsedSeconds { get; private set; }
+    public bool TreasureScheduled { get; private set; }
+    public double TreasureAppearDelaySeconds { get; private set; }
     public bool TreasurePresent { get; private set; }
     public double TreasureY { get; private set; }
     public double TreasureElapsed { get; private set; }
     public double TreasureHold { get; private set; }
+    public double TreasureProgress => Math.Clamp(TreasureHold / _rules.TreasureHoldSeconds, 0, 1);
     public bool TreasureCollected { get; private set; }
     public long Steps => _timeline.TotalSteps;
     public bool IsFinished => _finished;
@@ -97,7 +101,10 @@ internal sealed class FishingMinigame
         double chance = Math.Clamp(rules.TreasureChance + treasureChanceBonus, 0, 1);
         if (_treasureRandom.NextUnitDouble() < chance)
         {
-            TreasurePresent = true;
+            // No BobberBar original o baú surge entre 1 e 3 segundos após o início.
+            TreasureScheduled = true;
+            TreasureAppearDelaySeconds = _treasureRandom.NextDouble(1.0, 3.0);
+            _treasureAppearRemaining = TreasureAppearDelaySeconds;
             TreasureY = _treasureRandom.NextDouble(0.12, 0.88);
         }
     }
@@ -171,19 +178,38 @@ internal sealed class FishingMinigame
         }
         Progress = Math.Clamp(Progress, 0, 1);
 
+        if (TreasureScheduled && !TreasurePresent && !TreasureCollected && _treasureAppearRemaining > 0)
+        {
+            _treasureAppearRemaining -= dt;
+            if (_treasureAppearRemaining <= 0)
+            {
+                _treasureAppearRemaining = 0;
+                TreasurePresent = true;
+                TreasureElapsed = 0;
+                TreasureHold = 0;
+            }
+        }
+
         if (TreasurePresent && !TreasureCollected)
         {
             TreasureElapsed += dt;
             if (Math.Abs(BarY - TreasureY) <= halfBar + 0.03)
             {
                 TreasureHold += dt;
-                if (TreasureHold >= _rules.TreasureHoldSeconds) TreasureCollected = true;
+                if (TreasureHold >= _rules.TreasureHoldSeconds)
+                {
+                    TreasureHold = _rules.TreasureHoldSeconds;
+                    TreasureCollected = true;
+                }
             }
             else
             {
-                TreasureHold = 0;
+                // Como no BobberBar original: o progresso decai (0,01/frame = 0,6/s),
+                // em vez de zerar assim que a barra se afasta do baú.
+                TreasureHold = Math.Max(0,
+                    TreasureHold - 0.6 * _rules.TreasureHoldSeconds * dt);
             }
-            if (TreasureElapsed >= _rules.TreasureWindowSeconds)
+            if (!TreasureCollected && TreasureElapsed >= _rules.TreasureWindowSeconds)
             {
                 TreasurePresent = false;
                 TreasureHold = 0;
@@ -215,6 +241,7 @@ internal sealed class FishingMinigame
         TreasureCollected = false;
         TreasureHold = 0;
         TreasurePresent = false;
+        _treasureAppearRemaining = 0;
     }
 
     private double NextFishTarget()

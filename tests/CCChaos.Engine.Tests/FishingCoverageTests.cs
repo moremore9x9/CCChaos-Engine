@@ -180,7 +180,7 @@ public sealed class FishingCoverageTests
             for (ulong seed = 1; seed <= 500; seed++)
             {
                 var candidate = new FishingMinigame(seed, catalog.Minigame, species, 0, 1);
-                if (candidate.TreasurePresent) return candidate;
+                if (candidate.TreasureScheduled) return candidate;
             }
             throw new InvalidOperationException("Nenhuma seed encontrou tesouro no cenário de teste.");
         }

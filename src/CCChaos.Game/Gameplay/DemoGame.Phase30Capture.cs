@@ -14,7 +14,7 @@ namespace CCChaos.Game;
 /// </summary>
 internal sealed partial class DemoGame
 {
-    private const int Phase30CaptureCount = 8;
+    private const int Phase30CaptureCount = 9;
     private const long Phase30CaptureDay = 5;
     private const long Phase30CollectionDay = 130;
     private const long Phase30SummerDay = 33;
@@ -83,6 +83,7 @@ internal sealed partial class DemoGame
             5 => "06-inventario-ui150-960x540.png",
             6 => "07-colecoes-peixes-ui75-960x540.png",
             7 => "08-minijogo-peixe-tesouro-480x270.png",
+            8 => "09-carregamento-lancamento-960x540.png",
             _ => throw new ArgumentOutOfRangeException(nameof(stage)),
         };
 
@@ -121,6 +122,10 @@ internal sealed partial class DemoGame
                 PreparePhase30Minigame(480, 270, 100, Phase30SummerDay, 10,
                     "goldenKoi", "farm.lake", 16, 52, 4, 97.6,
                     new Vector2(16 * 16, 48 * 16), new Vector2(16.5f * 16, 51.5f * 16));
+                break;
+            case 8:
+                PreparePhase30Casting(960, 540, 100, Phase30CaptureDay, 10,
+                    new Vector2(16 * 16, 48 * 16), new Vector2(16.5f * 16, 51.5f * 16), 0.995f);
                 break;
             default:
                 throw new ArgumentOutOfRangeException(nameof(stage));
@@ -172,6 +177,21 @@ internal sealed partial class DemoGame
         DemoScene scene = PublishCaptureScene(farmIndex, position, _fishing);
         _playerProfile = new PlayerProfile(1, "Produtor", "Fazenda", "Frutas", 0);
         scene.CaptureSetFishing(phase, encounter, null, timer, new Point(0, 1));
+        scene.CaptureLookAt(lookAt);
+    }
+
+    private void PreparePhase30Casting(int width, int height, int scale, long dayIndex, int hour,
+        Vector2 position, Vector2 lookAt, float castPower)
+    {
+        ApplyPhase30GraphicsAndScale(width, height, scale);
+        SetPhase30CaptureClock(dayIndex, hour);
+        _simulationClock.Pause();
+        PreparePhase30WorldInventory();
+        _fishing = CreatePhase30FishingState();
+        int farmIndex = FindCaptureMap("farm");
+        DemoScene scene = PublishCaptureScene(farmIndex, position, _fishing);
+        _playerProfile = new PlayerProfile(1, "Produtor", "Fazenda", "Frutas", 0);
+        scene.CaptureSetFishing(FishingPhase.Casting, null, null, TimeSpan.Zero, new Point(0, 1), castPower);
         scene.CaptureLookAt(lookAt);
     }
 
@@ -288,8 +308,8 @@ internal sealed partial class DemoGame
         {
             var candidate = new FishingMinigame(seed, catalog.Minigame, species, 0.05, 0.85, profile,
                 treasureChanceBonus: 1.0);
-            if (!candidate.TreasurePresent) continue;
-            for (int step = 0; step < 150 && !candidate.IsFinished; step++)
+            if (!candidate.TreasureScheduled) continue;
+            for (int step = 0; step < 300 && !candidate.IsFinished; step++)
             {
                 if (candidate.Progress is >= 0.48 and <= 0.76 && candidate.TreasurePresent
                     && !candidate.TreasureCollected && candidate.TreasureElapsed < 5.2
@@ -308,9 +328,9 @@ internal sealed partial class DemoGame
             selectedSeed = 1;
             selected = new FishingMinigame(selectedSeed, catalog.Minigame, species, 0.05, 0.85, profile,
                 treasureChanceBonus: 1.0);
-            for (int step = 0; step < 80 && !selected.IsFinished; step++)
+            for (int step = 0; step < 300 && !selected.IsFinished; step++)
             {
-                if (selected.Progress >= 0.5) break;
+                if (selected.TreasurePresent && selected.Progress >= 0.5) break;
                 selected.Step(Phase30MinigameHeld(selected));
             }
         }

@@ -75,6 +75,121 @@ internal sealed class FishingWaterResolver
         return true;
     }
 
+    /// <summary>
+    /// Lançamento na direção encarada: atravessa a água contígua ao alcance da vara e
+    /// devolve a célula mais distante, como uma conjuração de força máxima no Stardew.
+    /// </summary>
+    public bool TryResolveFacingCast(string mapId, int originX, int originY,
+        int facingX, int facingY, int reach, out FishingWaterTarget target)
+    {
+        target = default;
+        if (reach <= 0 || Math.Abs(facingX) + Math.Abs(facingY) != 1) return false;
+        bool found = false;
+        for (int step = 1; step <= reach; step++)
+        {
+            int x = originX + facingX * step;
+            int y = originY + facingY * step;
+            if (!TryResolve(mapId, x, y, out FishingWaterTarget candidate))
+            {
+                if (found) break;
+                continue;
+            }
+            target = candidate;
+            found = true;
+        }
+        return found;
+    }
+
+    /// <summary>
+    /// Lançamento mirado no cursor: preserva o tile apontado como fallback, mas projeta o
+    /// lançamento nos eixos cardinais indicados pelo clique até a água mais distante dentro
+    /// do alcance, como um lançamento de força máxima em vez de parar na margem rasa.
+    /// </summary>
+    public bool TryResolveAimedCast(string mapId, int originX, int originY,
+        int targetX, int targetY, int reach, out FishingWaterTarget target)
+    {
+        target = default;
+        int dx = targetX - originX;
+        int dy = targetY - originY;
+        if (reach <= 0 || (dx == 0 && dy == 0)
+            || Math.Abs(dx) > reach || Math.Abs(dy) > reach
+            || !TryResolve(mapId, targetX, targetY, out FishingWaterTarget clicked))
+            return false;
+        int horizontal = dx == 0 ? 0 : Math.Sign(dx);
+        int vertical = dy == 0 ? 0 : Math.Sign(dy);
+        bool horizontalFirst = Math.Abs(dx) >= Math.Abs(dy);
+        bool found = false;
+        FishingWaterTarget best = default;
+        for (int pass = 0; pass < 2; pass++)
+        {
+            bool useHorizontal = pass == 0 ? horizontalFirst : !horizontalFirst;
+            int facingX = useHorizontal ? horizontal : 0;
+            int facingY = useHorizontal ? 0 : vertical;
+            if ((facingX == 0 && facingY == 0)
+                || !TryResolveFacingCast(mapId, originX, originY, facingX, facingY, reach,
+                    out FishingWaterTarget cast))
+                continue;
+            if (!found || cast.Depth > best.Depth)
+            {
+                best = cast;
+                found = true;
+            }
+        }
+        if (found)
+        {
+            target = best;
+            return true;
+        }
+        target = clicked;
+        return true;
+    }
+
+    /// <summary>
+    /// Define o eixo cardinal do lançamento carregado: preserva a projeção do clique quando o
+    /// cursor aponta água válida e cai para a direção encarada quando não há alvo utilizável.
+    /// </summary>
+    public bool TryResolveCastDirection(string mapId, int originX, int originY,
+        int facingX, int facingY, int? aimX, int? aimY, int reach, out Point direction)
+    {
+        direction = default;
+        if (reach <= 0) return false;
+        if (aimX is int targetX && aimY is int targetY
+            && TryResolveAimedCast(mapId, originX, originY, targetX, targetY, reach,
+                out FishingWaterTarget projected))
+        {
+            int dx = projected.TileX - originX;
+            int dy = projected.TileY - originY;
+            if (Math.Abs(dx) >= Math.Abs(dy) && dx != 0)
+            {
+                direction = new Point(Math.Sign(dx), 0);
+                return true;
+            }
+            if (dy != 0)
+            {
+                direction = new Point(0, Math.Sign(dy));
+                return true;
+            }
+        }
+        if (Math.Abs(facingX) + Math.Abs(facingY) != 1) return false;
+        direction = new Point(facingX, facingY);
+        return true;
+    }
+
+    /// <summary>
+    /// Resolve a célula exata onde uma boia lançada com a força carregada cai: a força define
+    /// a fração do alcance da vara (mínimo de 2 tiles); exige água pescável na célula final.
+    /// </summary>
+    public bool TryResolvePowerCast(string mapId, int originX, int originY,
+        int directionX, int directionY, double power, int reach, out FishingWaterTarget target)
+    {
+        target = default;
+        if (reach <= 0 || Math.Abs(directionX) + Math.Abs(directionY) != 1) return false;
+        int distance = FishingCastRules.ResolveDistanceTiles(power, reach);
+        if (distance <= 0) return false;
+        return TryResolve(mapId, originX + directionX * distance, originY + directionY * distance,
+            out target);
+    }
+
     private string? ResolveRegion(string mapId, int component, TileGridAnalysis analysis)
     {
         FishingRegionDefinition[] candidates = _catalog.Regions

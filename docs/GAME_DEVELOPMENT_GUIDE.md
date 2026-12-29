@@ -2397,15 +2397,25 @@ e `wood` infinito/máx. 10; aceita as categorias `produce`, `fish`, `algae` e `t
 sexta/domingo, pool de 10 itens, 3 ofertas, estoque 2, uma unidade por transação, preços
 120–300%; a mesa `table.farmhouse` da casa ficou decorativa, sem comércio; não declara
 `accepts` e por isso rejeita vendas). A UI abre o comércio
-por `CheckAction` no prop/NPC; o salão comercial usa `CommerceMenuLayout` (painel até
-452×264, abas Comprar/Inventário com Inventário à direita de Comprar, ofertas em largura
-total com sprite à esquerda na aba Comprar, até 4 linhas visíveis (4 em 480×270/800×600;
-2 em 320×200; pitch 34/ícone 32), barra de rolagem lateral com setas/trilho/polegar
-arrastável quando há overflow, e inventário 12×1 estilo baú na aba Inventário;
-navegação e hit testing compartilhados, sem controles de quantidade nem botão `Comprar`).
-Na aba Comprar, clique esquerdo compra 1 unidade, `CheckAction` compra 1 unidade da oferta
-selecionada e pressionar o botão direito compra 1 na hora; segurar o botão direito repete
-a compra via `CommerceBuyRepeat` após >650 ms, reiniciando 600 ms a cada repetição. O
+por `CheckAction` no prop/NPC; desde 29/12/2026 o salão comercial segue o layout do
+Stardew Valley com painel compacto: `CommerceMenuLayout` não tem abas (a antiga aba
+única Comprar foi removida) e mantém um painel de ofertas compacto logo acima do
+**inventário real sempre visível no rodapé central** (12/24/36 slots em 1–3 linhas de 12
+conforme a mochila, sem aba Inventário e sem botão `Fechar` de rodapé), com até 4 linhas
+visíveis (2–4 conforme a altura e as linhas do inventário; sprite à esquerda, nome e
+preço unitário, barra de rolagem lateral apenas com overflow; pitch 20–34/ícone
+19–32/texto 1,25–1,5), caixa de ouro 58×18 à esquerda alinhada ao topo do grid e X
+superior como fechamento; sem controles de quantidade nem botão `Comprar`, sem
+estoque/limite visível nem detalhe/legenda inferior (`CommerceHelp`/`CommerceSellHelp`/
+feedback inferior removidos da UI), com ofertas esgotadas omitidas, tooltip de oferta
+só com nome/categoria e feedback transitório no cabeçalho à direita. Na oferta,
+clique esquerdo compra 1 unidade e seleciona, `CheckAction` (`X`) compra 1 da oferta
+selecionada e pressionar o botão direito compra 1 na hora; segurar o botão direito
+repete via `CommerceBuyRepeat` após >650 ms, reiniciando 600 ms a cada repetição e só
+enquanto o ponteiro permanece sobre a oferta. No inventário do rodapé, cursor vazio +
+clique esquerdo vende a pilha, clique direito vende 1, Shift+clique direito vende a
+metade arredondada para cima e `CheckAction` sobre o slot vende 1 (ou metade com Shift);
+cursor carregado só move/empilha e fechar devolve a pilha ou bloqueia sem perda. O
 `DayTransitionRunner` recebe `Pricing` (remessa) e `Pricing`+`Weather` (comércio),
 restaura `ShippingBin`/`Wallet`, chama `SellAll`, `Restock` e `EnsureItinerantOffer`
 no candidato e só valida/grava/publica após tudo consistente; falha/retry não duplica.
@@ -2445,14 +2455,23 @@ transição/devtools, lista ofertas/aceitações, executa `TryBuy`/`TrySell`, tr
 `CommerceFailure` para chaves de `title-text.json` e exibe feedback/erros;
 `CommerceMenuLayout` compartilha a geometria entre desenho e clique e não tem mais
 controles de quantidade/ação (`HasAction`, `Action` e `ExecuteCommerceAction` foram
-removidos em 26/12/2026; ver §16.22 e §16.23). Modal vazio/fechado mostra apenas X,
-`FooterClose`, status e mensagem de erro. Na aba Comprar, clique esquerdo compra 1
-unidade, `CheckAction` (`X`) compra 1 da oferta selecionada e pressionar o botão direito
-compra 1 na hora; segurar o botão direito repete a compra de 1 unidade via
-`CommerceBuyRepeat` após >650 ms com reinício de 600 ms por repetição; falha, soltar,
-troca de aba, fechar e venda resetam a repetição. `CommerceDirectSaleTests` cobre venda,
-cursor, guarda e compra unitária repetida; `CommerceBuyRepeatTests` cobre o temporizador;
-o detalhe usa `CommerceDetailPriceFormat` com um único `{0}` (preço unitário).
+removidos em 26/12/2026; ver §16.22, §16.23, §16.24 e §16.25). Desde o refino de
+29/12/2026, o modal vazio/fechado mostra apenas X, título/status (ou feedback no
+cabeçalho), mensagem de lista vazia e o inventário no rodapé, sem aba, detalhe ou
+legenda inferior (sem `FooterClose`). `CommerceEntry` guarda só `ItemId`, `Quality` e
+`UnitPrice`; ofertas com estoque zerado são omitidas e o feedback transitório substitui
+o status à direita no cabeçalho; o preço unitário fica na linha da oferta e o tooltip
+mostra só nome/categoria. As chaves `CommerceHelp`, `CommerceSellHelp`,
+`CommerceStockFormat`, `CommerceLimitFormat`, `CommerceNoLimit` e
+`CommerceDetailPriceFormat` permanecem em `title-text.json`/`TitleKey` sem uso na UI.
+Na oferta, clique esquerdo compra 1 unidade, `CheckAction` (`X`) compra 1 da oferta
+selecionada e pressionar o botão direito compra 1 na hora; segurar o botão direito repete
+a compra de 1 unidade via `CommerceBuyRepeat` após >650 ms com reinício de 600 ms por
+repetição; falha, soltar o botão fora da oferta, fechar e venda resetam a repetição. No
+inventário do rodapé, cursor vazio + clique esquerdo vende a pilha, clique direito vende
+1, Shift+clique direito vende a metade arredondada para cima e `CheckAction` sobre slot
+vende 1 (ou metade com Shift). `CommerceDirectSaleTests` cobre venda, cursor, guarda e
+compra unitária repetida; `CommerceBuyRepeatTests` cobre o temporizador.
 `title-text.json` preserva as chaves existentes e adiciona as chaves comerciais/
 remessa e os formatos `"{0}g"`, com fixture legada espelhada. `DemoSaveData` v1 ganha
 campos opcionais `Wallet`, `ShippingBin`, `ShippingSummary` e `Commerce` (sem `null`
@@ -2548,6 +2567,12 @@ estética/manual do proprietário e a arte final seguem pendentes (`NOT VERIFIED
 `BLOCKED_OWNER_ASSET`, gate E `PARTIAL`), e a Fase 31 não foi iniciada.
 
 ### 16.22 Comércio com abas Comprar/Inventário, ofertas com sprite e lista rolável (26/12/2026)
+
+> **Atualização 29/12/2026:** as abas Comprar/Inventário, `Selling`, `SetCommerceTab`,
+> `SellTab`, `FooterClose`, `TabAt`, `InventoryLabel`, `DetailFirst` e `DetailSecond`
+> foram removidos; após o refino do mesmo dia, a janela atual não tem abas nem legenda
+> inferior, mantém ofertas em painel compacto acima do inventário sempre visível no
+> rodapé com caixa de ouro à esquerda e omite estoque/limite da UI. Ver §16.24 e §16.25.
 
 > **Nota (26/12/2026):** a compra por `Comprar`/`- quantidade +`, os controles
 > `HasAction`/`Action`/`ExecuteCommerceAction` e as métricas de linha 20/19 px desta
@@ -2656,6 +2681,10 @@ situação da Fase 30 (aguardando aceite) permanecem inalteradas.
 
 ### 16.23 Compra por clique/repetição com botão direito e remoção de ação/quantidade (26/12/2026)
 
+> **Atualização 29/12/2026:** a repetição do botão direito continua igual, mas agora só
+> ocorre enquanto o ponteiro permanece sobre a oferta; abas, `Selling`, `SetCommerceTab`
+> e inventário 12×1 restrito à aba foram removidos. Ver §16.24.
+
 Ajuste de UX incorporado ao corte final da Fase 30 (aceita formalmente em
 26/12/2026, tag `phase-30`; Fase 29-B preservada; Fase 31 não iniciada). O proprietário pediu clique esquerdo compra
 somente 1 unidade, segurar o botão direito aumenta continuamente a pilha comprada (como
@@ -2714,6 +2743,180 @@ quantidade.
   específica do modal: inspeção visual/manual, input físico, áudio, gamepad e
   Windows/Android seguem `NOT VERIFIED`. Sem commit/tag/push; saves pessoais intocados.
 
+### 16.24 Janela de compra no estilo do Stardew Valley, aba única e inventário no rodapé (29/12/2026)
+
+> **Substituída no mesmo dia:** o refino registrado em §16.25 removeu a aba única, o
+> detalhe inferior e a ajuda contextual, mantendo o inventário no rodapé e a caixa de
+> ouro. Consulte §16.25 para o contrato atual.
+
+A pedido do proprietário, o modal de compra foi reorganizado para se aproximar do
+layout do Stardew Valley: saiu a aba **Inventário** e o inventário real passou a ficar
+sempre visível no rodapé central, enquanto o painel de ofertas fica imediatamente acima
+dele com a única aba **Comprar**. A caixa de ouro fica à esquerda do inventário e o
+fechamento é o X superior (ou teclas de menu/cancelar); não há `FooterClose` nem botão
+de ação "Fechar" duplicado. A Fase 29/29-B/30/31 e o domínio econômico não foram
+reabertos; Engine **KEEP** e nenhum asset/save/mapa/dado novo.
+
+- **Layout puro (`CommerceMenuLayout`, Game):** record
+  `(Point Size, int EntryCount, int SelectedIndex, int ScrollOffset, int InventoryCount = 12)`.
+  Constantes: `ScreenMargin = 4`, `PanelGap = 4`, `MaximumPanelWidth = 452`,
+  `MaximumPanelHeight = 264`, `MinimumRowPitch = 20`, `MaximumRowPitch = 34`,
+  `InventoryPanelPadding = 4`, `MinimumInventoryPitch = 20`, `MaximumInventoryPitch = 28`,
+  `GoldBoxWidth = 58`, `GoldBoxHeight = 18`, `GoldGap = 4`, `TabWidth = 62`,
+  `TabHeight = 16`, `BuyTabIndex = 0`. `Panel` tem largura `min(Size.X - 12, 452)`,
+  altura `min(max(0, InventoryPanel.Y - 4 - 4), 264)` e fica centralizado; `Close` X
+  17×17 no topo direito, `BuyTab` (62×16), `Title` após a aba, `Status` ancorado à
+  direita, `RowsStart = Panel.Y + 24`, `Detail = (Panel.X + 8, Panel.Bottom - 28)`,
+  `Feedback = (Panel.X + 8, Panel.Bottom - 15)` e
+  `AvailableRowsHeight = Detail.Y - 3 - RowsStart`. As ofertas usam até 4 linhas
+  visíveis (mínimo 2), com `RowPitch` 20–34, ícone 19–32 e texto 1,25–1,5 conforme o
+  viewport e as linhas ocupadas pelo inventário; `Row` tem `Panel.Width - 32`,
+  `OfferIcon(index)` fica à esquerda e o texto após o ícone, com preço unitário à
+  direita. `InventoryPitch = clamp((Size.X - 8 - 58 - 4 - 8) / 12, 20, 28)` (20 em
+  320×180/320×200; 28 em 480×270/800×600); `InventoryPanelWidth = 12 * pitch + 8`;
+  `InventoryPanelHeight = rows * pitch + 6` (1–3 linhas conforme `InventoryCount`
+  12/24/36); `InventoryPanel` fica em `clusterX + 62` até `Size.Y - 4`; `GoldBox`
+  `58×18` fica em `clusterX`, alinhado ao topo do grid. `InventorySlot(i)` usa origem
+  `InventoryPanel + (4, 4)` e células `pitch - 2`; `InventorySlotAt` está sempre ativo,
+  independente de aba. `HasScrollBar = EntryCount > VisibleRows`; `EntryAt` não filtra
+  mais por venda. Todos os viewports testados (480×270, 320×200, 320×180, 800×600)
+  preservam painel, inventário e ouro dentro da tela e sem sobreposição.
+- **Desenho e input (`DemoGame.Commerce.cs`, Game):** `DrawCommerce` desenha overlay
+  preto 0.42, painel de ofertas (ícone, nome, preço unitário), aba única Comprar,
+  título/status, X, linha única de detalhe (nome, estoque, limite e preço unitário),
+  ajuda contextual/feedback, barra de rolagem apenas com overflow, `InventoryPanel` com
+  `DrawCommerceInventory` sem rótulo "Inventário" e `GoldBox` com o sprite
+  `HudCardAtlas.Coin` + `_economyMenuText`. O item carregado fica ancorado ao ponteiro
+  ou ao centro do `InventoryPanel`; tooltips continuam para ofertas e inventário.
+- **Compra:** clique esquerdo em oferta compra 1 unidade e seleciona; `CheckAction`
+  (`X`) compra 1 da oferta selecionada fora do inventário; botão direito em oferta
+  compra 1 na hora e, mantido, repete 1 a 1 via `CommerceBuyRepeat` (>650 ms; reset
+  600 ms) somente enquanto o ponteiro permanece sobre a oferta (sair, soltar, clique
+  esquerdo, fechar/reabrir ou venda resetam). Compra sem espaço é recusada por
+  `CanReceivePurchase`; compras repetidas acumulam no cursor até estoque/ouro/limite/
+  espaço.
+- **Venda e cursor:** o inventário está sempre disponível no rodapé. Com cursor vazio:
+  clique esquerdo vende a pilha inteira (`QuoteSellSlot`/`TrySellSlot` com
+  `quantity: null`), clique direito vende 1 e Shift+clique direito vende
+  `(Quantity + 1) / 2`; `CheckAction` (`X`) sobre um slot vende 1 ou, com `Sprint`,
+  metade arredondada para cima. Itens não aceitos ficam esmaecidos e informam o motivo.
+  Com item carregado, clicar em slot/destino compatível só move/empilha
+  (`HandleCommerceInventorySlot`/`PlaceHeld`), nunca vende; fechar chama `Resolve` e
+  devolve a pilha ou bloqueia sem perda (`CommerceHeldReturnBlocked`). A guarda
+  `CommerceInputGuard` de 180 ms protege compras iniciais/`CheckAction`/vendas, sem
+  bloquear os tiques repetidos do botão direito. O rodapé do painel mostra
+  `CommerceSellHelp` quando o ponteiro está sobre um slot do inventário e `CommerceHelp`
+  caso contrário.
+- **Remoções e preservação:** `CommerceModal.Selling`, `SetCommerceTab`, `SellTab`,
+  `FooterClose`, `TabAt`, `SellTabIndex`, `InventoryLabel`, `DetailFirst` e `DetailSecond`
+  foram removidos; `TryOpenCommerce`/`RefreshCommerceEntries`/`BuildCommerceLayout`
+  usam só `InventoryCount`. `CommerceService`, `CommerceSession`, carteira, ledger,
+  save, mapas, dados e textos existentes permanecem. Sem novo asset, MGCB, `Dnnn` ou
+  alteração na Engine (**KEEP**: `ItemContainer`, `ContainerTransaction`,
+  `ItemCatalogContainerPolicy`, `IContainerPolicy`, geometria/input/atlas de HUD
+  existentes bastavam).
+- **Testes e verificação:** `CommerceMenuLayoutTests` (viewports 480×270, 320×200,
+  320×180 e 800×600; `OfferRowMetrics`; `ScrollBarExistsOnlyWhenEntriesExceedVisibleRows`;
+  `InventoryIsAlwaysVisibleAndHitTestsEveryCapacity` em 12/24/36 com 12 colunas, pitch,
+  célula, hit testing e rejeições; ausência de `Selling`/`SellTab`/`FooterClose`) e
+  `BackpackUpgradeTests` (`CommerceViewports` incluindo 320×180; `InventoryPanel`
+  contém cada slot e não sobrepõe `Panel`/`Close`/`BuyTab`/`GoldBox`). Builds Debug
+  (2,94 s) e Release (2,70 s) 0 warnings/0 erros; **2.014/2.014** testes em Debug e
+  Release (0 falhas/0 skips); `--validate-content src/CCChaos.Game` Release 0 erros/0
+  avisos; smoke Release isolado `--frames 180 --save-directory
+  /tmp/opencode/commerce-smoke-20261229-YcVGsA` rc=0 (`189 updates, 180 frames`,
+  descarte 0/0/0, iluminação 0); `git diff --check` limpo. Logs em
+  `/tmp/opencode/commerce-*.log`. Sem captura específica do modal: inspeção
+  visual/manual em `./play`, input físico e aceite do proprietário permanecem
+  `NOT VERIFIED`; o smoke não exercita o modal. Sem commit, tag ou push; Fase 32 aberta.
+
+### 16.25 Refino do modal de compra: painel compacto sem abas, sem estoque/limite visível e sem legenda inferior (29/12/2026)
+
+A pedido do proprietário, o modal de compra foi refinado sobre o layout de §16.24 para
+se aproximar do Stardew Valley: a aba única **Comprar** foi removida (não há abas), o
+painel de ofertas passou a ser compacto e ancorado imediatamente acima do inventário, e
+a linha inferior de detalhe (nome/estoque/limite/preço) e a legenda/ajuda contextual
+(`CommerceHelp`/`CommerceSellHelp`/feedback inferior) deixaram de existir. O inventário
+real continua sempre visível no rodapé central em 1–3 linhas de 12 slots (12/24/36
+conforme a mochila), com a caixa de ouro à esquerda e o X no topo direito; a barra de
+rolagem lateral só aparece com overflow.
+
+- **Layout puro (`CommerceMenuLayout`, Game):** record
+  `(Point Size, int EntryCount, int SelectedIndex, int ScrollOffset, int InventoryCount = 12)`;
+  removidos `TabWidth = 62`, `TabHeight = 16`, `BuyTabIndex = 0`, `BuyTab`,
+  `MaximumPanelHeight = 264`, `Detail` e `Feedback`. Constantes: `HeaderHeight = 24`,
+  `PanelBottomPadding = 4`, `ScreenMargin = 4`, `PanelGap = 4`,
+  `MaximumPanelWidth = 452`, `MinimumRowPitch = 20`, `MaximumRowPitch = 34`,
+  `InventoryPanelPadding = 4`, `MinimumInventoryPitch = 20`, `MaximumInventoryPitch = 28`,
+  `GoldBoxWidth = 58`, `GoldBoxHeight = 18`, `GoldGap = 4`. Fórmulas:
+  `PanelWidth = min(Size.X - 12, 452)`;
+  `AvailableRowsHeight = max(0, InventoryPanel.Y - PanelGap - ScreenMargin - HeaderHeight - PanelBottomPadding)`;
+  `VisibleRows = clamp(AvailableRowsHeight / 20, 2, 4)`;
+  `RowPitch = clamp(AvailableRowsHeight / VisibleRows, 20, 34)`;
+  `PanelHeight = HeaderHeight + VisibleRows * RowPitch - 1 + PanelBottomPadding`;
+  `Panel = ((Size.X - PanelWidth) / 2, InventoryPanel.Y - PanelGap - PanelHeight, PanelWidth, PanelHeight)`;
+  `Close = (Panel.Right - 22, Panel.Y + 4, 17, 17)`; `Title = (Panel.X + 8, Panel.Y + 7)`;
+  `Status = (Panel.Right - 26, Panel.Y + 7)`; `RowsStart = Panel.Y + HeaderHeight`.
+  `InventoryPitch = clamp((Size.X - 78) / 12, 20, 28)` (20 em 320×180/320×200; 28 em
+  480×270/800×600); `InventoryPanel` no rodapé central (`Size.Y - 4`); `GoldBox` 58×18
+  à esquerda alinhado ao topo do grid; `InventorySlot(i)` com origem
+  `InventoryPanel + (4, 4)` e células `pitch - 2`; `InventorySlotAt` sempre ativo;
+  `HasScrollBar = EntryCount > VisibleRows`; `EntryAt` sem filtro de venda. Métricas em
+  `InventoryCount = 12`: 480×270 → 4 linhas/pitch 34/ícone 32/escala 1,5/altura 163/y 65;
+  320×200 → 4/33/32/1,25/altura 159/y 7; 320×180 → 4/28/27/1,25/altura 139/y 7;
+  800×600 → 4/34/32/1,5/altura 163/y 395. Com 36 slots: 320×180 → 3 linhas/pitch 24;
+  320×200 → 4/23; 480×270 → 4/34; 800×600 → 4/34.
+- **Desenho e dados (`DemoGame.Commerce.cs`, Game):** `CommerceEntry` passou a
+  `record CommerceEntry(string ItemId, CropQuality Quality, long UnitPrice)`;
+  `SameIdentity` compara só `ItemId`/`Quality`; `AddBuyEntry(entries, itemId, unitPrice,
+  remaining)` retorna sem adicionar quando `remaining == 0`, valida item/preço/buyable,
+  filtra mochila já possuída e não carrega mais `Available`/`Limit`/`InventoryCount`.
+  Removidos `DrawCommerceTab`, a chamada de aba, o bloco de detalhe inferior e a
+  legenda/feedback inferior. `DrawCommerce` desenha overlay preto 0.42, painel de
+  ofertas (ícone/nome/preço unitário), X, título/status ou feedback, mensagem de lista
+  vazia em `FitSingleLine` em `Panel.Y + 32`, rolagem e inventário no rodapé com ouro
+  (`HudCardAtlas.Coin` + `_economyMenuText`). O cabeçalho usa
+  `rightText = _commerceFeedback ?? status`, calcula o espaço entre `Title.X` e
+  `Status.X`, encurta título e texto direito com `FitSingleLine` e desenha o texto
+  direito ancorado em `Status.X - TextWidth` (erro em `(151,66,52)`, neutro em
+  `MutedInk`, status aberto em verde). O tooltip de oferta mostra só nome e descrição de
+  categoria, sem linha de estoque. Interações preservadas: clique esquerdo compra
+  1/seleciona; `CheckAction` (`X`) compra 1 da selecionada ou vende 1/metade com Shift no
+  slot; botão direito compra 1 e repete via `CommerceBuyRepeat` (>650 ms/reset 600 ms)
+  somente com ponteiro na oferta; cursor vazio vende pilha/1/metade
+  (esquerdo/direito/Shift+direito); cursor carregado só move/empilha e fechar resolve ou
+  bloqueia sem perda; rejeitados esmaecidos; guarda de 180 ms preservada.
+- **Domínio e localização:** `commerce.json`, `CommerceService`, `CommerceSession`,
+  carteira, ledger, save, mapas e dados não mudaram (estoque/limites e restock diário
+  continuam no domínio; apenas a UI os omite; ofertas esgotadas não aparecem). As chaves
+  antigas `CommerceHelp`, `CommerceSellHelp`, `CommerceStockFormat`, `CommerceLimitFormat`,
+  `CommerceNoLimit`, `CommerceDetailPriceFormat` etc. permanecem em
+  `title-text.json`/`TitleKey` sem uso na UI para não quebrar a paridade de localização.
+- **Remoções e ownership:** além da aba/detalhe/feedback inferiores,
+  `BackpackUpgradeTests` deixou de verificar `BuyTab`; nenhuma alteração em
+  `src/CCChaos.Engine` — **Engine KEEP** (`ItemContainer`, `ContainerTransaction`,
+  `ItemCatalogContainerPolicy`, `IContainerPolicy`, geometria/input/atlas existentes
+  bastavam); Game **EXTEND**; sem novo asset, MGCB, `Dnnn`, save ou dado.
+- **Testes e verificação:** `CommerceMenuLayoutTests` cobre os quatro viewports,
+  `OfferRowMetrics` atualizado (480/800 = pitch 34/ícone 32/escala 1,5; 320×200 =
+  33/32/1,25; 320×180 = 28/27/1,25), altura compacta do painel, `Close` antes das linhas,
+  última linha em `Panel.Bottom - PanelBottomPadding`, ausência reflexiva de
+  `BuyTab`/`Detail`/`Feedback`/`TabWidth`/`TabHeight`/`BuyTabIndex`
+  (`WindowHasNoTabOrBottomDetailAndHelpRegions`),
+  `ScrollBarExistsOnlyWhenEntriesExceedVisibleRows`,
+  `InventoryIsAlwaysVisibleAndHitTestsEveryCapacity` (12/24/36) e teoria
+  `CompactPanelAdaptsVisibleRowsAboveExpandedInventory` (320×180 com 12/24/36, 320×200
+  com 36, 480×270 com 36); `BackpackUpgradeTests` valida `CommerceViewports` (incluindo
+  320×180) e que `InventoryPanel` contém cada slot e não sobrepõe `Panel`/`Close`/`GoldBox`.
+  Builds Debug (34,19 s) e Release (20,33 s) 0 warnings/0 erros; suíte
+  **2.020/2.020** em Debug (35,75 s) e Release (33,42 s), 0 falhas/0 skips;
+  `--validate-content src/CCChaos.Game` Release 0 erros/0 avisos; smoke Release isolado
+  `--frames 180 --save-directory /tmp/opencode/commerce-refine-smoke-KsFVCf` rc=0
+  (`275 updates, 180 frames`, descarte 0/0/0, iluminação 0); `git diff --check` limpo.
+  Logs em `/tmp/opencode/commerce-refine-*.log`. Sem captura específica do modal:
+  inspeção visual/manual em `./play`, input físico e aceite do proprietário permanecem
+  `NOT VERIFIED`; o smoke não exercita o modal. Sem commit, tag ou push; Fase 32 aberta.
+
 ---
 
 ## Capítulo 17: Testes, Perfil e Diagnóstico
@@ -2734,8 +2937,8 @@ A suíte atual tem **1.825 casos** na solução (projetos `CCChaos.Engine.Tests`
 | Validação de conteúdo | `ContentStructureTests`, `ContentValidatorTests`, `ContentValidationCommandTests` | estrutura dos dados, referências semânticas, assets, determinismo, CLI e códigos de saída; inclui baú/portas e conteúdo Fase 28 |
 | Baú de teste | `ChestTests` | 36 slots, transferência transacional, round-trip, semente determinística dos 28 itens da Fase 28 e clique direito acumulativo no cursor (identidade/qualidade, `MaxStack`) |
 | Remessa diária | `ShippingBinTests`, `ShippingPersistenceTests`, `ShippingMapTests`, `ShippingSummaryLayoutTests`, `ShippingMenuLayoutTests`, `ShippingSessionTests`, `ShippingStorageMigrationTests`, `DayTransitionTransactionTests` | lista sem slots fixos, `RetrievableCount`/migração dos 36 slots antigos e inferência D095, venda/preços/qualidade/limites/overflow, envio unitário/de pilha, acúmulo/retirada do último grupo e bloqueio dos anteriores, layout responsivo, save e transição sem duplicação em falha/retry |
-| Economia e comércio | `EconomyPricingTests`, `WalletTests`, `EconomyTradingTests`, `EconomyPersistenceTests`, `CommerceCatalogTests`, `CommerceStateTests`, `CommerceServiceTests`, `CommerceDirectSaleTests`, `CommerceBuyRepeatTests`, `CommercePersistenceTests`, `CommerceMenuLayoutTests`, `CommerceDayTransitionTests`, `EconomyCycleSimulationTests`; Contracts `DeterministicRandomContractTests`, `ContainerTransactionContractTests` | preços/qualidades/piso, ledger e idempotência sem duplicação, compras/vendas diretas, venda por slot do inventário real com política do comerciante (pilha inteira/1/metade), sessão de cursor (compra unitária repetida→cursor acumulado, mover/empilhar, devolução atômica, limite/estoque/ouro), repetição por botão direito (`>650` ms/600 ms, inativo/reset, passos de 16 ms, negativo/saturação), guarda de input de 180 ms (compras iniciais/CheckAction/vendas, sem bloquear tiques de repetição), horários/dias/estações/desbloqueios/estoque/limites, ofertas itinerantes determinísticas persistidas, layouts e hit testing (abas Comprar/Inventário; ofertas com sprite, 4 linhas em 480×270/800×600 e 2 em 320×200, pitch 34/ícone 32, sem controles de quantidade/ação, barra de rolagem lateral com setas/trilho/polegar arrastável e roda do mouse; inventário 12×1 na aba Inventário), save/migração, ciclos reais de 28/112 dias e auditoria contábil; `DeterministicRandom` (incluindo `NextSingle`) e `ContainerTransaction` isolados na Engine |
-| UI/HUD e menu do jogador | `DemoHudLayoutTests`, `HudCardAtlasTests`, `PlayerMenuTests`, `DemoUiPointerTests`, `CommerceMenuLayoutTests` | Cartão superior do HUD (data/estação/ano, clima, horário e ouro `{0}g` no rodapé) com `GetHudCardBounds`, atlas 128×32, offset da hotbar 17 e recuo em 150%, separado de hotbar/saúde/energia; inventário com fazenda/saldo/data sem Remessa/Ganhos, foco/consumo de ponteiro e layout responsivo |
+| Economia e comércio | `EconomyPricingTests`, `WalletTests`, `EconomyTradingTests`, `EconomyPersistenceTests`, `CommerceCatalogTests`, `CommerceStateTests`, `CommerceServiceTests`, `CommerceDirectSaleTests`, `CommerceBuyRepeatTests`, `CommercePersistenceTests`, `CommerceMenuLayoutTests`, `CommerceDayTransitionTests`, `EconomyCycleSimulationTests`; Contracts `DeterministicRandomContractTests`, `ContainerTransactionContractTests` | preços/qualidades/piso, ledger e idempotência sem duplicação, compras/vendas diretas, venda por slot do inventário real com política do comerciante (pilha inteira/1/metade), sessão de cursor (compra unitária repetida→cursor acumulado, mover/empilhar, devolução atômica, limite/estoque/ouro), repetição por botão direito (`>650` ms/600 ms, inativo/reset, passos de 16 ms, negativo/saturação), guarda de input de 180 ms (compras iniciais/CheckAction/vendas, sem bloquear tiques de repetição), horários/dias/estações/desbloqueios/estoque/limites, ofertas itinerantes determinísticas persistidas, layouts e hit testing (painel compacto sem abas/detalhe/legenda inferior; ofertas com sprite em até 4 linhas visíveis — 2–4 conforme viewport/mochila —, pitch 20–34/ícone 19–32, sem controles de quantidade/ação, barra de rolagem lateral com setas/trilho/polegar arrastável e roda do mouse; inventário real sempre visível no rodapé em 1–3 linhas de 12 slots (12/24/36) com caixa de ouro à esquerda, sem aba Inventário/`FooterClose`; ofertas esgotadas omitidas e feedback no cabeçalho; ausência reflexiva de `BuyTab`/`Detail`/`Feedback`), save/migração, ciclos reais de 28/112 dias e auditoria contábil; `DeterministicRandom` (incluindo `NextSingle`) e `ContainerTransaction` isolados na Engine |
+| UI/HUD e menu do jogador | `DemoHudLayoutTests`, `HudCardAtlasTests`, `PlayerMenuTests`, `DemoUiPointerTests`, `CommerceMenuLayoutTests` | Cartão superior do HUD (data/estação/ano, clima, horário e ouro `{0}g` no rodapé) com `GetHudCardBounds`, atlas 128×32, offset da hotbar 17 e recuo em 150%, separado de hotbar/saúde/energia; inventário com fazenda/saldo/data sem Remessa/Ganhos, foco/consumo de ponteiro e layout responsivo; modal de compra compacto sem abas nem legenda inferior, sem estoque/limite visíveis, ofertas esgotadas omitidas, inventário sempre no rodapé em 1–3 linhas (12/24/36), caixa de ouro à esquerda e feedback no cabeçalho |
 | Data, transição e snapshots | `DeveloperDateOverrideTests`, `DayTransitionTransactionTests`, `AtmosphereTests`, `SeasonalIntegrationTests`, `DeveloperPanelStateTests` | override sincroniza farming/árvores e clima determinístico; rejeita alvo atrasado/chuva com solo seco sem lançar; cena de despertar recebe a coleção candidata; transação diária preserva snapshots/save; foco/scroll do painel via `ScrollWindow` |
 | Entidades | `EntityTests`, `InteractionQueryTests` | identidade, coleção, alcance, desempate |
 | Cenas | `SceneManagerTests` | ordem de transição, ownership, reentrância e descarte de cena pendente |
@@ -3426,14 +3629,24 @@ local e tag anotada `phase-31`, sem push.
   e no startup do `DemoGame`.
 - **`FishingWaterResolver`** usa `TileGridQuery.Analyze` sobre os tiles de água do
   `Farm.tmj` para identificar regiões por âncora/faixa de células, calcular
-  profundidade e validar covos em água rasa (`CanPlaceCrabPot`).
+  profundidade e validar covos em água rasa (`CanPlaceCrabPot`). `TryResolveFacingCast`
+  encontra a água contígua mais distante no alcance, `TryResolveAimedCast` projeta o
+  clique nos eixos cardinais e escolhe o pouso mais profundo, `TryResolveCastDirection`
+  usa o clique com fallback para o facing e `TryResolvePowerCast` exige que o tile exato
+  calculado pela força seja água.
+- **`FishingCastRules`** concentra regras puras do lançamento: `EvaluatePower` (onda
+  triangular 0→1 em 1 s e 1→0 no segundo seguinte, ciclo de 2 s), `IsMaxPower` (>0,99),
+  `ResolveDistanceTiles` (mínimo de 2 tiles, proporcional à força, arredondamento e
+  limite de alcance) e `BobberShakeOffset` (deslocamento determinístico -1..1 em passos
+  de 50 ms durante a janela de mordida).
 - **`FishingEncounterRules`** cria seeds determinísticos (`CreateSeed`, `CreatePotSeed`),
   seleciona espécies de forma **estrita** (região + profundidade + estação + horário +
   clima; lança `InvalidOperationException` sem candidato), rola mordida/tamanho/qualidade,
-  tesouro e loot de covo. `ComputeBaseQuality` usa razão de tamanho `<0.55` Normal,
-  `>=0.55` Prata, `>=0.85` Ouro; `ComputeQuality` promove um tier apenas a partir de
-  Prata/Ouro quando `Perfect` (Normal perfeito continua Normal). Raridade não afeta
-  qualidade/preço.
+  tesouro e loot de covo; `RollRecurringBiteSeconds` (canal `0x56`) sorteia nova espera
+  quando a janela de mordida expira sem fisgada. `ComputeBaseQuality` usa razão de
+  tamanho `<0.55` Normal, `>=0.55` Prata, `>=0.85` Ouro; `ComputeQuality` promove um tier
+  apenas a partir de Prata/Ouro quando `Perfect` (Normal perfeito continua Normal).
+  Raridade não afeta qualidade/preço.
 - **`FishingMinigame`** usa `FixedStepTimeline` (16 ms), `HoldInputTracker<DemoAction>`,
   barra com lift/gravidade/velocidade e peixe com alvo/amplitude/bias/previsibilidade por
   perfil; estado inicial 0.2, `Perfect` quando `MissedSteps == 0`, timeout de 45 s;
@@ -3451,22 +3664,33 @@ local e tag anotada `phase-31`, sem push.
 
 ### Integração no runtime
 
-- **`DemoScene`** adiciona `FishingPhase {Idle,Waiting,BiteWindow,Quick,Minigame}`;
+- **`DemoScene`** usa `FishingPhase {Idle,Casting,Waiting,BiteWindow,Quick,Minigame}`;
   `FishingPausesWorldClock` é verdadeiro apenas no minijogo e é publicado ao
   `SimulationPauseController<GamePauseDomain>` do `DemoGame` (`GamePauseDomain.Fishing`).
-  _HoldInput é atualizado a cada frame e alimenta o minijogo; foco perdido/cancelamento
-  resetam sessão e input.
-- **Controles:** com uma vara selecionada, `UseTool` (LMB/C) inicia o lançamento no alvo
-  válido do cursor ou no tile frontal dentro do alcance; durante `Waiting` cancela; em
-  `BiteWindow` fisga; no `Minigame` segura a barra. Lixo/algas (`Quick`) concluem em
-  `castSeconds`. `CheckAction` (RMB/X) interage com covo (iscar vazio com isca
-  selecionada, coletar pronto, informar estado); `P`/`Delete` removem o covo no alvo
-  resolvido devolvendo covo/isca/pendência de forma transacional. No menu (`E`/`Esc`),
-  `Coleções` → `Peixes` exibe a coleção; `Espaço`/`Enter` no slot de vara/isca/acessório
-  equipa/acopla (clique esquerdo mantém o fluxo existente; tooltip `FishingEquipmentHelp`).
-- **UI/feedback:** HUD da pesca/minijogo, estado do covo no tile e mensagens usam
-  retângulos e texto dos componentes existentes (`TitleText`/`title-text.json`, 315 chaves
-  por idioma); os 30 itens de pesca usam ícones provisórios originais do atlas
+  `_HoldInput` é atualizado a cada frame e alimenta o minijogo; foco perdido/cancelamento
+  resetam sessão e input. Em `Casting`, `_fishingCastElapsed` alimenta
+  `FishingCastRules.EvaluatePower` e a solta fixa a distância/energia; `BiteWindow` dura
+  `biteWindowSeconds` (0,8 s); ao expirar sem `UseTool`, incrementa `_fishingMissedBites`,
+  chama `RollRecurringBiteSeconds` e volta a `Waiting` sem perder o peixe. `DrawFishing`
+  desenha a barra procedural 38×9 acima da cabeça durante a carga (com `Máx` acima de
+  99%), a linha da mão à bóia, a bóia (ícone provisório `bobber` ou fallback procedural),
+  o balanço suave na espera, o tremor ±2 px e o `!` saltitante na janela de mordida.
+- **Controles:** com uma vara selecionada, segure `UseTool` (LMB/C) para carregar a barra
+  acima da cabeça e solte para lançar (mínimo 2 tiles; pouso precisa ser água); durante
+  `Waiting`, `UseTool` cancela; em `BiteWindow`, `UseTool` fisga e inicia o minijogo; no
+  `Minigame`, segure a barra. Lixo/algas (`Quick`) concluem em `castSeconds`. `CheckAction`
+  (RMB/X) interage com covo (iscar vazio com isca selecionada, coletar pronto, informar
+  estado); `P`/`Delete` removem o covo no alvo resolvido devolvendo covo/isca/pendência de
+  forma transacional. No menu (`E`/`Esc`), `Coleções` → `Peixes` exibe a coleção;
+  `Espaço`/`Enter` no slot de vara/isca/acessório equipa/acopla (clique esquerdo mantém o
+  fluxo existente; tooltip `FishingEquipmentHelp`).
+- **UI/feedback:** o painel escuro da pesca/minijogo só é desenhado no minijogo; espera,
+  lançamento e mordida usam o mundo (barra acima da cabeça, bóia, linha, tremor, `!`) e a
+  faixa de dica opcional (`FishingCastHint`, `FishingWaiting`, `FishingBite`,
+  `FishingQuickRetrieve`, `FishingHoldHint`), exibida apenas quando
+  `ShowDiagnosticsAndHints` está ativa e sem modal/painel. Estado do covo no tile e
+  mensagens usam retângulos e texto dos componentes existentes (`TitleText`/
+  `title-text.json`, incluindo `FishingCastHint` e `FishingCastMax`); os 30 itens de pesca usam ícones provisórios originais do atlas
   `Sprites/Fishing/FishingIcons` (`iconTextureAsset` por item, `iconFrame` 0–29,
   `atlasFrame:-1`) em hotbar, inventário/coleção, remessa e HUD/minijogo; o atlas global
   `Sprites/Farming/Phase28Icons` foi preservado. A página `Coleções → Peixes` posiciona
@@ -3478,9 +3702,11 @@ local e tag anotada `phase-31`, sem push.
   8× em `docs/phases/30/art/FishingIcons_preview_8x.png`; `FishingIconAtlas` define o
   contrato e `FarmingAssets.GetIconTexture/GetIconCell` seleciona o atlas. O modo
   `--phase30-capture <dir absoluto novo/vazio>` (save temporário isolado, conflitos com
-  outros modos) gerou 8 capturas em `docs/phases/30/captures/` cobrindo HUDs de
-  espera/mordida, minijogo com tesouro (960×540 e 480×270), inventário 100/150% e
-  coleção 100/75%. A arte é provisória e não substitui a revisão estética do proprietário.
+  outros modos) gerou 9 capturas em `docs/phases/30/captures/` cobrindo HUDs de
+  espera/mordida (sem painel preto de diagnóstico), lançamento/carregamento com barra
+  acima da cabeça (`09-carregamento-lancamento-960x540.png`), minijogo com tesouro
+  (960×540 e 480×270), inventário 100/150% e coleção 100/75%. A arte é provisória e não
+  substitui a revisão estética do proprietário.
 - **Economia:** `economy.json`/`items.json` têm 70 itens (8 categorias de pesca; `fish`
   e `produce` aceitam qualidade; lixo `sellable:false`); `commerce.json` vende varas,
   iscas, acessórios e covo em `farm.store` (`farm.buyer` aceita
@@ -3503,7 +3729,7 @@ local e tag anotada `phase-31`, sem push.
   `treasureBait`; covos com chance 80% e líquido 3,40–6,41 g/dia (retorno 37,5–70,7
   dias). Detalhes em `docs/phases/30/PHASE30_REPORT.md` e
   `docs/phases/30/PHASE30_TEST_PLAN.md`.
-- **Limitações:** as 8 capturas runtime são estados estáticos de fixture e não provam
+- **Limitações:** as 9 capturas runtime são estados estáticos de fixture e não provam
   input físico, áudio ou transições de gameplay; o roteiro manual de 20 passos não foi
   executado; `DemoScene`/`DemoGame` dependem de `GraphicsDevice` e não são instanciados
   em testes headless; sem gamepad; sem Windows/Android executados; revisão

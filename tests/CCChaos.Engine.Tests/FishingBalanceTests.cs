@@ -139,7 +139,8 @@ public sealed class FishingBalanceTests
         // Isca direcionada aumenta a participação das espécies-alvo sem alterar a elegibilidade.
         Dictionary<string, int> pondBase = results["pondSpring12"];
         Dictionary<string, int> pondLure = results["pondSpring12Lure"];
-        string[] boosted = ["carp", "sunfish", "flounder"];
+        Assert.True(catalog.TryGetBait("lureBait", out FishingBaitDefinition? lureBait));
+        string[] boosted = lureBait!.BoostSpecies;
         int baseBoosted = boosted.Sum(id => pondBase.GetValueOrDefault(id));
         int lureBoosted = boosted.Sum(id => pondLure.GetValueOrDefault(id));
         Assert.True(lureBoosted > baseBoosted + samples / 10,
@@ -351,15 +352,15 @@ public sealed class FishingBalanceTests
         int samples, out double rate)
     {
         FishingSpeciesDefinition species = catalog.Species.First(entry => entry.RequiresMinigame);
-        int present = 0;
+        int scheduled = 0;
         for (int index = 0; index < samples; index++)
         {
             ulong seed = DeterministicRandom.DeriveSeed(0x7EA5, unchecked((ulong)index), 0x11);
             var game = new FishingMinigame(seed, catalog.Minigame, species, 0, 1,
                 catalog.GetBehavior(species.Behavior), treasureBonus);
-            if (game.TreasurePresent) present++;
+            if (game.TreasureScheduled) scheduled++;
         }
-        rate = present / (double)samples;
+        rate = scheduled / (double)samples;
     }
 
     private static long SellPrice(EconomyPricing pricing, ItemCatalog items, string itemId,
