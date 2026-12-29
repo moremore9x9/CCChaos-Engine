@@ -91,7 +91,7 @@ internal sealed partial class DemoGame
         for (int i = 0; i < PlayerMenuLayout.VisualSlots; i++)
         {
             Rectangle slot = layout.Slot(i);
-            bool enabled = i < Inventory.SlotCount;
+            bool enabled = i < _farming!.Inventory.Slots.Count;
             bool selected = enabled && i == _uiState.HotbarSelection.Index;
             MenuFrame(renderer, slot, enabled ? IsHovered(slot) || selected ? LightPaper : TintPaper : DarkPaper,
                 selected || i == _playerMenu.Focus);
@@ -145,7 +145,7 @@ internal sealed partial class DemoGame
             return;
         }
         int index = _playerMenu.Layout.SlotAt(pointer);
-        if (index >= Inventory.SlotCount) MenuTooltip(renderer, pointer, _interfaceText[TitleKey.MenuLocked]);
+        if (index >= _farming!.Inventory.Slots.Count) MenuTooltip(renderer, pointer, _interfaceText[TitleKey.MenuLocked]);
         else if (target == OrganizeTarget) MenuTooltip(renderer, pointer, _interfaceText[TitleKey.MenuOrganize]);
         else if (target == TrashTarget) MenuTooltip(renderer, pointer, _interfaceText[TitleKey.MenuTrash]);
         else if (index >= 0)
@@ -418,6 +418,7 @@ internal sealed partial class DemoGame
         ItemCategory.FishingRod => (TitleKey.MenuCategoryFishingRod, TitleKey.MenuFishingRodDescription),
         ItemCategory.CrabPot => (TitleKey.MenuCategoryCrabPot, TitleKey.MenuCrabPotDescription),
         ItemCategory.Forage => (TitleKey.MenuCategoryForage, TitleKey.MenuForageDescription),
+        ItemCategory.Backpack => (TitleKey.MenuCategoryBackpack, TitleKey.MenuBackpackDescription),
         ItemCategory.Fertilizer or ItemCategory.Sprinkler or ItemCategory.Sapling =>
             (TitleKey.MenuCategoryProduce, TitleKey.MenuProduceDescription),
         _ => (TitleKey.MenuCategoryProduce, TitleKey.MenuProduceDescription),

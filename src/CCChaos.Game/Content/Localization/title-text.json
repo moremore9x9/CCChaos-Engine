@@ -325,7 +325,11 @@
     "FishingRangeFormat": "Alcance {0}",
     "FishingCrabPotStateFormat": "Covo: {0}",
     "FishingDepthFormat": "profundidade {0}",
-    "FishingBaitMissing": "A isca acoplada acabou."
+    "FishingBaitMissing": "A isca acoplada acabou.",
+    "CommerceErrorPrerequisiteMissing": "Requer a Mochila Grande primeiro.",
+    "CommerceFeedbackBackpackFormat": "Mochila ampliada para {0} slots.",
+    "MenuCategoryBackpack": "Mochila",
+    "MenuBackpackDescription": "Aumenta a mochila em 12 slots."
   },
   "en": {
     "New": "NEW",
@@ -653,6 +657,10 @@
     "FishingRangeFormat": "Reach {0}",
     "FishingCrabPotStateFormat": "Crab pot: {0}",
     "FishingDepthFormat": "depth {0}",
-    "FishingBaitMissing": "The attached bait ran out."
+    "FishingBaitMissing": "The attached bait ran out.",
+    "CommerceErrorPrerequisiteMissing": "Requires the Large Pack first.",
+    "CommerceFeedbackBackpackFormat": "Backpack upgraded to {0} slots.",
+    "MenuCategoryBackpack": "Backpack",
+    "MenuBackpackDescription": "Adds 12 inventory slots."
   }
 }

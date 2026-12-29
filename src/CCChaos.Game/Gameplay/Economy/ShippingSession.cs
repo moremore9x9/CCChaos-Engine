@@ -51,12 +51,12 @@ internal sealed class ShippingSession
         && (_bin.LastDepositDay is null || _bin.LastDepositDay == _currentDay);
 
     public InventorySlot ReadInventory(int index) =>
-        (uint)index < Inventory.SlotCount ? _inventory.Slots[index] : InventorySlot.Empty;
+        (uint)index < _inventory.Slots.Count ? _inventory.Slots[index] : InventorySlot.Empty;
 
     /// <summary>Envia uma unidade ou a pilha inteira de um slot do inventário.</summary>
     public bool Ship(int inventoryIndex, bool single)
     {
-        if ((uint)inventoryIndex >= Inventory.SlotCount) return false;
+        if ((uint)inventoryIndex >= _inventory.Slots.Count) return false;
         if (_expectedRevision != _inventory.Revision) _expectedRevision = _inventory.Revision;
         InventorySlot source = _inventory.Slots[inventoryIndex];
         if (source.IsEmpty || !IsSellable(source)) return false;

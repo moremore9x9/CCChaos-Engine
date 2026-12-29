@@ -63,7 +63,7 @@ internal sealed class PlayerMenuState
 
     public bool PressSlot(Inventory inventory, ItemCatalog catalog, int slot)
     {
-        if ((uint)slot >= Inventory.SlotCount) return false;
+        if ((uint)slot >= (uint)inventory.Slots.Count) return false;
         Focus = slot;
         if (!Items.Held.IsEmpty) return false;
         if (!Items.Transfer(inventory, catalog, slot, single: false)) return false;

@@ -7,6 +7,7 @@ using CCChaos.Engine.Simulation;
 using CCChaos.Engine.Targeting;
 using CCChaos.Game.Calendar;
 using CCChaos.Game.Combat;
+using CCChaos.Game.Economy;
 using CCChaos.Game.Farming;
 using CCChaos.Game.Resources;
 using Microsoft.Xna.Framework;
@@ -23,7 +24,7 @@ internal sealed partial class DemoGame
     private const string DeveloperBuildLabel = "RELEASE";
 #endif
 
-    private static readonly string[] DeveloperPageLabels = ["Visão", "Tempo", "Clima", "Fazenda", "Jogador", "NPCs", "Mundo", "Combate", "Engine"];
+    private static readonly string[] DeveloperPageLabels = ["Visão", "Tempo", "Clima", "Fazenda", "Ouro", "Jogador", "NPCs", "Mundo", "Combate", "Engine"];
     private static readonly string[] DeveloperSeasonLabels = ["Primavera", "Verão", "Outono", "Inverno"];
     private static readonly string[] DeveloperWeatherLabels = ["Sol", "Chuva", "Vento", "Tempestade", "Neve"];
     private static readonly long[] DeveloperPreviewTimeOffsets =
@@ -45,6 +46,9 @@ internal sealed partial class DemoGame
         "Preview próxima estação", "Limpar preview sazonal", "Preview próxima hora", "Limpar preview de hora",
         "Conceder aspersores (sandbox)", "Desbloquear estufa (sandbox)",
     ];
+    private static readonly long[] DeveloperGoldAmounts = [100, 1_000, 10_000, 100_000, 1_000_000];
+    private static readonly string[] DeveloperGoldButtons =
+        ["Adicionar 100g", "Adicionar 1.000g", "Adicionar 10.000g", "Adicionar 100.000g", "Adicionar 1.000.000g"];
     private static readonly string[] DeveloperPlayerButtons = ["Restaurar HP máximo", "Slot anterior", "Próximo slot"];
     private static readonly string[] DeveloperWorldButtons = ["Ir para Fazenda", "Ir para Casa", "Alternar overlay de colisão"];
     private static readonly string[] DeveloperEngineButtons = ["Alternar overlay de colisão"];
@@ -303,6 +307,7 @@ internal sealed partial class DemoGame
         DeveloperPanelPage.Time => DeveloperTimeButtons.Length,
         DeveloperPanelPage.Weather => DeveloperWeatherButtons.Length,
         DeveloperPanelPage.Farm => DeveloperFarmButtons.Length,
+        DeveloperPanelPage.Gold => DeveloperGoldButtons.Length,
         DeveloperPanelPage.Player => DeveloperPlayerButtons.Length,
         DeveloperPanelPage.Npcs or DeveloperPanelPage.Combat => 0,
         DeveloperPanelPage.World => DeveloperWorldButtons.Length,
@@ -322,6 +327,7 @@ internal sealed partial class DemoGame
         DeveloperPanelPage.Time => DeveloperTimeButtons[index],
         DeveloperPanelPage.Weather => DeveloperWeatherButtons[index],
         DeveloperPanelPage.Farm => DeveloperFarmButtons[index],
+        DeveloperPanelPage.Gold => DeveloperGoldButtons[index],
         DeveloperPanelPage.Player => DeveloperPlayerButtons[index],
         DeveloperPanelPage.World => DeveloperWorldButtons[index],
         DeveloperPanelPage.Engine => DeveloperEngineButtons[index],
@@ -355,6 +361,50 @@ internal sealed partial class DemoGame
             else _developerStatus = DeveloperDisabledReason(target);
         }
     }
+
+    internal static Wallet? TryCreateDeveloperGoldGrant(Wallet wallet, long amount, long worldTicks,
+        out string error)
+    {
+        ArgumentNullException.ThrowIfNull(wallet);
+        error = "";
+        if (amount <= 0)
+        {
+            error = "Cheat recusado: valor do ouro precisa ser positivo.";
+            return null;
+        }
+        if (worldTicks < 0)
+        {
+            error = "Cheat recusado: instante do mundo inválido.";
+            return null;
+        }
+        if (wallet.Revision == long.MaxValue)
+        {
+            error = "Cheat recusado: revisão da carteira esgotada.";
+            return null;
+        }
+        if ((Int128)wallet.Gold + amount > wallet.MaximumGold)
+        {
+            error = $"Cheat recusado: teto de {FormatDeveloperGold(wallet.MaximumGold)}g seria ultrapassado.";
+            return null;
+        }
+        var transaction = new WalletTransaction(
+            $"developer-gold:{wallet.Revision + 1}",
+            WalletTransactionType.AdministrativeAdjustment,
+            "devtools-gold",
+            amount,
+            worldTicks,
+            Channel: "developer-tools",
+            Metadata: "cheat=add-gold");
+        WalletTransactionOutcome outcome = wallet.TryRecord(transaction, out Wallet? updated, out _);
+        if (outcome == WalletTransactionOutcome.Applied && updated is not null) return updated;
+        error = outcome == WalletTransactionOutcome.Duplicate
+            ? "Cheat recusado: chave idempotente já registrada; carteira preservada."
+            : "Cheat recusado pela validação da carteira; estado preservado.";
+        return null;
+    }
+
+    private static string FormatDeveloperGold(long amount) =>
+        amount.ToString("N0", CultureInfo.InvariantCulture).Replace(',', '.');
 
     private void ActivateDeveloperButton(int index)
     {
@@ -443,6 +493,26 @@ internal sealed partial class DemoGame
                     _developerDirty = true;
                     _developerStatus = "Sandbox: estufa desbloqueada somente neste save de teste.";
                 }
+                break;
+            case DeveloperPanelPage.Gold:
+                if ((uint)index >= (uint)DeveloperGoldAmounts.Length) break;
+                long goldAmount = DeveloperGoldAmounts[index];
+                Wallet? grantedWallet = TryCreateDeveloperGoldGrant(_wallet, goldAmount,
+                    _simulationClock.WorldTicks, out string goldError);
+                if (grantedWallet is null)
+                {
+                    _developerStatus = goldError;
+                    break;
+                }
+                try { _developerCheckpoint ??= CaptureDeveloperSnapshot(); }
+                catch (Exception exception) when (exception is ArgumentException or InvalidDataException
+                    or InvalidOperationException or JsonException)
+                { _developerStatus = $"Cheat de ouro bloqueado: checkpoint indisponível ({exception.Message})."; break; }
+                long goldBefore = _wallet.Gold;
+                _wallet = grantedWallet;
+                RefreshEconomyHud();
+                _developerDirty = true;
+                _developerStatus = $"Cheat +{FormatDeveloperGold(goldAmount)}g: {FormatDeveloperGold(goldBefore)} → {FormatDeveloperGold(_wallet.Gold)}; salve o sandbox.";
                 break;
             case DeveloperPanelPage.Player:
                 if (index == 0)
@@ -943,7 +1013,7 @@ internal sealed partial class DemoGame
             case DeveloperPanelPage.Farm:
                 DrawDeveloperLine(renderer, body, ref y, line, $"Farming: {_farming!.State.Count} tiles alterados · último dia {_farming.LastProcessedDay}");
                 DrawDeveloperLine(renderer, body, ref y, line, $"Recursos: {_worldResources!.States.Count} · baús: {_chestStore!.Count}");
-                DrawDeveloperLine(renderer, body, ref y, line, $"Inventário: {_farming.Inventory.Slots.Count(slot => !slot.IsEmpty)}/{Inventory.SlotCount} slots usados");
+                DrawDeveloperLine(renderer, body, ref y, line, $"Inventário: {_farming.Inventory.Slots.Count(slot => !slot.IsEmpty)}/{_farming.Inventory.Slots.Count} slots usados");
                 string npc = _npcRoster!.Actors.Count == 0 ? "nenhum" :
                     $"{_npcRoster.Actors[0].Id}/{_npcRoster.Actors[0].CurrentAreaId} @ {_npcRoster.Actors[0].Position.X:0},{_npcRoster.Actors[0].Position.Y:0}";
                 DrawDeveloperLine(renderer, body, ref y, line, $"NPCs: {_npcRoster.Actors.Count} · primeiro {npc}");
@@ -973,6 +1043,20 @@ internal sealed partial class DemoGame
                     : scene?.HasCombatArea == true ? "encontro diagnóstico ativo" : "sem encontro diagnóstico";
                 DrawDeveloperLine(renderer, body, ref y, line, $"Combate: {combat}");
                 DrawDeveloperLine(renderer, body, ref y, line, $"Preview: estação {(_developerSeasonPreview is int season ? DeveloperSeasonLabels[season] : "off")}, hora {(_developerClockPreviewOffset is long offset ? GameCalendar.FormatTime(GameCalendar.DayStart(ticks) + offset) : "off")}");
+                DrawDeveloperButtons(renderer, body, panel);
+                break;
+            case DeveloperPanelPage.Gold:
+                DrawDeveloperLine(renderer, body, ref y, line,
+                    $"Ouro: {FormatDeveloperGold(_wallet.Gold)}g · revisão {_wallet.Revision}");
+                DrawDeveloperLine(renderer, body, ref y, line,
+                    $"Teto: {FormatDeveloperGold(_wallet.MaximumGold)}g · ganhos vitalícios {FormatDeveloperGold(_wallet.LifetimeEarnings)}g");
+                WalletEntrySaveData? lastGoldEntry = _wallet.Entries.Count > 0 ? _wallet.Entries[^1] : null;
+                string lastGold = lastGoldEntry is null ? "sem lançamentos"
+                    : $"{lastGoldEntry.Type?.ToString() ?? "legado"} {lastGoldEntry.Delta:+#;-#;0}g";
+                DrawDeveloperLine(renderer, body, ref y, line,
+                    $"Histórico: {_wallet.Entries.Count}/{Wallet.MaxLedgerEntries} · último {lastGold}");
+                DrawDeveloperLine(renderer, body, ref y, line, "Cheats usam AdministrativeAdjustment no ledger real da Wallet");
+                DrawDeveloperLine(renderer, body, ref y, line, "Salvar sandbox grava; fechar mantém a sessão.");
                 DrawDeveloperButtons(renderer, body, panel);
                 break;
             case DeveloperPanelPage.Player:
@@ -1113,6 +1197,7 @@ internal sealed partial class DemoGame
         DeveloperPanelPage.Time => "Tempo & calendário",
         DeveloperPanelPage.Weather => "Clima & preview",
         DeveloperPanelPage.Farm => "Fazenda & sistemas",
+        DeveloperPanelPage.Gold => "Ouro & cheats",
         DeveloperPanelPage.Player => "Jogador & ferramentas",
         DeveloperPanelPage.Npcs => "NPCs & agendas",
         DeveloperPanelPage.World => "Mundo & áreas",

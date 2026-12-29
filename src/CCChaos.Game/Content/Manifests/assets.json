@@ -109,6 +109,20 @@
       "consumer": "runtime"
     },
     {
+      "id": "sprite.ui.backpackicons",
+      "path": "Sprites/UI/BackpackIcons.png",
+      "category": "sprite",
+      "state": "provisional",
+      "consumer": "runtime"
+    },
+    {
+      "id": "sprite.ui.hudcard",
+      "path": "Sprites/UI/HudCard.png",
+      "category": "sprite",
+      "state": "provisional",
+      "consumer": "runtime"
+    },
+    {
       "id": "sprite.ui.playermenu",
       "path": "Sprites/UI/PlayerMenu.png",
       "category": "sprite",

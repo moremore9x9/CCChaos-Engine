@@ -1,6 +1,7 @@
 using CCChaos.Engine.Entities;
 using CCChaos.Engine.Maps;
 using CCChaos.Engine.Simulation;
+using CCChaos.Engine.World;
 using CCChaos.Game;
 using CCChaos.Game.Farming;
 using CCChaos.Game.Persistence;
@@ -21,6 +22,7 @@ public sealed class SaveMigrationTests
     {
         SaveMigrationGuard.ValidateRevision(null, hasChests: false);
         SaveMigrationGuard.ValidateRevision(DemoSaveData.EarlierContentRevision, hasChests: true);
+        SaveMigrationGuard.ValidateRevision(DemoSaveData.TravelerOnlyContentRevision, hasChests: true);
         SaveMigrationGuard.ValidateRevision(DemoSaveData.PreviousContentRevision, hasChests: true);
         SaveMigrationGuard.ValidateRevision(DemoSaveData.CurrentContentRevision, hasChests: true);
 
@@ -31,6 +33,10 @@ public sealed class SaveMigrationTests
         InvalidDataException missingPrevious = Assert.Throws<InvalidDataException>(() =>
             SaveMigrationGuard.ValidateRevision(DemoSaveData.PreviousContentRevision, hasChests: false));
         Assert.Contains("baús", missingPrevious.Message, StringComparison.Ordinal);
+
+        InvalidDataException missingTravelerOnly = Assert.Throws<InvalidDataException>(() =>
+            SaveMigrationGuard.ValidateRevision(DemoSaveData.TravelerOnlyContentRevision, hasChests: false));
+        Assert.Contains("baús", missingTravelerOnly.Message, StringComparison.Ordinal);
 
         InvalidDataException missingEarlier = Assert.Throws<InvalidDataException>(() =>
             SaveMigrationGuard.ValidateRevision(DemoSaveData.EarlierContentRevision, hasChests: false));
@@ -99,7 +105,7 @@ public sealed class SaveMigrationTests
     [Fact]
     public void LegacyCourtyardSaveMovesToFarmSpawnAndKeepsMapIndependentState()
     {
-        (MapAssets.Definition[] maps, ResourceCatalog resources) = LoadWorld();
+        (MapAssets.Definition[] maps, ResourceCatalog resources, _) = LoadWorld();
         ResourceInstanceDefinition known = resources.Instances[0];
         DemoSaveData legacy = LegacySave("courtyard", 7, 9, farming: true);
         legacy = legacy with
@@ -179,7 +185,7 @@ public sealed class SaveMigrationTests
     [Fact]
     public void LegacyRoomSaveLandsOnFarmhouseStartAndKeepsCropsCalendarAndInventory()
     {
-        (MapAssets.Definition[] maps, ResourceCatalog resources) = LoadWorld();
+        (MapAssets.Definition[] maps, ResourceCatalog resources, _) = LoadWorld();
         DemoSaveData legacy = LegacySave("room", 4, 21);
         DemoSaveData migrated = legacy.MigrateLegacyContent(maps, resources);
         MapAssets.Definition farmhouse = maps.Single(map => map.Id == "farmhouse");
@@ -193,12 +199,53 @@ public sealed class SaveMigrationTests
     }
 
     [Fact]
+    public void LegacyFarmhouseSaveReconcilesOldPositionAndPlacedObject()
+    {
+        (MapAssets.Definition[] maps, ResourceCatalog resources,
+            Func<string, PropAssets.PropDefinition> getProp) = LoadWorld();
+        DemoSaveData legacy = LegacySave("farmhouse", 15, 13) with
+        {
+            Areas =
+            [
+                new AreaSaveData
+                {
+                    AreaId = "farmhouse",
+                    PlacedObjects =
+                    [
+                        new PlacedObjectState
+                        {
+                            Id = "placed.legacyFarmhouse",
+                            DefinitionId = "tree",
+                            TileX = 20,
+                            TileY = 20,
+                        },
+                    ],
+                    LastProcessedWorldTicks = 3 * TimeSpan.TicksPerHour,
+                },
+            ],
+        };
+
+        DemoSaveData migrated = legacy.MigrateLegacyContent(maps, resources, new Vector2(16, 16), getProp);
+
+        Assert.Equal(DemoSaveData.CurrentContentRevision, migrated.ContentRevision);
+        MapAssets.Definition farmhouse = maps.Single(map => map.Id == "farmhouse");
+        Assert.Equal("farmhouse", migrated.AreaId);
+        Assert.Equal(farmhouse.GetSpawn("start").X, migrated.Player.X);
+        Assert.Equal(farmhouse.GetSpawn("start").Y, migrated.Player.Y);
+        AreaSaveData area = Assert.Single(migrated.Areas!);
+        Assert.Equal(3 * TimeSpan.TicksPerHour, area.LastProcessedWorldTicks);
+        PlacedObjectState relocated = Assert.Single(area.PlacedObjects);
+        Assert.Equal(1, relocated.TileX);
+        Assert.Equal(3, relocated.TileY);
+    }
+
+    [Fact]
     public void PreviousRevisionAddsNewNpcAndPreservesExistingState()
     {
-        (MapAssets.Definition[] maps, ResourceCatalog resources) = LoadWorld();
+        (MapAssets.Definition[] maps, ResourceCatalog resources, _) = LoadWorld();
         DemoSaveData previous = LegacySave("farm", 32, 18) with
         {
-            ContentRevision = DemoSaveData.PreviousContentRevision,
+            ContentRevision = DemoSaveData.TravelerOnlyContentRevision,
             Npcs =
             [
                 new DemoNpc.State(new EntityState("farm.neighbor", 13 * 16, 18 * 16), 5)
@@ -230,7 +277,7 @@ public sealed class SaveMigrationTests
     [Fact]
     public void EarlierRevisionAddsTravelerAndItinerantAndPreservesExistingState()
     {
-        (MapAssets.Definition[] maps, ResourceCatalog resources) = LoadWorld();
+        (MapAssets.Definition[] maps, ResourceCatalog resources, _) = LoadWorld();
         DemoSaveData earlier = LegacySave("farm", 32, 18) with
         {
             ContentRevision = DemoSaveData.EarlierContentRevision,
@@ -260,7 +307,7 @@ public sealed class SaveMigrationTests
     [Fact]
     public void CurrentRevisionIsNeverMigratedASecondTime()
     {
-        (MapAssets.Definition[] maps, ResourceCatalog resources) = LoadWorld();
+        (MapAssets.Definition[] maps, ResourceCatalog resources, _) = LoadWorld();
         DemoSaveData current = LegacySave("farm", 32, 18) with
         {
             ContentRevision = DemoSaveData.CurrentContentRevision,
@@ -274,7 +321,7 @@ public sealed class SaveMigrationTests
     [Fact]
     public void UnknownLegacyAreaIsRejectedWithoutFallingBackToANewGame()
     {
-        (MapAssets.Definition[] maps, ResourceCatalog resources) = LoadWorld();
+        (MapAssets.Definition[] maps, ResourceCatalog resources, _) = LoadWorld();
         DemoSaveData legacy = LegacySave("lost.area", 3, 3);
 
         InvalidDataException error = Assert.Throws<InvalidDataException>(() =>
@@ -301,7 +348,8 @@ public sealed class SaveMigrationTests
         };
     }
 
-    private static (MapAssets.Definition[] Maps, ResourceCatalog Resources) LoadWorld()
+    private static (MapAssets.Definition[] Maps, ResourceCatalog Resources,
+        Func<string, PropAssets.PropDefinition> GetProp) LoadWorld()
     {
         string root = FarmingTestData.ProductionContentRoot();
         PropAssets.Definition propDocument;
@@ -320,6 +368,6 @@ public sealed class SaveMigrationTests
         ResourceCatalog resources;
         using (FileStream stream = File.OpenRead(Path.Combine(root, "Content", "Data", "resources.json")))
             resources = ResourceCatalog.ReadDocument(stream);
-        return ([Load("Farm.tmj"), Load("Farmhouse.tmj")], resources);
+        return ([Load("Farm.tmj"), Load("Farmhouse.tmj")], resources, id => props[id]);
     }
 }

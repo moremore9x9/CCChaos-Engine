@@ -458,7 +458,7 @@ public sealed class ContentStructureTests
         MapAssets.Transition toGreenhouse = Assert.Single(farm.Transitions,
             transition => transition.TargetMap == "greenhouse");
         Assert.True(toGreenhouse.RequiresInteraction);
-        Assert.Equal(new Vector2(76 * 16, 11 * 16), toGreenhouse.Region.Position);
+        Assert.Equal(new Vector2(39 * 16, 11 * 16), toGreenhouse.Region.Position);
         Assert.Equal(new Vector2(16, 16), toGreenhouse.Region.Size);
         Assert.Null(farm.SleepPoint);
         Assert.NotNull(farm.TrainingDummy);
@@ -505,8 +505,9 @@ public sealed class ContentStructureTests
         Assert.True(farm.Map.IsSolid(80, 6));
         Assert.True(farm.Map.IsSolid(85, 11));
         Assert.False(farm.Map.IsSolid(86, 6));
-        Assert.True(farm.Map.IsSolid(73, 6));
-        Assert.False(farm.Map.IsSolid(76, 11));
+        Assert.True(farm.Map.IsSolid(36, 6));
+        Assert.False(farm.Map.IsSolid(39, 11));
+        Assert.False(farm.Map.IsSolid(73, 6));
         Assert.False(farm.Map.IsSolid(85, 13));
 
         Assert.Equal(2, farm.Lights.Length);
@@ -520,7 +521,7 @@ public sealed class ContentStructureTests
             || element.Id == "depth:FarmGreenhouse"));
         MapAssets.DepthElement greenhouseStructure = Assert.Single(farm.DepthElements,
             element => element.Id == "depth:FarmGreenhouse");
-        Assert.Equal(new Rectangle(73 * 16, 6 * 16, 112, 96), greenhouseStructure.VisualBounds);
+        Assert.Equal(new Rectangle(36 * 16, 6 * 16, 112, 96), greenhouseStructure.VisualBounds);
         Assert.Equal(42, greenhouseStructure.Cells.Count);
         Assert.Equal(192, greenhouseStructure.FeetY);
         Assert.Equal(RenderLayer.Background, farmMap.Layers.Single(layer => layer.Name == "Ground").RenderLayer);
@@ -528,31 +529,33 @@ public sealed class ContentStructureTests
 
         Assert.Equal("farmhouse", house.Id);
         Assert.Equal("Indoor", house.Climate.ToString());
-        Assert.Equal("phase25-1", house.ContentRevision);
-        Assert.Equal(new Vector2(15 * 16, 17 * 16), house.GetSpawn("start"));
-        Assert.Equal(new Vector2(8 * 16, 6 * 16), house.SleepPoint);
+        Assert.Equal("phase32-1", house.ContentRevision);
+        Assert.Equal(new Point(12, 11), new Point(houseMap.Width, houseMap.Height));
+        Assert.Equal(new Vector2(3 * 16, 8 * 16), house.GetSpawn("start"));
+        Assert.Equal(new Vector2(9 * 16, 8 * 16), house.SleepPoint);
         Assert.Equal(house.SleepPoint, house.GetSpawn(MapAssets.WakeSpawnName));
         Assert.Single(house.Transitions);
         MapAssets.Transition toFarm = Assert.Single(house.Transitions);
         Assert.Equal("toFarm", toFarm.Region.Name);
         Assert.Equal("farm", toFarm.TargetMap);
         Assert.Equal("houseDoor", toFarm.TargetSpawn);
+        Assert.Equal(new Vector2(3 * 16, 9 * 16), toFarm.Region.Position);
         Assert.Equal(new Vector2(32, 16), toFarm.Region.Size);
-        Assert.True(toFarm.RequiresInteraction);
+        Assert.False(toFarm.RequiresInteraction);
         Assert.NotNull(house.ForecastPoint);
         Vector2 forecastPoint = house.ForecastPoint.Value;
-        Assert.Equal(new Vector2(152, 248), forecastPoint);
-        Assert.True(house.Map.IsSolid(9, 15));
-        Assert.False(house.Map.IsSolid(8, 15));
-        Assert.False(house.Map.IsSolid(10, 15));
-        Assert.False(house.Map.IsSolid(9, 14));
-        Assert.False(house.Map.IsSolid(9, 16));
+        Assert.Equal(new Vector2(40, 56), forecastPoint);
+        Assert.True(house.Map.IsSolid(2, 3));
+        Assert.False(house.Map.IsSolid(1, 3));
+        Assert.False(house.Map.IsSolid(3, 3));
+        Assert.True(house.Map.IsSolid(2, 2));
+        Assert.False(house.Map.IsSolid(2, 4));
         var forecastCollision = new DynamicObstacleGrid(house.Map);
-        Vector2 forecastApproach = new(11 * 16 + 8, 15 * 16 + 8);
+        Vector2 forecastApproach = new(4 * 16 + 8, 3 * 16 + 8);
         Assert.False(TileCollision.HasLineOfSight(forecastCollision, forecastApproach, forecastPoint));
         Assert.True(TileCollision.HasLineOfSight(forecastCollision, forecastApproach, forecastPoint,
             allowSolidTarget: true));
-        forecastCollision.AddObstacle(10, 15);
+        forecastCollision.AddObstacle(3, 3);
         Assert.False(TileCollision.HasLineOfSight(forecastCollision, forecastApproach, forecastPoint,
             allowSolidTarget: true));
         Assert.Empty(house.Npcs);
@@ -562,12 +565,25 @@ public sealed class ContentStructureTests
         Assert.DoesNotContain(house.Props, candidate => candidate.CommerceId is not null);
         MapAssets.PropPlacement houseTable = Assert.Single(house.Props, candidate => candidate.Id == "table.farmhouse");
         Assert.Null(houseTable.CommerceId);
+        Assert.Equal(new Vector2(5 * 16, 4 * 16), houseTable.Position);
+        MapAssets.PropPlacement chair = Assert.Single(house.Props, candidate => candidate.Id == "chair.farmhouse");
+        Assert.Equal(new Vector2(4 * 16, 4 * 16), chair.Position);
+        MapAssets.PropPlacement plant = Assert.Single(house.Props, candidate => candidate.Id == "plant.farmhouse");
+        Assert.Equal(new Vector2(1 * 16, 7 * 16), plant.Position);
         MapAssets.PropPlacement bed = Assert.Single(house.Props, candidate => candidate.Id == "bed.farmhouse");
-        Assert.Equal(new Vector2(5 * 16, 4 * 16), bed.Position);
-        for (int column = 5; column <= 7; column++)
+        Assert.Equal(new Vector2(10 * 16, 7 * 16), bed.Position);
+        Assert.Equal(new Vector2(16, 32), bed.Definition.FootprintSize);
+        for (int row = 7; row <= 8; row++)
+            Assert.True(house.Map.IsSolid(10, row));
+        for (int column = 5; column <= 6; column++)
             Assert.True(house.Map.IsSolid(column, 4));
-        Assert.False(house.Map.IsSolid(22, 4));
-        Assert.False(house.Map.IsSolid(15, 20));
+        Assert.True(house.Map.IsSolid(4, 4));
+        Assert.True(house.Map.IsSolid(1, 7));
+        Assert.True(house.Map.IsSolid(1, 8));
+        Assert.False(house.Map.IsSolid(3, 9));
+        Assert.False(house.Map.IsSolid(4, 9));
+        Assert.False(house.Map.IsSolid(9, 8));
+        Assert.False(house.Map.IsSolid(8, 5));
         Assert.Equal(RenderLayer.Foreground, houseMap.Layers.Single(layer => layer.Name == "Overhang").RenderLayer);
         Assert.Empty(house.DepthElements);
 
@@ -580,7 +596,17 @@ public sealed class ContentStructureTests
         Assert.Single(greenhouse.Transitions);
         Assert.Equal("farm", greenhouse.Transitions[0].TargetMap);
         Assert.Equal("greenhouseDoor", greenhouse.Transitions[0].TargetSpawn);
-        Assert.True(greenhouse.Transitions[0].RequiresInteraction);
+        Assert.False(greenhouse.Transitions[0].RequiresInteraction);
+        // As bordas externas de pedra foram removidas; só as paredes de madeira colidem.
+        Assert.False(greenhouseMap.IsSolid(0, 0));
+        Assert.False(greenhouseMap.IsSolid(1, 14));
+        Assert.False(greenhouseMap.IsSolid(10, 15));
+        Assert.True(greenhouseMap.IsSolid(3, 2));
+        Assert.True(greenhouseMap.IsSolid(16, 13));
+        Assert.False(greenhouseMap.IsSolid(9, 13));
+        Assert.False(greenhouseMap.IsSolid(10, 13));
+        Assert.False(greenhouseMap.IsSolid(9, 14));
+        Assert.False(greenhouseMap.IsSolid(10, 14));
         TileMap ecologyMap = TiledMapReader.Load(Path.Combine(root, "Content", "Maps", "EcologyGrove.tmj"));
         MapAssets.Definition ecology = MapAssets.Definition.Read(ecologyMap, "Content/Maps/EcologyGrove.tmj",
             16, new Vector2(16, 16), id => props[id]);

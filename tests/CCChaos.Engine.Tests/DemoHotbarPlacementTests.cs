@@ -55,10 +55,11 @@ public sealed class DemoHotbarPlacementTests
     {
         Rectangle raised = new(93, 4, 294, 30);
         int offset = DemoHotbarPlacement.TopHudOffsetY(Hud, raised, hotbarRaised: true);
-        Assert.Equal(15, offset);
-        Assert.Equal(new Rectangle(424, 58, 48, 16), Hud.GetPlayerGoldBounds(42, offset));
-        Assert.True(raised.Bottom + DemoHudLayout.EdgeMargin <=
-            Hud.HeaderTop + DemoHudLayout.HeaderTitleOffsetY - 2 + offset);
+        Assert.Equal(17, offset);
+        Rectangle card = Hud.GetHudCardBounds(82, 21, offset);
+        Assert.Equal(new Rectangle(328, 38, 148, 48), card);
+        Assert.True(raised.Bottom + DemoHudLayout.EdgeMargin <= card.Top);
+        Assert.False(raised.Intersects(card));
 
         Assert.Equal(0, DemoHotbarPlacement.TopHudOffsetY(Hud, raised, hotbarRaised: false));
         Assert.Equal(0, DemoHotbarPlacement.TopHudOffsetY(Hud, new Rectangle(93, 76, 294, 30), hotbarRaised: true));
@@ -74,7 +75,7 @@ public sealed class DemoHotbarPlacementTests
         UiScaleTransform scale = UiScaleTransform.FromPercent(percent);
         Point logical = scale.GetLogicalSize(new Point(480, 270));
         DemoHudLayout layout = DemoHudLayout.Create(logical, ["WASD: mover", "E: menu", "F12: diagnósticos"], 12, 7);
-        Rectangle gold = layout.GetPlayerGoldBounds(80);
+        Rectangle card = layout.GetHudCardBounds(82, 21);
         foreach (bool hintsVisible in new[] { false, true })
         {
             foreach (bool diagnosticsVisible in new[] { false, true })
@@ -86,18 +87,19 @@ public sealed class DemoHotbarPlacementTests
                 {
                     Assert.False(raised.Intersects(layout.HintStripBounds));
                     Assert.False(raised.Intersects(layout.GetHeaderBounds(diagnosticsVisible)));
-                    Assert.False(raised.Intersects(gold));
+                    Assert.False(raised.Intersects(card));
                 }
                 else
                 {
                     Assert.Equal(layout.LogicalBounds.Top + DemoHudLayout.EdgeMargin, raised.Top);
                     int offset = DemoHotbarPlacement.TopHudOffsetY(layout, raised, hotbarRaised: true);
-                    Rectangle shiftedGold = layout.GetPlayerGoldBounds(80, offset);
+                    Rectangle shiftedCard = layout.GetHudCardBounds(82, 21, offset);
                     Assert.True(offset > 0);
-                    Assert.True(layout.LogicalBounds.Contains(shiftedGold));
-                    Assert.False(raised.Intersects(shiftedGold));
-                    Assert.True(raised.Bottom + DemoHudLayout.EdgeMargin
-                        <= layout.HeaderTop + DemoHudLayout.HeaderTitleOffsetY - 2 + offset);
+                    Assert.True(layout.LogicalBounds.Contains(shiftedCard));
+                    Assert.False(raised.Intersects(shiftedCard));
+                    Assert.False(shiftedCard.Intersects(layout.PlayerEnergyBounds));
+                    Assert.False(shiftedCard.Intersects(layout.PlayerHealthBounds));
+                    Assert.True(raised.Bottom + DemoHudLayout.EdgeMargin <= shiftedCard.Top);
                 }
                 Assert.True(raised.Left == layout.HotbarBounds.Left && raised.Width == layout.HotbarBounds.Width);
             }

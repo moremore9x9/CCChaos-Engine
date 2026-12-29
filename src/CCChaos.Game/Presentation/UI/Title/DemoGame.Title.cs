@@ -220,9 +220,12 @@ internal sealed partial class DemoGame
         _newSlot = false;
         _pendingAreaTransition = null;
         _notification = null;
+        _pickupNotices.Clear();
         _calendarBlock = -1;
         _calendarDateDay = -1;
-        _calendarText.Clear();
+        _calendarDate = string.Empty;
+        _calendarTime = string.Empty;
+        _calendarSeason = 0;
     }
 
     internal void ChangeTitleTestLayout(int percent, int delta)

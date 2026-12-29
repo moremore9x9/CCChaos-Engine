@@ -14,6 +14,7 @@ internal static class SaveMigrationGuard
     /// <summary>Revisões anteriores reconhecidas, reconciliadas na carga conforme os NPCs adicionados depois.</summary>
     public static bool IsPreviousRevision(string? contentRevision) =>
         string.Equals(contentRevision, DemoSaveData.PreviousContentRevision, StringComparison.Ordinal)
+        || string.Equals(contentRevision, DemoSaveData.TravelerOnlyContentRevision, StringComparison.Ordinal)
         || string.Equals(contentRevision, DemoSaveData.EarlierContentRevision, StringComparison.Ordinal);
 
     /// <summary>Valida o marcador de conteúdo e a presença do bloco de baús no formato atual.</summary>

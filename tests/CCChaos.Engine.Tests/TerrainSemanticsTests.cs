@@ -84,9 +84,11 @@ public sealed class TerrainSemanticsTests
         Assert.False(path.IsFarmable);
         Assert.True(path.IsDiggable);
 
-        TerrainCell stone = TerrainSemantics.GetCell(farm, 0, 0);
-        Assert.False(stone.IsFarmable);
-        Assert.False(stone.Passable);
+        TerrainCell border = TerrainSemantics.GetCell(farm, 0, 0);
+        Assert.Equal("grass", border.Id);
+        Assert.True(border.IsFarmable);
+        Assert.True(border.IsDiggable);
+        Assert.True(border.Passable);
     }
 
     [Fact]

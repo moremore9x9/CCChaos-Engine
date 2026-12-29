@@ -53,6 +53,9 @@ internal sealed class DemoScene : IScene
     private readonly ResourceActionExecutor _resourceActions;
     private readonly TargetResolver _targetResolver;
     private readonly FarmingSession _farming;
+    private readonly FarmingAssets _farmingAssets;
+    private readonly DroppedItemCollection _droppedItems;
+    private readonly Action<string, int>? _itemGained;
     private readonly ResourceSession _worldResources;
     private readonly FruitTreeCollection _fruitTrees;
     private readonly Texture2D _farmingTexture;
@@ -149,8 +152,6 @@ internal sealed class DemoScene : IScene
     {
         set => _farmingStatusText = value;
     }
-    private Texture2D? _markerTexture;
-    private bool _markerInvalid;
     private bool _entered;
     private bool _disposed;
     private bool _nearBed;
@@ -158,8 +159,6 @@ internal sealed class DemoScene : IScene
 
     public Camera2D Camera { get; } = new();
     public bool FreeCamera { get; private set; }
-    /// <summary>Oculta somente os marcadores visuais demonstrativos durante capturas de evidência.</summary>
-    internal bool HideDemoMarkers { get; set; }
     public string AreaId => _area.Id;
     public Vector2 PlayerPosition => _player.Entity.Position;
     public Vector2 PlayerSize => _player.Entity.Size;
@@ -237,7 +236,8 @@ internal sealed class DemoScene : IScene
         Texture2D combatTexture, EnemyCatalog enemyCatalog, PlayerCombatState playerCombat,
         PlayerEnergyState playerEnergy, FarmingSession farming, ResourceSession worldResources,
         FruitTreeCollection fruitTrees, Func<string?> getSelectedItemId, ValleyWeather weather, Texture2D effectsAtlas, Texture2D posesAtlas,
-        string[] damageText, string[] pickupText, DemoSaveData? state = null, ArenaVisit? retainedVisit = null,
+        string[] damageText, DroppedItemCollection droppedItems,
+        FarmingAssets farmingAssets, DemoSaveData? state = null, ArenaVisit? retainedVisit = null,
         Vector2? initialPosition = null, PlayerProfile? profile = null, bool diagnosticCombat = false,
         Func<MapAssets.PropPlacement, bool>? openContainer = null, Func<GreenhouseState>? greenhouseState = null,
         Func<string, bool>? openCommerce = null, FishingState? fishing = null,
@@ -247,7 +247,7 @@ internal sealed class DemoScene : IScene
         Func<TitleKey, string>? getText = null, Func<ulong>? getWorldSeed = null,
         ForagingSession? foraging = null, ForagingCatalog? foragingCatalog = null,
         Texture2D? foragingSpriteTexture = null, Texture2D? foragingIconTexture = null,
-        Func<bool>? isAutoRun = null)
+        Func<bool>? isAutoRun = null, Action<string, int>? itemGained = null)
     {
         _graphicsDevice = graphicsDevice;
         _renderer = renderer;
@@ -268,7 +268,8 @@ internal sealed class DemoScene : IScene
         _supportsFootstep = area.SupportsFootstep;
         _viewSize = new Point(configuration.Rendering.InternalWidth, configuration.Rendering.InternalHeight);
         _effects = new SceneEffects(configuration.WorldParticleCapacity, configuration.AtmosphereParticleCapacity,
-            damageText, pickupText);
+            damageText);
+        _itemGained = itemGained;
         _roster = roster;
         _propAssets = propAssets;
         _requestTransition = requestTransition;
@@ -288,6 +289,8 @@ internal sealed class DemoScene : IScene
         _playerEnergy = playerEnergy ?? throw new ArgumentNullException(nameof(playerEnergy));
         ArgumentNullException.ThrowIfNull(enemyCatalog);
         _farming = farming;
+        _farmingAssets = farmingAssets ?? throw new ArgumentNullException(nameof(farmingAssets));
+        _droppedItems = droppedItems ?? throw new ArgumentNullException(nameof(droppedItems));
         _worldResources = worldResources;
         _fruitTrees = fruitTrees ?? throw new ArgumentNullException(nameof(fruitTrees));
         _getSelectedItemId = getSelectedItemId;
@@ -360,7 +363,6 @@ internal sealed class DemoScene : IScene
 
         if (state is not null) _player.RestoreState(state.Player);
         FollowPlayer();
-        RecreateMarkerTexture();
     }
 
     public DemoSaveData CaptureState(DemoAudioSettings audio, WorldState worldState,
@@ -383,7 +385,6 @@ internal sealed class DemoScene : IScene
         {
             _entities.Add(_player.Entity);
             SyncNpcActivation(updateResources: false);
-            _graphicsDevice.DeviceReset += OnDeviceReset;
         }
         catch
         {
@@ -425,7 +426,6 @@ internal sealed class DemoScene : IScene
     public void Exit()
     {
         if (!_entered) return;
-        _graphicsDevice.DeviceReset -= OnDeviceReset;
         for (int index = 0; index < _npcs.Length; index++)
         {
             DemoNpc npc = _npcs[index];
@@ -521,8 +521,8 @@ internal sealed class DemoScene : IScene
             for (int i = 0; i < _area.Transitions.Count; i++)
             {
                 MapAssets.Transition transition = _area.Transitions[i];
-                if (!transition.RequiresInteraction
-                    && transition.Region.Intersects(_player.Entity.Position, _player.Entity.Size))
+                if (TransitionInteraction.TriggersOnContact(transition, _player.Entity.Position,
+                    _player.Entity.Size))
                 {
                     _requestTransition(transition);
                     return;
@@ -532,6 +532,7 @@ internal sealed class DemoScene : IScene
 
         UpdateEnemies(elapsed);
         if (_defeatPending) return;
+        UpdateDroppedItems((float)elapsed.TotalSeconds);
 
         _player.UpdateAnimation(
             FreeCamera || _combat.IsAttacking || _playerCombat.IsGuarding || _toolAction.IsActive || IsFishingActive
@@ -650,8 +651,12 @@ internal sealed class DemoScene : IScene
         Vector2 center = _player.Entity.Position + _player.Entity.Size * 0.5f;
         int collected = Visit.Collect(center, _collisionGrid, _farming.Inventory, _farming.Items);
         PickupsCollected += collected;
-        _effects.Pickup(center, collected);
-        if (collected > 0) ActionFeedback = "Gosma coletada.";
+        if (collected > 0)
+        {
+            _effects.Pickup(center);
+            ActionFeedback = "Gosma coletada.";
+            NotifyItemGained(FarmingItemIds.Slime, collected);
+        }
         return collected;
     }
 
@@ -680,6 +685,61 @@ internal sealed class DemoScene : IScene
     }
 
     private string FishingText(TitleKey key, string fallback) => _getText?.Invoke(key) ?? fallback;
+
+    internal bool TryFindDropTile(out Point tile)
+    {
+        int tileSize = _configuration.TileSize;
+        return DroppedItemCollection.TryChooseDropTile(_area.Map.Width, _area.Map.Height, PlayerTile,
+            PlayerFacing,
+            (x, y) => _collisionGrid.IsSolid(x, y) || _droppedItems.OccupiesTile(_area.Id, x, y, tileSize),
+            out tile);
+    }
+
+    internal DroppedItem SpawnDroppedItem(Point tile, InventorySlot slot)
+    {
+        if (slot.IsEmpty) throw new ArgumentException("A pilha vazia não pode ser largada no chão.", nameof(slot));
+        int tileSize = _configuration.TileSize;
+        int x = tile.X * tileSize + tileSize / 2;
+        int y = tile.Y * tileSize + tileSize / 2;
+        return _droppedItems.Add(_area.Id, slot.ItemId!, slot.Quantity, slot.Quality, x, y);
+    }
+
+    private void UpdateDroppedItems(float seconds)
+    {
+        _droppedItems.Advance(seconds, _area.Id);
+        if (FreeCamera) return;
+        DroppedPickupResult pickup = _droppedItems.CollectNear(_area.Id, PlayerCenter,
+            DroppedItemCollection.PickupRadius, _farming.Inventory, _farming.Items);
+        if (pickup.InventoryFull)
+        {
+            ActionFeedback = _farming.Messages.InventoryFull;
+            return;
+        }
+        if (!pickup.Collected || pickup.ItemId is null) return;
+        _effects.Pickup(PlayerCenter);
+        string name = _farming.Items.TryGet(pickup.ItemId, out ItemDefinition? item) && item is not null
+            ? item.DisplayName : pickup.ItemId;
+        ActionFeedback = $"{name} +{pickup.Quantity}";
+        NotifyItemGained(pickup.ItemId, pickup.Quantity);
+    }
+
+    private void NotifyItemGained(string? itemId, int quantity)
+    {
+        if (quantity <= 0 || string.IsNullOrWhiteSpace(itemId)) return;
+        _itemGained?.Invoke(itemId!, quantity);
+    }
+
+    private void NotifyForageGain(ForageActionOutcome outcome)
+    {
+        if (outcome.Rewards is { Count: > 0 } rewards)
+        {
+            foreach (ForageReward reward in rewards)
+                NotifyItemGained(reward.ItemId, reward.Quantity);
+            return;
+        }
+        if (outcome.ItemId is string itemId && outcome.Quantity > 0)
+            NotifyItemGained(itemId, outcome.Quantity);
+    }
 
     private Point PlayerTile => new(
         (int)MathF.Floor(PlayerCenter.X / _configuration.TileSize),
@@ -812,6 +872,8 @@ internal sealed class DemoScene : IScene
                     encounter.RegionId, encounter.Day, FishingCatchMethod.Rod)
                 : null;
             ActionFeedback = BuildCatchFeedback(encounter, quality, update, perfect, treasureId);
+            foreach (FishingGrant grant in grants)
+                NotifyItemGained(grant.ItemId, grant.Quantity);
             ResetFishing();
             return;
         }
@@ -852,6 +914,8 @@ internal sealed class DemoScene : IScene
                 continue;
             }
             _fishing.RemovePendingCatchAt(index);
+            foreach (FishingGrant grant in grants)
+                NotifyItemGained(grant.ItemId, grant.Quantity);
             _farming.Items.TryGet(pending.SpeciesItemId, out ItemDefinition? definition);
             string name = definition?.DisplayName ?? pending.SpeciesItemId;
             ActionFeedback = string.Format(CultureInfo.InvariantCulture,
@@ -1160,6 +1224,7 @@ internal sealed class DemoScene : IScene
                     return true;
                 }
                 _fishing.ClearPotPending(AreaId, point.X, point.Y);
+                NotifyItemGained(pot.PendingItemId, quantity);
                 FishingCatchUpdate? update = null;
                 if (_fishingCatalog.TryGetSpecies(pot.PendingItemId, out FishingSpeciesDefinition? species)
                     && species is { IsCatch: true })
@@ -1226,6 +1291,8 @@ internal sealed class DemoScene : IScene
                 "Sem espaço para recolher o covo e seu conteúdo.");
             return true;
         }
+        foreach (FishingGrant grant in grants)
+            NotifyItemGained(grant.ItemId, grant.Quantity);
         string feedback = FishingText(TitleKey.FishingCrabPotRemoved,
             "Covo removido e devolvido à mochila.");
         if (removed.Phase == CrabPotPhase.Ready && removed.PendingItemId is not null
@@ -1410,6 +1477,7 @@ internal sealed class DemoScene : IScene
                     {
                         SyncForagingCollision();
                         OnWorldChanged();
+                        NotifyForageGain(outcome);
                     }
                 }
                 else if (ResourceTargeting.TryGet(_worldResources, _area.Id, tile, facing, itemId,
@@ -1466,6 +1534,8 @@ internal sealed class DemoScene : IScene
     {
         ResourceActionResult result = _resourceActions.Execute(resource, item);
         ActionFeedback = result.Message;
+        if (result.Reward is ResourceRewardDefinition reward)
+            NotifyItemGained(reward.ItemId, reward.Quantity);
         Rectangle footprint = resource.Instance.Visual.ToPixelBounds(_configuration.TileSize);
         Vector2 pivot = new(footprint.Center.X, footprint.Bottom - resource.Instance.Visual.StumpRows * _configuration.TileSize);
         bool tree = resource.Type.HasStump;
@@ -1532,6 +1602,7 @@ internal sealed class DemoScene : IScene
                 }
                 _farming.Inventory.Add(produceId, collected.Quantity,
                     _farming.Items, collected.Quality);
+                NotifyItemGained(produceId, collected.Quantity);
                 _farming.Items.TryGet(produceId, out ItemDefinition? produce);
                 ActionFeedback = $"Colhido: {produce?.DisplayName ?? collected.ProduceItemId} x{collected.Quantity}";
                 return;
@@ -1552,6 +1623,8 @@ internal sealed class DemoScene : IScene
                     FarmingActionResult result = _farming.Harvest(_area.Id, target.TilePosition.X, target.TilePosition.Y);
                     _effects.Farming(result, null, target.WorldCenter, _player.FacingDirection, harvest: true);
                     if (result.Succeeded) FarmingEffects++;
+                    if (result.Succeeded && result.ItemId is string harvestedId && result.Quantity > 0)
+                        NotifyItemGained(harvestedId, result.Quantity);
                     ActionFeedback = result.SecondaryMessage is null
                         ? result.Message
                         : $"{result.Message} {result.SecondaryMessage}";
@@ -1577,8 +1650,9 @@ internal sealed class DemoScene : IScene
             }
         }
 
-        // Portas com requiresInteraction nunca disparam por contato: entram/saem só por CheckAction,
-        // e apenas quando o jogador está sobre o vão ou mirando o tile autorado da porta.
+        // Portas externas com requiresInteraction entram só por CheckAction, quando o jogador
+        // está sobre o vão ou mirando o tile autorado da porta. Saídas internas sem a flag são
+        // disparadas por contato no Update, com o mesmo fade de área.
         if (!FreeCamera && !_toolAction.IsActive
             && TransitionInteraction.Find(_area.Data, _player.Entity.Position, _player.Entity.Size,
                 actionTarget?.TilePosition) is MapAssets.Transition interactiveTransition)
@@ -1717,7 +1791,7 @@ internal sealed class DemoScene : IScene
         _staticDrawCount = staticIndex;
 
         int workingCapacity = _staticDrawCount + _npcs.Length + _enemies.Length + _falling.Length
-            + _effects.StepCapacity;
+            + _effects.StepCapacity + _droppedItems.ForArea(_area.Id).Count;
         if (workingCapacity > _drawOrder.Length)
             Array.Resize(ref _drawOrder, Math.Max(_drawOrder.Length * 2, workingCapacity));
     }
@@ -1725,7 +1799,11 @@ internal sealed class DemoScene : IScene
     public void Draw()
     {
         if (!_entered) throw new InvalidOperationException("A cena precisa estar ativa para desenhar.");
-        if (_markerInvalid) RecreateMarkerTexture();
+        IReadOnlyList<DroppedItem> droppedItems = _droppedItems.ForArea(_area.Id);
+        int workingCapacity = _staticDrawCount + _npcs.Length + _enemies.Length + _falling.Length
+            + _effects.StepCapacity + droppedItems.Count;
+        if (workingCapacity > _drawOrder.Length)
+            Array.Resize(ref _drawOrder, Math.Max(_drawOrder.Length * 2, workingCapacity));
         int tileSize = _configuration.TileSize;
         var viewport = new Point(_configuration.Rendering.InternalWidth, _configuration.Rendering.InternalHeight);
         _renderer.BeginWorld(Camera, RenderLayer.Background);
@@ -1738,12 +1816,6 @@ internal sealed class DemoScene : IScene
         DrawPlaceables();
         DrawFruitTrees();
         DrawForaging();
-        if (!HideDemoMarkers)
-        {
-            _renderer.DrawSprite(_markerTexture!, new Vector2(tileSize * 5 + 4, tileSize * 12 + 4), Color.White);
-            _renderer.DrawSprite(_markerTexture!, new Vector2(tileSize * 15 + 4, tileSize * 13 + 4), Color.White);
-            _renderer.DrawSprite(_markerTexture!, new Vector2(tileSize * 25 + 4, tileSize * 12 + 4), Color.White);
-        }
         _drawCount = _staticDrawCount;
         Array.Copy(_staticDrawOrder, _drawOrder, _staticDrawCount);
         for (int i = 0; i < _npcs.Length; i++)
@@ -1758,6 +1830,27 @@ internal sealed class DemoScene : IScene
                 if (Visit.Enemies[i].Pickup is not ArenaPickup pickup) continue;
                 _drawOrder[_drawCount++] = new DrawItem(pickup, _farming.Items.Get(pickup.ItemId).AtlasFrame);
             }
+        }
+        for (int i = 0; i < droppedItems.Count; i++)
+        {
+            DroppedItem dropped = droppedItems[i];
+            if (!_farming.Items.TryGet(dropped.ItemId, out ItemDefinition? definition) || definition is null)
+                continue;
+            Texture2D texture;
+            Rectangle source;
+            if (definition.IconFrame is not null)
+            {
+                texture = _farmingAssets.GetIconTexture(definition);
+                source = _farmingAssets.GetIconCell(definition);
+            }
+            else if (definition.AtlasFrame >= 0)
+            {
+                FarmAtlasCell cell = FarmingAtlas.GetCell(definition.AtlasFrame);
+                texture = _farmingTexture;
+                source = new Rectangle(cell.X, cell.Y, cell.Width, cell.Height);
+            }
+            else continue;
+            _drawOrder[_drawCount++] = new DrawItem(dropped, texture, source);
         }
         for (int i = 0; i < _fallingCount; i++) _drawOrder[_drawCount++] = new DrawItem(_falling[i]);
         ReadOnlySpan<Particle> steps = _effects.StepParticles;
@@ -1787,8 +1880,6 @@ internal sealed class DemoScene : IScene
         _renderer.EndPass();
         _renderer.BeginWorld(Camera, RenderLayer.Foreground);
         _mapRenderer.DrawLayer(_renderer, Camera, viewport, RenderLayer.Foreground);
-        if (!HideDemoMarkers)
-            _renderer.DrawRectangle(new Rectangle(tileSize * 5 + 8, tileSize * 11, 1, tileSize * 3), Color.Yellow);
         if (_collisionOverlay) DrawCollisionOverlay(tileSize, Camera.GetVisibleWorldBounds(viewport));
         _renderer.EndPass();
     }
@@ -2105,6 +2196,7 @@ internal sealed class DemoScene : IScene
         if (!_areaState.TryRemoveAt(target.TilePosition, out _)) return false;
         _collisionGrid.RemoveObstacle(target.TilePosition, definition.FootprintTiles);
         _farming.Inventory.Add(definition.ItemId, 1, _farming.Items);
+        NotifyItemGained(definition.ItemId, 1);
         OnWorldChanged();
         return true;
     }
@@ -2179,6 +2271,7 @@ internal sealed class DemoScene : IScene
                 continue;
             }
             _farming.Inventory.Add(reward.ItemId, reward.Quantity, _farming.Items, reward.Quality);
+            NotifyItemGained(reward.ItemId, reward.Quantity);
         }
         OnWorldChanged();
         return true;
@@ -2225,6 +2318,7 @@ internal sealed class DemoScene : IScene
         ForageActionOutcome outcome = _foraging.CollectAt(_area.Id, tile.X, tile.Y, _getDay(),
             _farming.Inventory, _farming.Items);
         ActionFeedback = outcome.Message;
+        NotifyForageGain(outcome);
         return outcome;
     }
 
@@ -2565,6 +2659,9 @@ internal sealed class DemoScene : IScene
         public readonly TrainingDummy? Dummy;
         public readonly GreenGel? Enemy;
         public readonly ArenaPickup? Pickup;
+        public readonly DroppedItem? Dropped;
+        public readonly Texture2D? DroppedTexture;
+        public readonly Rectangle DroppedSource;
         public readonly FallingTree? Fall;
         public readonly MapAssets.PropPlacement? Prop;
         public readonly MapAssets.DepthElement? Depth;
@@ -2630,6 +2727,13 @@ internal sealed class DemoScene : IScene
             FarmFrame = frame;
         }
 
+        public DrawItem(DroppedItem dropped, Texture2D texture, Rectangle source)
+        {
+            Dropped = dropped;
+            DroppedTexture = texture;
+            DroppedSource = source;
+        }
+
         public DrawItem(MapAssets.DepthElement depth) : this(depth, minimumRow: 0)
         {
         }
@@ -2689,6 +2793,12 @@ internal sealed class DemoScene : IScene
 
         public void RefreshKey(int sequence)
         {
+            if (Dropped is DroppedItem dropped)
+            {
+                Key = new DepthSortKey(dropped.Y + DroppedItemCollection.VisualSize / 2, dropped.Id,
+                    partIndex: 1, sequence: sequence);
+                return;
+            }
             if (Step is Particle step)
             {
                 Key = SceneEffects.FootstepSortKey(step, sequence);
@@ -2750,6 +2860,20 @@ internal sealed class DemoScene : IScene
             Texture2D iconTexture, TileMapRenderer mapRenderer, Rectangle worldView, DemoCharacter player, Texture2D poses,
             Rectangle? pose, MapAssets.DepthElement? shaking, float shakeRemaining)
         {
+            if (Dropped is DroppedItem dropped)
+            {
+                if (new Rectangle(dropped.X - 4, dropped.Y - 8, 8, 16).Intersects(worldView) is false) return;
+                float progress = Math.Clamp(dropped.Age / .30f, 0f, 1f);
+                int bounce = (int)MathF.Round(-MathF.Sin(progress * MathF.PI) * 3f,
+                    MidpointRounding.AwayFromZero);
+                var shadow = new Rectangle(dropped.X - 3, dropped.Y + 2, 6, 2);
+                var destination = new Rectangle(dropped.X - DroppedItemCollection.VisualSize / 2,
+                    dropped.Y - DroppedItemCollection.VisualSize / 2 - bounce,
+                    DroppedItemCollection.VisualSize, DroppedItemCollection.VisualSize);
+                renderer.DrawRectangle(shadow, new Color(24, 28, 20, 90));
+                renderer.DrawSprite(DroppedTexture!, destination, Color.White, DroppedSource);
+                return;
+            }
             if (Step is Particle step)
             {
                 SceneEffects.DrawFootstep(renderer, effectsTexture, step, camera, worldView);
@@ -2894,45 +3018,10 @@ internal sealed class DemoScene : IScene
     private Point GetInternalSize() =>
         new(_configuration.Rendering.InternalWidth, _configuration.Rendering.InternalHeight);
 
-    private void OnDeviceReset(object? sender, EventArgs e) => _markerInvalid = true;
-
-    private void RecreateMarkerTexture()
-    {
-        var texture = new Texture2D(_graphicsDevice, 8, 8);
-        try
-        {
-            var pixels = new Color[64];
-            for (int y = 0; y < 8; y++)
-                for (int x = 0; x < 8; x++)
-                    pixels[y * 8 + x] = ((x + y) & 1) == 0 ? Color.OrangeRed : Color.White;
-            texture.SetData(pixels);
-        }
-        catch
-        {
-            texture.Dispose();
-            throw;
-        }
-
-        _resources.TextureCreated();
-        if (_markerTexture is not null)
-        {
-            _markerTexture.Dispose();
-            _resources.TextureDisposed();
-        }
-        _markerTexture = texture;
-        _markerInvalid = false;
-    }
-
     public void Dispose()
     {
         if (_disposed) return;
         Exit();
-        if (_markerTexture is not null)
-        {
-            _markerTexture.Dispose();
-            _markerTexture = null;
-            _resources.TextureDisposed();
-        }
         _disposed = true;
     }
 }

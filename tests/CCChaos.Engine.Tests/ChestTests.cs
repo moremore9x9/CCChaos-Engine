@@ -75,6 +75,7 @@ public sealed class ChestTests
         Assert.Equal(8, chest.Slots.Count(slot => slot is null));
         var phase28Icons = catalog.Items
             .Where(item => item.IconFrame is not null
+                && item.Category != ItemCategory.Backpack
                 && item.IconTextureAsset == catalog.IconTextureAsset)
             .Select(item => item.Id)
             .OrderBy(id => id, StringComparer.Ordinal)

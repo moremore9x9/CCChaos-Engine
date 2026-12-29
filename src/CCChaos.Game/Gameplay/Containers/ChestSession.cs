@@ -42,7 +42,7 @@ internal sealed class ChestSession
     public ItemCatalog Catalog => _catalog;
 
     public InventorySlot ReadInventory(int index) =>
-        (uint)index < Inventory.SlotCount ? _inventory.Slots[index] : default;
+        (uint)index < _inventory.Slots.Count ? _inventory.Slots[index] : default;
 
     public ItemStack? ReadChest(int index) =>
         (uint)index < _chest.Capacity ? _chest.Slots[index] : null;
@@ -112,7 +112,7 @@ internal sealed class ChestSession
         {
             if (TryResolveInto(origin.Side, origin.Index) && !IsHolding) return true;
         }
-        for (int i = 0; i < Inventory.SlotCount && IsHolding; i++)
+        for (int i = 0; i < _inventory.Slots.Count && IsHolding; i++)
         {
             if (_inventory.Slots[i].IsEmpty) TryResolveInto(ChestSide.Inventory, i);
         }
@@ -172,9 +172,10 @@ internal sealed class ChestSession
 
     private ItemContainer BuildInventory()
     {
-        var container = new ItemContainer(Inventory.SlotCount, _policy);
-        var stacks = new ItemStack?[Inventory.SlotCount];
-        for (int i = 0; i < Inventory.SlotCount; i++)
+        int count = _inventory.Slots.Count;
+        var container = new ItemContainer(count, _policy);
+        var stacks = new ItemStack?[count];
+        for (int i = 0; i < count; i++)
         {
             InventorySlot slot = _inventory.Slots[i];
             if (!slot.IsEmpty)
@@ -197,8 +198,9 @@ internal sealed class ChestSession
         ContainerCommitResult result = transaction.Commit();
         if (!result.Succeeded) return false;
         if (inventoryCandidate is null) return true;
-        var slots = new InventorySlot[Inventory.SlotCount];
-        for (int i = 0; i < Inventory.SlotCount; i++)
+        int count = _inventory.Slots.Count;
+        var slots = new InventorySlot[count];
+        for (int i = 0; i < count; i++)
         {
             ItemStack? stack = inventoryCandidate.Slots[i];
             slots[i] = stack is null

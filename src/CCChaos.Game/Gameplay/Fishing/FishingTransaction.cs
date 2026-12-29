@@ -77,7 +77,7 @@ internal static class FishingTransaction
 
     private static ItemContainer BuildStaging(Inventory inventory, ItemCatalog catalog)
     {
-        var stacks = new ItemStack?[Inventory.SlotCount];
+        var stacks = new ItemStack?[inventory.Slots.Count];
         for (int index = 0; index < stacks.Length; index++)
         {
             InventorySlot slot = inventory.Slots[index];
@@ -85,12 +85,12 @@ internal static class FishingTransaction
                 ? null
                 : new ItemStack(slot.ItemId!, slot.Quantity, InventoryQuality.ToAttributes(slot.Quality));
         }
-        return new ItemContainer(Inventory.SlotCount, new ItemCatalogContainerPolicy(catalog), stacks);
+        return new ItemContainer(inventory.Slots.Count, new ItemCatalogContainerPolicy(catalog), stacks);
     }
 
     private static InventorySlot[] ReadStaging(ItemContainer staging)
     {
-        var slots = new InventorySlot[Inventory.SlotCount];
+        var slots = new InventorySlot[staging.Slots.Count];
         for (int index = 0; index < slots.Length; index++)
         {
             ItemStack? stack = staging.Slots[index];

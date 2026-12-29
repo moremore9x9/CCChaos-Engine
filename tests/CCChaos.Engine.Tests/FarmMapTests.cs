@@ -75,14 +75,22 @@ public sealed class FarmMapTests
                 if (obstacles.GetTile(column, row) != 0)
                     Assert.Equal(192u, obstacles.GetTile(column, row));
 
-        // A estrutura da estufa ocupa 7x6 tiles à esquerda da casa; o portal em (76,11) e a aproximação abaixo ficam livres.
-        Assert.True(map.IsSolid(73, 6));
-        Assert.True(map.IsSolid(76, 10));
-        Assert.True(map.IsSolid(79, 11));
-        Assert.False(map.IsSolid(76, 11));
+        // A estrutura da estufa ocupa 7x6 tiles a oeste da casa, separada por um campo aberto; o portal em (39,11) e a aproximação abaixo ficam livres.
+        Assert.True(map.IsSolid(36, 6));
+        Assert.True(map.IsSolid(39, 10));
+        Assert.True(map.IsSolid(42, 11));
+        Assert.False(map.IsSolid(39, 11));
         for (int row = 12; row <= 15; row++)
-            Assert.False(map.IsSolid(76, row));
-        // O local anterior (85..91,13..18) foi liberado.
+            Assert.False(map.IsSolid(39, row));
+        for (int column = 43; column <= 79; column++)
+            for (int row = 6; row <= 11; row++)
+                Assert.False(map.IsSolid(column, row),
+                    $"A separação entre estufa e casa deve ficar livre em ({column},{row}).");
+        // O local anterior da estufa (73..79,6..11) foi liberado.
+        Assert.False(map.IsSolid(73, 6));
+        Assert.False(map.IsSolid(76, 11));
+        Assert.False(map.IsSolid(79, 11));
+        // O local anterior (85..91,13..18) também permanece livre.
         Assert.False(map.IsSolid(85, 13));
         Assert.False(map.IsSolid(88, 18));
         Assert.False(map.IsSolid(91, 18));
@@ -97,8 +105,8 @@ public sealed class FarmMapTests
         Assert.True(greenhouseLayer.IsDepthSorted);
         Assert.Equal(RenderLayer.World, greenhouseLayer.RenderLayer);
         Assert.Equal(42, CountTiles(greenhouseLayer));
-        Assert.Equal(193u, greenhouseLayer.GetTile(73, 6));
-        Assert.Equal(234u, greenhouseLayer.GetTile(79, 11));
+        Assert.Equal(193u, greenhouseLayer.GetTile(36, 6));
+        Assert.Equal(234u, greenhouseLayer.GetTile(42, 11));
         Assert.All(map.Layers.Where(layer => layer.IsDepthSorted), layer =>
         {
             Assert.Equal(RenderLayer.World, layer.RenderLayer);
@@ -112,6 +120,35 @@ public sealed class FarmMapTests
         Assert.Equal(8, map.Objects.Count(obj => obj.Type == "prop"));
         Assert.Equal(2, map.Objects.Count(obj => obj.Type == "light" && obj.IsPoint));
         Assert.Single(map.Objects, obj => obj.Type == "trainingDummy");
+    }
+
+    [Fact]
+    public void FarmMapBorderIsNaturalGrassWithoutStoneTiles()
+    {
+        TileMap map = LoadFarm();
+
+        for (int row = 0; row < map.Height; row++)
+        {
+            for (int column = 0; column < map.Width; column++)
+            {
+                TerrainCell cell = TerrainSemantics.GetCell(map, column, row);
+                Assert.NotEqual("stone", cell.Id);
+                if (column >= 3 && row >= 2) continue;
+                Assert.Equal("grass", cell.Id);
+                Assert.True(cell.IsFarmable, $"A borda ({column}, {row}) deveria ser grama farmável.");
+                Assert.True(cell.IsDiggable);
+                Assert.True(cell.Passable);
+                Assert.False(map.IsSolid(column, row));
+            }
+        }
+
+        // O limite do mundo continua bloqueando a saída mesmo com a borda transitável.
+        var collision = new DynamicObstacleGrid(map);
+        Assert.False(collision.IsSolid(0, 0));
+        Assert.True(collision.IsSolid(-1, 0));
+        Assert.True(collision.IsSolid(0, -1));
+        Assert.True(collision.IsSolid(map.Width, map.Height - 1));
+        Assert.True(collision.IsSolid(map.Width - 1, map.Height));
     }
 
     [Fact]
@@ -169,9 +206,13 @@ public sealed class FarmMapTests
             }
         }
 
-        TerrainCell stone = TerrainSemantics.GetCell(map, 0, 0);
-        Assert.Equal("stone", stone.Id);
-        Assert.False(stone.Passable);
+        // A borda natural é grama aberta, sem os antigos tiles de pedra: acompanha a
+        // referência da fazenda padrão e permanece transitável até o limite do mapa.
+        TerrainCell border = TerrainSemantics.GetCell(map, 0, 0);
+        Assert.Equal("grass", border.Id);
+        Assert.True(border.Passable);
+        Assert.True(border.IsFarmable);
+        Assert.True(border.IsDiggable);
 
         // A casa, a caixa de remessa, a caixa de ferramentas e as cercas de expansão são props autorados sólidos.
         Assert.True(map.IsSolid(82, 9));
@@ -267,7 +308,7 @@ public sealed class FarmMapTests
         Assert.Equal(new Vector2(82 * 16, 15 * 16), definition.GetSpawn("houseDoor"));
         Assert.Equal(new Vector2(80 * 16, 61 * 16), definition.GetSpawn("training"));
         Assert.Equal(new Vector2(14 * 16, 17 * 16), definition.GetSpawn("npcCorner"));
-        Assert.Equal(new Vector2(76 * 16, 14 * 16), definition.GetSpawn("greenhouseDoor"));
+        Assert.Equal(new Vector2(39 * 16, 14 * 16), definition.GetSpawn("greenhouseDoor"));
         Assert.Equal(6, definition.Spawns.Count);
         Assert.Null(definition.SleepPoint);
 
@@ -284,7 +325,7 @@ public sealed class FarmMapTests
         Assert.Equal("toGreenhouse", greenhousePortal.Region.Name);
         Assert.Equal("greenhouse", greenhousePortal.TargetMap);
         Assert.Equal("start", greenhousePortal.TargetSpawn);
-        Assert.Equal(new Vector2(76 * 16, 11 * 16), greenhousePortal.Region.Position);
+        Assert.Equal(new Vector2(39 * 16, 11 * 16), greenhousePortal.Region.Position);
         Assert.Equal(new Vector2(16, 16), greenhousePortal.Region.Size);
         Assert.True(greenhousePortal.RequiresInteraction);
         MapAssets.Transition ecologyPortal = Assert.Single(definition.Transitions,
@@ -387,7 +428,7 @@ public sealed class FarmMapTests
         MapAssets.DepthElement greenhouse = Assert.Single(
             definition.DepthElements, element => element.Id == "depth:FarmGreenhouse");
         Assert.Equal((11 + 1) * TileSize, greenhouse.FeetY);
-        Assert.Equal(new Rectangle(73 * TileSize, 6 * TileSize, 112, 96), greenhouse.VisualBounds);
+        Assert.Equal(new Rectangle(36 * TileSize, 6 * TileSize, 112, 96), greenhouse.VisualBounds);
         Assert.Equal(42, greenhouse.Cells.Count);
 
         Assert.All(definition.DepthElements, element =>

@@ -12,6 +12,7 @@ internal enum DeveloperPanelPage
     Time,
     Weather,
     Farm,
+    Gold,
     Player,
     Npcs,
     World,

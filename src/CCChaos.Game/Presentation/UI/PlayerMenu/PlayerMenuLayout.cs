@@ -50,6 +50,19 @@ internal readonly record struct PlayerMenuLayout(Point Size)
         return -1;
     }
 
+    /// <summary>
+    /// Indica que o ponteiro está fora do painel, das abas e do botão de fechar. Ponteiro nulo
+    /// (cursor sobre a moldura/fora da apresentação) também conta como fora do menu.
+    /// </summary>
+    public bool IsOutsideMenu(Point? point)
+    {
+        if (point is not Point cursor) return true;
+        if (Panel.Contains(cursor) || Close.Contains(cursor)) return false;
+        for (int i = 0; i < PageCount; i++)
+            if (Tab(i).Contains(cursor)) return false;
+        return true;
+    }
+
     private static Rectangle Inset(Rectangle rect, int left, int top, int right, int bottom) =>
         new(rect.X + left, rect.Y + top, rect.Width - left - right, rect.Height - top - bottom);
 }

@@ -38,6 +38,7 @@ internal sealed partial class DemoGame
     private TitleText _interfaceText = null!;
     private Texture2D _playerMenuAtlas = null!;
     private Texture2D _shippingSummaryAtlas = null!;
+    private Texture2D _hudCardAtlas = null!;
     private KeyboardState _playerMenuKeys;
     private bool _menuLeftDown;
     private bool _menuWaitForPointerRelease;
@@ -123,6 +124,10 @@ internal sealed partial class DemoGame
         if (_shippingSummaryAtlas.Width != ShippingSummaryAtlas.TextureWidth
             || _shippingSummaryAtlas.Height != ShippingSummaryAtlas.TextureHeight)
             throw new InvalidDataException("Atlas do resumo de remessas fora das dimensões esperadas.");
+        _hudCardAtlas = Content.Load<Texture2D>(HudCardAtlas.TextureAsset);
+        if (_hudCardAtlas.Width != HudCardAtlas.TextureWidth
+            || _hudCardAtlas.Height != HudCardAtlas.TextureHeight)
+            throw new InvalidDataException("Atlas do cartão superior do HUD fora das dimensões esperadas.");
         _worldZoom = _configuration.WorldZoomPercent;
     }
 
@@ -214,6 +219,9 @@ internal sealed partial class DemoGame
                 ActivateMenuTarget(clicked);
             else if (target == TrashTarget && hadDrag && clicked < 0)
                 ActivateMenuTarget(TrashTarget);
+            else if (hadDrag && _playerMenu.Prompt == PlayerMenuPrompt.None
+                && _playerMenu.Layout.IsOutsideMenu(cursor))
+                DropHeldItemOutsideMenu();
         }
         if (_mouseSource.WasRightPressed && IsSlotTarget(target))
         {
@@ -239,8 +247,8 @@ internal sealed partial class DemoGame
     }
     private bool _menuPressWithHeld;
 
-    private static bool IsSlotTarget(int target) =>
-        target >= SlotTarget && target < SlotTarget + Inventory.SlotCount;
+    private bool IsSlotTarget(int target) =>
+        target >= SlotTarget && target < SlotTarget + _farming!.Inventory.Slots.Count;
 
     private void HandleMenuKeys(KeyboardState keys)
     {
@@ -266,7 +274,7 @@ internal sealed partial class DemoGame
         {
             case PlayerMenuPage.Inventory:
                 int selected = _playerMenu.Focus >= 0 ? _playerMenu.Focus : _uiState.HotbarSelection.Index;
-                if (left || right) _playerMenu.Focus = Math.Clamp(selected + delta, 0, Inventory.SlotCount - 1);
+                if (left || right) _playerMenu.Focus = Math.Clamp(selected + delta, 0, _farming!.Inventory.Slots.Count - 1);
                 if (enter) _uiState.SelectHotbar(selected);
                 if (JustPressed(keys, Keys.Space)) ActivateMenuTarget(SlotTarget + selected);
                 break;
@@ -322,7 +330,7 @@ internal sealed partial class DemoGame
         if (_playerMenu.Page == PlayerMenuPage.Inventory)
         {
             int slot = layout.SlotAt(point);
-            if (slot is >= 0 and < Inventory.SlotCount) return SlotTarget + slot;
+            if (slot >= 0 && slot < _farming!.Inventory.Slots.Count) return SlotTarget + slot;
             if (layout.Organize.Contains(point)) return OrganizeTarget;
             if (layout.Trash.Contains(point)) return TrashTarget;
         }
@@ -419,7 +427,7 @@ internal sealed partial class DemoGame
     /// </summary>
     private bool TryHandleFishingEquipmentSlot(int index)
     {
-        if (_fishingCatalog is null || index < 0 || index >= Inventory.SlotCount) return false;
+        if (_fishingCatalog is null || index < 0 || index >= _farming!.Inventory.Slots.Count) return false;
         InventorySlot slot = _playerMenu.Items.Read(_farming!.Inventory, index);
         if (slot.IsEmpty || !_farming.Items.TryGet(slot.ItemId!, out ItemDefinition? item) || item is null)
             return false;
@@ -487,6 +495,28 @@ internal sealed partial class DemoGame
             default:
                 return false;
         }
+    }
+
+    /// <summary>
+    /// Larga a pilha segurada numa célula livre próxima ao jogador. A remoção do inventário só
+    /// é publicada depois de encontrar o destino e confirmar a retirada; se algo falhar, a pilha
+    /// permanece no cursor.
+    /// </summary>
+    private bool DropHeldItemOutsideMenu()
+    {
+        InventorySlot held = _playerMenu.Items.Held;
+        if (held.IsEmpty || _farming is null) return false;
+        ItemDefinition item = _farming.Items.Get(held.ItemId!);
+        if (item.UsesSingleSlot || item.IsBackpack)
+        {
+            _playerMenu.ProtectedItem = true;
+            return false;
+        }
+        if (_scenes.Current is not DemoScene scene || !scene.TryFindDropTile(out Point tile)) return false;
+        if (!_playerMenu.Items.TryTakeHeldForDrop(_farming.Items, out InventorySlot dropped)) return false;
+        scene.SpawnDroppedItem(tile, dropped);
+        MenuInventoryChanged();
+        return true;
     }
 
     private void MenuInventoryChanged()

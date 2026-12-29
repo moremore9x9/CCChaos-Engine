@@ -100,6 +100,8 @@ composições.
 | `Terrain*.png` | 72×36 | legado 18×18, fixtures |
 | `ShippingSummary.png` | 128×64 | 8×4 células 16×16 (32 frames): categorias 0–6, navegação/controles 7–12, lua/moeda/faísca 13–15, molduras/ornamentos 16–23, calendário/ledger 24–25, fundo noturno 26–31; sem texto embutido, alfa binário |
 | `FishingIcons.png` | 128×64 | 8×4 células 16×16 (32 frames): itens de pesca em 0–29 (varas, iscas, acessórios, covo, peixes, lixo, algas, tesouros); frames 30–31 reservados/transparentes; alfa binário; `provisional` (D104/D105) |
+| `HudCard.png` | 128×32 | 8×2 células 16×16 (16 frames, 10 usados): clima 0–4, estações 5–8, moeda 9; alfa binário; `provisional` (28/12/2026) |
+| `BackpackIcons.png` | 32×16 | 2×1 células 16×16 (2 frames): 0 Mochila Grande vermelha, 1 Mochila de Luxo azul; alfa binário; `provisional` (29/12/2026) |
 
 Quadros de `Combat`, `ToolPoses`, `Farming` e `props.json` são contratos de
 gameplay: mudanças de recorte exigem migração de metadados, Tiled, MGCB,
@@ -117,6 +119,23 @@ referenciam esse atlas por `iconTextureAsset` sem alterar `Phase28Icons.png`. A
 fonte e o preview nearest-neighbor 8× estão em `docs/phases/30/art/`, e as 8
 capturas runtime em `docs/phases/30/captures/`. O asset permanece `provisional` no
 manifesto; a arte final e a aprovação estética são exclusivas do proprietário
+(`OWNER_VISUAL_REVIEW = NOT VERIFIED`).
+
+`HudCard.png` (128×32, 8×2 células 16×16, 10 frames usados) é a arte provisória original
+do cartão superior do HUD (clima 0–4, estações 5–8, moeda 9), autorizada em 28/12/2026 e
+inspirada apenas em função/legibilidade de gênero, sem copiar composição/paleta do
+Stardew Valley; a moldura, o papel, os medalhões e o rodapé são desenhados em código no
+Game (`DemoHudCardView`). A fonte, o SHA-256 e os previews/capturas runtime estão em
+`docs/ART_PRODUCTION.md` e `docs/phases/32/art/`; o asset permanece `provisional` no
+manifesto e a revisão visual/manual é exclusiva do proprietário
+(`OWNER_VISUAL_REVIEW = NOT VERIFIED`).
+
+`BackpackIcons.png` (32×16, 2 células 16×16: 0 Mochila Grande vermelha, 1 Mochila de
+Luxo azul) é a arte provisória original autorizada em 29/12/2026 para os ícones das
+ampliações de mochila no Armazém; o atlas próprio evita reutilizar os frames 28–30 de
+`Phase28Icons.png` (aspersores de mundo). A fonte, o SHA-256 e o preview 8× estão em
+`docs/ART_PRODUCTION.md` e `docs/phases/32/art/`; o asset permanece `provisional` no
+manifesto e a revisão visual/manual é exclusiva do proprietário
 (`OWNER_VISUAL_REVIEW = NOT VERIFIED`).
 
 ## Procedimento para pixel provisório original (revisão de 25/12/2026)

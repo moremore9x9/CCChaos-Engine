@@ -4,7 +4,7 @@
 Metadados do Documento:
 - Projeto: CCChaos Engine
 - Finalidade: Guia técnico oficial para desenvolvimento de jogos 2D sobre a CCChaos Engine
-- Último lote implementado: Fase 31 — Coleta Silvestre e Ecologia Sazonal (27/12/2026; coleta data-driven, ecologia sazonal, evento `amberBloom`, mapa `EcologyGrove.tmj` com acesso sul por contato na Fazenda e fade out/fade in via `ScreenFade`; Engine **EXTEND** em `TileGridQuery`; ver seção própria ao final), consolidada no corte aceito da Fase 31 (**aceita formalmente pelo proprietário em 27/12/2026**, tag `phase-31`; Fase 32 iniciada em 28/12/2026 como revisão estrutural e técnica contínua, incluindo Corrida automática/Auto Run, HUD vertical de estamina/vida, leitura no hover, colapso obrigatório sob `--dev-tools`, repetição contínua ao segurar UseTool, janela de dicas apenas sob preferência, hotbar dinâmica no topo com Travar barra de ferramentas e HUD superior deslocada — ver `docs/phases/32/`), preservando a correção de UX do modal de comércio (26/12/2026; clique esquerdo compra 1 unidade, segurar botão direito repete via `CommerceBuyRepeat` >650/600 ms, remoção de `Comprar`/`- quantidade +`; Engine **KEEP**; ver §16.23), consolidada no corte final da Fase 30 (**aceita formalmente pelo proprietário em 26/12/2026**, tag `phase-30`), preservando a Fase 29-B — Resumo Noturno de Remessas (lote isolado complementar à Fase 29 aceita, tag `phase-29`; Engine **KEEP**; ver seção final e `docs/phases/29b/PHASE29B_REPORT.md`), sucedendo a Fase 29 completa (Lotes A–H) — economia, lojas/comércio, comerciante itinerante, remessa diária, HUD de dinheiro `{0}g` abaixo do relógio, saldo/fazenda/data no inventário, save v1 aditivo, ciclos de 28/112 dias e relatório em `docs/phases/29/PHASE29_REPORT.md`, seguida da extração Engine pós-revisão (LOS em `TileCollision`, `TooltipPlacement`, `DeterministicRandom.NextSingle`, reuso de `ScrollWindow`). Engine: `ContainerTransaction` (EXTEND), `DeterministicRandom` (NEW), `TileCollision.HasLineOfSight` (MOVE/EXTEND), `TooltipPlacement` (MOVE). Game: `EconomyPricing`/`Wallet`/`ShippingBin`/`CommerceCatalog`/`CommerceState`/`CommerceService`/UI/persistência. A Fase 28 foi aceita em 18/12/2026 e a Fase 29 em 22/12/2026 (tag `phase-29`); a Fase 30 — Pesca foi implementada e verificada tecnicamente em 25/12/2026, recebeu arte provisória original (`FishingIcons.png`, D104/D105) e 8 capturas runtime em `docs/phases/30/captures/`, e foi aceita formalmente pelo proprietário em 26/12/2026 (tag `phase-30`, commit local, sem push); a arte final segue exclusiva do proprietário (`BLOCKED_OWNER_ASSET`) e os registros técnicos do agente (aprovação estética/manual `NOT VERIFIED`; gate E `PARTIAL`) permanecem históricos. Em 26/12/2026 a correção de comércio passou a usar abas **Comprar/Inventário** no modal (Inventário à direita de Comprar): Comprar exibe até 4 ofertas visíveis (4 em 480×270/800×600; 2 em 320×200), com sprite à esquerda, nome e preço unitário à direita, barra de rolagem lateral (setas, trilho e polegar arrastável), roda do mouse descendo a seleção item a item e sem botões Próxima/Anterior nem controles `Comprar`/`- quantidade +`; Inventário abre o inventário real 12×1 estilo baú. Na aba Comprar, clique esquerdo compra 1 unidade, `X`/`CheckAction` compra 1 da oferta selecionada e pressionar o botão direito compra 1 na hora, repetindo a compra de 1 em 1 enquanto segurado após >650 ms (reinício de 600 ms por repetição, conforme `ShopMenu`/`Game1` 1.6) via `CommerceBuyRepeat`; `TryBuyCommerceEntry` valida cursor/`CanReceivePurchase`, chama `CommerceService.TryBuy(quantity: 1)` e acumula no cursor via `TakePurchased`. A venda por clique esquerdo da pilha, clique direito de 1 unidade e Shift+direito da metade arredondada para cima usa `CommerceService` com quantidade opcional/idempotência incluindo quantidade; itens não aceitos ficam esmaecidos, cursor de compra só move/empilha/devolve com segurança e guarda de UI de 180 ms protege compras iniciais/`CheckAction` e vendas (sem bloquear os tiques de repetição). **1.825/1.825** testes em Debug e Release, `--validate-content` 0/0 e smoke Release isolado de 180 frames; layouts e `CommerceBuyRepeat` em testes novos/atualizados; Engine KEEP; inspeção visual/manual `NOT VERIFIED`; sem alterar a situação da Fase 29-B nem da Fase 30
+- Último lote implementado: Fase 31 — Coleta Silvestre e Ecologia Sazonal (27/12/2026; coleta data-driven, ecologia sazonal, evento `amberBloom`, mapa `EcologyGrove.tmj` com acesso sul por contato na Fazenda e fade out/fade in via `ScreenFade`; Engine **EXTEND** em `TileGridQuery`; ver seção própria ao final), consolidada no corte aceito da Fase 31 (**aceita formalmente pelo proprietário em 27/12/2026**, tag `phase-31`; Fase 32 iniciada em 28/12/2026 como revisão estrutural e técnica contínua, incluindo Corrida automática/Auto Run, HUD vertical de estamina/vida, leitura no hover, colapso obrigatório sob `--dev-tools`, repetição contínua ao segurar UseTool, janela de dicas apenas sob preferência, hotbar dinâmica no topo com Travar barra de ferramentas, HUD superior deslocada e saída automática por contato das construções (casa/estufa), casa compacta 12×11 com arte provisória original de props e revisão/migração `phase32-1` com reconciliação, cartão superior do HUD com data/estação/clima/horário/ouro e arte provisória original `HudCard.png` — ver `docs/phases/32/`), preservando a correção de UX do modal de comércio (26/12/2026; clique esquerdo compra 1 unidade, segurar botão direito repete via `CommerceBuyRepeat` >650/600 ms, remoção de `Comprar`/`- quantidade +`; Engine **KEEP**; ver §16.23), consolidada no corte final da Fase 30 (**aceita formalmente pelo proprietário em 26/12/2026**, tag `phase-30`), preservando a Fase 29-B — Resumo Noturno de Remessas (lote isolado complementar à Fase 29 aceita, tag `phase-29`; Engine **KEEP**; ver seção final e `docs/phases/29b/PHASE29B_REPORT.md`), sucedendo a Fase 29 completa (Lotes A–H) — economia, lojas/comércio, comerciante itinerante, remessa diária, HUD de dinheiro `{0}g` abaixo do relógio, saldo/fazenda/data no inventário, save v1 aditivo, ciclos de 28/112 dias e relatório em `docs/phases/29/PHASE29_REPORT.md`, seguida da extração Engine pós-revisão (LOS em `TileCollision`, `TooltipPlacement`, `DeterministicRandom.NextSingle`, reuso de `ScrollWindow`). Engine: `ContainerTransaction` (EXTEND), `DeterministicRandom` (NEW), `TileCollision.HasLineOfSight` (MOVE/EXTEND), `TooltipPlacement` (MOVE). Game: `EconomyPricing`/`Wallet`/`ShippingBin`/`CommerceCatalog`/`CommerceState`/`CommerceService`/UI/persistência. A Fase 28 foi aceita em 18/12/2026 e a Fase 29 em 22/12/2026 (tag `phase-29`); a Fase 30 — Pesca foi implementada e verificada tecnicamente em 25/12/2026, recebeu arte provisória original (`FishingIcons.png`, D104/D105) e 8 capturas runtime em `docs/phases/30/captures/`, e foi aceita formalmente pelo proprietário em 26/12/2026 (tag `phase-30`, commit local, sem push); a arte final segue exclusiva do proprietário (`BLOCKED_OWNER_ASSET`) e os registros técnicos do agente (aprovação estética/manual `NOT VERIFIED`; gate E `PARTIAL`) permanecem históricos. Em 26/12/2026 a correção de comércio passou a usar abas **Comprar/Inventário** no modal (Inventário à direita de Comprar): Comprar exibe até 4 ofertas visíveis (4 em 480×270/800×600; 2 em 320×200), com sprite à esquerda, nome e preço unitário à direita, barra de rolagem lateral (setas, trilho e polegar arrastável), roda do mouse descendo a seleção item a item e sem botões Próxima/Anterior nem controles `Comprar`/`- quantidade +`; Inventário abre o inventário real 12×1 estilo baú. Na aba Comprar, clique esquerdo compra 1 unidade, `X`/`CheckAction` compra 1 da oferta selecionada e pressionar o botão direito compra 1 na hora, repetindo a compra de 1 em 1 enquanto segurado após >650 ms (reinício de 600 ms por repetição, conforme `ShopMenu`/`Game1` 1.6) via `CommerceBuyRepeat`; `TryBuyCommerceEntry` valida cursor/`CanReceivePurchase`, chama `CommerceService.TryBuy(quantity: 1)` e acumula no cursor via `TakePurchased`. A venda por clique esquerdo da pilha, clique direito de 1 unidade e Shift+direito da metade arredondada para cima usa `CommerceService` com quantidade opcional/idempotência incluindo quantidade; itens não aceitos ficam esmaecidos, cursor de compra só move/empilha/devolve com segurança e guarda de UI de 180 ms protege compras iniciais/`CheckAction` e vendas (sem bloquear os tiques de repetição). **1.825/1.825** testes em Debug e Release, `--validate-content` 0/0 e smoke Release isolado de 180 frames; layouts e `CommerceBuyRepeat` em testes novos/atualizados; Engine KEEP; inspeção visual/manual `NOT VERIFIED`; sem alterar a situação da Fase 29-B nem da Fase 30
 - Última tag local: `phase-31` no commit local de consolidação da Fase 31 aceita (tag anterior: `phase-30`; tags históricas: `phase-29`, `phase-28` etc.; fases 25–27 evoluíram localmente, Fase 27 em `7136316`)
 - Revisão Git de Referência: commit local de consolidação da Fase 31 (coleta silvestre, ecologia sazonal, mapa `EcologyGrove`, acesso sul/fade e documentação) marcado com a tag anotada `phase-31`; sem push
 - Data de Publicação: Dezembro de 2026
@@ -837,7 +837,7 @@ A engine fornece apenas os objetos Tiled (`MapObject`); a interpretação de spa
 - **Gatilhos de Transição:** Retângulos com `Type = "transition"`. A demo lê duas propriedades string:
   - `targetMap`: o **`mapId`** de uma área registrada (ex.: `"farmhouse"`), não o nome do arquivo `.tmj`.
   - `targetSpawn`: o nome do ponto de spawn no mapa de destino.
-  - `requiresInteraction` (booleano opcional, default `false`): quando ausente ou `false`, o portal dispara por contato (interseção do jogador no `Update`); quando `true`, nunca dispara por contato e só a ação contextual `CheckAction` (X/clique direito) solicita a troca. O Game resolve isso com `TransitionInteraction.Find`, aceitando o jogador intersectando a região ou o tile alvo intersectando-a, depois de NPC/coleta/baú/diálogo. As portas da casa e da estufa declaram `true` (a estufa em `(76,11)` 16×16 na Fazenda e em `(9..10,14)` 32×16 no interior), e o retorno `toFarm` do Bosque Ecológico em `(3,36)` também; o acesso sul da Fazenda ao Bosque (`toEcologyGrove` em `(60,74)` 2×1, com trilha em `x=60..61`, `y=59..74`, placa em `(59,73)` e retorno `fromEcologyGrove` em `(60,72)`) não declara a flag, portanto é automático por contato. Os demais portais sem a flag continuam automáticos. A estufa fica imediatamente à esquerda (oeste) da casa na Fazenda. Exemplo Tiled: `{"name":"requiresInteraction","type":"bool","value":true}`. A Engine apenas preserva a propriedade; o parser de `MapAssets` rejeita valor que não seja booleano.
+  - `requiresInteraction` (booleano opcional, default `false`): quando ausente ou `false`, o portal dispara por contato (interseção do jogador no `Update`, testada por `TransitionInteraction.TriggersOnContact` no Game); quando `true`, nunca dispara por contato e só a ação contextual `CheckAction` (X/clique direito) solicita a troca. O Game resolve isso com `TransitionInteraction.Find`, que só considera transições `RequiresInteraction` e aceita o jogador intersectando a região ou o tile alvo intersectando-a, depois de NPC/coleta/baú/diálogo. As entradas externas `toFarmhouse` e `toGreenhouse` (estufa em `(39,11)` 16×16 na Fazenda) e o retorno `toFarm` do Bosque Ecológico em `(3,36)` declaram `true`; as saídas internas `toFarm` da casa (`(3..4,9)` 32×16 desde a casa compacta de 28/12/2026; antes `(15..16,20)`) e da estufa (`(9..10,14)` 32×16) e o acesso sul da Fazenda ao Bosque (`toEcologyGrove` em `(60,74)` 2×1, com trilha em `x=60..61`, `y=59..74`, placa em `(59,73)` e retorno `fromEcologyGrove` em `(60,72)`) declaram `false`, portanto saem/entram automaticamente por contato. A estufa fica a oeste da casa na Fazenda, separada por um campo aberto (`x36..42,y6..11`), como no mapa padrão de Stardew Valley. Exemplo Tiled: `{"name":"requiresInteraction","type":"bool","value":true}`. A Engine apenas preserva a propriedade; o parser de `MapAssets` rejeita valor que não seja booleano.
 - **Fade de transição de área:** `DemoGame` usa um `ScreenFade` da Engine dedicado (`_areaFade`, separado do `_dayFade` de sono/colapso) para qualquer `RequestAreaTransition`, seja portal interativo ou gatilho por contato. A transição valida destino/estufa antes de iniciar, faz fade out (420 ms), publica a nova cena no instante preto (spawn do destino), faz fade in (320 ms) e mantém relógio/gameplay/menu/painel bloqueados durante o fade; o input só volta após todas as ações físicas serem soltas, sem click-through. `RequestAreaTransition` rejeita sobreposição de transição e o fade é resetado em `StartWorld`/`DisposeGameplay`.
 - **NPCs e props:** a demo também interpreta `Type = "npc"` e `Type = "prop"`, com propriedades próprias. A engine não conhece esses tipos. Props podem declarar `checkDialogueId`; a placa `farmSign` usa esse campo e é acionada pelo `CheckAction` contextual, sem um interpretador genérico de ações.
 
@@ -937,11 +937,11 @@ O antigo `Courtyard.tmj` declarava `FarmTerrain` com `firstgid=9` e `FarmProps` 
 
 `src/CCChaos.Game/Content/Maps/Farm.tmj` é a primeira entrada de `mapFiles` e a cena inicial de um jogo novo; `Farmhouse.tmj`, `Greenhouse.tmj` e `EcologyGrove.tmj` são as outras áreas de produção (a estufa tem contrato próprio na Fase 28; o Bosque Ecológico é a área de validação da Fase 31). O `areaId` salvo continua sendo a autoridade no load. A fonte reproduzível da Fase 25 é `scripts/generate_phase25_content.py`, que também gera os atlas, props, recursos, farmland e previews em `docs/art/25/`; ajustes posteriores de mapa são feitos no `.tmj` e validados por `--validate-content`.
 
-A Fazenda tem **100×75 tiles** (1600×1200 px), `mapId=farm`, `climate=outdoor`, `contentRevision=phase29-2`, 86 camadas de tiles e um `objectgroup`. `Ground` é a única camada com `layerRole=terrain`; `Details` é decoração plana; `Obstacles` mantém **86 células sólidas autorais**, incluindo a casa (36 células em `x80..85,y6..11`), a estufa (41 em `x73..79,y6..11`, com o vão da porta em `(76,11)` livre), os footprints da remessa e da caixa de ferramentas em `x72..75,y17` (4), o baú em `(84,12)`, as placas em `(63,31)` e `(59,73)` e as duas cercas de expansão em `(96..97,22)`; 83 camadas de profundidade usam `depthMode=feet` (52 árvores, 30 rochas e 1 `FarmGreenhouse` com 42 tiles e `FeetY=192`). `FarmTerrain` tem `firstgid=1`, 64 tiles, `FarmProps` tem `firstgid=65`, 128 tiles, e o tilesheet provisório `FarmGreenhouse` tem `firstgid=193`, 42 tiles (112×96 px). A casa a nordeste usa o prop de 96×96 px; a porta `toFarmhouse` ocupa 32×16 px na linha 12 (colunas 82–83), declara `requiresInteraction=true` e leva a `Farmhouse/start`; o baú `chest.farmhouse`/`farmhouse.chest` fica em frente à fachada no tile `(84,12)` (px `1344,192`). A caixa de remessa `shipping.farm`/`shippingBinId=farmhouse.shipping` usa pixel art própria 32×32 no tile `(74,17)` (px `1184,272`, footprint 32×16 sobre `x74..75,y17`), com a caixa de ferramentas `rack.farm` imediatamente à esquerda em `(72,17)` (px `1152,272`, tiles `x72..73,y17`); ambos os footprints são sólidos e a antiga célula `(87,12)` ficou livre. A remessa aceita somente itens vendáveis, envia uma unidade com clique direito ou a pilha com clique esquerdo, acumula no slot do último grupo e paga a venda na manhã seguinte. A estufa externa fica imediatamente à esquerda (oeste) da casa, em `x73..79,y6..11` (7×6 tiles, 112×96 px); o portal `toGreenhouse` em `(76,11)` 16×16 px declara `requiresInteraction=true` e leva a `greenhouse/start`, e o spawn `greenhouseDoor` fica em `(76,14)` (px `1216,224`). O antigo local `x85..91,y13..18` ficou livre; o antigo portal/placa ecológicos do leste em `(86,19)`/`(87,21)`/`(85,18)` foram removidos. A trilha sul ecológica ocupa `x=60..61`, `y=59..74` (tiles de terra), com a placa sólida em `(59,73)`, o spawn `fromEcologyGrove` em `(60,72)` e o portal de contato `toEcologyGrove` em `(60,74)` (2×1, `requiresInteraction=false`, destino `ecologyGrove/fromFarm`), gerados de forma idempotente por `docs/phases/31/build_ecology_map.py`. A composição agrícola é um campo contínuo dominante de grama farmável: `farm.main` (9,20) 35×27 e `farm.centralClearing` (44,20) 16×27 formam 51×27; `farm.southClearing` (40,47) 18×10 continua ao sul; `farm.eastClearing` (65,24) 12×9 é a clareira secundária. O catálogo cobre 1.665 células e usa terra apenas nos caminhos intencionais, não como preenchimento do campo. A Fazenda também contém lago principal a sudoeste, segundo lago a leste, 52 árvores e 30 rochas destrutíveis nas margens, vizinho comprador `farm.neighbor`, viajante `farm.traveler` em `(88,18)` (diálogo `farm.traveler` e agenda próprios, sem comércio), comerciante itinerante `farm.itinerant` em `(48,18)` (comércio `farm.itinerant`, agenda/diálogo próprios, atende sextas/domingos 08–20h; a mesa `table.farmhouse` da casa ficou apenas decorativa, sem comércio), placa em (63,31), suporte de ferramentas, cercas de expansão bloqueadas inofensivas e boneco de treino. A casa tem 32×22 tiles, `climate=indoor`, piso de madeira, tapete, cama, mesa, cadeira, planta, previsão e porta `toFarm` (32×16 px no vão das colunas 15–16, linha 20, `requiresInteraction=true`), sem baú desde o ajuste da Fase 28. O container `farmhouse.chest` (36 slots) pertence ao baú externo e recebe 28 itens de teste da Fase 28 somente em jogo novo via `Phase28TestChest`/`DemoGame.InitializeChests`; saves restaurados preservam o conteúdo salvo. A estufa interna `Greenhouse.tmj` (20×16) tem saída `toFarm` em `(9..10,14)` 32×16 px (`144,224`) com `requiresInteraction=true` para `farm/greenhouseDoor`; `GreenhouseState.Default` e `FromNormalPlaySave` entregam a estufa `Restored` em jogo novo e saves normais, e `Unrestored` permanece fixture técnica do gate `GreenhouseRules.CanEnterInterior` (portal, F3 e plantio).
+A Fazenda tem **100×75 tiles** (1600×1200 px), `mapId=farm`, `climate=outdoor`, `contentRevision=phase29-2`, 86 camadas de tiles e um `objectgroup`. `Ground` é a única camada com `layerRole=terrain`; `Details` é decoração plana; `Obstacles` mantém **86 células sólidas autorais**, incluindo a casa (36 células em `x80..85,y6..11`), a estufa (41 em `x36..42,y6..11`, com o vão da porta em `(39,11)` livre), os footprints da remessa e da caixa de ferramentas em `x72..75,y17` (4), o baú em `(84,12)`, as placas em `(63,31)` e `(59,73)` e as duas cercas de expansão em `(96..97,22)`; 83 camadas de profundidade usam `depthMode=feet` (52 árvores, 30 rochas e 1 `FarmGreenhouse` com 42 tiles e `FeetY=192`). `FarmTerrain` tem `firstgid=1`, 64 tiles, `FarmProps` tem `firstgid=65`, 128 tiles, e o tilesheet provisório `FarmGreenhouse` tem `firstgid=193`, 42 tiles (112×96 px). A casa a nordeste usa o prop de 96×96 px; a porta `toFarmhouse` ocupa 32×16 px na linha 12 (colunas 82–83), declara `requiresInteraction=true` e leva a `Farmhouse/start`; o baú `chest.farmhouse`/`farmhouse.chest` fica em frente à fachada no tile `(84,12)` (px `1344,192`). A caixa de remessa `shipping.farm`/`shippingBinId=farmhouse.shipping` usa pixel art própria 32×32 no tile `(74,17)` (px `1184,272`, footprint 32×16 sobre `x74..75,y17`), com a caixa de ferramentas `rack.farm` imediatamente à esquerda em `(72,17)` (px `1152,272`, tiles `x72..73,y17`); ambos os footprints são sólidos e a antiga célula `(87,12)` ficou livre. A remessa aceita somente itens vendáveis, envia uma unidade com clique direito ou a pilha com clique esquerdo, acumula no slot do último grupo e paga a venda na manhã seguinte. A estufa externa fica a oeste da casa, em `x36..42,y6..11` (7×6 tiles, 112×96 px), separada por um campo aberto (separação central de 43,5 tiles, próxima do mapa padrão de Stardew Valley); o portal `toGreenhouse` em `(39,11)` 16×16 px declara `requiresInteraction=true` e leva a `greenhouse/start`, e o spawn `greenhouseDoor` fica em `(39,14)` (px `624,224`). O local anterior da estufa `x73..79,y6..11` ficou livre, e `farm.tree.37` foi deslocada para `x57..59,y7..10` (bloqueio `(58,10)`); o antigo local `x85..91,y13..18` permanece livre; o antigo portal/placa ecológicos do leste em `(86,19)`/`(87,21)`/`(85,18)` foram removidos. A trilha sul ecológica ocupa `x=60..61`, `y=59..74` (tiles de terra), com a placa sólida em `(59,73)`, o spawn `fromEcologyGrove` em `(60,72)` e o portal de contato `toEcologyGrove` em `(60,74)` (2×1, `requiresInteraction=false`, destino `ecologyGrove/fromFarm`), gerados de forma idempotente por `docs/phases/31/build_ecology_map.py`. A composição agrícola é um campo contínuo dominante de grama farmável: `farm.main` (9,20) 35×27 e `farm.centralClearing` (44,20) 16×27 formam 51×27; `farm.southClearing` (40,47) 18×10 continua ao sul; `farm.eastClearing` (65,24) 12×9 é a clareira secundária. O catálogo cobre 1.665 células e usa terra apenas nos caminhos intencionais, não como preenchimento do campo. A Fazenda também contém lago principal a sudoeste, segundo lago a leste, 52 árvores e 30 rochas destrutíveis nas margens, vizinho comprador `farm.neighbor`, viajante `farm.traveler` em `(88,18)` (diálogo `farm.traveler` e agenda próprios, sem comércio), comerciante itinerante `farm.itinerant` em `(48,18)` (comércio `farm.itinerant`, agenda/diálogo próprios, atende sextas/domingos 08–20h; a mesa `table.farmhouse` da casa ficou apenas decorativa, sem comércio), placa em (63,31), suporte de ferramentas, cercas de expansão bloqueadas inofensivas e boneco de treino. A casa tem **12×11 tiles** (192×176 px, interior útil 10×7 nas colunas 1–10 e linhas 2–8; compactada em 28/12/2026, antes 32×22), `climate=indoor`, `contentRevision=phase32-1`, piso de madeira, tapete (colunas 5–8, linhas 6–8), janela (linha 1, colunas 4–5), cama vertical `bed.farmhouse` 16×32 no canto inferior direito `(160,112)` (tiles 10,7–8), televisão/previsão `weatherForecast` no canto superior esquerdo `(40,56)` (tile 2,3), mesa `(80,64)` (tiles 5–6,4), cadeira `(64,64)` (tile 4,4), planta `(16,112)` 16×32 (tile 1,7–8), lâmpada `(104,88)`, `start` em `(48,96)` (tile 3,6), `wake`/`sleep` em `(144,128)` (tile 9,8) e saída `toFarm` 32×16 em `(48,144)` (vão das colunas 3–4, linha 9, `requiresInteraction=false`, saída automática por contato), sem baú nem lareira. Os quatro props (cama, mesa, cadeira, planta) usam arte provisória original de `Props.png` (manifesto `provisional`; preview em `docs/phases/32/art/farmhouse-props-preview-8x.png`; `OWNER_VISUAL_REVIEW = NOT VERIFIED`); `props.json` define a cama vertical em `sourceX=160, sourceY=0`, 16×32, footprint 16×32. O container `farmhouse.chest` (36 slots) pertence ao baú externo e recebe 28 itens de teste da Fase 28 somente em jogo novo via `Phase28TestChest`/`DemoGame.InitializeChests`; saves restaurados preservam o conteúdo salvo. A estufa interna `Greenhouse.tmj` (20×16) tem saída `toFarm` em `(9..10,14)` 32×16 px (`144,224`) com `requiresInteraction=false` (saída automática por contato) para `farm/greenhouseDoor`; `GreenhouseState.Default` e `FromNormalPlaySave` entregam a estufa `Restored` em jogo novo e saves normais, e `Unrestored` permanece fixture técnica do gate `GreenhouseRules.CanEnterInterior` (portal, F3 e plantio).
 
-A colisão estática da casa, do suporte e das cercas fica em `Obstacles`; copas e corpos de recursos não são estáticos. `Data/resources.json` reidrata os footprints dinâmicos: cada árvore bloqueia uma célula de tronco e cada rocha uma célula; remover o recurso libera somente essa contribuição. A BFS real e os testes de `FarmMapTests` cobrem a chegada à casa, aos NPCs, à margem do lago, às clareiras, ao treino, à trilha sul até o gatilho de contato `(60,74)` e às bordas bloqueadas. O mapa do menu desenha o terreno real e a posição real do jogador; não usa mais a ilustração antiga de quatro marcos.
+A colisão estática da casa, do suporte e das cercas fica em `Obstacles`; copas e corpos de recursos não são estáticos. `Data/resources.json` reidrata os footprints dinâmicos: cada árvore bloqueia uma célula de tronco e cada rocha uma célula; remover o recurso libera somente essa contribuição. Desde 29/12/2026, `Ground` não contém tiles `stone`: as duas primeiras linhas (`y=0..1`) e as três primeiras colunas (`x=0..2`) da borda, antes uma moldura de pedra, são grama natural determinística (`gid` 1..6), caminhável, farmável e escarificável, remetendo à borda de vegetação do mapa padrão de Stardew Valley. O limite externo continua sólido: `DynamicObstacleGrid`/`TileCollision` tratam qualquer célula fora da grade como sólida, então o jogador não sai do mapa. A BFS real e os testes de `FarmMapTests` cobrem a chegada à casa, aos NPCs, à margem do lago, às clareiras, ao treino, à trilha sul até o gatilho de contato `(60,74)`, a borda de grama sem pedra e o bloqueio das células externas. O mapa do menu desenha o terreno real e a posição real do jogador; não usa mais a ilustração antiga de quatro marcos.
 
-O save atual usa `contentRevision=phase29-2`. Saves legados sem revisão passam uma única vez pela migração de Game, com cópia `.phase25-recovery` antes da primeira escrita; saves das revisões anteriores (`phase25-1` e `phase29-1`) exigem baús: `phase25-1` reconcilia os NPCs ausentes `farm.traveler` e `farm.itinerant` na posição autorada e `phase29-1` reconcilia apenas `farm.itinerant`, sempre preservando os estados existentes; `farm.neighbor` ausente na área ativa continua inválido e revisões desconhecidas são recusadas. O baú usa a transferência genérica da Engine, com 36 slots e cursor transacional. Os mapas Courtyard, Room e Arena existem apenas em fixtures de teste/migração. Para a matriz de sistemas, limites e evidências, consulte [PROGRESS.md](PROGRESS.md#matriz-e1--sistemas-na-fazenda-e-na-casa).
+O save atual usa `contentRevision=phase32-1` (anterior `phase29-2`, `TravelerOnlyContentRevision=phase29-1`, `EarlierContentRevision=phase25-1`). Saves legados sem revisão passam uma única vez pela migração de Game, com cópia `.phase25-recovery` antes da primeira escrita; saves das revisões anteriores (`phase25-1`, `phase29-1` e `phase29-2`) exigem baús: `phase25-1` reconcilia os NPCs ausentes `farm.traveler` e `farm.itinerant` na posição autorada, `phase29-1` reconcilia apenas `farm.itinerant` e `phase29-2` não sintetiza NPCs, sempre preservando os estados existentes; `farm.neighbor` ausente na área ativa continua inválido e revisões desconhecidas são recusadas. Em todas as revisões aceitas, `MigrateLegacyContent`/`MigrateContentRevision` reconciliam a casa compacta recebendo o tamanho do jogador e o resolvedor de props (`playerSize`, `getProp`): jogador/NPCs em `farmhouse` fora dos limites, em célula sólida ou sobre transição vão para `farmhouse.GetSpawn("start")`; `PlacedObjects` válidos permanecem e os inválidos (limites, colisão, transição, spawns, sobreposição entre objetos ou com o jogador ativo) são realocados deterministicamente no primeiro tile livre com o footprint real, falhando com `InvalidDataException` se não houver espaço; ticks, recursos, inventário e calendário são preservados. O baú usa a transferência genérica da Engine, com 36 slots e cursor transacional. Os mapas Courtyard, Room e Arena existem apenas em fixtures de teste/migração. Para a matriz de sistemas, limites e evidências, consulte [PROGRESS.md](PROGRESS.md#matriz-e1--sistemas-na-fazenda-e-na-casa).
 
 ---
 ## Capítulo 8: Sistema de Entidades e Personagens
@@ -2066,7 +2066,7 @@ Runtime e validação usam a mesma leitura (`TerrainSemantics` + `TileMap.GetTil
 }
 ```
 
-O footprint do prop precisa coincidir com `Data/props.json` e ser sólido no mapa; a interação usa o `CheckAction` existente e o diálogo é validado contra o catálogo. Para uma passagem de área, use um objeto `transition` com `targetMap` e `targetSpawn`. Por padrão ele é de contato; se a passagem depender de ação explícita (como as portas da casa e da estufa), declare `requiresInteraction=true` e mantenha a região no vão real, porque o `CheckAction` a resolve via `TransitionInteraction.Find` sem disparo automático. Não crie reflexão, scripts ou nomes de método arbitrários para ações de mapa.
+O footprint do prop precisa coincidir com `Data/props.json` e ser sólido no mapa; a interação usa o `CheckAction` existente e o diálogo é validado contra o catálogo. Para uma passagem de área, use um objeto `transition` com `targetMap` e `targetSpawn`. Por padrão ele é de contato; se a passagem depender de ação explícita (como as portas externas de entrada da casa e da estufa), declare `requiresInteraction=true` e mantenha a região no vão real, porque o `CheckAction` a resolve via `TransitionInteraction.Find` sem disparo automático. Não crie reflexão, scripts ou nomes de método arbitrários para ações de mapa.
 
 A região de farming, o estado persistente de solo/cultivos, o calendário, o sono e o save não são alterados por esse metadado. `--validate-content` confere camada de terreno, propriedades, regiões de farmland e `checkDialogueId`; execute-o após editar mapas ou props.
 
@@ -2224,13 +2224,16 @@ quadros 28–30 do `FarmingIconAtlas` provisório.
 × 4 estágios, 32×48) e o save global. Na estufa, `DemoScene.TryPlantFruitTree` aplica
 `GreenhouseRules.CanPlantFruitTree` (18 slots periféricos) e `allowEdgeOverhang` na
 coleção; a regra externa padrão continua rejeitando borda. A estufa exterior ocupa 7×6
-tiles (112×96 px) em `Farm.tmj` nas colunas `x73..79`, linhas `y6..11`, imediatamente à
-esquerda (oeste) da casa, com camada `FarmGreenhouse` de 42 tiles (`FeetY=192`) e
-obstáculos correspondentes; o mapa interno real é `Content/Maps/Greenhouse.tmj` (20×16,
-interior cultivável 12×10 em `(4,3)`). As portas bidirecionais exigem ação explícita
-`CheckAction` (`requiresInteraction=true`): `toGreenhouse` em `(76,11)` 16×16 para
+tiles (112×96 px) em `Farm.tmj` nas colunas `x36..42`, linhas `y6..11`, a oeste da
+casa com um campo aberto entre ambas (separação central de 43,5 tiles, próxima do mapa
+padrão de Stardew Valley), com camada `FarmGreenhouse` de 42 tiles (`FeetY=192`) e
+obstáculos correspondentes (`farm.tree.37` foi deslocada para `x57..59,y7..10`, com
+bloqueio em `(58,10)`, para liberar o local); o mapa interno real é `Content/Maps/Greenhouse.tmj` (20×16,
+interior cultivável 12×10 em `(4,3)`, com grama, moldura de piso/parede de madeira e
+bordas externas vazias, sem os antigos tiles de pedra). As portas bidirecionais exigem ação explícita
+`CheckAction` (`requiresInteraction=true`): `toGreenhouse` em `(39,11)` 16×16 para
 `greenhouse/start` e `toFarm` em `(9..10,14)` 32×16 para `farm/greenhouseDoor`
-(spawn `greenhouseDoor` em `(76,14)`), sem entrada/saída por contato. O gate técnico
+(spawn `greenhouseDoor` em `(39,14)`), sem entrada/saída por contato. O gate técnico
 `GreenhouseRules.CanEnterInterior` continua centralizado e é consultado pelo portal,
 pela troca de cena por F3 e por `DemoScene.PlantSeed`; `GreenhouseState.Default` nasce
 `Restored`, `FromLegacySave()` restaura e `FromNormalPlaySave()` promove qualquer save
@@ -2273,6 +2276,26 @@ ajuste; `FarmMapTests` e `ContentStructureTests` foram atualizados. O plano comp
 testes (automatizado, smoke, sandbox e checklist manual) está em
 `docs/phases/28/PHASE28_TEST_PLAN.md`; execução manual, sandbox e inspeção visual
 permanecem `NOT VERIFIED` e arte, `BLOCKED_OWNER_ASSET`.
+
+Nota de atualização (28/12/2026): as saídas internas `toFarm` da casa e da estufa
+passaram a `requiresInteraction=false` e saem automaticamente por contato; as entradas
+externas `toFarmhouse`/`toGreenhouse` seguem interativas por `CheckAction`. A casa também
+foi compactada para 12×11 na revisão `phase32-1`: a saída `toFarm` da casa está em
+`(3..4,9)` (32×16), e não mais na linha 20. O contrato vigente está em §7.5 e §7.8; o
+histórico acima permanece como registro da Fase 28.
+
+Nota de atualização (29/12/2026): a estufa foi deslocada para `x36..42,y6..11`, a oeste
+da casa com um campo aberto entre ambas; o portal `toGreenhouse` passou a `(39,11)` 16×16
+e o spawn `greenhouseDoor` a `(39,14)` (px `624,224`), com `farm.tree.37` em
+`x57..59,y7..10` (bloqueio `(58,10)`) e o local anterior `x73..79,y6..11` liberado. O
+restante do registro histórico da Fase 28 permanece.
+
+Nota de atualização (29/12/2026): em `Greenhouse.tmj`, as 154 células de `Ground` com o
+antigo contorno de terra/pedra (`gid 13`, `dirtPath`) e as 66 células de `Obstacles` com
+o anel de pedra (`gid 33`, `stone`) viraram espaço vazio (`gid 0`). Permanecem apenas a
+grama farmável (120 células, `gid 1`), o piso de madeira (46, `gid 65`) e as paredes de
+madeira sólidas (46, `gid 80`), com o vão da porta em `(9..10,13)` e o portal `toFarm` em
+`(9..10,14)`; o mapa interno e o portal não mudaram.
 
 ### 16.16 Economia base — Fase 29, Lote C
 
@@ -2400,12 +2423,16 @@ compra = base × 200%, venda = base × qualidade × 100%, piso 1 por etapa; qual
 para `Produce`), `GetBuyPrice`/`GetSellPrice` centralizam o cálculo e
 `EconomyContentValidator` valida o catálogo.
 
-`DemoHudLayout.GetPlayerGoldBounds(int textWidth)` calcula a região lógica do HUD de
-ouro no topo direito, abaixo do relógio/calendário (`480×270`, texto 42 →
-`Rectangle(424, 48, 48, 16)`; largura negativa lança `ArgumentOutOfRangeException`;
-não sobrepõe hotbar, saúde ou energia). `DemoGame.RefreshEconomyHud` formata somente
-`_wallet.Gold` com `EconomyHudFormat` (`"{0}g"`), e `DemoGame.DrawEconomyHud` desenha
-apenas esse valor quando menu/devtools estão fechados. No menu de inventário
+Desde 28/12/2026 o ouro integra o cartão superior do HUD no lugar do antigo desenho
+isolado (`DrawEconomyHud`) e de `GetPlayerGoldBounds`: `DemoHudLayout.GetHudCardBounds(int dateTextWidth, int goldTextWidth, int offsetY = 0)` calcula o retângulo do
+cartão (`HudCardMinWidth = 148`, `HudCardHeight = 48`, largura dinâmica por data/ouro,
+recuo para não sobrepor saúde/energia em escala alta e rejeição de dimensão negativa ou
+fora da tela), e `DemoHudCardView.Draw` desenha data/estação/ano, clima, horário e o
+ouro com `_font` e o atlas `Sprites/UI/HudCard` (`HudCardAtlas`). `DemoGame.RefreshEconomyHud`
+continua formatando somente `_wallet.Gold` com `EconomyHudFormat` (`"{0}g"`), e
+`DemoGame.DrawHudCard` desenha o cartão apenas quando menu/devtools estão fechados. Os
+contratos `calendarFormat`/`dateFormat` seguem em `settings.json`/`DemoConfiguration`/
+`GameCalendar`, embora data e hora sejam desenhadas separadamente no cartão. No menu de inventário
 (`PlayerMenu.View`), o canto inferior direito mostra a fazenda, o saldo formatado
 (`MenuFundsFormat`, `"{0}g"`) e a data (`_playerMenuDate`); não há linhas de Remessa
 pendente nem Ganhos no layout. O resumo de remessa paginado (`ShippingSummaryLayout`,
@@ -2495,13 +2522,18 @@ demais horários o modal informa o status. Engine **KEEP**: nenhum mecanismo da 
 alterado.
 
 `Farm.tmj` passou a `contentRevision=phase29-2` e `DemoSaveData.CurrentContentRevision`
-acompanha. `SaveMigrationGuard.ValidateRevision` aceita `null` legado, `phase25-1`,
+acompanhava. `SaveMigrationGuard.ValidateRevision` aceita `null` legado, `phase25-1`,
 `phase29-1` e `phase29-2` (baús obrigatórios nas revisões não nulas), recusando
 desconhecidas. `DemoSaveData.MigrateContentRevision` adiciona, uma única vez e na posição
 autorada, `farm.traveler` e `farm.itinerant` ausentes para `phase25-1`, e apenas
 `farm.itinerant` ausente para `phase29-1`, preservando os estados existentes e sem
 sintetizar `farm.neighbor` ou outros NPCs; `Validate` continua exigindo o roster ativo
 completo. O NPC itinerante reutiliza o sprite/tint de `PlayerAssets`, sem arte nova.
+
+> **Nota (28/12/2026):** superado pela revisão `phase32-1` (casa compacta 12×11). A
+> revisão atual exige baús e aceita `phase25-1`, `phase29-1` e `phase29-2`; a síntese de
+> NPCs por revisão permanece (`phase29-2` não sintetiza NPCs) e `MigrateContentRevision`
+> passou a reconciliar a casa com `playerSize`/`getProp`. Ver §7.8.
 
 **Verificação:** builds Debug/Release 0 warnings/0 erros; **1.724/1.724** testes em Debug e
 Release no fechamento deste ajuste; `--validate-content src/CCChaos.Game` Release 0 erros/0
@@ -2698,12 +2730,12 @@ A suíte atual tem **1.825 casos** na solução (projetos `CCChaos.Engine.Tests`
 | Colisão | `TileCollisionTests`, `DynamicObstacleGridTests`; Contracts `TileCollisionLineOfSightTests` | sweep, tunneling, contato, contagem de bloqueadores, LOS em grade com/sem alvo sólido e validações |
 | Navegação | `GridPathfinderTests`, `GridPathFollowerTests`, `NpcPatrolNavigatorTests`, `NpcPlacementProtectionTests` | BFS determinística, status, waypoints, seguimento cardinal, validação 1×1 e proteção de corredor `P`/`Delete` |
 | Agenda de NPCs | `NpcScheduleTests`, `DemoSaveDataTests`, `DemoSaveValidationTests`, `ContentValidatorTests` | partidas/variantes, `facing`, NPC sem agenda, travessia/continuação por spawn, roster fora da cena, restore de área e validação compartilhada |
-| Mapas | `TiledMapTests`, `MapDepthTests`, `FarmMapTests`, `GreenhouseMapTests`, `TransitionInteractionTests` | subset, erros, propriedades, GIDs, `depthMode`, composição condicional, âncora, culling visual; mapas reais, baú externo, caixa de remessa, estufa a oeste com portas interativas `requiresInteraction` da casa/estufa e portais sem a flag automáticos |
+| Mapas | `TiledMapTests`, `MapDepthTests`, `FarmMapTests`, `GreenhouseMapTests`, `TransitionInteractionTests` | subset, erros, propriedades, GIDs, `depthMode`, composição condicional, âncora, culling visual; mapas reais, baú externo, caixa de remessa, estufa a oeste com entradas interativas `requiresInteraction` da casa/estufa, saídas internas automáticas por contato e portais sem a flag automáticos |
 | Validação de conteúdo | `ContentStructureTests`, `ContentValidatorTests`, `ContentValidationCommandTests` | estrutura dos dados, referências semânticas, assets, determinismo, CLI e códigos de saída; inclui baú/portas e conteúdo Fase 28 |
 | Baú de teste | `ChestTests` | 36 slots, transferência transacional, round-trip, semente determinística dos 28 itens da Fase 28 e clique direito acumulativo no cursor (identidade/qualidade, `MaxStack`) |
 | Remessa diária | `ShippingBinTests`, `ShippingPersistenceTests`, `ShippingMapTests`, `ShippingSummaryLayoutTests`, `ShippingMenuLayoutTests`, `ShippingSessionTests`, `ShippingStorageMigrationTests`, `DayTransitionTransactionTests` | lista sem slots fixos, `RetrievableCount`/migração dos 36 slots antigos e inferência D095, venda/preços/qualidade/limites/overflow, envio unitário/de pilha, acúmulo/retirada do último grupo e bloqueio dos anteriores, layout responsivo, save e transição sem duplicação em falha/retry |
 | Economia e comércio | `EconomyPricingTests`, `WalletTests`, `EconomyTradingTests`, `EconomyPersistenceTests`, `CommerceCatalogTests`, `CommerceStateTests`, `CommerceServiceTests`, `CommerceDirectSaleTests`, `CommerceBuyRepeatTests`, `CommercePersistenceTests`, `CommerceMenuLayoutTests`, `CommerceDayTransitionTests`, `EconomyCycleSimulationTests`; Contracts `DeterministicRandomContractTests`, `ContainerTransactionContractTests` | preços/qualidades/piso, ledger e idempotência sem duplicação, compras/vendas diretas, venda por slot do inventário real com política do comerciante (pilha inteira/1/metade), sessão de cursor (compra unitária repetida→cursor acumulado, mover/empilhar, devolução atômica, limite/estoque/ouro), repetição por botão direito (`>650` ms/600 ms, inativo/reset, passos de 16 ms, negativo/saturação), guarda de input de 180 ms (compras iniciais/CheckAction/vendas, sem bloquear tiques de repetição), horários/dias/estações/desbloqueios/estoque/limites, ofertas itinerantes determinísticas persistidas, layouts e hit testing (abas Comprar/Inventário; ofertas com sprite, 4 linhas em 480×270/800×600 e 2 em 320×200, pitch 34/ícone 32, sem controles de quantidade/ação, barra de rolagem lateral com setas/trilho/polegar arrastável e roda do mouse; inventário 12×1 na aba Inventário), save/migração, ciclos reais de 28/112 dias e auditoria contábil; `DeterministicRandom` (incluindo `NextSingle`) e `ContainerTransaction` isolados na Engine |
-| UI/HUD e menu do jogador | `DemoHudLayoutTests`, `PlayerMenuTests`, `DemoUiPointerTests`, `CommerceMenuLayoutTests` | HUD de ouro `{0}g` no topo direito abaixo do calendário, separado de hotbar/saúde/energia, inventário com fazenda/saldo/data sem Remessa/Ganhos, foco/consumo de ponteiro e layout responsivo |
+| UI/HUD e menu do jogador | `DemoHudLayoutTests`, `HudCardAtlasTests`, `PlayerMenuTests`, `DemoUiPointerTests`, `CommerceMenuLayoutTests` | Cartão superior do HUD (data/estação/ano, clima, horário e ouro `{0}g` no rodapé) com `GetHudCardBounds`, atlas 128×32, offset da hotbar 17 e recuo em 150%, separado de hotbar/saúde/energia; inventário com fazenda/saldo/data sem Remessa/Ganhos, foco/consumo de ponteiro e layout responsivo |
 | Data, transição e snapshots | `DeveloperDateOverrideTests`, `DayTransitionTransactionTests`, `AtmosphereTests`, `SeasonalIntegrationTests`, `DeveloperPanelStateTests` | override sincroniza farming/árvores e clima determinístico; rejeita alvo atrasado/chuva com solo seco sem lançar; cena de despertar recebe a coleção candidata; transação diária preserva snapshots/save; foco/scroll do painel via `ScrollWindow` |
 | Entidades | `EntityTests`, `InteractionQueryTests` | identidade, coleção, alcance, desempate |
 | Cenas | `SceneManagerTests` | ordem de transição, ownership, reentrância e descarte de cena pendente |
@@ -3226,6 +3258,7 @@ loop normal sem recuperar tempo real.
 | Tempo | Ano/estação/dia/hora e ticks; preview de hora, ±10 min/±1 h, data ±1 dia, +10 min processado, avanço de 1/3 dias, rewind/checkpoint | Não há campo numérico para inserir horário exato; dia da semana não está disponível. Data/hora direta é `OVERRIDE — NOT SIMULATED`; step usa clock/scheduler/agenda existentes; dia usa o runner canônico. |
 | Clima | Condição atual, previsão, preview visual, aplicar clima de hoje/amanhã e desfazer o último override | Apenas cinco valores reais: sol, chuva, vento, tempestade e neve. Override de hoje não aplica consequências retroativas; previsão é processada na virada canônica. |
 | Fazenda | Contagem de tiles, recursos, baús, inventário, alvo de cultivo e ID/estágio/HP/colisão do recurso selecionado; previews de estação/hora | Sem crescimento instantâneo, grant, reset de recursos ou efeito climático manual. |
+| Ouro | Saldo atual/revisão/teto/ganhos vitalícios, histórico e último lançamento; botões `Adicionar 100g`, `1.000g`, `10.000g`, `100.000g`, `1.000.000g` | Cada clique registra `AdministrativeAdjustment` no ledger real da `Wallet` via `Wallet.TryRecord`, respeita teto/revisão, captura checkpoint e não salva automaticamente; sem campo livre nem remoção de ouro. |
 | Jogador | Posição, HP, hotbar e item selecionado; cura de teste e mudança de slot | Cura usa `PlayerCombatState.RestoreFull`, cria checkpoint e requer estado capturável. |
 | NPCs | Roster, área, posição, compromisso ativo, status e planos de navegação BFS | Sem teleporte forçado, amizade, corações ou edição de agenda. Diálogo continua por `CheckAction` contextual. |
 | Mundo | Área, dimensões, spawns reais, posição e overlay de colisão; warp Fazenda/Casa | Sem destinos futuros, overlay depth/nav/footprint ou teleporte para coordenada arbitrária. |
@@ -3241,7 +3274,14 @@ desfazer restaura somente o clima anterior enquanto perfil/sessão forem os mesm
 Chuva aplicada a hoje não molha o solo retroativamente. Clima de amanhã fica como
 forecast override e suas consequências só são processadas pelo `DayTransitionRunner`.
 Alterações de domínio ficam dirty; use Salvar sandbox/F5 ou o save normal do sono
-para gravá-las, pois fechar o painel não grava automaticamente.
+para gravá-las, pois fechar o painel não grava automaticamente. Os botões da página
+Ouro creditam apenas valores fixos (`DeveloperGoldAmounts`) por lançamento
+`WalletTransactionType.AdministrativeAdjustment` no ledger real da `Wallet`, com
+`Reason = devtools-gold`, `Channel = developer-tools` e metadata `cheat=add-gold`;
+o saldo não é truncado no teto nem em revisão saturada, e a carteira imutável é
+substituída somente após validação. A ativação captura o checkpoint do painel,
+chama `RefreshEconomyHud` e marca dirty; o lançamento integra o save/snapshot
+existentes sem schema novo.
 
 Override de data/hora cria um candidato em sessão com `TryCreateDateOverrideCandidate`,
 que sincroniza `WorldTime`, `Farming.LastProcessedDay` e
@@ -3448,7 +3488,8 @@ local e tag anotada `phase-31`, sem push.
   carteira/ledger. `ShippingCategoryCatalog` não ganhou categoria de peixe: no resumo
   29-B a pesca cai em `other`.
 - **Save/transição:** `FishingSaveData` é campo aditivo/opcional de `DemoSaveData`
-  (revisão `phase29-2` mantida, sem bump; `null` explícito rejeitado). O
+  (revisão `phase29-2` mantida naquele momento, sem bump; `null` explícito rejeitado;
+  superada por `phase32-1` em 28/12/2026 com a casa compacta). O
   `DayTransitionRunner` recebe `Fishing`/`FishingCatalog`/`FishingWorldSeed`, chama
   `AdvanceDay` no candidato antes de publicar/gravar e preserva farming/economia/NPCs.
   Capturas pendentes são entregues automaticamente quando há espaço; `RecordCatch` só
@@ -3577,8 +3618,9 @@ aditivo: fixtures legadas sem `foraging.json` continuam aceitas.
   serviços existentes (sem duplicação).
 - **Persistência:** `ForagingSaveData` é campo aditivo opcional de `DemoSaveData`
   (`null` explícito rejeitado; saves 28–30 carregam com defaults); `DemoSaveData.Validate`
-  chama `ForagingSaveData.ValidateStructure`; `CurrentContentRevision` permanece
-  `phase29-2` e o mapa declara `contentRevision: phase31-1`.
+  chama `ForagingSaveData.ValidateStructure`; `CurrentContentRevision` permanecia
+  `phase29-2` na Fase 31 (superada por `phase32-1` em 28/12/2026 com a casa compacta) e
+  o mapa declara `contentRevision: phase31-1`.
 - **Validação (`ForagingContentValidator`):** itens/atlas/ícones/economia, origem e
   tags futuras sem violar escopo, pools/entradas únicas/estações/climas/pesos/custos,
   arbustos/janelas sem sobreposição, árvores/estágios/musgo/sementes não-coletáveis,
@@ -3722,3 +3764,147 @@ com **Engine KEEP** (sem API genérica nova; detalhes de uso em §16.13 e §16.1
 - **Ownership e verificação:** Game **EXTEND**, Engine **KEEP**; suíte
   **1.930/1.930** em Debug e Release, `--validate-content` 0/0 e smoke Release isolado
   rc=0. Confirmação visual/manual em `./play` permanece `NOT VERIFIED`.
+
+## Fase 32 — revisão contínua: cartão superior do HUD (28/12/2026)
+
+- **Contrato do atlas:** `Presentation/UI/HudCardAtlas.cs` (Game, NEW, `static`) define
+  `TextureAsset = "Sprites/UI/HudCard"`, `TextureWidth = 128`, `TextureHeight = 32`,
+  `CellSize = 16`, `Columns = 8`, `Rows = 2`, `FrameCount = 16` e os índices
+  `Sunny=0`, `Rain=1`, `Wind=2`, `Storm=3`, `Snow=4`, `Spring=5`, `Summer=6`,
+  `Autumn=7`, `Winter=8`, `Coin=9`. `Cell(int frame)` valida o intervalo 0–15 e devolve
+  `Rectangle(frame % 8 * 16, frame / 8 * 16, 16, 16)`; `WeatherFrame(WeatherKind)` e
+  `SeasonFrame(int seasonIndex 0..3)` traduzem o estado real do jogo, lançando
+  `ArgumentOutOfRangeException` para valores inválidos.
+- **Desenho:** `Presentation/UI/DemoHudCardView.cs` (Game, NEW, `static`) recebe
+  `SpriteRenderer`, `SpriteFont`, `Rectangle bounds`, textos de data/horário/ouro e os
+  frames de estação/clima mais o `Texture2D` do atlas. Desenha por código a moldura de
+  madeira, o papel, o divisor, o medalhão de estação e a caixa de clima e o rodapé por
+  `SpriteRenderer.DrawRectangle`, os ícones por `DrawSprite` com `HudCardAtlas.Cell` e os
+  textos por `DrawText`; não guarda estado nem aloca por frame (helper de pintinhas sem
+  array por chamada).
+- **Layout:** `DemoHudLayout` expõe `HudCardMinWidth = 148`, `HudCardMainHeight = 30`,
+  `HudCardFooterHeight = 18`, `HudCardHeight = 48`, `HudCardWeatherBoxSize = 20`,
+  `HudCardWeatherRight = 5`, `HudCardDateX = 28`, `HudCardDateGap = 4`,
+  `HudCardCoinX = 4`, `HudCardCoinSize = 16`, `HudCardGoldRight = 6`,
+  `HudCardGoldGap = 4`, `HudCardMeterGap = 2` e
+  `GetHudCardBounds(int dateTextWidth, int goldTextWidth, int offsetY = 0)`: largura
+  `max(148, 28 + date + 4 + 25, 4 + 16 + 4 + gold + 6)`, topo
+  `HeaderTop + offsetY`, borda direita `LogicalSize.X - EdgeMargin`; se cruzar
+  `PlayerHealthBounds`/`PlayerEnergyBounds`, recua para `min(health.Left, energy.Left) - 2 - width`;
+  se não couber na área lógica lança `ArgumentOutOfRangeException`. Em 480×270,
+  `GetHudCardBounds(82, 21)` → `(328, 21, 148, 48)`; em 150% com offset 17 →
+  `(140, 38, 148, 48)`.
+- **Integração no jogo:** `DemoGame.DrawHudCard` mede data e ouro com `_font.MeasureString`,
+  chama `GetHudCardBounds(..., _uiState.TopHudOffsetY)` e `DemoHudCardView.Draw` com
+  `HudCardAtlas.SeasonFrame(_calendarSeason)`, `HudCardAtlas.WeatherFrame(_weather.Today)`
+  e `_hudCardAtlas`, apenas fora de menu e do painel de desenvolvimento. `RefreshCalendarText`
+  preenche `_calendarDate` (`GameCalendar.FormatDate`), `_calendarTime`
+  (`GameCalendar.DisplayBlockText`) e `_calendarSeason` (`GameDate.FromDayIndex(day).SeasonIndex`);
+  ao voltar ao título esses campos são limpos. `DemoGame.PlayerMenu` carrega e valida
+  `_hudCardAtlas` em `LoadPlayerMenu` (128×32). `DemoHotbarPlacement.TopHudOffsetY`
+  passou a usar `HudCardHeight`: devolve 17 em 480×270 quando a hotbar elevada ocupa o
+  topo e 0 quando ela está abaixo do cartão ou na base.
+- **Pipeline e validação:** `Content/Content.mgcb` compila `Sprites/UI/HudCard.png`
+  (`ColorKeyEnabled=False`); `Content/Manifests/assets.json` registra
+  `sprite.ui.hudcard` como `provisional`/`runtime`; `ContentValidator` valida o arquivo
+  e as dimensões 128×32 pela `AssetUsage.HudCard`. A arte provisória original e seus
+  limites estão em `docs/ART_PRODUCTION.md`; nenhum gerador bloqueado foi executado.
+- **Compatibilidade:** os formatos `calendarFormat` e `dateFormat` continuam no contrato
+  de `settings.json`/`DemoConfiguration`/`GameCalendar` e nos testes; o cartão apenas
+  desenha data e hora separadamente. `DrawCalendarText`, `DrawEconomyHud`,
+  `GetPlayerGoldBounds` e as constantes antigas de ícone/ouro não existem mais;
+  `DemoUiPointer`/`DemoUiPointerTests` permanecem inalterados (o cartão não consome
+  ponteiro). Engine **KEEP** (renderer, fonte e escala existentes bastam); Game
+  **EXTEND**; sem novo `Dnnn`.
+- **Testes e verificação:** `HudCardAtlasTests` (3 fatos),
+  `DemoHudLayoutTests` (cartão padrão/dinâmico, recuo em 150% e rejeições),
+  `DemoHotbarPlacementTests` (offset 17 e não sobreposição),
+  `DemoUiStateTests` (`TopHudOffsetY == 17`) e
+  `ContentValidatorTests.HudCardAtlasDimensionsMustMatchTheContract`; suíte
+  **1.940/1.940** em Debug e Release, builds 0/0, `--validate-content` 0/0, captura
+  Release isolada com 12 PNGs rc=0 e smoke Release isolado rc=0. A revisão
+  visual/manual em `./play` permanece `NOT VERIFIED`.
+
+## Fase 32 — revisão contínua: itens do inventário no chão (29/12/2026)
+
+- **Como jogar:** abra o inventário (`E`), pressione e arraste uma pilha do slot para
+  fora do painel do menu e solte, inclusive na borda/fora da área lógica da janela.
+  A pilha sai do slot e aparece no chão em um tile livre próximo, à frente do jogador
+  quando possível; ferramentas/itens de slot único e mochilas continuam no cursor e
+  não podem ser largados. Fechar o menu ou perder o ponteiro cancela a soltura e
+  devolve a pilha, sem perda.
+- **Representação e coleta:** o item no chão usa ícone de 8×8 com sombra e salto curto
+  e é desenhado na ordem de profundidade. A coleta automática ocorre após 0,35 s e
+  raio de 11 px, preservando quantidade e qualidade; inventário parcialmente cheio
+  recolhe o que cabe e deixa o restante, e inventário cheio mostra o aviso uma vez.
+  Uma pilha largada sob o jogador só é recolhida depois que ele sai do raio uma vez
+  (`DroppedItemCollection.PickupArmed`). Use `World/DroppedItemCollection.cs` para
+  novas regras de chão; não duplique coleta no `Inventory`.
+- **Persistência e validação:** `DemoSaveData.DroppedItems` é opcional/aditivo
+  (`DroppedItemsSaveData.Items` com `Id`, `AreaId`, `ItemId`, `Quantity`, `Quality`,
+  `X`, `Y`); `DemoSaveData.Validate`/`DroppedItemCollection.ValidateSaveStructure`
+  rejeitam área inexistente, coordenadas fora do mapa, ID vazio/repetido, quantidade
+  inválida e qualidade inválida; `Restore` também rejeita item desconhecido, mochila,
+  item de slot único, estoque acima do `MaxStack` e qualidade não permitida. A idade e
+  a animação são transitórias e não são salvas.
+- **Ownership e verificação:** Game **EXTEND** (`DroppedItemCollection`,
+  `DemoScene`, `InventoryEdit`, `PlayerMenuLayout`, `DemoGame.PlayerMenu`,
+  `DemoSaveData`); Engine **KEEP** (sem alteração em `src/CCChaos.Engine`). Testes em
+  `DroppedItemTests` (13 casos), `PlayerMenuTests` (6 casos novos) e
+  `DemoSaveValidationTests` (1 caso novo); suíte **1.985/1.985** em Debug e Release,
+  `--validate-content` 0/0 e smoke Release isolado `--frames 180` rc=0. A revisão
+  visual/manual do gesto de arrastar/soltar em `./play` permanece `NOT VERIFIED`.
+
+## Fase 32 — revisão contínua: notificações de item recebido no HUD (29/12/2026)
+
+- **Como funciona:** ao receber um item, aparece uma caixa de papel/madeira no canto
+  inferior esquerdo, acima da hotbar, com o sprite do item, o nome e a quantidade
+  apenas quando maior que 1 (como no Stardew Valley 1.6). A mensagem permanece 3,5 s,
+  entra com o ícone ampliado (~1,55× até 1× em 0,5 s), some com fade de 0,02 por
+  atualização e empilha as mais recentes na base. Entregas do mesmo `ItemId` somam a
+  quantidade e reiniciam o tempo na mesma caixa. Em 480×270 cabem 4 caixas visíveis
+  (1 em 150%); as antigas excedentes continuam na fila. As caixas não aparecem em
+  menu, diálogo ou painel de desenvolvedor.
+- **API e integração:** use `Presentation/UI/PickupNoticeFeed.cs` (`PickupNotice`,
+  `PickupNoticeFeed.Add/Update/Clear`) para estado e temporização; o desenho fica em
+  `Presentation/UI/DemoPickupNoticeView.cs` e a geometria em `DemoHudLayout`
+  (`PickupNoticeHeight`, `PickupNoticeStackStep`, `PickupNoticeMaxWidth`,
+  `PickupNoticeMaxTextWidth`, `GetPickupNoticeBounds`). `DemoScene` recebe o callback
+  opcional `Action<string,int> itemGained` e centraliza os avisos em
+  `NotifyItemGained`/`NotifyForageGain`; `DemoGame.OnItemGained` resolve o
+  `DisplayName` pelo catálogo e atualiza o feed a cada frame. `SceneEffects.Pickup`
+  mantém apenas as faíscas; não existe mais `pickupText` nem texto `+N Gosma`.
+- **Pontos de aquisição cobertos:** gosma da arena, itens largados no chão, capturas e
+  covos de pesca, coleta silvestre, colheita de cultivos, árvores frutíferas, corte de
+  árvore silvestre, recompensas de recursos e remoção de objetos colocados/árvores
+  frutíferas. Falhas e devoluções de inventário cheio não notificam. Para um novo ganho
+  real, chame `NotifyItemGained` no ponto de sucesso após o `Inventory.Add` validado;
+  não crie outro feed nem duplique HUD no Game.
+- **Ownership e verificação:** Game **EXTEND**; Engine **KEEP** (`SpriteRenderer`,
+  `SpriteFont` e atlas existentes bastavam; sem alteração em `src/CCChaos.Engine`).
+  Testes em `PickupNoticeTests` (5 casos), `DemoHudLayoutTests` (geometria e teoria de
+  16 escalas 75–150%) e `AtmosphereTests`; suíte **2.007/2.007** em Debug e Release,
+  `--validate-content` 0/0 e smoke Release isolado `--frames 180` rc=0. A confirmação
+  visual/manual das caixas em `./play` permanece `NOT VERIFIED`.
+
+## Fase 32 — revisão contínua: ocupação de tiles por itens largados e texto das notificações (29/12/2026)
+
+- **Itens largados:** `DroppedItemCollection.OccupiesTile(areaId, tileX, tileY,
+  tileSize)` informa se já existe um item largado no tile daquela área (valida `areaId`
+  não vazio e `tileSize > 0`). `DemoScene.TryFindDropTile` usa essa consulta junto com
+  `_collisionGrid.IsSolid` para rejeitar candidatos ocupados, de modo que cada novo
+  drop escolha um tile livre diferente e não sobreponha sprites 8×8. O tile ocupado
+  continua sendo apenas uma regra de escolha de queda; itens largados não bloqueiam
+  colisão nem alteram `DroppedItems` no save. Ao adicionar outro critério de ocupação
+  de tile para drops, estenda `TryFindDropTile` em vez de duplicar a busca.
+- **Texto das notificações:** `DemoPickupNoticeView` desenha o nome do item em uma
+  única chamada `DrawText` com tinta escura sobre o papel, sem sombra deslocada em
+  segundo desenho; mantenha esse desenho simples ao ajustar as caixas para evitar
+  aparência de texto duplicado. A quantidade só é desenhada quando maior que 1.
+- **Ownership e verificação:** Game **EXTEND** (`DroppedItemCollection`, `DemoScene`,
+  `DemoPickupNoticeView`, `DroppedItemTests`); Engine **KEEP** (sem alteração em
+  `src/CCChaos.Engine`). Teste novo
+  `DropTileSelectionSkipsTilesOccupiedByExistingDroppedItems` em `DroppedItemTests`;
+  suíte **2.008/2.008** em Debug e Release, `--validate-content` 0/0 e smoke Release
+  isolado `--frames 180` rc=0. A confirmação visual/manual em `./play` permanece
+  `NOT VERIFIED`.

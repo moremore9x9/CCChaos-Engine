@@ -24,6 +24,7 @@ internal enum ItemCategory
     FishingRod,
     CrabPot,
     Forage,
+    Backpack,
 }
 
 /// <summary>Definição imutável de um item autorado; não contém textura nem estado de inventário.</summary>
@@ -44,6 +45,7 @@ internal sealed record ItemDefinition(
         or ItemCategory.Algae or ItemCategory.Treasure;
     public bool AllowsQuality => Category is ItemCategory.Produce or ItemCategory.Fish;
     public bool IsArtless => AtlasFrame < 0 && IconFrame is null;
+    public bool IsBackpack => Category == ItemCategory.Backpack;
     public bool UsesSingleSlot => IsTool || IsWeapon || Category == ItemCategory.FishingRod;
 }
 
@@ -124,7 +126,8 @@ internal sealed class ItemCatalog
                     throw new JsonException($"O item '{entry.Id}' deve usar atlasFrame -1 ou um frame válido.");
             }
             else if (entry.Category is ItemCategory.Produce or ItemCategory.Fertilizer
-                or ItemCategory.Sprinkler or ItemCategory.Sapling or ItemCategory.Forage)
+                or ItemCategory.Sprinkler or ItemCategory.Sapling or ItemCategory.Forage
+                or ItemCategory.Backpack)
             {
                 // Itens com ícone próprio usam atlasFrame -1 e um iconFrame do atlas de
                 // ícones; outro frame continua sujeito ao atlas principal de farming.
@@ -143,15 +146,20 @@ internal sealed class ItemCatalog
             if (itemIconTextureAsset is not null
                 && itemIconTextureAsset != FishingIconAtlas.TextureAsset
                 && itemIconTextureAsset != ForagingIconAtlas.TextureAsset
+                && itemIconTextureAsset != BackpackIconAtlas.TextureAsset
                 && itemIconTextureAsset != document.IconTextureAsset)
                 throw new JsonException(
                     $"O item '{entry.Id}' declara um iconTextureAsset desconhecido.");
             string? iconTextureAsset = itemIconTextureAsset ?? document.IconTextureAsset;
             bool usesFishingIcons = iconTextureAsset == FishingIconAtlas.TextureAsset;
             bool usesForagingIcons = iconTextureAsset == ForagingIconAtlas.TextureAsset;
+            bool usesBackpackIcons = iconTextureAsset == BackpackIconAtlas.TextureAsset;
             if (usesFishingIcons && !fishingItem)
                 throw new JsonException(
                     $"O item '{entry.Id}' não é de pesca e não pode usar o atlas de ícones de pesca.");
+            if (usesBackpackIcons && entry.Category != ItemCategory.Backpack)
+                throw new JsonException(
+                    $"O item '{entry.Id}' não é mochila e não pode usar o atlas de ícones de mochilas.");
 
             if (entry.IconFrame is int iconFrame)
             {
@@ -159,13 +167,17 @@ internal sealed class ItemCatalog
                     ? FishingIconAtlas.IsValidItemFrame(iconFrame)
                     : usesForagingIcons
                         ? ForagingIconAtlas.IsValidFrame(iconFrame)
-                        : FarmingIconAtlas.IsValidFrame(iconFrame);
+                        : usesBackpackIcons
+                            ? BackpackIconAtlas.IsValidFrame(iconFrame)
+                            : FarmingIconAtlas.IsValidFrame(iconFrame);
                 if (!valid)
                     throw new JsonException(usesFishingIcons
                         ? $"O item '{entry.Id}' referencia um iconFrame fora de 0..{FishingIconAtlas.ItemFrameCount - 1}."
                         : usesForagingIcons
                             ? $"O item '{entry.Id}' referencia um iconFrame fora de 0..{ForagingIconAtlas.FrameCount - 1}."
-                            : $"O item '{entry.Id}' referencia um iconFrame fora de 0..{FarmingIconAtlas.FrameCount - 1}.");
+                            : usesBackpackIcons
+                                ? $"O item '{entry.Id}' referencia um iconFrame fora de 0..{BackpackIconAtlas.FrameCount - 1}."
+                                : $"O item '{entry.Id}' referencia um iconFrame fora de 0..{FarmingIconAtlas.FrameCount - 1}.");
             }
             if (entry.AtlasFrame < 0 && (entry.IconFrame is null || iconTextureAsset is null))
                 throw new JsonException($"O item '{entry.Id}' sem atlasFrame precisa de iconFrame e iconTextureAsset.");
@@ -255,6 +267,18 @@ internal sealed class ItemCatalog
                         || iconTextureAsset != ForagingIconAtlas.TextureAsset)
                         throw new JsonException(
                             $"O item de coleta '{entry.Id}' precisa usar o atlas de ícones de coleta.");
+                    break;
+                case ItemCategory.Backpack:
+                    if (entry.MaxStack != 1)
+                        throw new JsonException($"A mochila '{entry.Id}' deve ter maxStack 1.");
+                    if (cropId is not null)
+                        throw new JsonException($"A mochila '{entry.Id}' não pode declarar cropId.");
+                    if (entry.Weapon is not null)
+                        throw new JsonException($"A mochila '{entry.Id}' não pode declarar weapon.");
+                    if (entry.AtlasFrame != -1 || entry.IconFrame is null
+                        || iconTextureAsset != BackpackIconAtlas.TextureAsset)
+                        throw new JsonException(
+                            $"A mochila '{entry.Id}' precisa usar o atlas de ícones de mochilas.");
                     break;
                 default:
                     throw new JsonException($"Categoria de item inválida em '{entry.Id}'.");

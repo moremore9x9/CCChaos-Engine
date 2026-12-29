@@ -28,16 +28,32 @@ internal sealed class DemoHudLayout
     public const int HeaderTextInsetX = 4;
     public const int DiagnosticsTitleGapY = 2;
     public const int DiagnosticsBottomPadding = 2;
-    public const int WeatherIconSize = 16;
-    public const int GoldGapY = 2;
-    public const int GoldPaddingX = 3;
-    public const int GoldPaddingY = 2;
+    public const int HudCardMinWidth = 148;
+    public const int HudCardMainHeight = 30;
+    public const int HudCardFooterHeight = 18;
+    public const int HudCardHeight = HudCardMainHeight + HudCardFooterHeight;
+    public const int HudCardWeatherBoxSize = 20;
+    public const int HudCardWeatherRight = 5;
+    public const int HudCardDateX = 28;
+    public const int HudCardDateGap = 4;
+    public const int HudCardCoinX = 4;
+    public const int HudCardCoinSize = 16;
+    public const int HudCardGoldRight = 6;
+    public const int HudCardGoldGap = 4;
+    public const int HudCardMeterGap = 2;
     public const int PlayerMeterWidth = 12;
     public const int PlayerMeterGap = 2;
     public const int PlayerEnergyMeterHeight = 72;
     public const int PlayerHealthMeterHeight = 54;
     public const int PlayerMeterTooltipGap = 4;
     public const int PlayerMeterTooltipOffsetY = 10;
+    public const int PickupNoticeHeight = 24;
+    public const int PickupNoticeGap = 4;
+    public const int PickupNoticeStackStep = 28;
+    public const int PickupNoticeIconWidth = 26;
+    public const int PickupNoticeTextOffsetX = 30;
+    public const int PickupNoticeRightPadding = 6;
+    public const int PickupNoticeMinimumWidth = PickupNoticeTextOffsetX + PickupNoticeRightPadding;
 
     private static readonly string[] DefaultInstructionLines = ["", "", ""];
 
@@ -73,6 +89,25 @@ internal sealed class DemoHudLayout
 
     /// <summary>Quantidade de linhas de diagnóstico que cabem antes da hotbar; pode ser zero.</summary>
     public int VisibleDiagnosticsLineCount { get; }
+
+    /// <summary>Base das notificações de item, logo acima da hotbar.</summary>
+    public int PickupNoticeBottom => HotbarBounds.Top - PickupNoticeGap;
+
+    /// <summary>Limite superior para as notificações não encostarem no cabeçalho visível.</summary>
+    public int PickupNoticeTopLimit => HeaderTop + Math.Max(HeaderCompactHeight, HeaderDiagnosticsHeight)
+        + PickupNoticeGap;
+
+    /// <summary>Quantidade de caixas de item que cabem empilhadas acima da hotbar.</summary>
+    public int VisiblePickupNoticeCount => Math.Max(0,
+        (PickupNoticeBottom - PickupNoticeTopLimit) / PickupNoticeStackStep);
+
+    /// <summary>Largura máxima da caixa, sem invadir as barras do jogador.</summary>
+    public int PickupNoticeMaxWidth => Math.Max(PickupNoticeMinimumWidth,
+        Math.Min(LogicalSize.X - EdgeMargin * 2,
+            Math.Min(PlayerHealthBounds.Left, PlayerEnergyBounds.Left) - EdgeMargin - PickupNoticeGap));
+
+    public int PickupNoticeMaxTextWidth =>
+        PickupNoticeMaxWidth - PickupNoticeTextOffsetX - PickupNoticeRightPadding;
 
     private DemoHudLayout(Point logicalSize, Rectangle hintStripBounds, SlotGridLayout hotbarLayout,
         Rectangle hotbarBounds, Rectangle playerHealthBounds, Rectangle playerEnergyBounds,
@@ -210,17 +245,34 @@ internal sealed class DemoHudLayout
         diagnosticsVisible ? HeaderDiagnosticsHeight : HeaderCompactHeight);
 
     /// <summary>
-    /// Retângulo do contador de ouro diretamente abaixo do relógio no canto superior direito,
-    /// como no HUD de Stardew Valley. Fica fora da hotbar e das barras do jogador.
+    /// Retângulo do cartão superior de data, estação, clima, horário e ouro no canto direito.
+    /// A largura cresce para acomodar a data e o ouro medidos, sem encostar na caixa de clima
+    /// nem na moeda; quando o deslocamento vertical o aproxima das barras do jogador, o cartão
+    /// recua para a esquerda delas. Não sobrepõe a hotbar na base nem quando deslocado.
     /// </summary>
-    public Rectangle GetPlayerGoldBounds(int textWidth, int offsetY = 0)
+    public Rectangle GetHudCardBounds(int dateTextWidth, int goldTextWidth, int offsetY = 0)
     {
-        ArgumentOutOfRangeException.ThrowIfNegative(textWidth);
-        int width = textWidth + GoldPaddingX * 2;
-        int height = LineSpacing + GoldPaddingY * 2;
-        int right = LogicalSize.X - EdgeMargin - HeaderTextInsetX;
-        int top = HeaderTop + HeaderTitleOffsetY + WeatherIconSize + GoldGapY + offsetY;
-        return new Rectangle(right - width, top, width, height);
+        ArgumentOutOfRangeException.ThrowIfNegative(dateTextWidth);
+        ArgumentOutOfRangeException.ThrowIfNegative(goldTextWidth);
+        int dateRequired = HudCardDateX + dateTextWidth + HudCardDateGap
+            + HudCardWeatherBoxSize + HudCardWeatherRight;
+        int goldRequired = HudCardCoinX + HudCardCoinSize + HudCardGoldGap
+            + goldTextWidth + HudCardGoldRight;
+        int width = Math.Max(HudCardMinWidth, Math.Max(dateRequired, goldRequired));
+        int top = HeaderTop + offsetY;
+        int right = LogicalSize.X - EdgeMargin;
+        var card = new Rectangle(right - width, top, width, HudCardHeight);
+        if (card.Intersects(PlayerHealthBounds) || card.Intersects(PlayerEnergyBounds))
+        {
+            int meterLeft = Math.Min(PlayerHealthBounds.Left, PlayerEnergyBounds.Left);
+            card.X = meterLeft - HudCardMeterGap - width;
+        }
+        if (!LogicalBounds.Contains(card))
+        {
+            throw new ArgumentOutOfRangeException(nameof(dateTextWidth),
+                "O cartão superior do HUD não cabe na viewport lógica com as dimensões de texto informadas.");
+        }
+        return card;
     }
 
     /// <summary>
@@ -277,6 +329,20 @@ internal sealed class DemoHudLayout
     /// <summary>Posição do texto do cabeçalho, relativa ao topo do cabeçalho.</summary>
     public Point GetHeaderTextPosition(int offsetY) => new(
         EdgeMargin + HeaderTextInsetX, HeaderTop + offsetY);
+
+    /// <summary>
+    /// Retângulo de uma notificação de item; a linha 0 é a mais recente, junto à base.
+    /// </summary>
+    public Rectangle GetPickupNoticeBounds(int row, int width)
+    {
+        if (row < 0 || row >= VisiblePickupNoticeCount)
+            throw new ArgumentOutOfRangeException(nameof(row));
+        if (width < PickupNoticeMinimumWidth || width > PickupNoticeMaxWidth)
+            throw new ArgumentOutOfRangeException(nameof(width));
+        return new Rectangle(EdgeMargin,
+            PickupNoticeBottom - PickupNoticeHeight - row * PickupNoticeStackStep, width,
+            PickupNoticeHeight);
+    }
 
     private static (Rectangle Health, Rectangle Energy) CalculatePlayerMeterBounds(
         Point logicalSize, Rectangle hotbar)

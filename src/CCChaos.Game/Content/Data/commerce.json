@@ -120,6 +120,20 @@
           "stockRule": "daily",
           "maxPerTransaction": 2,
           "pricePercent": 100
+        },
+        {
+          "itemId": "backpackLarge",
+          "stock": 1,
+          "stockRule": "daily",
+          "maxPerTransaction": 1,
+          "pricePercent": 100
+        },
+        {
+          "itemId": "backpackDeluxe",
+          "stock": 1,
+          "stockRule": "daily",
+          "maxPerTransaction": 1,
+          "pricePercent": 100
         }
       ],
       "accepts": [

@@ -719,7 +719,7 @@
       "typeId": "tree",
       "visual": {
         "layerId": "FarmTree37",
-        "tileX": 41,
+        "tileX": 57,
         "tileY": 7,
         "width": 3,
         "height": 4,
@@ -727,7 +727,7 @@
       },
       "blockingCells": [
         {
-          "x": 42,
+          "x": 58,
           "y": 10
         }
       ]

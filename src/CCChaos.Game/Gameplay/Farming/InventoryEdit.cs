@@ -4,24 +4,30 @@ namespace CCChaos.Game.Farming;
 /// continua completo. Uma entrega integral publica os slots juntos; cancelar abandona o candidato.</summary>
 internal sealed class InventoryEdit
 {
-    private readonly InventorySlot[] _candidate = new InventorySlot[Inventory.SlotCount];
+    private InventorySlot[] _candidate = new InventorySlot[Inventory.SlotCount];
+    private int _candidateLength;
     private Inventory? _inventory;
     private long _revision;
 
     public InventorySlot Held { get; private set; }
-    public InventorySlot Read(Inventory inventory, int index) =>
-        ReferenceEquals(_inventory, inventory) && _revision == inventory.Revision
-            ? _candidate[index] : inventory.Slots[index];
+    public InventorySlot Read(Inventory inventory, int index)
+    {
+        if (ReferenceEquals(_inventory, inventory) && _revision == inventory.Revision
+            && (uint)index < (uint)_candidateLength)
+            return _candidate[index];
+        return (uint)index < (uint)inventory.Slots.Count ? inventory.Slots[index] : InventorySlot.Empty;
+    }
 
     public void Cancel()
     {
         Held = default;
         _inventory = null;
+        _candidateLength = 0;
     }
 
     public bool Transfer(Inventory inventory, ItemCatalog catalog, int index, bool single)
     {
-        if ((uint)index >= Inventory.SlotCount) return false;
+        if ((uint)index >= (uint)inventory.Slots.Count) return false;
         if (_inventory is not null && (!ReferenceEquals(_inventory, inventory) || _revision != inventory.Revision))
             Cancel();
         InventorySlot slot = Read(inventory, index);
@@ -67,11 +73,39 @@ internal sealed class InventoryEdit
         return Complete();
     }
 
+    /// <summary>
+    /// Retira a pilha segurada para largá-la no chão. A publicação só ocorre quando o candidato
+    /// ainda corresponde à revisão atual do inventário; ferramentas, armas, varas e mochilas
+    /// nunca podem ser descartadas.
+    /// </summary>
+    public bool TryTakeHeldForDrop(ItemCatalog catalog, out InventorySlot dropped)
+    {
+        ArgumentNullException.ThrowIfNull(catalog);
+        dropped = Held;
+        if (Held.IsEmpty || _inventory is null)
+        {
+            dropped = default;
+            return false;
+        }
+        ItemDefinition item = catalog.Get(Held.ItemId!);
+        if (item.UsesSingleSlot || item.IsBackpack)
+        {
+            dropped = default;
+            return false;
+        }
+        if (!Complete())
+        {
+            dropped = default;
+            return false;
+        }
+        return true;
+    }
+
     public bool Organize(Inventory inventory, ItemCatalog catalog)
     {
         if (!Held.IsEmpty) return false;
         Begin(inventory);
-        for (int index = 0; index < _candidate.Length; index++)
+        for (int index = 0; index < _candidateLength; index++)
         {
             InventorySlot slot = _candidate[index];
             if (!slot.IsEmpty && !catalog.Get(slot.ItemId!).UsesSingleSlot) _candidate[index] = default;
@@ -100,14 +134,17 @@ internal sealed class InventoryEdit
 
     private void Begin(Inventory inventory)
     {
-        for (int i = 0; i < _candidate.Length; i++) _candidate[i] = inventory.Slots[i];
+        int count = inventory.Slots.Count;
+        if (_candidate.Length < count) _candidate = new InventorySlot[count];
+        for (int i = 0; i < count; i++) _candidate[i] = inventory.Slots[i];
+        _candidateLength = count;
         _inventory = inventory;
         _revision = inventory.Revision;
     }
 
     private bool Complete()
     {
-        bool applied = _inventory!.PublishMenuEdit(_revision, _candidate);
+        bool applied = _inventory!.PublishMenuEdit(_revision, _candidate.AsSpan(0, _candidateLength));
         Cancel();
         return applied;
     }

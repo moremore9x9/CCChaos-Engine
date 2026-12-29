@@ -77,7 +77,8 @@ internal sealed partial class DemoGame
         _commerceScrollGrabOffset = 0;
         _commerceBuyRepeat.Reset();
         _commerceLayout = new CommerceMenuLayout(_uiState.LogicalSize, modal.Entries.Count,
-            modal.SelectedIndex, modal.ScrollOffset, modal.Selling);
+            modal.SelectedIndex, modal.ScrollOffset, modal.Selling,
+            _farming.Inventory.Slots.Count);
         _commercePointer = null;
         _commerceFeedback = null;
         _commerceFeedbackError = false;
@@ -146,7 +147,8 @@ internal sealed partial class DemoGame
         modal.SelectedIndex = entries.Count == 0 ? -1 : Math.Max(0, selectedIndex);
         if (modal.SelectedIndex < 0) modal.ScrollOffset = 0;
         var probe = new CommerceMenuLayout(_uiState.LogicalSize, entries.Count,
-            modal.SelectedIndex, modal.ScrollOffset, modal.Selling);
+            modal.SelectedIndex, modal.ScrollOffset, modal.Selling,
+            _farming!.Inventory.Slots.Count);
         if (modal.SelectedIndex >= 0)
         {
             if (modal.SelectedIndex < probe.FirstEntry) modal.ScrollOffset = modal.SelectedIndex;
@@ -154,7 +156,8 @@ internal sealed partial class DemoGame
                 modal.ScrollOffset = modal.SelectedIndex - probe.VisibleRows + 1;
         }
         modal.ScrollOffset = new CommerceMenuLayout(_uiState.LogicalSize, entries.Count,
-            modal.SelectedIndex, modal.ScrollOffset, modal.Selling).CurrentScroll;
+            modal.SelectedIndex, modal.ScrollOffset, modal.Selling,
+            _farming!.Inventory.Slots.Count).CurrentScroll;
     }
 
     private void AddBuyEntry(List<CommerceEntry> entries, string itemId, long unitPrice,
@@ -163,6 +166,7 @@ internal sealed partial class DemoGame
         if (!_farming!.Items.TryGet(itemId, out ItemDefinition? item) || item is null
             || !_economyPricing!.TryGetItemPrice(itemId, out EconomyItemPrice? price)
             || price is null || !price.Buyable) return;
+        if (item.IsBackpack && CommerceService.IsBackpackOwned(_farming.Inventory, itemId)) return;
         int owned = 0;
         foreach (InventorySlot slot in _farming.Inventory.Slots)
             if (!slot.IsEmpty && string.Equals(slot.ItemId, itemId, StringComparison.Ordinal))
@@ -173,7 +177,7 @@ internal sealed partial class DemoGame
 
     private CommerceMenuLayout BuildCommerceLayout(CommerceModal modal) =>
         new(_uiState.LogicalSize, modal.Entries.Count, modal.SelectedIndex,
-            modal.ScrollOffset, modal.Selling);
+            modal.ScrollOffset, modal.Selling, _farming!.Inventory.Slots.Count);
 
     private void SetCommerceScroll(CommerceModal modal, int offset)
     {
@@ -480,7 +484,8 @@ internal sealed partial class DemoGame
             || _commerceCatalog is null || _economyPricing is null || _commerceSession is null)
             return false;
         ItemDefinition item = _farming.Items.Get(entry.ItemId);
-        if (_commerceSession.IsHolding && !_commerceSession.CanReceivePurchase(item, 1))
+        if (!item.IsBackpack && _commerceSession.IsHolding
+            && !_commerceSession.CanReceivePurchase(item, 1))
         {
             bool compatible = _commerceSession.Held is ItemStack held
                 && string.Equals(held.ItemId, entry.ItemId, StringComparison.Ordinal)
@@ -505,6 +510,18 @@ internal sealed partial class DemoGame
         }
         _wallet = updatedWallet;
         _commerceState = updatedState;
+        if (item.IsBackpack)
+        {
+            _uiState.RefreshInventory(_farming.Inventory, _farming.Items);
+            _commerceFeedback = string.Format(CultureInfo.InvariantCulture,
+                _interfaceText[TitleKey.CommerceFeedbackBackpackFormat],
+                _farming.Inventory.Slots.Count);
+            _commerceFeedbackError = false;
+            RefreshCommerceEntries(modal, entry);
+            RefreshEconomyHud();
+            _audio!.PlayInteraction();
+            return true;
+        }
         if (!_commerceSession.TakePurchased(entry.ItemId, 1))
         {
             _uiState.RefreshInventory(_farming.Inventory, _farming.Items);
@@ -546,6 +563,7 @@ internal sealed partial class DemoGame
         CommerceFailure.InsufficientSpace => TitleKey.CommerceErrorInsufficientSpace,
         CommerceFailure.GoldLimitExceeded => TitleKey.CommerceErrorGoldLimitExceeded,
         CommerceFailure.AlreadyOwned => TitleKey.CommerceErrorAlreadyOwned,
+        CommerceFailure.PrerequisiteMissing => TitleKey.CommerceErrorPrerequisiteMissing,
         CommerceFailure.Duplicate => TitleKey.CommerceErrorDuplicate,
         CommerceFailure.StaleState => TitleKey.CommerceErrorStaleState,
         _ => TitleKey.CommerceErrorInvalidState,
@@ -578,6 +596,7 @@ internal sealed partial class DemoGame
         ItemCategory.Seed => TitleKey.MenuSeedDescription,
         ItemCategory.Produce => TitleKey.MenuProduceDescription,
         ItemCategory.Weapon => TitleKey.MenuWeaponDescription,
+        ItemCategory.Backpack => TitleKey.MenuBackpackDescription,
         _ => TitleKey.MenuProduceDescription,
     };
 
@@ -656,7 +675,7 @@ internal sealed partial class DemoGame
         MenuText(renderer, _interfaceText[TitleKey.MenuInventory], layout.InventoryLabel.X,
             layout.InventoryLabel.Y, Ink);
         IReadOnlyList<InventorySlot> inventorySlots = _farming!.Inventory.Slots;
-        for (int index = 0; index < CommerceMenuLayout.InventorySlotCount; index++)
+        for (int index = 0; index < layout.InventorySlotCount; index++)
         {
             Rectangle rectangle = layout.InventorySlot(index);
             bool hovered = _commercePointer is Point slotPoint && rectangle.Contains(slotPoint);
@@ -698,7 +717,8 @@ internal sealed partial class DemoGame
         if (_commerceModal is not { } modal) return;
         CommerceDefinition definition = _commerceCatalog!.Get(modal.CommerceId);
         var layout = new CommerceMenuLayout(_uiState.LogicalSize, modal.Entries.Count,
-            modal.SelectedIndex, modal.ScrollOffset, modal.Selling);
+            modal.SelectedIndex, modal.ScrollOffset, modal.Selling,
+            _farming!.Inventory.Slots.Count);
         renderer.DrawRectangle(_uiState.LogicalBounds, Color.Black * .42f);
         MenuFrame(renderer, layout.Panel, Paper, false);
         MenuText(renderer, definition.Name, layout.Panel.X + 10, layout.Panel.Y + 7);
@@ -870,17 +890,5 @@ internal sealed partial class DemoGame
             _interfaceText[TitleKey.EconomyHudFormat], _wallet.Gold);
         _economyMenuText = string.Format(CultureInfo.InvariantCulture,
             _interfaceText[TitleKey.MenuFundsFormat], _wallet.Gold);
-    }
-
-    private void DrawEconomyHud(SpriteRenderer renderer, DemoHudLayout hud)
-    {
-        if (string.IsNullOrEmpty(_economyHudText)) return;
-        SpriteFont font = _font!;
-        int width = (int)MathF.Ceiling(font.MeasureString(_economyHudText).X);
-        Rectangle bounds = hud.GetPlayerGoldBounds(width, _uiState.TopHudOffsetY);
-        renderer.DrawRectangle(bounds, new Color(0, 0, 0, 210));
-        renderer.DrawText(font, _economyHudText,
-            new Vector2(bounds.X + DemoHudLayout.GoldPaddingX,
-                bounds.Y + DemoHudLayout.GoldPaddingY), Color.White);
     }
 }

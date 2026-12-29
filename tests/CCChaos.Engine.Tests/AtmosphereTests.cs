@@ -42,14 +42,14 @@ public sealed class AtmosphereTests
     [Fact]
     public void EqualVisualEventSequencesProduceTheSameParticlesAndPausePreservesThem()
     {
-        var first = new SceneEffects(64, 16, ["0", "1", "2"], ["0", "1"]);
-        var second = new SceneEffects(64, 16, ["0", "1", "2"], ["0", "1"]);
+        var first = new SceneEffects(64, 16, ["0", "1", "2"]);
+        var second = new SceneEffects(64, 16, ["0", "1", "2"]);
         var view = new Rectangle(0, 0, 480, 270);
         var origin = new Vector2(12, 24);
         first.Damage(origin, 2, player: false, defeated: false);
         second.Damage(origin, 2, player: false, defeated: false);
-        first.Pickup(origin, 1);
-        second.Pickup(origin, 1);
+        first.Pickup(origin);
+        second.Pickup(origin);
         Assert.Equal(first.WorldParticles.ToArray(), second.WorldParticles.ToArray());
         Particle[] paused = first.WorldParticles.ToArray();
         first.Update(TimeSpan.Zero, WeatherKind.Rain, 0, view, 1f);
@@ -61,7 +61,7 @@ public sealed class AtmosphereTests
     [Fact]
     public void FootstepsUseTheirOwnPoolWithAFixedGroundDepthAnchor()
     {
-        var effects = new SceneEffects(64, 16, ["0", "1", "2"], ["0", "1"], stepCapacity: 8);
+        var effects = new SceneEffects(64, 16, ["0", "1", "2"], stepCapacity: 8);
         var feet = new Vector2(120.5f, 96.25f);
         effects.Walk(feet - new Vector2(20, 0), feet, wet: false);
 
@@ -96,7 +96,7 @@ public sealed class AtmosphereTests
     [Fact]
     public void FootstepEffectUsesDropWhenWetAndStaysBoundedByItsPool()
     {
-        var effects = new SceneEffects(64, 16, ["0", "1", "2"], ["0", "1"], stepCapacity: 4);
+        var effects = new SceneEffects(64, 16, ["0", "1", "2"], stepCapacity: 4);
         effects.Walk(new Vector2(40, 80), new Vector2(60, 80), wet: true);
         Assert.All(effects.StepParticles.ToArray(), particle =>
             Assert.Equal((int)EffectFrame.Drop, particle.Frame));
@@ -111,7 +111,7 @@ public sealed class AtmosphereTests
     [Fact]
     public void WeatherParticlesStayInWorldCoordinatesWhenTheCameraRegionMoves()
     {
-        var effects = new SceneEffects(64, 256, ["0", "1", "2"], ["0", "1"]);
+        var effects = new SceneEffects(64, 256, ["0", "1", "2"]);
         var firstView = new Rectangle(100, 200, 480, 270);
         var movedView = new Rectangle(260, 200, 480, 270);
         TimeSpan step = TimeSpan.FromSeconds(1d / 60);
@@ -131,8 +131,8 @@ public sealed class AtmosphereTests
     [Fact]
     public void WeatherFieldKeepsViewportCoverageAcrossWorldZoomLevels()
     {
-        var normal = new SceneEffects(64, 256, ["0", "1", "2"], ["0", "1"]);
-        var zoomed = new SceneEffects(64, 256, ["0", "1", "2"], ["0", "1"]);
+        var normal = new SceneEffects(64, 256, ["0", "1", "2"]);
+        var zoomed = new SceneEffects(64, 256, ["0", "1", "2"]);
         var normalView = new Rectangle(100, 200, 480, 270);
         var zoomedView = new Rectangle(100, 200, 240, 135);
         var normalCamera = new Camera2D { Position = new Vector2(100, 200), Zoom = 1f };
@@ -167,7 +167,7 @@ public sealed class AtmosphereTests
     [Fact]
     public void ChangingToSunnyOrIndoorWeatherClearsThePreviousAtmosphere()
     {
-        var effects = new SceneEffects(64, 256, ["0", "1", "2"], ["0", "1"]);
+        var effects = new SceneEffects(64, 256, ["0", "1", "2"]);
         var view = new Rectangle(0, 0, 480, 270);
         for (int i = 0; i < 12; i++)
             effects.Update(TimeSpan.FromSeconds(1d / 60), WeatherKind.Snow, 3, view, 1f);
@@ -182,7 +182,7 @@ public sealed class AtmosphereTests
     [Fact]
     public void SwitchingBetweenPrecipitationKindsDoesNotMixBothPools()
     {
-        var effects = new SceneEffects(64, 256, ["0", "1", "2"], ["0", "1"]);
+        var effects = new SceneEffects(64, 256, ["0", "1", "2"]);
         var view = new Rectangle(0, 0, 480, 270);
         for (int i = 0; i < 24; i++)
             effects.Update(TimeSpan.FromSeconds(1d / 60), WeatherKind.Rain, 0, view, 1f);
@@ -336,7 +336,7 @@ public sealed class AtmosphereTests
     {
         var harness = new ResourceGameplayHarness(ResourceGameplayHarness.LoadFarmMap(),
             ResourceGameplayHarness.LoadCatalog(), "farm");
-        var effects = new SceneEffects(64, 16, ["0", "1", "2"], ["0", "1"]);
+        var effects = new SceneEffects(64, 16, ["0", "1", "2"]);
         ResourceState tree = harness.Session.Get("farm.tree.west_a");
         Point left = new(-1, 0);
         Assert.False(effects.Resource(harness.Execute(tree, FarmingItemIds.Hoe), true, FarmingItemIds.Hoe, Vector2.Zero, left));

@@ -1365,6 +1365,31 @@ public sealed class ContentValidatorTests
         }
     }
 
+    private static void AddBackpackItemToFixture(string root)
+    {
+        JsonObject items = ReadJsonFixture(root, "Content/Data/items.json");
+        items["items"]!.AsArray().Add(new JsonObject
+        {
+            ["id"] = "backpackLarge",
+            ["displayName"] = "Mochila Grande",
+            ["category"] = "backpack",
+            ["maxStack"] = 1,
+            ["atlasFrame"] = -1,
+            ["iconFrame"] = 0,
+            ["iconTextureAsset"] = "Sprites/UI/BackpackIcons",
+        });
+        WriteFixture(root, "Content/Data/items.json", items.ToJsonString());
+        JsonObject economy = ReadJsonFixture(root, "Content/Data/economy.json");
+        economy["items"]!.AsArray().Add(new JsonObject
+        {
+            ["id"] = "backpackLarge",
+            ["basePrice"] = 1000,
+            ["buyable"] = true,
+            ["sellable"] = false,
+        });
+        WriteFixture(root, "Content/Data/economy.json", economy.ToJsonString());
+    }
+
     private static void AddFishingItemToFixture(string root)
     {
         JsonObject items = ReadJsonFixture(root, "Content/Data/items.json");
@@ -1424,6 +1449,51 @@ public sealed class ContentValidatorTests
             Assert.Equal("Content/Content.mgcb", diagnostic.Path);
             Assert.Equal("fruitTrees", diagnostic.Name);
             Assert.Contains("128x384", diagnostic.Message, StringComparison.Ordinal);
+        }
+        finally
+        {
+            DeleteFixture(root);
+        }
+    }
+
+    [Fact]
+    public void HudCardAtlasDimensionsMustMatchTheContract()
+    {
+        string root = CreateFixture();
+        try
+        {
+            File.Copy(FixturePath(root, "Content/Sprites/UI/ShippingSummary.png"),
+                FixturePath(root, "Content/Sprites/UI/HudCard.png"), overwrite: true);
+            ContentValidationReport report = ValidateFixture(root);
+
+            ContentDiagnostic diagnostic = Assert.Single(report.Diagnostics);
+            Assert.Equal("Content/Content.mgcb", diagnostic.Path);
+            Assert.Equal("hudCard", diagnostic.Name);
+            Assert.Contains("128x64", diagnostic.Message, StringComparison.Ordinal);
+            Assert.Contains("128×32", diagnostic.Requirement, StringComparison.Ordinal);
+        }
+        finally
+        {
+            DeleteFixture(root);
+        }
+    }
+
+    [Fact]
+    public void BackpackIconAtlasDimensionsMustMatchTheContract()
+    {
+        string root = CreateFixture();
+        try
+        {
+            AddBackpackItemToFixture(root);
+            File.Copy(FixturePath(root, "Content/Sprites/UI/ShippingSummary.png"),
+                FixturePath(root, "Content/Sprites/UI/BackpackIcons.png"), overwrite: true);
+            ContentValidationReport report = ValidateFixture(root);
+
+            ContentDiagnostic diagnostic = Assert.Single(report.Diagnostics);
+            Assert.Equal("Content/Data/items.json", diagnostic.Path);
+            Assert.Equal("iconTextureAsset", diagnostic.Name);
+            Assert.Contains("128x64", diagnostic.Message, StringComparison.Ordinal);
+            Assert.Contains("32×16", diagnostic.Requirement, StringComparison.Ordinal);
         }
         finally
         {

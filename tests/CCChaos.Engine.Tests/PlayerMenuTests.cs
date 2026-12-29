@@ -291,6 +291,76 @@ public sealed class PlayerMenuTests
         }
     }
 
+    [Fact]
+    public void DropTakesHeldStackCommitsTheSlotAndPreservesQuality()
+    {
+        InventorySlotSaveData[] slots = Enumerable.Range(0, Inventory.SlotCount)
+            .Select(_ => new InventorySlotSaveData()).ToArray();
+        slots[0] = new InventorySlotSaveData
+        {
+            ItemId = FarmingItemIds.CropAProduce, Quantity = 3, Quality = CropQuality.Gold,
+        };
+        Inventory pack = Inventory.Restore(new InventorySaveData { Slots = slots }, _catalog);
+        var cursor = new InventoryEdit();
+        Assert.False(cursor.TryTakeHeldForDrop(_catalog, out _));
+
+        Assert.True(cursor.Transfer(pack, _catalog, 0, single: false));
+        Assert.True(cursor.TryTakeHeldForDrop(_catalog, out InventorySlot dropped));
+
+        Assert.Equal(new InventorySlot(FarmingItemIds.CropAProduce, 3, CropQuality.Gold), dropped);
+        Assert.True(cursor.Held.IsEmpty);
+        Assert.True(pack.Slots[0].IsEmpty);
+        Assert.Equal(0, pack.Count(FarmingItemIds.CropAProduce));
+        Assert.False(cursor.TryTakeHeldForDrop(_catalog, out _));
+    }
+
+    [Theory]
+    [InlineData(FarmingItemIds.Hoe)]
+    [InlineData(FarmingItemIds.StarterSword)]
+    [InlineData("bambooRod")]
+    public void DropProtectsSingleSlotItemsAndKeepsThemHeld(string id)
+    {
+        Inventory pack = Pack((0, id, 1), (1, FarmingItemIds.Wood, 8));
+        var cursor = new InventoryEdit();
+        Assert.True(cursor.Transfer(pack, _catalog, 0, single: false));
+
+        Assert.False(cursor.TryTakeHeldForDrop(_catalog, out InventorySlot dropped));
+
+        Assert.Equal(default, dropped);
+        Assert.Equal(new InventorySlot(id, 1), cursor.Held);
+        Assert.Equal(1, pack.Count(id));
+        cursor.Cancel();
+    }
+
+    [Fact]
+    public void DropCannotCommitAStaleRevisionAndLeavesInventoryUntouched()
+    {
+        Inventory pack = Pack((0, FarmingItemIds.Wood, 7));
+        var cursor = new InventoryEdit();
+        Assert.True(cursor.Transfer(pack, _catalog, 0, single: false));
+        Assert.Equal(1, pack.Add(FarmingItemIds.Stone, 1, _catalog));
+
+        Assert.False(cursor.TryTakeHeldForDrop(_catalog, out InventorySlot dropped));
+
+        Assert.Equal(default, dropped);
+        Assert.True(cursor.Held.IsEmpty);
+        Assert.Equal(7, pack.Slots[0].Quantity);
+    }
+
+    [Fact]
+    public void LayoutClassifiesOutsidePointsAndKeepsMenuChromeInteractive()
+    {
+        var layout = new PlayerMenuLayout(new Point(480, 270));
+
+        Assert.True(layout.IsOutsideMenu(null));
+        Assert.True(layout.IsOutsideMenu(new Point(1, 1)));
+        Assert.True(layout.IsOutsideMenu(new Point(layout.Panel.Right, layout.Panel.Center.Y)));
+        Assert.False(layout.IsOutsideMenu(layout.Panel.Center));
+        Assert.False(layout.IsOutsideMenu(layout.Close.Center));
+        for (int index = 0; index < PlayerMenuLayout.PageCount; index++)
+            Assert.False(layout.IsOutsideMenu(layout.Tab(index).Center));
+    }
+
     private Inventory Pack(params (int Slot, string Id, int Qty)[] entries)
     {
         InventorySlotSaveData[] slots = Enumerable.Range(0, Inventory.SlotCount)

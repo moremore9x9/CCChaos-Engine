@@ -93,6 +93,8 @@ internal static class EconomyTrading
             return Failed(EconomyTradeFailure.InvalidItem, 0, 0);
         if (quantity <= 0)
             return Failed(EconomyTradeFailure.InvalidQuantity, 0, 0);
+        if (item.IsBackpack)
+            return Failed(EconomyTradeFailure.InvalidItem, 0, 0);
         if (!price.Buyable)
             return Failed(EconomyTradeFailure.NotBuyable, 0, 0);
         if (item.UsesSingleSlot && quantity != 1)
@@ -240,7 +242,7 @@ internal static class EconomyTrading
 
     private static ItemContainer BuildStaging(Inventory inventory, ItemCatalog catalog)
     {
-        var stacks = new ItemStack?[Inventory.SlotCount];
+        var stacks = new ItemStack?[inventory.Slots.Count];
         for (int index = 0; index < stacks.Length; index++)
         {
             InventorySlot slot = inventory.Slots[index];
@@ -248,12 +250,12 @@ internal static class EconomyTrading
                 ? null
                 : new ItemStack(slot.ItemId!, slot.Quantity, InventoryQuality.ToAttributes(slot.Quality));
         }
-        return new ItemContainer(Inventory.SlotCount, new ItemCatalogContainerPolicy(catalog), stacks);
+        return new ItemContainer(inventory.Slots.Count, new ItemCatalogContainerPolicy(catalog), stacks);
     }
 
     private static InventorySlot[] ReadStaging(ItemContainer staging)
     {
-        var slots = new InventorySlot[Inventory.SlotCount];
+        var slots = new InventorySlot[staging.Slots.Count];
         for (int index = 0; index < slots.Length; index++)
         {
             ItemStack? stack = staging.Slots[index];

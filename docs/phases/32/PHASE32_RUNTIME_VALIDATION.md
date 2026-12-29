@@ -180,3 +180,135 @@ diagnósticos visível; cena inicial Fazenda; escala inteira.
   `DemoHotbarPlacement`/`DemoUiState`/`DemoUiPointer`/`PlayerMenu`. A confirmação
   visual/manual permanece `NOT VERIFIED` e pertence ao proprietário.
 - **`git diff --check`:** limpo.
+
+## Atualização após saída automática de construções por contato (28/12/2026)
+
+- **Builds Debug/Release:** 0 warnings, 0 erros (Debug 27,64 s; Release 20,47 s).
+- **Testes Debug/Release:** **1.930/1.930** em cada configuração, 0 falhas/0 skips
+  (Debug 33,191 s; Release 28,187 s).
+- **`--validate-content src/CCChaos.Game` (Release):** 0 erros, 0 avisos.
+- **Smoke Release isolado** `--frames 180` com save temporário isolado
+  (`/tmp/opencode/ccchaos-exit-door-smoke`): rc=0; `1401 updates, 180 frames`; descarte
+  cenas/texturas/entidades 0/0/0; iluminação 0; `/tmp/opencode/exit-door-smoke.log`.
+- **Sem prova visual/interativa em `./play`:** não houve captura nem caminhada física
+  até o vão de saída da casa/estufa nesta entrega. A confirmação manual da saída
+  automática com fade out/fade in e da entrada externa por `CheckAction` permanece
+  `NOT VERIFIED` e pertence ao proprietário.
+- **`git diff --check`:** limpo.
+
+## Atualização após casa compacta 12×11, arte provisória e revisão `phase32-1` (28/12/2026)
+
+- **Builds:** `dotnet build CCChaos.sln -c Debug --no-restore -m:1` e `-c Release`
+  terminaram com 0 warnings/0 erros (`/tmp/opencode/farmhouse-build-release.log`).
+- **Testes:** `dotnet test --solution CCChaos.sln -c Debug --no-build` e Release:
+  **1.935/1.935** em ambas, 0 falhas/0 skips (`/tmp/opencode/farmhouse-tests-debug4.log`,
+  `/tmp/opencode/farmhouse-tests-release.log`).
+- **Validação de conteúdo:** `--validate-content src/CCChaos.Game` Release 0 erros/0
+  avisos (`/tmp/opencode/farmhouse-validate.log`).
+- **Smoke Release isolado:** `--frames 180 --save-directory
+  /tmp/opencode/ccchaos-farmhouse-smoke`: rc=0; `426 updates, 180 frames`; descarte
+  cenas/texturas/entidades 0/0/0; iluminação 0 (`/tmp/opencode/farmhouse-smoke.log`).
+  Nenhum save pessoal foi tocado.
+- **Sem prova visual/interativa em `./play`:** a nova planta compacta, o enquadramento
+  dos móveis, a arte provisória de `Props.png` e a caminhada até a saída `(3..4,9)` não
+  foram capturados nem inspecionados manualmente nesta entrega; permanecem
+  `OWNER_VISUAL_REVIEW = NOT VERIFIED`.
+- **`git diff --check`:** limpo.
+
+## Atualização após cartão superior do HUD (28/12/2026)
+
+- **Builds:** `dotnet build CCChaos.sln -c Debug --no-restore -m:1` (13,97 s) e
+  `-c Release` (21,55 s) terminaram com 0 warnings/0 erros
+  (`/tmp/opencode/hud-build-debug.log`, `/tmp/opencode/hud-build-release.log`).
+- **Testes:** `dotnet test --solution CCChaos.sln -c Debug --no-build` (44 s 744 ms) e
+  Release (25 s 367 ms): **1.940/1.940** em ambas, 0 falhas/0 skips
+  (`/tmp/opencode/hud-test-debug.log`, `/tmp/opencode/hud-test-release.log`).
+- **Validação de conteúdo:** `--validate-content src/CCChaos.Game` Release 0 erros/0
+  avisos (`/tmp/opencode/hud-validate-content.log`).
+- **Captura runtime Release isolada:** `--phase31-capture
+  /tmp/opencode/hud-capture-20261228` rc=0; 12 PNGs (`225 updates, 12 frames; recursos
+  descartados`; `/tmp/opencode/hud-capture.log`). O cartão foi inspecionado
+  tecnicamente em capturas de 960×540 e 480×270 nativa (primavera, verão, outono,
+  inverno, chuva): data/horário/ouro, medalhão de estação e ícones de clima legíveis.
+  Três imagens representativas foram copiadas para `docs/phases/32/art/`
+  (`hud-card-runtime-960x540.png`, `hud-card-runtime-escala-960x540.png`,
+  `hud-card-runtime-nativa-480x270.png`). Isso não é aceite estético:
+  `OWNER_VISUAL_REVIEW = NOT VERIFIED`.
+- **Smoke Release isolado:** `--frames 180 --save-directory
+  /tmp/opencode/hud-smoke-20261228`: rc=0; `189 updates, 180 frames`; descarte
+  cenas/texturas/entidades 0/0/0; iluminação 0 (`/tmp/opencode/hud-smoke.log`).
+  Nenhum save pessoal foi tocado; o diretório de save permaneceu isolado.
+- **Sem prova visual/interativa em `./play`:** não houve revisão manual do proprietário
+  nem teste de interação/áudio nesta entrega; permanecem `NOT VERIFIED` e são
+  exclusivos do proprietário.
+- **`git diff --check`:** limpo.
+
+## Atualização após itens do inventário jogados no chão (29/12/2026)
+
+- **Builds:** `dotnet build CCChaos.sln -c Debug --no-restore -m:1` (29,83 s) e
+  `-c Release` (14,20 s) terminaram com 0 warnings/0 erros
+  (`/tmp/opencode/drop-build-release.log`; Debug registrado no fluxo da sessão).
+- **Testes:** `dotnet test --solution CCChaos.sln -c Debug --no-build` e Release:
+  **1.985/1.985** em ambas, 0 falhas/0 skips
+  (`/tmp/opencode/drop-test-debug.log`, `/tmp/opencode/drop-test-release.log`).
+- **Validação de conteúdo:** `--validate-content src/CCChaos.Game` Debug 0 erros/0
+  avisos (`/tmp/opencode/drop-validate-content.log`).
+- **Smokes Release isolados:** `--frames 60` rc=0 (`109 updates, 60 frames`; primeiro
+  intervalo registrou throttling de 6.905,11 ms e depois estabilizou em ~58,6 FPS;
+  descarte 0/0/0, iluminação 0) e `--frames 180` rc=0 (`189 updates, 180 frames`,
+  ~59 FPS ao final, descarte 0/0/0, iluminação 0), ambos com save temporário novo
+  (`/tmp/opencode/drop-smoke-release.log`,
+  `/tmp/opencode/drop-smoke-release-180.log`). Nenhum save pessoal foi tocado.
+- **Sem prova visual/interativa em `./play`:** não houve captura nem direção física do
+  arrastar/soltar do inventário, do ícone 8×8 com sombra/salto, da coleta automática
+  ou do aviso de inventário cheio nesta entrega; permanecem `NOT VERIFIED` e são do
+  proprietário. O throttling inicial do smoke de 60 frames foi registrado e não
+  atribuído (F32-006 continua aberto).
+- **`git diff --check`:** limpo.
+
+## Atualização após notificações de item recebido no HUD (29/12/2026)
+
+- **Builds:** `dotnet build CCChaos.sln -c Debug --no-restore -m:1` (42,40 s) e
+  `-c Release` (11,35 s) terminaram com 0 warnings/0 erros
+  (`/tmp/opencode/pickup-build-debug.log`, `/tmp/opencode/pickup-build-release.log`).
+- **Testes:** `dotnet test --solution CCChaos.sln -c Debug --no-build` e Release:
+  **2.007/2.007** em ambas, 0 falhas/0 skips
+  (`/tmp/opencode/pickup-test-debug.log`, `/tmp/opencode/pickup-test-release.log`).
+- **Validação de conteúdo:** `--validate-content src/CCChaos.Game` Release 0 erros/0
+  avisos (`/tmp/opencode/pickup-validate-content.log`).
+- **Smoke Release isolado:** `--frames 180 --save-directory
+  /tmp/opencode/pickup-smoke-20261229` rc=0; `240 updates, 180 frames`; descarte
+  cenas/texturas/entidades 0/0/0; iluminação 0 (`/tmp/opencode/pickup-smoke-release.log`).
+  Nenhum save pessoal foi tocado; o diretório de save permaneceu isolado.
+- **Sem prova visual/interativa em `./play`:** não houve captura nem coleta física de
+  itens para inspecionar as caixas do canto inferior esquerdo, o sprite, a quantidade,
+  a escala de entrada, o empilhamento ou o fade nesta entrega; permanecem
+  `NOT VERIFIED` e são do proprietário. O smoke não exercita aquisição de itens nem
+  valida a aparência das notificações.
+- **`git diff --check`:** limpo (0 erros; 98 caminhos no `git status --short`, sem
+  commit/tag/push).
+
+## Atualização após itens no chão sem sobreposição e texto das notificações nítido (29/12/2026)
+
+- **Builds:** `dotnet build CCChaos.sln -c Debug --no-restore -m:1` (8,41 s) e
+  `-c Release` (10,43 s) terminaram com 0 warnings/0 erros
+  (`/tmp/opencode/drop-visual-build-debug.log`,
+  `/tmp/opencode/drop-visual-build-release.log`).
+- **Testes:** `dotnet test --solution CCChaos.sln -c Debug --no-build` e Release:
+  **2.008/2.008** em ambas, 0 falhas/0 skips
+  (`/tmp/opencode/drop-visual-test-debug.log`,
+  `/tmp/opencode/drop-visual-test-release.log`).
+- **Validação de conteúdo:** `--validate-content src/CCChaos.Game` Release 0 erros/0
+  avisos (`/tmp/opencode/drop-visual-validate-content.log`).
+- **Smoke Release isolado:** `--frames 180 --save-directory
+  /tmp/opencode/drop-visual-smoke-20261229` rc=0; `217 updates, 180 frames`; descarte
+  cenas/texturas/entidades 0/0/0; iluminação 0
+  (`/tmp/opencode/drop-visual-smoke-release.log`). Nenhum save pessoal foi tocado; o
+  diretório de save permaneceu isolado.
+- **Sem prova visual/interativa em `./play`:** não houve captura nem direção física de
+  dois drops consecutivos para inspecionar os sprites separados no chão, nem inspeção
+  visual do nome das notificações após a remoção da sombra deslocada; permanecem
+  `NOT VERIFIED` e são do proprietário. O smoke não exercita drops nem aquisição de
+  itens.
+- **`git diff --check`:** limpo (0 erros; 98 caminhos no `git status --short`, sem
+  commit/tag/push).

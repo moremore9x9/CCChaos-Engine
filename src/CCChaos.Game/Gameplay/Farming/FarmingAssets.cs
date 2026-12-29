@@ -23,6 +23,7 @@ internal sealed class FarmingAssets : IDisposable
     public Texture2D IconTexture { get; }
     public Texture2D FishingIconTexture { get; }
     public Texture2D ForagingIconTexture { get; }
+    public Texture2D BackpackIconTexture { get; }
     public Texture2D ForagingSpriteTexture { get; }
     public Texture2D FruitTreeTexture { get; }
 
@@ -31,7 +32,7 @@ internal sealed class FarmingAssets : IDisposable
 
     private FarmingAssets(ItemCatalog items, CropCatalog crops, FarmlandCatalog farmland,
         FarmingMessages messages, Texture2D texture, Texture2D iconTexture, Texture2D fishingIconTexture,
-        Texture2D foragingIconTexture, Texture2D foragingSpriteTexture,
+        Texture2D foragingIconTexture, Texture2D backpackIconTexture, Texture2D foragingSpriteTexture,
         Texture2D fruitTreeTexture, Texture2D plantTexture)
     {
         Items = items;
@@ -42,6 +43,7 @@ internal sealed class FarmingAssets : IDisposable
         IconTexture = iconTexture;
         FishingIconTexture = fishingIconTexture;
         ForagingIconTexture = foragingIconTexture;
+        BackpackIconTexture = backpackIconTexture;
         ForagingSpriteTexture = foragingSpriteTexture;
         FruitTreeTexture = fruitTreeTexture;
         PlantTexture = plantTexture;
@@ -53,6 +55,7 @@ internal sealed class FarmingAssets : IDisposable
         ArgumentNullException.ThrowIfNull(item);
         if (item.IconTextureAsset == FishingIconAtlas.TextureAsset) return FishingIconTexture;
         if (item.IconTextureAsset == ForagingIconAtlas.TextureAsset) return ForagingIconTexture;
+        if (item.IconTextureAsset == BackpackIconAtlas.TextureAsset) return BackpackIconTexture;
         return IconTexture;
     }
 
@@ -64,6 +67,7 @@ internal sealed class FarmingAssets : IDisposable
             throw new InvalidOperationException($"O item '{item.Id}' não declara iconFrame.");
         if (item.IconTextureAsset == FishingIconAtlas.TextureAsset) return FishingIconAtlas.GetCell(iconFrame);
         if (item.IconTextureAsset == ForagingIconAtlas.TextureAsset) return ForagingIconAtlas.GetCell(iconFrame);
+        if (item.IconTextureAsset == BackpackIconAtlas.TextureAsset) return BackpackIconAtlas.GetCell(iconFrame);
         return FarmingIconAtlas.GetCell(iconFrame);
     }
 
@@ -110,6 +114,12 @@ internal sealed class FarmingAssets : IDisposable
                 throw new InvalidDataException(
                     $"O atlas de ícones '{ForagingIconAtlas.TextureAsset}' mede {foragingIconTexture.Width}x{foragingIconTexture.Height}; esperado {ForagingIconAtlas.TextureWidth}x{ForagingIconAtlas.TextureHeight}.");
 
+            Texture2D backpackIconTexture = content.Load<Texture2D>(BackpackIconAtlas.TextureAsset);
+            if (backpackIconTexture.Width != BackpackIconAtlas.TextureWidth
+                || backpackIconTexture.Height != BackpackIconAtlas.TextureHeight)
+                throw new InvalidDataException(
+                    $"O atlas de ícones '{BackpackIconAtlas.TextureAsset}' mede {backpackIconTexture.Width}x{backpackIconTexture.Height}; esperado {BackpackIconAtlas.TextureWidth}x{BackpackIconAtlas.TextureHeight}.");
+
             Texture2D foragingSpriteTexture = content.Load<Texture2D>(ForagingSpriteAtlas.TextureAsset);
             if (foragingSpriteTexture.Width != ForagingSpriteAtlas.TextureWidth
                 || foragingSpriteTexture.Height != ForagingSpriteAtlas.TextureHeight)
@@ -125,7 +135,8 @@ internal sealed class FarmingAssets : IDisposable
 
             Texture2D plantTexture = CreatePlantTexture(texture);
             return new FarmingAssets(items, crops, farmland, messages, texture, iconTexture,
-                fishingIconTexture, foragingIconTexture, foragingSpriteTexture, fruitTreeTexture, plantTexture);
+                fishingIconTexture, foragingIconTexture, backpackIconTexture, foragingSpriteTexture,
+                fruitTreeTexture, plantTexture);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException
             or JsonException or ArgumentException or ContentLoadException or InvalidDataException)

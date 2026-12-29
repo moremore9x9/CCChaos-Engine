@@ -45,9 +45,9 @@ public sealed class BedInteractionTests
     }
 
     [Theory]
-    [InlineData(136, 112)]
-    [InlineData(104, 112)]
-    [InlineData(64, 96)]
+    [InlineData(144, 128)]
+    [InlineData(168, 96)]
+    [InlineData(144, 112)]
     public void RealFarmhouseCollisionAllowsInteractionFromAdjacentSides(int x, int y)
     {
         DayTransitionTestWorld world = NewWorld();

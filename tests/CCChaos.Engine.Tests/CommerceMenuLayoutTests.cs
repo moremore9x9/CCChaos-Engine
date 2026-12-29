@@ -252,12 +252,12 @@ public sealed class CommerceMenuLayoutTests
         Assert.Equal(-1, sell.EntryAt(Center(sell.ScrollThumb)));
 
         Assert.Equal(12, CommerceMenuLayout.InventoryColumns);
-        Assert.Equal(1, CommerceMenuLayout.InventoryRows);
-        Assert.Equal(12, CommerceMenuLayout.InventorySlotCount);
+        Assert.Equal(1, sell.InventoryRows);
+        Assert.Equal(12, sell.InventorySlotCount);
         Assert.Equal(expectedPitch, sell.InventoryPitch);
         Assert.Equal(12 * expectedPitch, sell.InventoryWidth);
 
-        var slots = new Rectangle[CommerceMenuLayout.InventorySlotCount];
+        var slots = new Rectangle[sell.InventorySlotCount];
         for (int index = 0; index < slots.Length; index++)
         {
             Rectangle slot = sell.InventorySlot(index);

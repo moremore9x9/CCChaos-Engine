@@ -145,11 +145,11 @@ public sealed class NpcScheduleTests
         Assert.Contains(toHouse.PortalTile, new[] { new Point(82, 12), new Point(82, 13), new Point(83, 12), new Point(83, 13) });
         Assert.Equal(farmhouse.GetSpawn("start"), toHouse.SpawnPosition);
 
-        Assert.True(NpcTravelPlanner.TryFindRoute(farmhouse, "farm", new Point(15, 17), areas,
+        Assert.True(NpcTravelPlanner.TryFindRoute(farmhouse, "farm", new Point(3, 6), areas,
             out NpcTravelRoute toFarm));
         Assert.Equal("farm", toFarm.TargetAreaId);
-        Assert.Equal(farmhouse.GetSpawn("start"), new Vector2(15 * 16, 17 * 16));
-        Assert.Contains(toFarm.PortalTile, new[] { new Point(15, 20), new Point(15, 21), new Point(16, 20), new Point(16, 21) });
+        Assert.Equal(farmhouse.GetSpawn("start"), new Vector2(3 * 16, 8 * 16));
+        Assert.Contains(toFarm.PortalTile, new[] { new Point(3, 9), new Point(3, 10), new Point(4, 9), new Point(4, 10) });
         Assert.Equal(farm.GetSpawn("houseDoor"), toFarm.SpawnPosition);
     }
 
@@ -185,8 +185,8 @@ public sealed class NpcScheduleTests
             {"npcs":[{"npcId":"farm.neighbor","default":[
               {"time":"06:00","commitment":"stay","areaId":"farm","tileX":76,"tileY":18,"facing":"down"},
               {"time":"10:00","commitment":"visit","areaId":"farm","tileX":78,"tileY":18,"facing":"right"},
-              {"time":"12:00","commitment":"travel","areaId":"farmhouse","tileX":15,"tileY":14,"facing":"down"},
-              {"time":"14:00","commitment":"stay","areaId":"farmhouse","tileX":15,"tileY":14,"facing":"down"}
+              {"time":"12:00","commitment":"travel","areaId":"farmhouse","tileX":6,"tileY":5,"facing":"down"},
+              {"time":"14:00","commitment":"stay","areaId":"farmhouse","tileX":6,"tileY":5,"facing":"down"}
             ]}]}
             """;
         var roster = new NpcRoster(maps, ReadCatalog(nearHouse), assets, interactionRange: 8,
@@ -217,7 +217,7 @@ public sealed class NpcScheduleTests
         var houseGrid = new DynamicObstacleGrid(areas["farmhouse"].Map);
         actor.Activate(houseGrid);
         entities.Add(actor.Character.Entity);
-        WalkUntil(actor, player, () => actor.CurrentTile == new Point(15, 14));
+        WalkUntil(actor, player, () => actor.CurrentTile == new Point(6, 5));
     }
 
     [Fact]
@@ -229,8 +229,8 @@ public sealed class NpcScheduleTests
         const string nearHouse = """
             {"npcs":[{"npcId":"farm.neighbor","default":[
               {"time":"06:00","commitment":"stay","areaId":"farm","tileX":76,"tileY":18,"facing":"down"},
-              {"time":"10:00","commitment":"travel","areaId":"farmhouse","tileX":15,"tileY":14,"facing":"left"},
-              {"time":"14:00","commitment":"visit","areaId":"farmhouse","tileX":13,"tileY":14,"facing":"left"}
+              {"time":"10:00","commitment":"travel","areaId":"farmhouse","tileX":6,"tileY":5,"facing":"left"},
+              {"time":"14:00","commitment":"visit","areaId":"farmhouse","tileX":4,"tileY":5,"facing":"left"}
             ]}]}
             """;
         var roster = new NpcRoster(maps, ReadCatalog(nearHouse), assets, interactionRange: 8,
@@ -243,11 +243,11 @@ public sealed class NpcScheduleTests
 
         roster.Advance(4 * TimeSpan.TicksPerHour, "farmhouse");
         Assert.Equal("farmhouse", actor.CurrentAreaId);
-        Assert.Equal(new Point(15, 17), actor.CurrentTile);
+        Assert.Equal(new Point(3, 8), actor.CurrentTile);
         Assert.False(actor.Character.Entity.IsActive);
 
         roster.Advance(8 * TimeSpan.TicksPerHour, "farmhouse");
-        Assert.Equal(new Point(13, 14), actor.CurrentTile);
+        Assert.Equal(new Point(4, 5), actor.CurrentTile);
         Assert.Equal(new Point(-1, 0), actor.Character.FacingDirection);
         int fired = actor.Schedule!.FiredCount;
         roster.Advance(8 * TimeSpan.TicksPerHour, "farmhouse");
@@ -261,13 +261,13 @@ public sealed class NpcScheduleTests
         const string travelLater = """
             {"npcs":[{"npcId":"farm.neighbor","default":[
               {"time":"06:00","commitment":"stay","areaId":"farm","tileX":12,"tileY":18,"facing":"down"},
-              {"time":"10:00","commitment":"travel","areaId":"farmhouse","tileX":15,"tileY":14,"facing":"down"}
+              {"time":"10:00","commitment":"travel","areaId":"farmhouse","tileX":6,"tileY":5,"facing":"down"}
             ]}]}
             """;
         var roster = new NpcRoster(maps, ReadCatalog(travelLater), CreateHeadlessPlayerAssets(), interactionRange: 8,
             responseDuration: TimeSpan.FromSeconds(1));
         DemoNpc actor = roster.Actors.Single(npc => npc.Id == "farm.neighbor");
-        var state = new DemoNpc.State(new EntityState("farm.neighbor", 15 * 16, 14 * 16), 3)
+        var state = new DemoNpc.State(new EntityState("farm.neighbor", 6 * 16, 5 * 16), 3)
         {
             AreaId = "farmhouse",
         };
@@ -275,7 +275,7 @@ public sealed class NpcScheduleTests
         roster.RestoreStates([state], "farm", 4 * TimeSpan.TicksPerHour);
 
         Assert.Equal("farmhouse", actor.CurrentAreaId);
-        Assert.Equal(new Vector2(15 * 16, 14 * 16), actor.Position);
+        Assert.Equal(new Vector2(6 * 16, 5 * 16), actor.Position);
         Assert.False(actor.Character.Entity.IsActive);
         Assert.Single(roster.Actors, npc => npc.Id == "farm.neighbor");
         Assert.Contains(roster.Actors, npc => npc.Id == "farm.traveler");

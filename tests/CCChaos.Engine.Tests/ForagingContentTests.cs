@@ -233,7 +233,7 @@ public sealed class ForagingContentTests
     {
         ItemCatalog items = ForagingTestData.Items;
         EconomyPricing pricing = EconomyPricing.Load(items);
-        Assert.Equal(90, pricing.Items.Count);
+        Assert.Equal(92, pricing.Items.Count);
         Assert.All(ForagingTestData.Catalog.Items, definition =>
         {
             ItemDefinition item = items.Get(definition.Id);

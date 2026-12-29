@@ -9,7 +9,7 @@ namespace CCChaos.Game.Resources;
 /// A cena permanece responsável por resolver o alvo e reconstruir a faixa de desenho.
 /// </summary>
 internal readonly record struct ResourceActionResult(bool StateChanged, string Message,
-    ResourceHitResult Outcome = ResourceHitResult.Unchanged)
+    ResourceHitResult Outcome = ResourceHitResult.Unchanged, ResourceRewardDefinition? Reward = null)
 {
     public bool Accepted => Outcome is ResourceHitResult.Damaged or ResourceHitResult.BecameStump or ResourceHitResult.Removed;
 }
@@ -66,18 +66,19 @@ internal sealed class ResourceActionExecutor
                 throw new InvalidOperationException($"Resultado de recurso desconhecido: {outcome.Result}.");
         }
 
-        if (outcome.Reward is ResourceRewardDefinition reward)
+        ResourceRewardDefinition? appliedReward = outcome.Reward as ResourceRewardDefinition;
+        if (appliedReward is not null)
         {
-            int added = _farming.Inventory.Add(reward.ItemId, reward.Quantity, _farming.Items);
-            if (added != reward.Quantity)
+            int added = _farming.Inventory.Add(appliedReward.ItemId, appliedReward.Quantity, _farming.Items);
+            if (added != appliedReward.Quantity)
                 throw new InvalidOperationException(
-                    $"A recompensa '{reward.ItemId}' x{reward.Quantity} não coube após a pré-validação.");
+                    $"A recompensa '{appliedReward.ItemId}' x{appliedReward.Quantity} não coube após a pré-validação.");
         }
 
         if (_resources.Version == version) return new ResourceActionResult(false, message);
         _collision.Apply(_resources, _areaId);
         _invalidateNavigation();
         _rebuildDrawState();
-        return new ResourceActionResult(true, message, outcome.Result);
+        return new ResourceActionResult(true, message, outcome.Result, appliedReward);
     }
 }

@@ -125,6 +125,7 @@ internal sealed class EconomyPricing
             [ItemCategory.FishingRod] = ValidatePercent(document.CategorySellPercents.FishingRod, "categorySellPercents.fishingRod"),
             [ItemCategory.CrabPot] = ValidatePercent(document.CategorySellPercents.CrabPot, "categorySellPercents.crabPot"),
             [ItemCategory.Forage] = ValidatePercent(document.CategorySellPercents.Forage, "categorySellPercents.forage"),
+            [ItemCategory.Backpack] = ValidatePercent(document.CategorySellPercents.Backpack, "categorySellPercents.backpack"),
         };
 
         if (document.Items is null)
@@ -185,7 +186,7 @@ internal sealed class EconomyPricing
     public long GetSellPrice(ItemCategory category, string itemId, CropQuality quality = CropQuality.Normal,
         long progressionPercent = DefaultProgressionPercent)
     {
-        if (category is < ItemCategory.Tool or > ItemCategory.Forage)
+        if (category is < ItemCategory.Tool or > ItemCategory.Backpack)
             throw new ArgumentOutOfRangeException(nameof(category), "Categoria de item inválida.");
         if (quality is < CropQuality.Normal or > CropQuality.Iridium)
             throw new ArgumentOutOfRangeException(nameof(quality), "Qualidade deve estar entre Normal e Irídio.");
@@ -265,6 +266,8 @@ internal sealed class EconomyPricing
         public required int CrabPot { get; init; }
         // Aditivo na Fase 31: fixtures legadas sem a categoria de coleta assumem 100%.
         public int Forage { get; init; } = 100;
+        // Aditivo para as ampliações de mochila; fixtures legadas assumem 100%.
+        public int Backpack { get; init; } = 100;
     }
 
     private sealed record EconomyItemDocument

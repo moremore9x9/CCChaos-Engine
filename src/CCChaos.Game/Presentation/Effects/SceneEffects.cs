@@ -49,7 +49,6 @@ internal sealed class SceneEffects
     private readonly FloatingText[] _text = new FloatingText[16];
     private int _textCount;
     private readonly string[] _damage;
-    private readonly string[] _pickup;
     private readonly ParticlePool _world;
     private readonly ParticlePool _air;
     private readonly ParticlePool _steps;
@@ -63,14 +62,13 @@ internal sealed class SceneEffects
     public long Dropped => _world.Dropped + _air.Dropped + _steps.Dropped;
     public int Events { get; private set; }
 
-    public SceneEffects(int worldCapacity, int atmosphereCapacity, string[] damageText, string[] pickupText,
+    public SceneEffects(int worldCapacity, int atmosphereCapacity, string[] damageText,
         int stepCapacity = 64)
     {
         _world = new ParticlePool(worldCapacity);
         _air = new ParticlePool(atmosphereCapacity);
         _steps = new ParticlePool(stepCapacity);
         _damage = damageText;
-        _pickup = pickupText;
     }
 
     public void Clear()
@@ -145,12 +143,10 @@ internal sealed class SceneEffects
         AddText(at, "Guarda", Color.LightSkyBlue);
     }
 
-    public void Pickup(Vector2 at, int count)
+    public void Pickup(Vector2 at)
     {
-        if (count <= 0) return;
         Events++;
         Burst(at, EffectFrame.Spark, Color.LightGreen, 8, Vector2.Zero);
-        AddText(at, _pickup[Math.Min(count, _pickup.Length - 1)], Color.LightGreen);
     }
 
     public void Walk(Vector2 previous, Vector2 current, bool wet)

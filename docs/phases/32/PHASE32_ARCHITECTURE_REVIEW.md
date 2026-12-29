@@ -191,3 +191,53 @@ Opções. **Ownership:** Game **EXTEND**, Engine **KEEP** (`SlotGridLayout`,
 e `TitleIntegrationTests`; suíte **1.930/1.930** em Debug e Release, `--validate-content`
 0/0 e smokes Release isolados rc=0. Confirmação visual/manual em `./play` permanece
 `NOT VERIFIED`.
+
+## Saída automática de construções por contato (28/12/2026)
+
+A política de gatilho por contato ficou em `TransitionInteraction.TriggersOnContact`
+(Game) sobre os dados autorados dos mapas; `TransitionInteraction.Find` permanece
+exclusivo para transições com `RequiresInteraction` (entradas da casa/estufa e retorno
+do bosque). `DemoScene.Update` usa o helper no contato e o fade de área já existente
+(`DemoGame` + `ScreenFade`) cobre a transição. **Ownership:** Game **EXTEND** (política
+e dados, sem mecanismo genérico novo); Engine **KEEP** — `ScreenFade` e o loop de
+atualização existentes já atendiam. Sem novo `Dnnn` (D107 mantido); `Farmhouse.tmj` e
+`Greenhouse.tmj` alterados, `Farm.tmj`/`EcologyGrove.tmj` preservados; testes em
+`TransitionInteractionTests`, `ContentStructureTests` e `GreenhouseMapTests`. Suíte
+**1.930/1.930**, `--validate-content` 0/0 e smoke Release isolado rc=0; confirmação
+visual/manual em `./play` permanece `NOT VERIFIED`.
+
+## Casa compacta, arte provisória e revisão `phase32-1` (28/12/2026)
+
+**Classificação:** Game **EXTEND**; Engine **KEEP** (nenhuma alteração em
+`src/CCChaos.Engine`). Os dados de mapa/props (`Farmhouse.tmj`, `props.json`,
+`Props.png`) e a arte provisória original dos quatro móveis pertencem ao Game, conforme
+`docs/ART_PRODUCTION.md`; a migração/reconciliação em `DemoSaveData` usa contratos já
+existentes do Game/Engine (`TileCollision`, `MapAssets`, `PlaceableCatalog` e props),
+sem necessidade de mecanismo genérico novo. `SaveMigrationGuard` apenas amplia a cadeia
+aceita (`phase25-1`, `phase29-1`, `phase29-2` → `phase32-1`), preservando a síntese de
+NPCs por revisão e exigindo baús; `DemoGame.RestoreLoadedData` injeta `playerSize` e o
+resolvedor de props. Objetos colocados inválidos são realocados deterministicamente
+com o footprint real ou a migração falha com `InvalidDataException` sem espaço livre;
+jogador/NPCs inválidos vão para o `start` da casa. Sem novo `Dnnn` (D107 mantido); sem
+commit/tag/push; Fase 32 continua aberta e Fases 33+ não foram iniciadas.
+
+## Cartão superior do HUD (28/12/2026)
+
+**Classificação:** Game **EXTEND**; Engine **KEEP** (nenhuma alteração em
+`src/CCChaos.Engine`). A política visual e a geometria do HUD superior ficam no Game:
+`DemoHudLayout` (constantes do cartão e `GetHudCardBounds` puro), `DemoHudCardView`
+(desenho estático por `SpriteRenderer.DrawRectangle`/`DrawSprite`/`DrawText`, sem
+alocação por frame), `HudCardAtlas` (contrato do atlas provisório original
+`Sprites/UI/HudCard`, 128×32, 16 células, frames de clima/estação/moeda),
+`DemoHotbarPlacement.TopHudOffsetY` (17 em 480×270 com hotbar elevada, baseado na altura
+do cartão), `DemoGame` (data/horário/estação separados e `DrawHudCard` sob as mesmas
+condições de menu/painel), e o pipeline `Content.mgcb`/`assets.json`/`ContentValidator`.
+A Engine só fornece os mecanismos já existentes (`SpriteRenderer`, `SpriteFont`, escala
+lógica e hotbar), sem API genérica nova. `calendarFormat`/`dateFormat` permanecem no
+contrato de `settings.json`/`DemoConfiguration`/`GameCalendar`; o cartão apenas desenha
+data e hora em campos próprios. A arte provisória original está registrada em
+`docs/ART_PRODUCTION.md` e `docs/phases/32/art/` (`provisional`). Sem novo `Dnnn` (D107
+mantido); testes `HudCardAtlasTests`, `DemoHudLayoutTests`, `DemoHotbarPlacementTests`,
+`DemoUiStateTests` e `ContentValidatorTests` (suíte **1.940/1.940** em Debug e Release,
+builds 0/0, `--validate-content` 0/0, captura e smoke Release isolados rc=0).
+`OWNER_VISUAL_REVIEW = NOT VERIFIED`; Fase 32 aberta e Fases 33+ não iniciadas.

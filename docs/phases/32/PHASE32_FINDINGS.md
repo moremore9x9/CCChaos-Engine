@@ -5,12 +5,14 @@ seguem o escopo da Fase 32. Prioridade não autoriza implementação automática
 
 > **Nota de entrega posterior (28/12/2026):** a Fase 32 contínua recebeu ainda os ajustes
 > **Corrida automática (Auto Run)** no menu Opções (Engine **KEEP**, Game **EXTEND**,
-> registrado em D107), **HUD vertical de estamina e vida**, **leitura ao pairar** e
-> **correção do colapso obrigatório de energia sob `--dev-tools`** e
-> **repetição contínua ao segurar UseTool** (Game **EXTEND**, Engine **KEEP**),
-> registrados em `PHASE32_REPORT.md`, `PHASE32_CHANGELOG.md` e nos
-> demais artefatos da fase. Não são achados da auditoria inicial; os F32-001..F32-007
-> abaixo permanecem como registrados.
+> registrado em D107), **HUD vertical de estamina e vida**, **leitura ao pairar**,
+> **correção do colapso obrigatório de energia sob `--dev-tools`**,
+> **repetição contínua ao segurar UseTool**, **janela de dicas só sob preferência**,
+> **hotbar dinâmica/Travar barra de ferramentas**, **saídas automáticas**,
+> **casa compacta 12×11** e **cartão superior do HUD com arte provisória original
+> `HudCard.png`** (Game **EXTEND**, Engine **KEEP**), registrados em
+> `PHASE32_REPORT.md`, `PHASE32_CHANGELOG.md` e nos demais artefatos da fase. Não são
+> achados da auditoria inicial; os F32-001..F32-007 abaixo permanecem como registrados.
 
 | ID | Classificação | Prioridade | Estado | Verificação | Área |
 |---|---|---|---|---|---|
@@ -227,3 +229,46 @@ relógio/ouro), geometria dinâmica em `DemoUiState`, atualização por frame em
 localização pt/en; testes em `DemoHotbarPlacementTests`, `DemoUiStateTests`,
 `DemoUiPointerTests`, `PlayerMenuTests` e `TitleIntegrationTests` (suíte
 **1.930/1.930**). Confirmação visual/manual em `./play` permanece `NOT VERIFIED`.
+
+## Nota posterior — saída automática de construções por contato (28/12/2026)
+
+As saídas internas `toFarm` da casa e da estufa ainda declaravam
+`requiresInteraction=true`, contrariando o padrão de Stardew Valley em que warps de
+saída disparam ao pisar com fade. Ambas passaram a `requiresInteraction=false` nos
+mapas, com `TransitionInteraction.TriggersOnContact` no teste de contato de
+`DemoScene.Update`; `TransitionInteraction.Find` segue só para entradas/portais
+interativos (`toFarmhouse`, `toGreenhouse` e retorno do bosque). O fade de área
+existente (`ScreenFade`) foi reutilizado sem alteração de Engine. Suíte
+**1.930/1.930**; confirmação visual/manual em `./play` permanece `NOT VERIFIED`.
+
+## Nota posterior — casa compacta, arte provisória e revisão `phase32-1` (28/12/2026)
+
+Ajuste autorizado explicitamente pelo proprietário, não um novo achado de auditoria:
+a casa padrão foi compactada para 12×11 (interior útil 10×7) com cama vertical no canto
+inferior direito, TV no canto superior esquerdo, mesa/cadeira/planta/tapete e saída
+automática em `(3..4,9)`. A arte provisória original de quatro props em `Props.png` foi
+registrada em `docs/ART_PRODUCTION.md` (SHA novo, preview 8×, `provisional`,
+`OWNER_VISUAL_REVIEW = NOT VERIFIED`). A revisão de conteúdo passou a `phase32-1` e a
+migração reconcilia atores/objetos da casa compacta. Engine **KEEP**, Game **EXTEND**;
+D107 permanece o único registro de decisão da Fase 32; F32-002..F32-007 seguem abertos.
+Suíte **1.935/1.935** em Debug e Release, `--validate-content` 0/0 e smoke Release
+isolado rc=0; Fase 32 continua aberta e Fases 33+ não foram iniciadas.
+
+## Nota posterior — cartão superior do HUD com arte provisória original (28/12/2026)
+
+Ajuste visual autorizado pelo proprietário, não um novo achado de auditoria: o HUD
+superior direito passou a um cartão compacto original com data/estação/ano, ícone de
+estação, clima, horário e ouro no rodapé, substituindo os backdrops pretos e `{0}g`
+isolado. A arte provisória original `HudCard.png` (128×32, 10 frames 16×16, 20 cores,
+alfa binário, SHA-256 `33fc1007…a55c`) e seus previews/capturas estão registrados em
+`docs/ART_PRODUCTION.md` e `docs/phases/32/art/`; ela permanece `provisional` e a
+revisão visual/manual é exclusiva do proprietário (`OWNER_VISUAL_REVIEW = NOT VERIFIED`).
+A geometria/layout ficou no Game (`DemoHudLayout.GetHudCardBounds`, cartão mínimo 148×48,
+recuo em 150%, `TopHudOffsetY` = 17), o desenho em `DemoHudCardView`/`HudCardAtlas`, e o
+pipeline em `Content.mgcb`/`assets.json`/`ContentValidator`; `calendarFormat`/`dateFormat`
+continuam no contrato de configuração/`GameCalendar`. Engine **KEEP**, Game **EXTEND**;
+D107 permanece o único registro de decisão da Fase 32; F32-002..F32-007 seguem abertos.
+Suíte **1.940/1.940** em Debug e Release, builds 0/0, `--validate-content` 0/0, captura
+Release isolada rc=0 (12 PNGs) e smoke Release isolado rc=0 (`189 updates, 180 frames`,
+descarte 0/0/0, iluminação 0). A Fase 32 continua aberta, Fases 33+ não foram iniciadas;
+sem commit/tag/push.

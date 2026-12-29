@@ -55,7 +55,7 @@ internal sealed partial class DemoGame
             || _chestSession is not null || _shippingSession is not null || HasPendingShippingSummary
             || _collapseBlocked || _playerCombat.Health.IsDefeated || _pendingAreaTransition.HasValue) return false;
         _chestSession = new ChestSession(_chestStore.GetOrCreate(id), _farming!.Inventory, _farming.Items);
-        _chestLayout = new ChestMenuLayout(_uiState.LogicalSize);
+        _chestLayout = new ChestMenuLayout(_uiState.LogicalSize, _farming!.Inventory.Slots.Count);
         _chestPointer = null;
         _chestFeedback = null;
         ClosePlayerMenu();
@@ -90,7 +90,7 @@ internal sealed partial class DemoGame
     private void UpdateChest(GameTime gameTime)
     {
         if (_chestSession is null) return;
-        _chestLayout = new ChestMenuLayout(_uiState.LogicalSize);
+        _chestLayout = new ChestMenuLayout(_uiState.LogicalSize, _farming!.Inventory.Slots.Count);
         Point? pointer = TryGetLogicalCursor(out Point cursor) ? cursor : null;
         _chestPointer = pointer;
         _simulationClock.Pause();
@@ -153,7 +153,7 @@ internal sealed partial class DemoGame
     private void DrawChest(SpriteRenderer renderer)
     {
         if (_chestSession is null) return;
-        _chestLayout = new ChestMenuLayout(_uiState.LogicalSize);
+        _chestLayout = new ChestMenuLayout(_uiState.LogicalSize, _farming!.Inventory.Slots.Count);
         ChestMenuLayout layout = _chestLayout;
         renderer.DrawRectangle(_uiState.LogicalBounds, Color.Black * .42f);
         MenuFrame(renderer, layout.Panel, Paper, false);
@@ -173,8 +173,8 @@ internal sealed partial class DemoGame
         }
         MenuFrame(renderer, layout.Organize, IsHovered(layout.Organize) ? LightPaper : TintPaper, false);
         CenterMenuText(renderer, "Organizar", layout.Organize, Ink);
-        MenuText(renderer, "Inventário", layout.Body.X, layout.Body.Bottom - layout.InventorySlot(0).Height - 15);
-        for (int i = 0; i < Inventory.SlotCount; i++)
+        MenuText(renderer, "Inventário", layout.InventoryLabel.X, layout.InventoryLabel.Y);
+        for (int i = 0; i < layout.InventorySlotCount; i++)
         {
             Rectangle slot = layout.InventorySlot(i);
             bool selected = i == _uiState.HotbarSelection.Index;

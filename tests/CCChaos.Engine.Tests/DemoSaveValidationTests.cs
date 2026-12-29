@@ -113,7 +113,7 @@ public sealed class DemoSaveValidationTests
         [
             new DemoNpc.State(new EntityState("farm.neighbor", 12 * 16, 18 * 16), 3),
             new DemoNpc.State(new EntityState("farm.traveler", 88 * 16, 18 * 16), 2) { AreaId = "farm" },
-        ]) with { ContentRevision = DemoSaveData.PreviousContentRevision };
+        ]) with { ContentRevision = DemoSaveData.TravelerOnlyContentRevision };
 
         InvalidDataException missing = Assert.Throws<InvalidDataException>(
             () => previous.Validate(maps, PlayerSize, getProp, Clock()));
@@ -163,7 +163,7 @@ public sealed class DemoSaveValidationTests
         DemoSaveData previous = CreateDataWithNpcs(
         [
             new DemoNpc.State(new EntityState("farm.traveler", 88 * 16, 18 * 16), 0),
-        ]) with { ContentRevision = DemoSaveData.PreviousContentRevision };
+        ]) with { ContentRevision = DemoSaveData.TravelerOnlyContentRevision };
 
         DemoSaveData migrated = previous.MigrateContentRevision(maps);
 
@@ -227,7 +227,7 @@ public sealed class DemoSaveValidationTests
         var data = new DemoSaveData
         {
             AreaId = "farmhouse",
-            Player = new EntityState("player", 15 * 16, 13 * 16),
+            Player = new EntityState("player", 3 * 16, 8 * 16),
             Npcs = [],
             Audio = new DemoAudioSettings { MusicVolume = 0.1f, EffectsVolume = 0.35f, Muted = false },
             Areas = [],
@@ -238,6 +238,194 @@ public sealed class DemoSaveValidationTests
         int index = data.Validate(maps, PlayerSize, getProp, Clock());
 
         Assert.Equal(1, index);
+    }
+
+    [Fact]
+    public void PreviousRevisionReconcilesCompactFarmhouseActorsAndObjects()
+    {
+        (MapAssets.Definition[] maps, Func<string, PropAssets.PropDefinition> getProp) = LoadWorld();
+        var data = new DemoSaveData
+        {
+            AreaId = "farmhouse",
+            ContentRevision = DemoSaveData.PreviousContentRevision,
+            Player = new EntityState("player", 15 * 16, 13 * 16),
+            Npcs =
+            [
+                new DemoNpc.State(new EntityState("farm.neighbor", 15 * 16, 14 * 16), 4)
+                {
+                    AreaId = "farmhouse",
+                },
+                new DemoNpc.State(new EntityState("farm.traveler", 13 * 16, 14 * 16), 2)
+                {
+                    AreaId = "farmhouse",
+                },
+                new DemoNpc.State(new EntityState("farm.itinerant", 48 * 16, 18 * 16), 1)
+                {
+                    AreaId = "farm",
+                },
+            ],
+            Audio = new DemoAudioSettings { MusicVolume = 0.1f, EffectsVolume = 0.35f, Muted = false },
+            Areas =
+            [
+                new AreaSaveData
+                {
+                    AreaId = "farmhouse",
+                    PlacedObjects =
+                    [
+                        new PlacedObjectState
+                        {
+                            Id = "placed.old",
+                            DefinitionId = "tree",
+                            TileX = 20,
+                            TileY = 20,
+                        },
+                        new PlacedObjectState
+                        {
+                            Id = "placed.keep",
+                            DefinitionId = "tree",
+                            TileX = 8,
+                            TileY = 5,
+                        },
+                    ],
+                    LastProcessedWorldTicks = 2 * TimeSpan.TicksPerHour,
+                },
+            ],
+            WorldTime = new SimulationClockState(2 * TimeSpan.TicksPerHour, 0,
+                DemoSaveData.SimulationRateNumerator, DemoSaveData.SimulationRateDenominator),
+        };
+
+        DemoSaveData migrated = data.MigrateContentRevision(maps, PlayerSize, getProp);
+
+        Assert.Equal(DemoSaveData.CurrentContentRevision, migrated.ContentRevision);
+        Assert.Equal(new Vector2(3 * 16, 8 * 16), new Vector2(migrated.Player.X, migrated.Player.Y));
+        DemoNpc.State neighbor = Assert.Single(migrated.Npcs, state => state.Entity.Id == "farm.neighbor");
+        Assert.Equal(new Vector2(3 * 16, 8 * 16), new Vector2(neighbor.Entity.X, neighbor.Entity.Y));
+        Assert.Equal("farmhouse", neighbor.AreaId);
+        Assert.Equal(4, neighbor.InteractionCount);
+        DemoNpc.State traveler = Assert.Single(migrated.Npcs, state => state.Entity.Id == "farm.traveler");
+        Assert.Equal(new Vector2(3 * 16, 8 * 16), new Vector2(traveler.Entity.X, traveler.Entity.Y));
+        Assert.Equal("farmhouse", traveler.AreaId);
+        Assert.Equal(2, traveler.InteractionCount);
+        DemoNpc.State itinerant = Assert.Single(migrated.Npcs, state => state.Entity.Id == "farm.itinerant");
+        Assert.Equal(new Vector2(48 * 16, 18 * 16), new Vector2(itinerant.Entity.X, itinerant.Entity.Y));
+        Assert.Equal("farm", itinerant.AreaId);
+        AreaSaveData area = Assert.Single(migrated.Areas!);
+        Assert.Equal(2 * TimeSpan.TicksPerHour, area.LastProcessedWorldTicks);
+        PlacedObjectState kept = Assert.Single(area.PlacedObjects, obj => obj.Id == "placed.keep");
+        Assert.Equal(8, kept.TileX);
+        Assert.Equal(5, kept.TileY);
+        PlacedObjectState moved = Assert.Single(area.PlacedObjects, obj => obj.Id == "placed.old");
+        Assert.Equal(1, moved.TileX);
+        Assert.Equal(3, moved.TileY);
+        Assert.Equal(1, migrated.Validate(maps, PlayerSize, getProp, Clock()));
+    }
+
+    [Fact]
+    public void PreviousRevisionDoesNotSynthesizeNpcStates()
+    {
+        (MapAssets.Definition[] maps, Func<string, PropAssets.PropDefinition> getProp) = LoadWorld();
+        var previous = new DemoSaveData
+        {
+            AreaId = "farmhouse",
+            ContentRevision = DemoSaveData.PreviousContentRevision,
+            Player = new EntityState("player", 3 * 16, 8 * 16),
+            Npcs = [],
+            Audio = new DemoAudioSettings { MusicVolume = 0.1f, EffectsVolume = 0.35f, Muted = false },
+            Areas = [],
+            WorldTime = new SimulationClockState(0, 0,
+                DemoSaveData.SimulationRateNumerator, DemoSaveData.SimulationRateDenominator),
+        };
+
+        DemoSaveData migrated = previous.MigrateContentRevision(maps, PlayerSize, getProp);
+
+        Assert.Equal(DemoSaveData.CurrentContentRevision, migrated.ContentRevision);
+        Assert.Empty(migrated.Npcs);
+        Assert.Equal(1, migrated.Validate(maps, PlayerSize, getProp, Clock()));
+    }
+
+    [Fact]
+    public void PreviousRevisionWithoutFreeSpaceFailsWhenRelocatingObject()
+    {
+        (MapAssets.Definition[] maps, Func<string, PropAssets.PropDefinition> getProp) = LoadWorld();
+        MapAssets.Definition farmhouse = maps.Single(map => map.Id == "farmhouse");
+        var player = new Vector2(3 * 16, 8 * 16);
+        var playerRect = new Rectangle((int)player.X, (int)player.Y, 16, 16);
+        var objects = new List<PlacedObjectState>();
+        for (int tileY = 0; tileY < farmhouse.Map.Height; tileY++)
+        {
+            for (int tileX = 0; tileX < farmhouse.Map.Width; tileX++)
+            {
+                if (farmhouse.Map.IsSolid(tileX, tileY)) continue;
+                var position = new Vector2(tileX * 16, tileY * 16);
+                if (farmhouse.Transitions.Any(transition => transition.Region.Intersects(position, PlayerSize)))
+                    continue;
+                if (farmhouse.Spawns.Values.Any(spawn => new Rectangle((int)spawn.X, (int)spawn.Y, 16, 16)
+                    .Intersects(new Rectangle(tileX * 16, tileY * 16, 16, 16))))
+                    continue;
+                if (playerRect.Intersects(new Rectangle(tileX * 16, tileY * 16, 16, 16))) continue;
+                objects.Add(new PlacedObjectState
+                {
+                    Id = $"placed.fill.{tileX}.{tileY}",
+                    DefinitionId = "tree",
+                    TileX = tileX,
+                    TileY = tileY,
+                });
+            }
+        }
+        objects.Add(new PlacedObjectState
+        {
+            Id = "placed.overflow",
+            DefinitionId = "tree",
+            TileX = 20,
+            TileY = 20,
+        });
+        var data = new DemoSaveData
+        {
+            AreaId = "farmhouse",
+            ContentRevision = DemoSaveData.PreviousContentRevision,
+            Player = new EntityState("player", player.X, player.Y),
+            Npcs = [],
+            Audio = new DemoAudioSettings { MusicVolume = 0.1f, EffectsVolume = 0.35f, Muted = false },
+            Areas =
+            [
+                new AreaSaveData
+                {
+                    AreaId = "farmhouse",
+                    PlacedObjects = objects.ToArray(),
+                    LastProcessedWorldTicks = 0,
+                },
+            ],
+            WorldTime = new SimulationClockState(0, 0,
+                DemoSaveData.SimulationRateNumerator, DemoSaveData.SimulationRateDenominator),
+        };
+
+        InvalidDataException error = Assert.Throws<InvalidDataException>(
+            () => data.MigrateContentRevision(maps, PlayerSize, getProp));
+
+        Assert.Contains("Não há espaço livre", error.Message, StringComparison.Ordinal);
+        Assert.Contains("placed.overflow", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void CurrentRevisionRejectsOldFarmhouseCoordinatesWithoutMigration()
+    {
+        (MapAssets.Definition[] maps, Func<string, PropAssets.PropDefinition> getProp) = LoadWorld();
+        var current = new DemoSaveData
+        {
+            AreaId = "farmhouse",
+            ContentRevision = DemoSaveData.CurrentContentRevision,
+            Player = new EntityState("player", 15 * 16, 13 * 16),
+            Npcs = [],
+            Audio = new DemoAudioSettings { MusicVolume = 0.1f, EffectsVolume = 0.35f, Muted = false },
+            Areas = [],
+            WorldTime = new SimulationClockState(0, 0,
+                DemoSaveData.SimulationRateNumerator, DemoSaveData.SimulationRateDenominator),
+        };
+
+        Assert.Same(current, current.MigrateContentRevision(maps, PlayerSize, getProp));
+        InvalidDataException error = Assert.Throws<InvalidDataException>(
+            () => current.Validate(maps, PlayerSize, getProp, Clock()));
+        Assert.Contains("jogador", error.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -387,6 +575,43 @@ public sealed class DemoSaveValidationTests
             resources: catalog));
         Assert.Throws<InvalidDataException>(() => badHits.Validate(maps, PlayerSize, getProp, Clock(),
             resources: catalog));
+    }
+
+    [Fact]
+    public void AcceptsValidDroppedItemsAndRejectsInvalidAreaOrBounds()
+    {
+        (MapAssets.Definition[] maps, Func<string, PropAssets.PropDefinition> getProp) = LoadWorld();
+        DemoSaveData baseline = CreateData(
+            new PlacedObjectState { Id = "placed.free", DefinitionId = "tree", TileX = 45, TileY = 18 });
+        DroppedItemSaveData dropped = new()
+        {
+            Id = "dropped.1",
+            AreaId = "farm",
+            ItemId = FarmingItemIds.Wood,
+            Quantity = 3,
+            Quality = CropQuality.Normal,
+            X = 100,
+            Y = 100,
+        };
+        DemoSaveData valid = baseline with
+        {
+            DroppedItems = new DroppedItemsSaveData { Items = [dropped] },
+        };
+        DemoSaveData unknownArea = baseline with
+        {
+            DroppedItems = new DroppedItemsSaveData { Items = [dropped with { AreaId = "missing" }] },
+        };
+        DemoSaveData outOfBounds = baseline with
+        {
+            DroppedItems = new DroppedItemsSaveData
+            {
+                Items = [dropped with { X = maps[0].Map.PixelSize.X }],
+            },
+        };
+
+        Assert.Equal(0, valid.Validate(maps, PlayerSize, getProp, Clock()));
+        Assert.Throws<InvalidDataException>(() => unknownArea.Validate(maps, PlayerSize, getProp, Clock()));
+        Assert.Throws<InvalidDataException>(() => outOfBounds.Validate(maps, PlayerSize, getProp, Clock()));
     }
 
     private static DemoSaveData CreateFarmData(Point playerTile, PlacedObjectState? placed = null) => new()

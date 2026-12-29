@@ -103,7 +103,7 @@ public sealed class FarmingContentTests
 
         Assert.Equal("Sprites/Crops/Farming", catalog.TextureAsset);
         Assert.Equal("Sprites/Farming/Phase28Icons", catalog.IconTextureAsset);
-        Assert.Equal(90, catalog.Items.Count);
+        Assert.Equal(92, catalog.Items.Count);
         Assert.Equal(ItemCategory.Fertilizer, catalog.Get("fertilizerQualityBasic").Category);
         Assert.Equal(-1, catalog.Get("fertilizerQualityBasic").AtlasFrame);
         Assert.Equal(0, catalog.Get("fertilizerQualityBasic").IconFrame);
@@ -245,6 +245,26 @@ public sealed class FarmingContentTests
         string nonFishingUsingFishingAtlas = FarmingTestData.MutateContentFile("Content/Data/items.json", root =>
             root["items"]![0]!["iconTextureAsset"] = FishingIconAtlas.TextureAsset);
         Assert.Throws<JsonException>(() => FarmingTestData.Read(nonFishingUsingFishingAtlas, ItemCatalog.ReadDocument));
+    }
+
+    [Fact]
+    public void ItemCatalogRequiresTheBackpackAtlasForBackpacks()
+    {
+        string nonBackpack = FarmingTestData.MutateContentFile("Content/Data/items.json", root =>
+            root["items"]![0]!["iconTextureAsset"] = BackpackIconAtlas.TextureAsset);
+        Assert.Throws<JsonException>(() => FarmingTestData.Read(nonBackpack, ItemCatalog.ReadDocument));
+
+        string globalAtlas = FarmingTestData.MutateContentFile("Content/Data/items.json", root =>
+            root["items"]![90]!.AsObject().Remove("iconTextureAsset"));
+        Assert.Throws<JsonException>(() => FarmingTestData.Read(globalAtlas, ItemCatalog.ReadDocument));
+
+        string outsideAtlas = FarmingTestData.MutateContentFile("Content/Data/items.json", root =>
+            root["items"]![91]!["iconFrame"] = BackpackIconAtlas.FrameCount);
+        Assert.Throws<JsonException>(() => FarmingTestData.Read(outsideAtlas, ItemCatalog.ReadDocument));
+
+        string missingIcon = FarmingTestData.MutateContentFile("Content/Data/items.json", root =>
+            root["items"]![90]!.AsObject().Remove("iconFrame"));
+        Assert.Throws<JsonException>(() => FarmingTestData.Read(missingIcon, ItemCatalog.ReadDocument));
     }
 
     [Fact]

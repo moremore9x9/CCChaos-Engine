@@ -57,17 +57,16 @@ internal static class DemoHotbarPlacement
     }
 
     /// <summary>
-    /// Deslocamento vertical de data/horário, clima e ouro para que fiquem abaixo da hotbar
-    /// quando ela ocupa o topo da tela. Quando a hotbar já está abaixo do bloco superior
-    /// (por exemplo, sob o cabeçalho visível) ou está na base, o deslocamento é zero.
+    /// Deslocamento vertical do cartão superior para que fique abaixo da hotbar quando ela
+    /// ocupa o topo da tela. Quando a hotbar já está abaixo do cartão (por exemplo, sob o
+    /// cabeçalho visível) ou está na base, o deslocamento é zero.
     /// </summary>
     public static int TopHudOffsetY(DemoHudLayout layout, Rectangle hotbarBounds, bool hotbarRaised)
     {
         ArgumentNullException.ThrowIfNull(layout);
         if (!hotbarRaised) return 0;
-        int calendarTop = layout.HeaderTop + DemoHudLayout.HeaderTitleOffsetY - 2;
-        int goldBottom = layout.GetPlayerGoldBounds(0).Bottom;
-        if (hotbarBounds.Top >= goldBottom + DemoHudLayout.EdgeMargin) return 0;
-        return Math.Max(0, hotbarBounds.Bottom + DemoHudLayout.EdgeMargin - calendarTop);
+        int cardBottom = layout.HeaderTop + DemoHudLayout.HudCardHeight;
+        if (hotbarBounds.Top >= cardBottom + DemoHudLayout.EdgeMargin) return 0;
+        return Math.Max(0, hotbarBounds.Bottom + DemoHudLayout.EdgeMargin - layout.HeaderTop);
     }
 }

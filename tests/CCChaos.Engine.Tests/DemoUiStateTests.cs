@@ -82,7 +82,7 @@ public sealed class DemoUiStateTests
         Assert.Equal(new Rectangle(93, 4, 294, 30), state.HotbarBounds);
         Assert.Equal(new Point(97, 8), state.HotbarLayout.Origin);
         Assert.Equal(1f, state.HotbarOpacity);
-        Assert.Equal(15, state.TopHudOffsetY);
+        Assert.Equal(17, state.TopHudOffsetY);
         Assert.True(state.TrySelectHotbar(new Point(220, 12)));
         Assert.Equal(5, state.HotbarSelection.Index);
         Assert.False(state.TrySelectHotbar(new Point(220, 245)));

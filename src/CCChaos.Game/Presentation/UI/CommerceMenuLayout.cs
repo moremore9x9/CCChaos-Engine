@@ -6,11 +6,14 @@ namespace CCChaos.Game;
 /// Geometria pura do modal de comércio em duas vistas: Comprar exibe até quatro ofertas
 /// do comerciante com barra de rolagem lateral (sem botões de próxima/anterior, quantidade
 /// ou ação) e Inventário exibe a mochila completa em uma linha de 12 slots, no mesmo desenho
-/// do baú. Desenho e hit testing consultam a mesma vista.
+/// do baú, em uma a três linhas conforme a capacidade da mochila. Desenho e hit testing
+/// consultam a mesma vista.
 /// </summary>
 internal readonly record struct CommerceMenuLayout(Point Size, int EntryCount, int SelectedIndex,
-    int ScrollOffset, bool Selling = false)
+    int ScrollOffset, bool Selling = false, int InventoryCount = 12)
 {
+    public const int DefaultInventorySlotCount = 12;
+    public const int MaximumInventorySlotCount = 36;
     public const int MinimumRowPitch = 28;
     public const int MaximumRowPitch = 34;
     public const int MaximumVisibleOffers = 4;
@@ -24,8 +27,6 @@ internal readonly record struct CommerceMenuLayout(Point Size, int EntryCount, i
     public const int ScrollArrowSize = 12;
     public const int MinimumScrollThumbHeight = 4;
     public const int InventoryColumns = 12;
-    public const int InventoryRows = 1;
-    public const int InventorySlotCount = InventoryColumns * InventoryRows;
     public const int TabWidth = 62;
     public const int TabHeight = 16;
     public const int TabGap = 4;
@@ -52,12 +53,15 @@ internal readonly record struct CommerceMenuLayout(Point Size, int EntryCount, i
     public Point DetailSecond => new(Panel.X + 10, Feedback.Y - 14);
     public Rectangle FooterClose => new(Panel.Right - 76, Panel.Bottom - 22, 66, 17);
 
+    public int InventorySlotCount =>
+        Math.Clamp(InventoryCount, DefaultInventorySlotCount, MaximumInventorySlotCount);
+    public int InventoryRows => (InventorySlotCount + InventoryColumns - 1) / InventoryColumns;
     public int InventoryPitch =>
         Math.Clamp((Panel.Width - 20 - 8) / InventoryColumns, 20, 28);
     public int InventoryWidth => InventoryColumns * InventoryPitch;
     private int InventoryX => Panel.X + (Panel.Width - InventoryWidth) / 2;
-    private int InventorySlotsY => Panel.Y + 55;
-    public Point InventoryLabel => new(InventoryX, Panel.Y + 41);
+    private int InventorySlotsY => Panel.Y + (InventoryRows > 1 ? 49 : 55);
+    public Point InventoryLabel => new(InventoryX, Panel.Y + (InventoryRows > 1 ? 36 : 41));
 
     private int RowsStart => Panel.Y + 36;
     private int AvailableRowsHeight => Math.Max(0, DetailFirst.Y - 4 - RowsStart);
@@ -164,7 +168,9 @@ internal readonly record struct CommerceMenuLayout(Point Size, int EntryCount, i
     {
         if ((uint)index >= (uint)InventorySlotCount)
             throw new ArgumentOutOfRangeException(nameof(index));
-        return new Rectangle(InventoryX + index * InventoryPitch, InventorySlotsY,
+        return new Rectangle(
+            InventoryX + index % InventoryColumns * InventoryPitch,
+            InventorySlotsY + index / InventoryColumns * InventoryPitch,
             InventoryPitch - 2, InventoryPitch - 2);
     }
 

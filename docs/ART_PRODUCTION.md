@@ -313,3 +313,140 @@ sprites, composições ou paletas reconhecíveis. A entrega é **provisória ori
   foram executados e `CCCHAOS_OWNER_ART_GENERATION` não foi usado; a Fase 30 foi aceita
   formalmente pelo proprietário em 26/12/2026 (commit local e tag `phase-30`, sem push),
   com a arte de pesca mantida como provisória, e a Fase 31 não foi iniciada.
+
+### Exceção pontual autorizada — casa compacta e props originais (28/12/2026)
+
+- **Autorização e escopo:** a pedido explícito do proprietário (“Faça a casa ficar menor,
+  assim como a casa padrão do stardew valley sem expansões, pode refazer as pixel arts se
+  quiser…”), o interior da casa foi compactado para o padrão sem expansões e quatro
+  recortes de mobiliário em `Content/Sprites/Objects/Props.png` foram redesenhados como
+  **arte provisória original**. A referência do Stardew Valley foi funcional/visual de
+  gênero (layout e escala), sem copiar, traçar, recortar ou reutilizar pixels, composição
+  ou paleta reconhecível do jogo ou de terceiros. `FarmhouseTerrain.png` e `Atmosphere.png`
+  (TV `ForecastBoard`) não foram editados.
+- **Método:** script Python/Pillow inline em `/tmp/opencode/redraw_house_props.py`
+  (fora do repositório), executado pelo agente no OpenCode sem modelo externo de geração
+  de imagem, sem executar os geradores bloqueados de `scripts/art/` e sem
+  `CCCHAOS_OWNER_ART_GENERATION`. O script monta os quatro sprites a partir de desenho
+  próprio em matrizes de pixels e paleta original de 22 cores opacas (RGBA binário
+  0/255, sem alfa parcial, AA, blur ou gradiente).
+- **Recortes alterados em `Props.png` (256×160):** cama vertical 16×32 em `(160,0)`
+  (substitui o uso da cama horizontal legada de 48×16 em `(16,0)`, que permanece intacta
+  e não é mais referenciada por `props.json`); mesa 32×16 em `(0,64)`; cadeira 16×16 em
+  `(32,64)`; planta 16×32 em `(48,48)`. Foram 1.696 pixels alterados, todos dentro dessas
+  quatro regiões, e 0 fora delas; os demais recortes do atlas (árvore, placa, baú, caixa
+  de remessa, casa, suporte, cerca etc.) foram preservados.
+- **Integração:** `Content/Data/props.json` atualizou apenas `bed` para
+  `sourceX=160, sourceY=0, width=16, height=32, footprintWidth=16, footprintHeight=32`
+  (ID estável `bed.farmhouse`); `Farmhouse.tmj` compacto 12×11 usa a cama em `(160,112)`,
+  mesa em `(80,64)`, cadeira em `(64,64)` e planta em `(16,112)`. O manifesto
+  `Content/Manifests/assets.json` mantém `sprite.objects.props` como `provisional`.
+- **Hashes SHA-256 de `Props.png`:** antes
+  `a9cccc12e6a27a85c59b3521b1e53a684f7d4505b29db8bb318e6be55c10c497`; depois
+  `e315636b5ae55376620d6128646766424b04412f3690eadf8c3d49d445e50eca`. Cópia anterior do
+  arquivo em `/tmp/opencode/Props-before-house.png` (fora do repositório).
+- **Preview:** ampliação nearest-neighbor 8× das quatro regiões (`104×32` → `832×256`
+  RGBA, 22 cores) em `docs/phases/32/art/farmhouse-props-preview-8x.png`.
+- **Revisão e limites:** arte provisória, não final; aprovação estética e conferência
+  visual em `./play` permanecem exclusivas do proprietário e
+  `OWNER_VISUAL_REVIEW = NOT VERIFIED`. A exceção não altera a política de arte final
+  nem autoriza novos geradores ou edições de arte do proprietário.
+
+### Exceção pontual autorizada — cartão superior do HUD e ícones originais (28/12/2026)
+
+- **Autorização e escopo:** a pedido explícito do proprietário, a barra superior do HUD
+  que exibe dia/estação/ano, horário, clima e ouro foi redesenhada como um cartão
+  compacto, tendo o HUD de Stardew Valley apenas como referência de função,
+  legibilidade e proporções de gênero. Não houve cópia, traço, recorte ou reutilização
+  de pixels, composição reconhecível ou paleta do Stardew Valley ou de terceiros. A
+  arte gerada é **provisória original** (`provisional`); a moldura, o papel, os
+  medalhões e o rodapé do cartão são desenhados em código no Game, não fazem parte de
+  nenhum PNG. Nenhum asset autoral existente foi editado ou substituído
+  (`FarmhouseTerrain.png`, `Atmosphere.png`, `PlayerMenu.png`, `ShippingSummary.png` etc.
+  permanecem intocados).
+- **Método:** script Python/Pillow inline em `/tmp/opencode/build_hud_atlas.py` (fora do
+  repositório), executado pelo agente no OpenCode sem modelo externo de geração de
+  imagem, sem executar os geradores bloqueados de `scripts/art/` e sem
+  `CCCHAOS_OWNER_ART_GENERATION`. O script compõe ícones 16×16 a partir de matrizes de
+  pixels próprias e paleta original do CCChaos derivada da usada no resumo de remessa.
+- **Arquivo novo:** `src/CCChaos.Game/Content/Sprites/UI/HudCard.png`, 128×32 RGBA,
+  grade 8 colunas × 2 linhas de células 16×16 (16 células, 6 vazias/transparentes),
+  10 frames usados: 0 sol (`Sunny`), 1 chuva (`Rain`), 2 vento (`Wind`), 3 trovoada
+  (`Storm`), 4 neve (`Snow`), 5 primavera (`Spring`), 6 verão (`Summer`), 7 outono
+  (`Autumn`), 8 inverno (`Winter`) e 9 moeda (`Coin`). São 20 cores opacas originais,
+  alfa binário {0,255}, sem transparência parcial, AA, blur ou gradiente. SHA-256:
+  `33fc10072fb6acf1eb342d2fc1e5d5e5d1d9c92af4d1b1aec02e5c0c3e72a55c`.
+- **Previews (nearest-neighbor, fora do pipeline):** em `docs/phases/32/art/`,
+  `hud-card-atlas-preview-8x.png` (1024×256, SHA-256
+  `533b1aae5a31a893c56b8907ad894a223ca901d53079f5d86af57eb953073b10`),
+  `hud-card-preview-4x.png` (624×224, SHA-256
+  `46a501e5648a7e019017c8cc8aeb0229ccb938312603d76e514d33a4e3f190e4`) e
+  `hud-card-scene-preview-2x.png` (960×540, SHA-256
+  `0a5ef4f4e48345a7f79af3e85c3ef6b23b33a270256326785ab2e6a43cd162d7`).
+- **Contrato e integração:** `Presentation/UI/HudCardAtlas.cs` (Game) declara
+  `TextureAsset = "Sprites/UI/HudCard"`, 128×32, célula 16, 8×2, 16 frames, constantes de
+  índice, `Cell(int)` com rejeição fora de 0–15, `WeatherFrame(WeatherKind)` e
+  `SeasonFrame(int)`; `Presentation/UI/DemoHudCardView.cs` (Game) desenha o cartão com
+  `renderer.DrawRectangle` (moldura/papel/rodapé/medalhões) e `renderer.DrawSprite` para
+  os ícones do atlas, usando `_font` (`Fonts/Diagnostics`, escala 1) para data, horário e
+  ouro. `Content/Content.mgcb` compila `HudCard.png` (`ColorKeyEnabled=False`);
+  `Content/Manifests/assets.json` registra `sprite.ui.hudcard` como `provisional`,
+  categoria `sprite`, consumidor `runtime`; `ContentValidation/ContentValidator.cs`
+  valida a referência e as dimensões 128×32 (`AssetUsage.HudCard`);
+  `DemoGame.LoadPlayerMenu` carrega `_hudCardAtlas` e rejeita dimensões divergentes.
+  Consumidor de runtime exclusivo: o cartão superior do HUD (`DemoGame.DrawHudCard`).
+- **Evidência runtime:** captura Release isolada `--phase31-capture` rc=0 com 12 PNGs em
+  `/tmp/opencode/hud-capture-20261228` (log `/tmp/opencode/hud-capture.log`); três
+  capturas reais representativas foram copiadas para `docs/phases/32/art/`:
+  `hud-card-runtime-960x540.png` (primavera, SHA-256
+  `c676483aa146d16dec663e536b6d230c98b19f5653afb226c0ba33e162cc35b5`),
+  `hud-card-runtime-escala-960x540.png` (chuva, SHA-256
+  `b9d03ae0f593e8d720d7747e66e6157b26e2eb985bb4c0ce4d5af67a11b28769`) e
+  `hud-card-runtime-nativa-480x270.png` (480×270 nativa, SHA-256
+  `5aed7fcc36dc4a1a8601688d726eb52b6f89d7ed8dd62267b6c894c4d700f0c7`). Smoke
+  Release isolado `--frames 180` também retornou rc=0. Essas provas técnicas não
+  substituem a revisão visual/manual em `./play`.
+- **Revisão e limites:** arte provisória, não final; a revisão visual/manual em `./play`
+  e a aprovação estética permanecem exclusivas do proprietário
+  (`OWNER_VISUAL_REVIEW = NOT VERIFIED`). A exceção não altera a política de arte final
+  nem autoriza novos geradores ou edições de arte do proprietário.
+
+### Exceção pontual autorizada — ícones das mochilas do Armazém (29/12/2026)
+
+- **Autorização e escopo:** a pedido explícito do proprietário, os dois itens de
+  ampliação de mochila do Armazém passaram a exibir ícones de mochila próprios (vermelha
+  e azul), em vez dos frames de aspersores de `Phase28Icons.png`. A referência ao
+  Stardew Valley foi apenas funcional/cromática (mochila vermelha na primeira ampliação,
+  azul na segunda, com fivela dourada); nenhum pixel, contorno ou paleta foi copiado,
+  traçado ou recortado. Arte **provisória original** (`provisional`); nenhum asset
+  autoral existente foi editado (`Phase28Icons.png` permanece intocado, incluindo os
+  frames 28–30 de aspersores de mundo e o frame 31 de cultivo morto).
+- **Método e arquivo:** script Python/Pillow próprio em
+  `/tmp/opencode/build_backpack_icons.py` (fora do repositório), sem modelo externo, sem
+  geradores bloqueados de `scripts/art/` e sem `CCCHAOS_OWNER_ART_GENERATION`;
+  `src/CCChaos.Game/Content/Sprites/UI/BackpackIcons.png`, 32×16 RGBA, grade 2×1 de
+  células 16×16, alfa binário {0,255}, sem AA/blur/gradiente. Frame 0: Mochila Grande
+  vermelha (contorno vinho, corpo vermelho em 4 tons, alça marrom-escura, fivela dourada
+  com brilho e sombra); frame 1: Mochila de Luxo azul (contorno azul-marinho, corpo azul
+  em 4 tons, alça azul-clara, fivela dourada). 14 cores opacas originais. SHA-256:
+  `8a07cb29cb9f3756910290574ef3cf52b36b165aa0246dac8f8892d91ad822a1`.
+- **Preview (nearest-neighbor 8×, fora do pipeline):**
+  `docs/phases/32/art/backpack-icons-preview-8x.png` (256×128, fundo neutro, SHA-256
+  `17cf12ea9f90cd2c693fb2080225b963fe6123aec0799f3d9a505c8395d60cb5`).
+- **Contrato e integração:** `Gameplay/Farming/BackpackIconAtlas.cs` (Game) declara
+  `TextureAsset = "Sprites/UI/BackpackIcons"`, 32×16, célula 16, 2×1, 2 frames
+  (`LargePackFrame=0`, `DeluxePackFrame=1`), `IsValidFrame` e `GetCell(int)` com rejeição
+  fora de 0–1. `Content/Data/items.json` atribui `iconFrame` 0/1 e
+  `iconTextureAsset: "Sprites/UI/BackpackIcons"` a `backpackLarge`/`backpackDeluxe`, sem
+  alterar o atlas global de itens; `ItemCatalog` exige esse atlas para mochilas e o
+  rejeita em outras categorias; `FarmingAssets` carrega a textura 32×16 e seleciona
+  textura/recorte para os consumidores existentes (loja/armazém, inventário, hotbar e
+  menus via `GetIconTexture`/`GetIconCell`). `Content/Content.mgcb` compila o PNG
+  (`ColorKeyEnabled=False`); `Content/Manifests/assets.json` registra
+  `sprite.ui.backpackicons` como `provisional`, categoria `sprite`, consumidor `runtime`;
+  `ContentValidation/ContentValidator.cs` valida referência e dimensões 32×16
+  (`AssetUsage.BackpackIconAtlas`).
+- **Revisão e limites:** arte provisória, não final; revisão visual/manual em `./play` e
+  aprovação estética permanecem exclusivas do proprietário
+  (`OWNER_VISUAL_REVIEW = NOT VERIFIED`). A exceção não autoriza novos geradores ou
+  edições de arte do proprietário.

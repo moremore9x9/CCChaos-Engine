@@ -11,15 +11,18 @@ internal sealed class ItemCatalogContainerPolicy(ItemCatalog catalog) : IContain
     public int MaxStack(string itemId)
     {
         ItemDefinition item = _catalog.Get(itemId);
+        if (item.IsBackpack) return 1;
         return item.UsesSingleSlot ? 1 : item.MaxStack;
     }
 
-    public bool Accepts(string itemId) => _catalog.TryGet(itemId, out _);
+    public bool Accepts(string itemId) =>
+        _catalog.TryGet(itemId, out ItemDefinition? item) && item is not null && !item.IsBackpack;
 
     public bool CanStack(ItemStack existing, ItemStack incoming)
     {
         if (!existing.HasSameKindAs(incoming)) return false;
-        return _catalog.TryGet(incoming.ItemId, out ItemDefinition? item) && item is not null && !item.UsesSingleSlot;
+        return _catalog.TryGet(incoming.ItemId, out ItemDefinition? item) && item is not null
+            && !item.IsBackpack && !item.UsesSingleSlot;
     }
 }
 

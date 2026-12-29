@@ -768,6 +768,24 @@
       "atlasFrame": -1,
       "iconFrame": 19,
       "iconTextureAsset": "Sprites/Foraging/ForagingIcons"
+    },
+    {
+      "id": "backpackLarge",
+      "displayName": "Mochila Grande",
+      "category": "backpack",
+      "maxStack": 1,
+      "atlasFrame": -1,
+      "iconFrame": 0,
+      "iconTextureAsset": "Sprites/UI/BackpackIcons"
+    },
+    {
+      "id": "backpackDeluxe",
+      "displayName": "Mochila de Luxo",
+      "category": "backpack",
+      "maxStack": 1,
+      "atlasFrame": -1,
+      "iconFrame": 1,
+      "iconTextureAsset": "Sprites/UI/BackpackIcons"
     }
   ],
   "iconTextureAsset": "Sprites/Farming/Phase28Icons"

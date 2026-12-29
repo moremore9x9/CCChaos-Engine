@@ -78,7 +78,8 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
     private Texture2D? _posesAtlas;
     private ValleyWeather _weather = null!;
     private string[] _damageText = [];
-    private string[] _pickupText = [];
+    private readonly PickupNoticeFeed _pickupNotices = new();
+    private readonly DemoPickupNoticeView _pickupNoticeView = new();
     private readonly DialogueCatalog.Entry[] _forecasts =
     [
         new("weather.forecast", "Previsão do vale", ["Amanhã: sol."]),
@@ -95,6 +96,7 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
     private FishingState _fishing = FishingState.CreateEmpty();
     private ForagingCatalog? _foragingCatalog;
     private ForagingSession? _foraging;
+    private DroppedItemCollection _droppedItems = new();
     private readonly SimulationPauseController<GamePauseDomain> _fishingPause = new();
     private ResourceSession? _worldResources;
     private EnemyCatalog? _enemyCatalog;
@@ -123,10 +125,10 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
     private bool _pendingEnergyCollapse;
     private bool _transitionInProgress;
     private TimeSpan _collapseRetryRemaining;
-    private readonly StringBuilder _calendarText = new(96);
-    private readonly CompositeFormat _calendarFormat;
     private long _calendarDateDay = -1;
     private string _calendarDate = string.Empty;
+    private string _calendarTime = string.Empty;
+    private int _calendarSeason;
     private long _calendarBlock = -1;
     private string[] _diagnosticsLines = [];
     private int _diagnosticsLineCount;
@@ -207,7 +209,6 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
         _developerToolsEnabled = developerToolsEnabled;
         _profiles = profiles;
         _titleDiagnostics = titleDiagnostics;
-        _calendarFormat = CompositeFormat.Parse(configuration.Text.CalendarFormat);
         _saveStore = new JsonSaveStore<DemoSaveData>(storageLocation ?? new DesktopStorageLocation(), "save.json", version: 1);
         _performanceRun = performanceRun;
         _frameLimit = performanceRun?.FrameLimit ?? frameLimit;
@@ -290,8 +291,6 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
             throw new InvalidDataException("Dimensões inválidas nos atlas de efeitos ou poses.");
         _damageText = new string[EnemyCatalog.MaximumDamage + 1];
         for (int i = 0; i < _damageText.Length; i++) _damageText[i] = $"-{i}";
-        _pickupText = new string[EnemyCatalog.MaximumSpawns + 1];
-        for (int i = 0; i < _pickupText.Length; i++) _pickupText[i] = $"+{i} Gosma";
         _combatTexture = Content.Load<Texture2D>(CombatAtlas.TextureAsset);
         if (!CombatAtlas.FitsTexture(new Point(_combatTexture.Width, _combatTexture.Height)))
         {
@@ -385,10 +384,12 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
         _pendingEnergyCollapse = false;
         _collapseRetryRemaining = TimeSpan.Zero;
         _notification = null;
+        _pickupNotices.Clear();
         _showCombatNotice = false;
         _notificationRemaining = TimeSpan.Zero;
         _sceneIndex = 0;
         ClosePlayerMenu();
+        _droppedItems = new DroppedItemCollection();
         _uiState.CloseSleepPrompt();
         _uiState.ResetHotbar();
         _farming = FarmingSession.CreateStarting(assets.Items, assets.Crops, assets.Farmland, assets.Messages);
@@ -546,6 +547,7 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
         if (audioChanged) RefreshAudioText();
         _notificationRemaining = gameTime.ElapsedGameTime >= _notificationRemaining ? TimeSpan.Zero
             : _notificationRemaining - gameTime.ElapsedGameTime;
+        _pickupNotices.Update(gameTime.ElapsedGameTime);
         if (_input.IsPressed(DemoAction.ToggleDiagnostics) && _uiState.ShowDiagnosticsAndHints)
             _diagnosticsVisible = !_diagnosticsVisible;
         bool exerciseScaling = _sceneCheck?.RequestsScaleChange == true;
@@ -862,6 +864,7 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
                 Fishing = _fishing.Capture(),
                 Foraging = _foraging!.CaptureState(),
             };
+        if (_droppedItems.Count > 0) state = state with { DroppedItems = _droppedItems.CaptureState() };
         state = AttachOptionalShippingSummary(state, _shippingSummary);
         if (_playerProfile is not null) state = state with { Profile = _playerProfile };
         using (Measure(ProfileStage.Validate))
@@ -993,8 +996,7 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
 
             if (!_uiState.IsMenuOpen && !_developerPanel.IsOpen)
             {
-                DrawCalendarText(renderer, hud);
-                DrawEconomyHud(renderer, hud);
+                DrawHudCard(renderer, hud);
             }
 
             DemoScene? scene = _scenes.Current as DemoScene;
@@ -1020,6 +1022,7 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
                     DemoHotbarView.Draw(renderer, _font!, _uiState, _farmingAssets!.Texture,
                         _farmingAssets.IconTexture, _farmingAssets.FishingIconTexture);
                     DemoTooltipView.Draw(renderer, _font!, _uiState, reservedHudBounds);
+                    _pickupNoticeView.Draw(renderer, _font!, _uiState, _pickupNotices, _farmingAssets!);
                     if (scene.IsFishingActive) DrawFishingHud(renderer, hud, scene);
                 }
                 DemoSleepPromptView.Draw(renderer, _font!, _uiState, _configuration.Text);
@@ -1332,38 +1335,21 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
         return true;
     }
 
-    /// <summary>Desenha data/horário compactos alinhados à direita na linha do título.</summary>
-    private void DrawCalendarText(SpriteRenderer renderer, DemoHudLayout hud)
+    /// <summary>
+    /// Desenha o cartão superior de data, estação, clima, horário e ouro. A geometria deriva do
+    /// texto medido e do deslocamento da hotbar; nenhum dado de calendário/economia é mutado aqui.
+    /// </summary>
+    private void DrawHudCard(SpriteRenderer renderer, DemoHudLayout hud)
     {
-        if (_calendarText.Length == 0) return;
+        if (string.IsNullOrEmpty(_calendarDate) || string.IsNullOrEmpty(_calendarTime)
+            || string.IsNullOrEmpty(_economyHudText)) return;
         SpriteFont font = _font!;
-        float right = hud.LogicalBounds.Right - DemoHudLayout.EdgeMargin - DemoHudLayout.HeaderTextInsetX
-            - (DemoHudLayout.WeatherIconSize + 1);
-        float textWidth = font.MeasureString(_calendarText).X;
-        float left = right - textWidth;
-        Point title = hud.GetHeaderTextPosition(DemoHudLayout.HeaderTitleOffsetY);
-        title = new Point(title.X, title.Y + _uiState.TopHudOffsetY);
-        float minimum = title.X + font.MeasureString(_configuration.Text.Heading).X + 8;
-        if (!_uiState.ShowDiagnosticsAndHints)
-        {
-            Rectangle backdrop = new(
-                (int)MathF.Round(left) - 4,
-                title.Y - 2,
-                (int)MathF.Ceiling(textWidth) + 24,
-                font.LineSpacing + 4);
-            renderer.DrawRectangle(backdrop, new Color(0, 0, 0, 210));
-        }
-        renderer.DrawText(font, _calendarText,
-            new Vector2(MathF.Round(MathF.Max(left, minimum)), title.Y), Color.White);
-        (EffectFrame icon, Color tint) = _weather.Today switch
-        {
-            WeatherKind.Rain => (EffectFrame.Drop, Color.LightSkyBlue),
-            WeatherKind.Storm => (EffectFrame.Rain, Color.Gold),
-            WeatherKind.Wind => (EffectFrame.Leaf, Color.PaleGreen),
-            WeatherKind.Snow => (EffectFrame.Snow, Color.AliceBlue),
-            _ => (EffectFrame.Spark, Color.Gold),
-        };
-        renderer.DrawSprite(_effectsAtlas!, new Vector2(right + 1, title.Y - 2), tint, EffectArt.ParticleFrame(icon));
+        int dateWidth = (int)MathF.Ceiling(font.MeasureString(_calendarDate).X);
+        int goldWidth = (int)MathF.Ceiling(font.MeasureString(_economyHudText).X);
+        Rectangle bounds = hud.GetHudCardBounds(dateWidth, goldWidth, _uiState.TopHudOffsetY);
+        DemoHudCardView.Draw(renderer, font, bounds, _calendarDate, _calendarTime, _economyHudText,
+            HudCardAtlas.SeasonFrame(_calendarSeason), HudCardAtlas.WeatherFrame(_weather.Today),
+            _hudCardAtlas);
     }
 
     /// <summary>
@@ -1474,7 +1460,8 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
         WorldState? worldState = null, int? sceneIndex = null, FarmingSession? farming = null,
         NpcRoster? roster = null, ResourceSession? resources = null, Vector2? initialPosition = null,
         PlayerEnergyState? energy = null, FruitTreeCollection? fruitTrees = null,
-        FishingState? fishing = null, ForagingSession? foraging = null)
+        FishingState? fishing = null, ForagingSession? foraging = null,
+        DroppedItemCollection? droppedItems = null)
     {
         using var measurement = Measure(ProfileStage.SceneConstruction);
         int index = sceneIndex ?? _sceneIndex;
@@ -1489,7 +1476,8 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
             energy ?? _playerEnergy, farming ?? _farming!, resources ?? _worldResources!,
             fruitTrees ?? _fruitTrees, GetSelectedItemId,
             state is null ? _weather : state.Weather ?? ValleyWeather.FromLegacy(GameCalendar.DayIndex(state.WorldTime.WorldTicks)),
-            _effectsAtlas!, _posesAtlas!, _damageText, _pickupText, state,
+            _effectsAtlas!, _posesAtlas!, _damageText,
+            droppedItems ?? _droppedItems, _farmingAssets!, state,
             state is null && _maps[index].Id == _arenaVisit?.AreaId ? _arenaVisit : null, initialPosition,
             state is null ? _playerProfile : state.Profile,
             _combatDemo || _performanceRun?.UsesArena == true, TryOpenContainer, () => _greenhouse,
@@ -1502,7 +1490,15 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
             () => (ulong)_weather.Seed,
             foraging ?? _foraging!, _foragingCatalog!,
             _farmingAssets!.ForagingSpriteTexture, _farmingAssets!.ForagingIconTexture,
-            () => AutoRunEnabled);
+            () => AutoRunEnabled, OnItemGained);
+    }
+
+    private void OnItemGained(string itemId, int quantity)
+    {
+        if (quantity <= 0 || string.IsNullOrWhiteSpace(itemId)) return;
+        string displayName = _farmingAssets!.Items.TryGet(itemId, out ItemDefinition? item) && item is not null
+            ? item.DisplayName : itemId;
+        _pickupNotices.Add(itemId, displayName, quantity);
     }
 
     private void InitializeWorldAreas(WorldState world)
@@ -1879,10 +1875,9 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
             _calendarDateDay = day;
             _calendarDate = GameCalendar.FormatDate(_simulationClock.WorldTicks,
                 _configuration.Text.SeasonNames, _configuration.Text.DateFormat);
+            _calendarSeason = GameDate.FromDayIndex(day).SeasonIndex;
         }
-        _calendarText.Clear();
-        _calendarText.AppendFormat(CultureInfo.InvariantCulture, _calendarFormat, _calendarDate,
-            GameCalendar.DisplayBlockText((int)(block % GameCalendar.DisplayBlocksPerDay)));
+        _calendarTime = GameCalendar.DisplayBlockText((int)(block % GameCalendar.DisplayBlocksPerDay));
     }
 
     private bool LoadSavedScene(bool notifyMissing = true)
@@ -1931,6 +1926,7 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
         FruitTreeCollection restoredFruitTrees;
         FishingState restoredFishing;
         ForagingSession restoredForaging;
+        DroppedItemCollection restoredDroppedItems;
         bool legacyContent;
         DemoScene? nextScene = null;
         try
@@ -1941,8 +1937,11 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
                 data = source.MigrateCalendar();
                 legacyContent = SaveMigrationGuard.IsLegacyRevision(data.ContentRevision);
                 SaveMigrationGuard.ValidateRevision(data.ContentRevision, data.Chests is not null);
-                data = data.MigrateLegacyContent(_maps.Select(map => map.Data).ToArray(), _worldResources!.Catalog);
-                data = data.MigrateContentRevision(_maps.Select(map => map.Data).ToArray());
+                Vector2 restoredPlayerSize = _playerAssets!.Sheet.FrameSize.ToVector2();
+                data = data.MigrateLegacyContent(_maps.Select(map => map.Data).ToArray(),
+                    _worldResources!.Catalog, restoredPlayerSize, _propAssets!.Get);
+                data = data.MigrateContentRevision(_maps.Select(map => map.Data).ToArray(),
+                    restoredPlayerSize, _propAssets!.Get);
                 restoredChests = ChestStore.Restore(data.Chests, _farmingAssets!.Items);
                 ValidateChestDeclarations(restoredChests, requireAll: !legacyContent);
                 index = data.Validate(_maps, _playerAssets!.Sheet.FrameSize.ToVector2(), _propAssets!,
@@ -1983,11 +1982,13 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
                 restoredForaging = ForagingSession.Restore(_foragingCatalog!, MapDefinitions(),
                     data.Foraging, restoredWeather.Seed,
                     GameCalendar.DayIndex(data.WorldTime.WorldTicks), _farmingAssets!.Items);
+                restoredDroppedItems = DroppedItemCollection.Restore(data.DroppedItems, MapDefinitions(),
+                    _farmingAssets!.Items);
             }
             nextScene = CreateScene(state: data, worldState: restoredState.World, sceneIndex: index,
                 farming: restoredFarming, roster: restoredRoster, resources: restoredResources!,
                 energy: restoredEnergy, fruitTrees: restoredFruitTrees, fishing: restoredFishing,
-                foraging: restoredForaging);
+                foraging: restoredForaging, droppedItems: restoredDroppedItems);
             PrepareSceneActivation(nextScene);
             // A cena candidata já rebindou a navegação à colisão correta. Restaurar o estado
             // transitório depois do Enter e antes de publicar evita perder o cursor BFS capturado.
@@ -2024,6 +2025,8 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
         _fruitTrees = restoredFruitTrees;
         _fishing = restoredFishing;
         _foraging = restoredForaging;
+        _droppedItems = restoredDroppedItems;
+        _pickupNotices.Clear();
         _weather = restoredWeather;
         _playerProfile = data.Profile;
         _npcRoster = restoredRoster;

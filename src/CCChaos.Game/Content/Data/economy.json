@@ -25,7 +25,8 @@
     "fishingTackle": 100,
     "fishingRod": 100,
     "crabPot": 100,
-    "forage": 100
+    "forage": 100,
+    "backpack": 100
   },
   "items": [
     {
@@ -567,6 +568,18 @@
       "basePrice": 8,
       "buyable": false,
       "sellable": true
+    },
+    {
+      "id": "backpackLarge",
+      "basePrice": 1000,
+      "buyable": true,
+      "sellable": false
+    },
+    {
+      "id": "backpackDeluxe",
+      "basePrice": 5000,
+      "buyable": true,
+      "sellable": false
     }
   ]
 }

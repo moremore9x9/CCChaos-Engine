@@ -30,10 +30,13 @@ internal sealed record DemoSaveData
     public const int CurrentCalendarVersion = 1;
 
     /// <summary>Revisão global dos mapas autorados usada pelo formato atual; ausente em saves reconhecidos como legado.</summary>
-    public const string CurrentContentRevision = "phase29-2";
+    public const string CurrentContentRevision = "phase32-1";
 
-    /// <summary>Revisão imediatamente anterior, com o viajante e sem o comerciante itinerante como NPC.</summary>
-    public const string PreviousContentRevision = "phase29-1";
+    /// <summary>Revisão imediatamente anterior, ainda com a casa no layout 32×22.</summary>
+    public const string PreviousContentRevision = "phase29-2";
+
+    /// <summary>Revisão anterior à redução da casa, com o viajante e sem o comerciante itinerante como NPC.</summary>
+    public const string TravelerOnlyContentRevision = "phase29-1";
 
     /// <summary>Revisão anterior aos dois NPCs adicionados na Fase 29.</summary>
     public const string EarlierContentRevision = "phase25-1";
@@ -132,6 +135,16 @@ internal sealed record DemoSaveData
         init => _foraging = value ?? throw new JsonException("O estado de forragem presente não pode ser nulo.");
     }
 
+    private readonly DroppedItemsSaveData? _droppedItems;
+
+    /// <summary>Itens largados no chão; ausência em saves anteriores equivale a uma coleção vazia.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DroppedItemsSaveData? DroppedItems
+    {
+        get => _droppedItems;
+        init => _droppedItems = value ?? throw new JsonException("O estado de itens no chão presente não pode ser nulo.");
+    }
+
     private readonly PlayerProfile? _profile;
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -217,7 +230,8 @@ internal sealed record DemoSaveData
     /// Um save do formato atual não passa por esta rota.
     /// </summary>
     internal DemoSaveData MigrateLegacyContent(IReadOnlyList<MapAssets.Definition> maps,
-        ResourceCatalog? resources = null)
+        ResourceCatalog? resources = null, Vector2? playerSize = null,
+        Func<string, PropAssets.PropDefinition>? getProp = null)
     {
         ArgumentNullException.ThrowIfNull(maps);
         if (!SaveMigrationGuard.IsLegacyRevision(ContentRevision)) return this;
@@ -297,7 +311,7 @@ internal sealed record DemoSaveData
             };
         }
 
-        return this with
+        DemoSaveData migrated = this with
         {
             AreaId = targetAreaId,
             Player = moved ? new EntityState(Player.Id, position.X, position.Y) : Player,
@@ -306,41 +320,247 @@ internal sealed record DemoSaveData
             Resources = migratedResources ?? Resources,
             ContentRevision = CurrentContentRevision,
         };
+        return migrated.ReconcileFarmhouseLayout(maps, playerSize, getProp);
     }
 
     /// <summary>
-    /// Reconcilia saves das revisões anteriores com os NPCs autorados introduzidos depois.
-    /// `phase25-1` recebe `farm.traveler` e `farm.itinerant`; `phase29-1` recebe apenas
-    /// `farm.itinerant`. Estados existentes são preservados e outros NPCs ausentes não são
-    /// sintetizados. Saves de outras revisões não passam por esta rota.
+    /// Reconcilia saves das revisões anteriores com os NPCs autorados introduzidos depois e com
+    /// o layout compacto da casa. `phase25-1` recebe `farm.traveler` e `farm.itinerant`;
+    /// `phase29-1` recebe apenas `farm.itinerant`; `phase29-2` não recebe NPCs novos e apenas
+    /// reconcilia a casa. Posições inválidas no interior e objetos colocados antigos são
+    /// reconciliados antes da validação estrita.
     /// </summary>
-    internal DemoSaveData MigrateContentRevision(IReadOnlyList<MapAssets.Definition> maps)
+    internal DemoSaveData MigrateContentRevision(IReadOnlyList<MapAssets.Definition> maps,
+        Vector2? playerSize = null, Func<string, PropAssets.PropDefinition>? getProp = null)
     {
         ArgumentNullException.ThrowIfNull(maps);
         bool fromEarlier = string.Equals(ContentRevision, EarlierContentRevision, StringComparison.Ordinal);
+        bool fromTravelerOnly = string.Equals(ContentRevision, TravelerOnlyContentRevision, StringComparison.Ordinal);
         bool fromPrevious = string.Equals(ContentRevision, PreviousContentRevision, StringComparison.Ordinal);
-        if (!fromEarlier && !fromPrevious) return this;
+        if (!fromEarlier && !fromTravelerOnly && !fromPrevious) return this;
         ArgumentNullException.ThrowIfNull(Npcs);
 
-        HashSet<string> additions = fromEarlier
-            ? new(StringComparer.Ordinal) { "farm.traveler", "farm.itinerant" }
-            : new(StringComparer.Ordinal) { "farm.itinerant" };
         var npcStates = Npcs.ToList();
-        var present = new HashSet<string>(StringComparer.Ordinal);
-        foreach (DemoNpc.State state in npcStates)
+        if (fromEarlier || fromTravelerOnly)
         {
-            if (state?.Entity is not null) present.Add(state.Entity.Id);
-        }
-        foreach (MapAssets.Definition map in maps)
-        {
-            foreach (MapAssets.NpcDefinition npc in map.Npcs)
+            HashSet<string> additions = fromEarlier
+                ? new(StringComparer.Ordinal) { "farm.traveler", "farm.itinerant" }
+                : new(StringComparer.Ordinal) { "farm.itinerant" };
+            var present = new HashSet<string>(StringComparer.Ordinal);
+            foreach (DemoNpc.State state in npcStates)
             {
-                if (!additions.Contains(npc.Id) || !present.Add(npc.Id)) continue;
-                npcStates.Add(new DemoNpc.State(
-                    new EntityState(npc.Id, npc.Position.X, npc.Position.Y), 0) { AreaId = map.Id });
+                if (state?.Entity is not null) present.Add(state.Entity.Id);
+            }
+            foreach (MapAssets.Definition map in maps)
+            {
+                foreach (MapAssets.NpcDefinition npc in map.Npcs)
+                {
+                    if (!additions.Contains(npc.Id) || !present.Add(npc.Id)) continue;
+                    npcStates.Add(new DemoNpc.State(
+                        new EntityState(npc.Id, npc.Position.X, npc.Position.Y), 0) { AreaId = map.Id });
+                }
             }
         }
-        return this with { Npcs = npcStates.ToArray(), ContentRevision = CurrentContentRevision };
+        DemoSaveData migrated = this with { Npcs = npcStates.ToArray(), ContentRevision = CurrentContentRevision };
+        return migrated.ReconcileFarmhouseLayout(maps, playerSize, getProp);
+    }
+
+    private DemoSaveData ReconcileFarmhouseLayout(IReadOnlyList<MapAssets.Definition> maps,
+        Vector2? playerSize, Func<string, PropAssets.PropDefinition>? getProp)
+    {
+        MapAssets.Definition? farmhouse = null;
+        foreach (MapAssets.Definition map in maps)
+        {
+            if (string.Equals(map.Id, "farmhouse", StringComparison.Ordinal))
+            {
+                farmhouse = map;
+                break;
+            }
+        }
+        if (farmhouse is null) return this;
+
+        Vector2 size = playerSize ?? new Vector2(16f, 16f);
+        Vector2 safe = farmhouse.GetSpawn("start");
+        EntityState player = Player;
+        Vector2 playerPosition = new(player.X, player.Y);
+        if (string.Equals(AreaId, "farmhouse", StringComparison.Ordinal)
+            && IsInvalidActorPosition(farmhouse, playerPosition, size))
+        {
+            player = new EntityState(Player.Id, safe.X, safe.Y);
+            playerPosition = safe;
+        }
+
+        DemoNpc.State[] npcs = Npcs;
+        bool npcChanged = false;
+        for (int index = 0; index < Npcs.Length; index++)
+        {
+            DemoNpc.State state = Npcs[index];
+            if (state?.Entity is null) continue;
+            string stateAreaId = state.AreaId ?? AreaId;
+            if (!string.Equals(stateAreaId, "farmhouse", StringComparison.Ordinal)) continue;
+            if (!IsInvalidActorPosition(farmhouse, new Vector2(state.Entity.X, state.Entity.Y), size)) continue;
+            npcs[index] = state with { Entity = new EntityState(state.Entity.Id, safe.X, safe.Y) };
+            npcChanged = true;
+        }
+
+        AreaSaveData[]? areas = Areas;
+        if (Areas is not null)
+        {
+            bool playerInFarmhouse = string.Equals(AreaId, "farmhouse", StringComparison.Ordinal);
+            bool areasChanged = false;
+            var reconciledAreas = new AreaSaveData[Areas.Length];
+            for (int index = 0; index < Areas.Length; index++)
+            {
+                AreaSaveData area = Areas[index];
+                if (area is null
+                    || !string.Equals(area.AreaId, "farmhouse", StringComparison.Ordinal)
+                    || area.PlacedObjects.Length == 0)
+                {
+                    reconciledAreas[index] = area!;
+                    continue;
+                }
+                PlacedObjectState[] objects = ReconcilePlacedObjects(area, farmhouse,
+                    playerInFarmhouse, playerPosition, size, getProp);
+                if (!ReferenceEquals(objects, area.PlacedObjects))
+                {
+                    reconciledAreas[index] = area with { PlacedObjects = objects };
+                    areasChanged = true;
+                }
+                else
+                {
+                    reconciledAreas[index] = area;
+                }
+            }
+            if (areasChanged) areas = reconciledAreas;
+        }
+
+        if (ReferenceEquals(player, Player) && !npcChanged && ReferenceEquals(areas, Areas)) return this;
+        return this with { Player = player, Npcs = npcs, Areas = areas };
+    }
+
+    private static bool IsInvalidActorPosition(MapAssets.Definition map, Vector2 position, Vector2 size) =>
+        TileCollision.IsBlocked(map.Map, position, size)
+        || map.Transitions.Any(transition => transition.Region.Intersects(position, size));
+
+    private static PlacedObjectState[] ReconcilePlacedObjects(AreaSaveData area, MapAssets.Definition farmhouse,
+        bool playerInFarmhouse, Vector2 playerPosition, Vector2 playerSize,
+        Func<string, PropAssets.PropDefinition>? getProp)
+    {
+        PlacedObjectState[] objects = area.PlacedObjects;
+        int count = objects.Length;
+        var footprints = new (int Width, int Height)[count];
+        var kept = new bool[count];
+        var occupied = new HashSet<Point>();
+        for (int index = 0; index < count; index++)
+        {
+            PlacedObjectState obj = objects[index];
+            footprints[index] = ResolveFootprint(obj.DefinitionId, farmhouse, getProp);
+            if (!IsValidPlacement(farmhouse, obj.TileX, obj.TileY, footprints[index].Width,
+                footprints[index].Height, occupied, playerInFarmhouse, playerPosition, playerSize))
+                continue;
+            kept[index] = true;
+            Reserve(occupied, obj.TileX, obj.TileY, footprints[index].Width, footprints[index].Height);
+        }
+
+        var result = new PlacedObjectState[count];
+        bool changed = false;
+        for (int index = 0; index < count; index++)
+        {
+            PlacedObjectState obj = objects[index];
+            if (kept[index])
+            {
+                result[index] = obj;
+                continue;
+            }
+            (int width, int height) = footprints[index];
+            bool found = false;
+            for (int tileY = 0; tileY <= farmhouse.Map.Height - height && !found; tileY++)
+            {
+                for (int tileX = 0; tileX <= farmhouse.Map.Width - width && !found; tileX++)
+                {
+                    if (!IsValidPlacement(farmhouse, tileX, tileY, width, height, occupied,
+                        playerInFarmhouse, playerPosition, playerSize))
+                        continue;
+                    result[index] = obj with { TileX = tileX, TileY = tileY };
+                    Reserve(occupied, tileX, tileY, width, height);
+                    changed = true;
+                    found = true;
+                }
+            }
+            if (!found)
+                throw new InvalidDataException(
+                    $"Não há espaço livre no mapa 'farmhouse' para realocar o objeto salvo '{obj.Id}'.");
+        }
+        return changed ? result : objects;
+    }
+
+    private static (int Width, int Height) ResolveFootprint(string definitionId, MapAssets.Definition map,
+        Func<string, PropAssets.PropDefinition>? getProp)
+    {
+        Point tileSize = map.Map.TileSize;
+        Vector2 footprint;
+        if (PlaceableCatalog.TryGetByPlacedId(definitionId, out PlaceableDefinition? placeable)
+            && placeable is not null)
+        {
+            footprint = new Vector2(placeable.FootprintTiles.X * tileSize.X,
+                placeable.FootprintTiles.Y * tileSize.Y);
+        }
+        else if (getProp is not null)
+        {
+            footprint = getProp(definitionId).FootprintSize;
+        }
+        else
+        {
+            footprint = new Vector2(tileSize.X, tileSize.Y);
+        }
+        return (Math.Max(1, (int)(footprint.X / tileSize.X)),
+            Math.Max(1, (int)(footprint.Y / tileSize.Y)));
+    }
+
+    private static bool IsValidPlacement(MapAssets.Definition map, int tileX, int tileY, int tilesX, int tilesY,
+        HashSet<Point> occupied, bool playerInFarmhouse, Vector2 playerPosition, Vector2 playerSize)
+    {
+        if (tileX < 0 || tileY < 0
+            || tileX > map.Map.Width - tilesX || tileY > map.Map.Height - tilesY)
+            return false;
+        for (int dy = 0; dy < tilesY; dy++)
+        {
+            for (int dx = 0; dx < tilesX; dx++)
+            {
+                int cellX = tileX + dx;
+                int cellY = tileY + dy;
+                if (occupied.Contains(new Point(cellX, cellY)) || map.Map.IsSolid(cellX, cellY))
+                    return false;
+            }
+        }
+        Point tileSize = map.Map.TileSize;
+        var objectRect = new Rectangle(tileX * tileSize.X, tileY * tileSize.Y,
+            tilesX * tileSize.X, tilesY * tileSize.Y);
+        Vector2 objectPosition = new(objectRect.X, objectRect.Y);
+        Vector2 objectSize = new(objectRect.Width, objectRect.Height);
+        foreach (MapAssets.Transition transition in map.Transitions)
+        {
+            if (transition.Region.Intersects(objectPosition, objectSize)) return false;
+        }
+        foreach (Vector2 spawn in map.Spawns.Values)
+        {
+            var spawnRect = new Rectangle((int)spawn.X, (int)spawn.Y, tileSize.X, tileSize.Y);
+            if (objectRect.Intersects(spawnRect)) return false;
+        }
+        if (playerInFarmhouse
+            && CombatBox.FromPosition(playerPosition, playerSize)
+                .Intersects(CombatBox.FromPosition(objectPosition, objectSize)))
+            return false;
+        return true;
+    }
+
+    private static void Reserve(HashSet<Point> occupied, int tileX, int tileY, int tilesX, int tilesY)
+    {
+        for (int dy = 0; dy < tilesY; dy++)
+        {
+            for (int dx = 0; dx < tilesX; dx++)
+                occupied.Add(new Point(tileX + dx, tileY + dy));
+        }
     }
 
     public int Validate(MapAssets[] maps, Vector2 playerSize, PropAssets propAssets, SimulationClock clock,
@@ -391,6 +611,7 @@ internal sealed record DemoSaveData
         Foraging?.ValidateStructure();
         Profile?.Validate();
         ArgumentNullException.ThrowIfNull(maps);
+        DroppedItemCollection.ValidateSaveStructure(DroppedItems, maps);
         ArgumentNullException.ThrowIfNull(Player);
         ArgumentNullException.ThrowIfNull(Npcs);
         ArgumentNullException.ThrowIfNull(Audio);

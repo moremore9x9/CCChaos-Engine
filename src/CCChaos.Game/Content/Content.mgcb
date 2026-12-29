@@ -100,6 +100,22 @@
 /processorParam:TextureFormat=Color
 /build:Sprites/Effects/ToolPoses.png
 
+#begin Sprites/UI/HudCard.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/build:Sprites/UI/HudCard.png
+
+#begin Sprites/UI/BackpackIcons.png
+/importer:TextureImporter
+/processor:TextureProcessor
+/processorParam:ColorKeyEnabled=False
+/processorParam:GenerateMipmaps=False
+/processorParam:PremultiplyAlpha=True
+/processorParam:ResizeToPowerOfTwo=False
+/processorParam:TextureFormat=Color
+/build:Sprites/UI/BackpackIcons.png
+
 #begin Sprites/UI/PlayerMenu.png
 /importer:TextureImporter
 /processor:TextureProcessor

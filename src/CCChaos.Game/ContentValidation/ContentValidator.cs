@@ -307,6 +307,9 @@ internal static class ContentValidator
             if (farming.Items.Items.Any(item => item.IconTextureAsset == ForagingIconAtlas.TextureAsset))
                 references.Add(new AssetReference("Content/Data/items.json", "iconTextureAsset",
                     ForagingIconAtlas.TextureAsset, AssetUsage.ForagingIconAtlas, null));
+            if (farming.Items.Items.Any(item => item.IconTextureAsset == BackpackIconAtlas.TextureAsset))
+                references.Add(new AssetReference("Content/Data/items.json", "iconTextureAsset",
+                    BackpackIconAtlas.TextureAsset, AssetUsage.BackpackIconAtlas, null));
         }
         references.Add(new AssetReference("Content/Content.mgcb", "foragingSprites",
             ForagingSpriteAtlas.TextureAsset, AssetUsage.ForagingSpriteAtlas, null));
@@ -321,6 +324,8 @@ internal static class ContentValidator
         references.Add(new AssetReference("Content/Content.mgcb", "playerMenu", "Sprites/UI/PlayerMenu", AssetUsage.PlayerMenu, null));
         references.Add(new AssetReference("Content/Content.mgcb", "shippingSummary",
             ShippingSummaryAtlas.TextureAsset, AssetUsage.ShippingSummary, null));
+        references.Add(new AssetReference("Content/Content.mgcb", "hudCard",
+            HudCardAtlas.TextureAsset, AssetUsage.HudCard, null));
         foreach (MapDocument document in maps)
         {
             bool outdoor = document.Map.Properties.TryGetValue("climate", out JsonElement climate)
@@ -424,6 +429,9 @@ internal static class ContentValidator
             case AssetUsage.ForagingIconAtlas when farming is not null:
                 ValidateForagingIconTexture(report, textureSize);
                 break;
+            case AssetUsage.BackpackIconAtlas when farming is not null:
+                ValidateBackpackIconTexture(report, textureSize);
+                break;
             case AssetUsage.ForagingSpriteAtlas:
                 ValidateForagingSpriteTexture(report, textureSize);
                 break;
@@ -444,6 +452,12 @@ internal static class ContentValidator
                 report.Error(reference.Path, null, reference.Name,
                     $"Atlas do resumo de remessas com dimensões inválidas: {textureSize.X}x{textureSize.Y}.",
                     "O atlas do resumo usa 128×64 (32 células de 16×16).");
+                break;
+            case AssetUsage.HudCard when textureSize
+                != new Point(HudCardAtlas.TextureWidth, HudCardAtlas.TextureHeight):
+                report.Error(reference.Path, null, reference.Name,
+                    $"Atlas do cartão superior do HUD com dimensões inválidas: {textureSize.X}x{textureSize.Y}.",
+                    "O atlas do cartão superior usa 128×32 (16 células de 16×16).");
                 break;
             case AssetUsage.TitleLandscape when textureSize != new Point(480, 270):
             case AssetUsage.TitleAtlas when textureSize != new Point(384, 208):
@@ -504,6 +518,14 @@ internal static class ContentValidator
         report.Error("Content/Content.mgcb", null, "foragingSprites",
             $"O atlas de sprites de coleta mede {textureSize.X}x{textureSize.Y}, mas o contrato exige {ForagingSpriteAtlas.TextureWidth}x{ForagingSpriteAtlas.TextureHeight}.",
             $"o atlas deve ter {ForagingSpriteAtlas.Columns} colunas e {ForagingSpriteAtlas.Rows} linhas de {ForagingSpriteAtlas.CellSize} px.");
+    }
+
+    private static void ValidateBackpackIconTexture(ContentValidationReport report, Point textureSize)
+    {
+        if (textureSize.X == BackpackIconAtlas.TextureWidth && textureSize.Y == BackpackIconAtlas.TextureHeight) return;
+        report.Error("Content/Data/items.json", null, "iconTextureAsset",
+            $"O atlas de ícones de mochilas mede {textureSize.X}x{textureSize.Y}, mas o contrato exige {BackpackIconAtlas.TextureWidth}x{BackpackIconAtlas.TextureHeight}.",
+            "o atlas de mochilas usa 32×16 (2 células de 16×16).");
     }
 
     private static void ValidatePlayerTexture(ContentValidationReport report, PlayerAssets.Definition definition,
@@ -933,6 +955,7 @@ internal static class ContentValidator
         FarmingIconAtlas,
         FishingIconAtlas,
         ForagingIconAtlas,
+        BackpackIconAtlas,
         ForagingSpriteAtlas,
         FruitTreeAtlas,
         CombatAtlas,
@@ -942,6 +965,7 @@ internal static class ContentValidator
         TitleAtlas,
         PlayerMenu,
         ShippingSummary,
+        HudCard,
     }
 
     private sealed record PropReadResult(PropAssets.Definition Definition,

@@ -68,19 +68,46 @@ public sealed class DemoHudLayoutTests
     }
 
     [Fact]
-    public void GoldCounterStaysAtTopRightBelowCalendarAndSeparateFromHotbar()
+    public void HudCardStaysAtTopRightInsideScreenAndSeparateFromMetersAndHotbar()
     {
         DemoHudLayout layout = DemoHudLayout.Create(InternalSize);
-        Rectangle gold = layout.GetPlayerGoldBounds(42);
+        Rectangle card = layout.GetHudCardBounds(82, 21);
 
-        Assert.Equal(new Rectangle(424, 43, 48, 16), gold);
-        Assert.True(layout.LogicalBounds.Contains(gold));
-        Assert.True(gold.X > layout.LogicalBounds.Center.X);
-        Assert.True(gold.Y > layout.HeaderTop + DemoHudLayout.HeaderTitleOffsetY);
-        Assert.False(gold.Intersects(layout.HotbarBounds));
-        Assert.False(gold.Intersects(layout.PlayerEnergyBounds));
-        Assert.False(gold.Intersects(layout.PlayerHealthBounds));
-        Assert.Throws<ArgumentOutOfRangeException>(() => layout.GetPlayerGoldBounds(-1));
+        Assert.Equal(new Rectangle(328, 21, 148, 48), card);
+        Assert.Equal(DemoHudLayout.HudCardHeight, card.Height);
+        Assert.True(layout.LogicalBounds.Contains(card));
+        Assert.True(card.X > layout.LogicalBounds.Center.X);
+        Assert.Equal(layout.HeaderTop, card.Top);
+        Assert.False(card.Intersects(layout.HotbarBounds));
+        Assert.False(card.Intersects(layout.PlayerEnergyBounds));
+        Assert.False(card.Intersects(layout.PlayerHealthBounds));
+        Assert.Throws<ArgumentOutOfRangeException>(() => layout.GetHudCardBounds(-1, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => layout.GetHudCardBounds(0, -1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => layout.GetHudCardBounds(1000, 0));
+    }
+
+    [Fact]
+    public void HudCardExpandsForWideDateOrGoldAndAvoidsMetersWhenShiftedAtHighScale()
+    {
+        DemoHudLayout layout = DemoHudLayout.Create(InternalSize);
+
+        Assert.Equal(new Rectangle(269, 21, 207, 48), layout.GetHudCardBounds(150, 21));
+        Assert.Equal(new Rectangle(246, 21, 230, 48), layout.GetHudCardBounds(21, 200));
+        Assert.Equal(new Rectangle(246, 21, 230, 48), layout.GetHudCardBounds(150, 200));
+
+        Point logicalSize = UiScaleTransform.FromPercent(150).GetLogicalSize(InternalSize);
+        DemoHudLayout highScale = DemoHudLayout.Create(logicalSize);
+        Rectangle unshifted = highScale.GetHudCardBounds(82, 21);
+        Assert.Equal(new Rectangle(168, 21, 148, 48), unshifted);
+        Assert.False(unshifted.Intersects(highScale.PlayerEnergyBounds));
+        Assert.False(unshifted.Intersects(highScale.PlayerHealthBounds));
+
+        Rectangle shifted = highScale.GetHudCardBounds(82, 21, 17);
+        Assert.Equal(new Rectangle(140, 38, 148, 48), shifted);
+        Assert.True(highScale.LogicalBounds.Contains(shifted));
+        Assert.False(shifted.Intersects(highScale.PlayerEnergyBounds));
+        Assert.False(shifted.Intersects(highScale.PlayerHealthBounds));
+        Assert.Equal(highScale.PlayerHealthBounds.Left - DemoHudLayout.HudCardMeterGap, shifted.Right);
     }
 
     [Fact]
@@ -134,6 +161,11 @@ public sealed class DemoHudLayoutTests
         Assert.True(layout.LogicalBounds.Contains(layout.HotbarBounds));
         Assert.True(layout.LogicalBounds.Contains(layout.PlayerHealthBounds));
         Assert.True(layout.LogicalBounds.Contains(layout.PlayerEnergyBounds));
+        Rectangle card = layout.GetHudCardBounds(82, 21);
+        Assert.True(layout.LogicalBounds.Contains(card));
+        Assert.False(card.Intersects(layout.PlayerEnergyBounds));
+        Assert.False(card.Intersects(layout.PlayerHealthBounds));
+        Assert.False(card.Intersects(layout.HotbarBounds));
         Assert.False(layout.HintStripBounds.Intersects(layout.HotbarBounds));
         Assert.False(layout.GetHeaderBounds(diagnosticsVisible: true).Intersects(layout.HotbarBounds));
         Assert.False(layout.PlayerEnergyBounds.Intersects(layout.PlayerHealthBounds));
@@ -261,6 +293,61 @@ public sealed class DemoHudLayoutTests
         Assert.InRange(layout.VisibleDiagnosticsLineCount, 1, 7);
         Assert.True(layout.GetHeaderBounds(diagnosticsVisible: true).Bottom <= layout.HotbarBounds.Top);
         Assert.True(layout.LogicalBounds.Contains(layout.GetHeaderBounds(diagnosticsVisible: true)));
+    }
+
+
+    [Fact]
+    public void PickupNoticesSitAboveHotbarInsideScreenAndClearOtherHudRegions()
+    {
+        DemoHudLayout layout = DemoHudLayout.Create(InternalSize);
+
+        Assert.Equal(232, layout.PickupNoticeBottom);
+        Assert.Equal(4, layout.VisiblePickupNoticeCount);
+        Assert.Equal(442, layout.PickupNoticeMaxWidth);
+        Assert.Equal(406, layout.PickupNoticeMaxTextWidth);
+        Assert.Equal(new Rectangle(4, 208, 120, 24), layout.GetPickupNoticeBounds(0, 120));
+        Assert.Equal(new Rectangle(4, 180, 120, 24), layout.GetPickupNoticeBounds(1, 120));
+        Assert.Equal(new Rectangle(4, 124, 36, 24), layout.GetPickupNoticeBounds(3, 36));
+
+        for (int row = 0; row < layout.VisiblePickupNoticeCount; row++)
+        {
+            Rectangle notice = layout.GetPickupNoticeBounds(row, layout.PickupNoticeMaxWidth);
+            Assert.True(layout.LogicalBounds.Contains(notice));
+            Assert.False(notice.Intersects(layout.HotbarBounds));
+            Assert.False(notice.Intersects(layout.HintStripBounds));
+            Assert.False(notice.Intersects(layout.GetHeaderBounds(diagnosticsVisible: false)));
+            Assert.False(notice.Intersects(layout.GetHeaderBounds(diagnosticsVisible: true)));
+            Assert.False(notice.Intersects(layout.PlayerHealthBounds));
+            Assert.False(notice.Intersects(layout.PlayerEnergyBounds));
+        }
+        Assert.Throws<ArgumentOutOfRangeException>(() => layout.GetPickupNoticeBounds(-1, 120));
+        Assert.Throws<ArgumentOutOfRangeException>(() => layout.GetPickupNoticeBounds(4, 120));
+        Assert.Throws<ArgumentOutOfRangeException>(() => layout.GetPickupNoticeBounds(0, 35));
+        Assert.Throws<ArgumentOutOfRangeException>(() => layout.GetPickupNoticeBounds(0, 443));
+    }
+
+    [Theory]
+    [MemberData(nameof(UiScales))]
+    public void PickupNoticesFitEveryValidUiScaleWithoutOverlappingHud(int percent)
+    {
+        Point logicalSize = UiScaleTransform.FromPercent(percent).GetLogicalSize(InternalSize);
+        DemoHudLayout layout = DemoHudLayout.Create(logicalSize);
+
+        Assert.True(layout.VisiblePickupNoticeCount >= 1);
+        Assert.True(layout.PickupNoticeMaxWidth >= DemoHudLayout.PickupNoticeMinimumWidth);
+        Assert.True(layout.PickupNoticeMaxTextWidth > 0);
+        for (int row = 0; row < layout.VisiblePickupNoticeCount; row++)
+        {
+            Rectangle notice = layout.GetPickupNoticeBounds(row, layout.PickupNoticeMaxWidth);
+            Assert.True(layout.LogicalBounds.Contains(notice));
+            Assert.False(notice.Intersects(layout.HotbarBounds));
+            Assert.False(notice.Intersects(layout.HintStripBounds));
+            Assert.False(notice.Intersects(layout.GetHeaderBounds(diagnosticsVisible: true)));
+            Assert.False(notice.Intersects(layout.PlayerHealthBounds));
+            Assert.False(notice.Intersects(layout.PlayerEnergyBounds));
+            if (row > 0)
+                Assert.False(notice.Intersects(layout.GetPickupNoticeBounds(row - 1, layout.PickupNoticeMaxWidth)));
+        }
     }
 
     [Fact]

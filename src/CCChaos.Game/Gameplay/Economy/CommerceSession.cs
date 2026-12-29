@@ -50,6 +50,7 @@ internal sealed class CommerceSession
     public int InventoryCapacityFor(string itemId, CropQuality quality = CropQuality.Normal)
     {
         ItemDefinition item = _catalog.Get(itemId);
+        if (item.IsBackpack) return 0;
         CropQuality normalized = item.AllowsQuality ? quality : CropQuality.Normal;
         if (item.UsesSingleSlot)
         {
@@ -76,6 +77,7 @@ internal sealed class CommerceSession
     public bool CanReceivePurchase(ItemDefinition item, int quantity)
     {
         ArgumentNullException.ThrowIfNull(item);
+        if (item.IsBackpack) return false;
         if (quantity < 1) return false;
         int maxStack = _policy.MaxStack(item.Id);
         if (maxStack < 1) return false;
@@ -103,6 +105,7 @@ internal sealed class CommerceSession
     {
         if (quantity < 1) return false;
         if (!_catalog.TryGet(itemId, out ItemDefinition? item) || item is null) return false;
+        if (item.IsBackpack) return false;
         if (item.UsesSingleSlot && quantity != 1) return false;
         var incoming = new ItemStack(itemId, quantity);
         if (Held is ItemStack held)
@@ -115,7 +118,7 @@ internal sealed class CommerceSession
         ItemContainer candidate = BuildInventory();
         var transaction = ContainerTransaction.Begin();
         int remaining = quantity;
-        for (int index = 0; index < Inventory.SlotCount && remaining > 0; index++)
+        for (int index = 0; index < _inventory.Slots.Count && remaining > 0; index++)
         {
             InventorySlot slot = _inventory.Slots[index];
             if (slot.IsEmpty || slot.ItemId != itemId || slot.Quality != CropQuality.Normal) continue;
@@ -131,7 +134,7 @@ internal sealed class CommerceSession
     public bool CanPlaceHeld(int slotIndex)
     {
         if (Held is not ItemStack held) return false;
-        if ((uint)slotIndex >= (uint)Inventory.SlotCount) return false;
+        if ((uint)slotIndex >= (uint)_inventory.Slots.Count) return false;
         InventorySlot slot = _inventory.Slots[slotIndex];
         if (slot.IsEmpty) return _policy.Accepts(held.ItemId);
         ItemStack existing = ToStack(slot);
@@ -163,7 +166,7 @@ internal sealed class CommerceSession
         var transaction = ContainerTransaction.Begin();
         int remaining = held.Quantity;
 
-        for (int index = 0; index < Inventory.SlotCount && remaining > 0; index++)
+        for (int index = 0; index < _inventory.Slots.Count && remaining > 0; index++)
         {
             InventorySlot slot = _inventory.Slots[index];
             if (slot.IsEmpty) continue;
@@ -178,7 +181,7 @@ internal sealed class CommerceSession
         }
 
         int maximum = _policy.MaxStack(held.ItemId);
-        for (int index = 0; index < Inventory.SlotCount && remaining > 0; index++)
+        for (int index = 0; index < _inventory.Slots.Count && remaining > 0; index++)
         {
             if (!_inventory.Slots[index].IsEmpty) continue;
             int wanted = Math.Min(maximum, remaining);
@@ -193,9 +196,10 @@ internal sealed class CommerceSession
 
     private ItemContainer BuildInventory()
     {
-        var container = new ItemContainer(Inventory.SlotCount, _policy);
-        var stacks = new ItemStack?[Inventory.SlotCount];
-        for (int index = 0; index < Inventory.SlotCount; index++)
+        int count = _inventory.Slots.Count;
+        var container = new ItemContainer(count, _policy);
+        var stacks = new ItemStack?[count];
+        for (int index = 0; index < count; index++)
         {
             InventorySlot slot = _inventory.Slots[index];
             if (!slot.IsEmpty) stacks[index] = ToStack(slot);
@@ -215,8 +219,9 @@ internal sealed class CommerceSession
         ItemStack?[]? heldBefore = heldAffected ? _held.Slots.ToArray() : null;
         ContainerCommitResult result = transaction.Commit();
         if (!result.Succeeded) return false;
-        var slots = new InventorySlot[Inventory.SlotCount];
-        for (int index = 0; index < Inventory.SlotCount; index++)
+        int count = _inventory.Slots.Count;
+        var slots = new InventorySlot[count];
+        for (int index = 0; index < count; index++)
         {
             ItemStack? stack = inventoryCandidate.Slots[index];
             slots[index] = stack is null

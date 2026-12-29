@@ -27,6 +27,7 @@ internal enum CommerceFailure
     InsufficientSpace,
     GoldLimitExceeded,
     AlreadyOwned,
+    PrerequisiteMissing,
     Duplicate,
     InvalidState,
     StaleState,
@@ -185,13 +186,32 @@ internal static class CommerceService
         if (total > wallet.Gold)
             return Failed(CommerceFailure.InsufficientGold, unitPrice, total, remaining);
 
-        ItemContainer staging = BuildStaging(inventory, items);
-        ContainerTransaction transaction = ContainerTransaction.Begin();
-        ContainerOperationResult add = transaction.Add(staging, new ItemStack(itemId, quantity));
-        if (!add.Succeeded) return Failed(MapContainer(add.Failure), unitPrice, total, remaining);
-        ContainerCommitResult committed = transaction.Commit();
-        if (!committed.Succeeded)
-            return Failed(MapContainer(committed.Failure), unitPrice, total, remaining);
+        InventorySlot[] candidateSlots;
+        if (item.IsBackpack)
+        {
+            if (quantity != 1)
+                return Failed(CommerceFailure.InvalidQuantity, unitPrice, total, remaining);
+            CommerceFailure upgradeFailure = ResolveBackpackCapacity(inventory, itemId,
+                out int targetCapacity);
+            if (upgradeFailure != CommerceFailure.None)
+                return Failed(upgradeFailure, unitPrice, total, remaining);
+            candidateSlots = new InventorySlot[targetCapacity];
+            for (int index = 0; index < inventory.Slots.Count; index++)
+                candidateSlots[index] = inventory.Slots[index];
+            for (int index = inventory.Slots.Count; index < candidateSlots.Length; index++)
+                candidateSlots[index] = InventorySlot.Empty;
+        }
+        else
+        {
+            ItemContainer staging = BuildStaging(inventory, items);
+            ContainerTransaction transaction = ContainerTransaction.Begin();
+            ContainerOperationResult add = transaction.Add(staging, new ItemStack(itemId, quantity));
+            if (!add.Succeeded) return Failed(MapContainer(add.Failure), unitPrice, total, remaining);
+            ContainerCommitResult committed = transaction.Commit();
+            if (!committed.Succeeded)
+                return Failed(MapContainer(committed.Failure), unitPrice, total, remaining);
+            candidateSlots = ReadStaging(staging);
+        }
 
         string key = idempotencyKey ?? $"commerce-buy:{commerceId}:{itemId}:{worldTicks}:{inventory.Revision}:{state.Revision}";
         if (!IsValidKey(key)) return Failed(CommerceFailure.InvalidState, unitPrice, total, remaining);
@@ -218,7 +238,7 @@ internal static class CommerceService
             return Failed(CommerceFailure.OutOfStock, unitPrice, total, remaining);
         int after = remaining < 0 ? -1 : remaining - quantity;
         return CommercePlan.Ready(new CommerceResult(CommerceFailure.None, unitPrice, total, after),
-            inventory, ReadStaging(staging), wallet, state, updatedWallet, updatedState,
+            inventory, candidateSlots, wallet, state, updatedWallet, updatedState,
             inventory.Revision);
     }
 
@@ -509,23 +529,58 @@ internal static class CommerceService
         !string.IsNullOrWhiteSpace(key) && key.Length <= Wallet.MaxIdempotencyKeyLength
         && key.All(character => !char.IsControl(character));
 
+    /// <summary>Ampliações de mochila já adquiridas não têm mais oferta na loja.</summary>
+    internal static bool IsBackpackOwned(Inventory inventory, string itemId)
+    {
+        ArgumentNullException.ThrowIfNull(inventory);
+        int capacity = inventory.Slots.Count;
+        if (string.Equals(itemId, "backpackLarge", StringComparison.Ordinal))
+            return capacity >= Inventory.SlotCount + Inventory.UpgradeSlotIncrement;
+        return string.Equals(itemId, "backpackDeluxe", StringComparison.Ordinal)
+            && capacity >= Inventory.MaxSlotCount;
+    }
+
+    private static CommerceFailure ResolveBackpackCapacity(Inventory inventory, string itemId,
+        out int targetCapacity)
+    {
+        targetCapacity = 0;
+        int capacity = inventory.Slots.Count;
+        if (string.Equals(itemId, "backpackLarge", StringComparison.Ordinal))
+        {
+            if (capacity >= 24) return CommerceFailure.AlreadyOwned;
+            if (capacity != Inventory.SlotCount) return CommerceFailure.InvalidState;
+            targetCapacity = 24;
+            return CommerceFailure.None;
+        }
+        if (string.Equals(itemId, "backpackDeluxe", StringComparison.Ordinal))
+        {
+            if (capacity < 24) return CommerceFailure.PrerequisiteMissing;
+            if (capacity >= Inventory.MaxSlotCount) return CommerceFailure.AlreadyOwned;
+            targetCapacity = Inventory.MaxSlotCount;
+            return CommerceFailure.None;
+        }
+        return CommerceFailure.InvalidItem;
+    }
+
     private static ItemContainer BuildStaging(Inventory inventory, ItemCatalog catalog)
     {
-        var stacks = new ItemStack?[Inventory.SlotCount];
-        for (int index = 0; index < stacks.Length; index++)
+        int count = inventory.Slots.Count;
+        var stacks = new ItemStack?[count];
+        for (int index = 0; index < count; index++)
         {
             InventorySlot slot = inventory.Slots[index];
             stacks[index] = slot.IsEmpty
                 ? null
                 : new ItemStack(slot.ItemId!, slot.Quantity, InventoryQuality.ToAttributes(slot.Quality));
         }
-        return new ItemContainer(Inventory.SlotCount, new ItemCatalogContainerPolicy(catalog), stacks);
+        return new ItemContainer(count, new ItemCatalogContainerPolicy(catalog), stacks);
     }
 
     private static InventorySlot[] ReadStaging(ItemContainer staging)
     {
-        var slots = new InventorySlot[Inventory.SlotCount];
-        for (int index = 0; index < slots.Length; index++)
+        int count = staging.Slots.Count;
+        var slots = new InventorySlot[count];
+        for (int index = 0; index < count; index++)
         {
             ItemStack? stack = staging.Slots[index];
             slots[index] = stack is null

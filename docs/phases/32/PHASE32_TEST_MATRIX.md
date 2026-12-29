@@ -213,3 +213,148 @@ proximidade, não prova de cobertura por ramo.
 - **Limite:** `DemoGame`/`DemoScene` não são instanciados nos testes headless; a
   subida visual em `./play`, o fade e o deslocamento real de relógio/ouro permanecem
   `NOT VERIFIED` e do proprietário. F32-007 permanece aberto.
+
+## Atualização após saída automática de construções por contato (28/12/2026)
+
+- **Execução real:** **1.930/1.930** testes em Debug (33,191 s) e Release (28,187 s),
+  0 falhas/0 skips; builds Debug/Release 0 warnings/0 erros (27,64 s / 20,47 s). A
+  contagem não mudou: os 4 Fatos de `TransitionInteractionTests` foram reescritos.
+- **Casos alterados:**
+  - `TransitionInteractionTests.EntranceDoorsRequireInteractionAndInteriorExitsAreContactOnly`:
+    entradas `toFarmhouse`/`toGreenhouse` seguem `RequiresInteraction = true`;
+    saídas `toFarm` da casa `(15*16,20*16)` e da estufa `(9*16,14*16)` passam a
+    `false`; retorno do bosque segue `true`.
+  - `HouseEntranceUsesCheckActionWhileInteriorExitTriggersOnContact`: entrada por
+    `Find`/CheckAction; `TriggersOnContact` na saída (linhas 20/16), `Find` nulo na
+    saída inclusive mirando os tiles; linha 20 livre, paredes laterais sólidas, spawn
+    `start` fora da saída e `houseDoor` fora da entrada.
+  - `GreenhouseEntranceUsesCheckActionWhileInteriorExitTriggersOnContact`: entrada por
+    `Find`/CheckAction; `TriggersOnContact` em `(9,14)`/`(10,14)`, `Find` nulo na saída
+    e mirando os tiles; tiles livres, spawn `start` fora da saída e `greenhouseDoor`
+    fora da entrada.
+  - `FarmSouthEcologyExitIsContactOnlyAndDoesNotRespondToCheckAction`: saída sul por
+    contato, `Find` nulo; retorno do bosque interativo e fora da chegada.
+  - `ContentStructureTests` e `GreenhouseMapTests`: asserções das saídas `toFarm` da
+    casa/estufa passam a `false`; entradas da Farm seguem `true`.
+- **Limite:** `DemoScene`/`DemoGame` não são instanciados nos testes headless; o contato
+  durante o movimento real, o fade out/in visual e a chegada ao spawn externo em
+  `./play` permanecem `NOT VERIFIED` e do proprietário. O helper puro
+  `TriggersOnContact` e as regiões autoradas estão cobertos. F32-007 permanece aberto.
+
+## Casa compacta, arte provisória e revisão `phase32-1` (28/12/2026)
+
+- `ContentStructureTests.MapDefinitionReadsCurrentMapsWithoutGraphics`: casa com
+  `contentRevision=phase32-1`, 12×11, `start` `(48,96)`, `SleepPoint`/`wake`
+  `(144,128)`, `ForecastPoint` `(40,56)`, TV sólida em `(2,3)` com vizinhos livres,
+  linha de visão com `allowSolidTarget` e obstáculo extra em `(3,3)`, cama 16×32 em
+  `(160,112)` sólida em `(10,7)`/`(10,8)`, mesa/cadeira/planta e Overhang.
+- `TransitionInteractionTests`: saída da casa em `(3*16,9*16)`/`(4*16,9*16)` por contato,
+  parede sólida em `(2,9)`/`(5,9)`, `Find` nulo na saída e `start` fora da região.
+- `BedInteractionTests`: cama vertical encontrada pelo ID estável; interação pelos lados
+  livres `(144,128)`, `(168,96)` e `(144,112)` com colisão/linha de visão reais; alvo de
+  mira fora do footprint; sono/alcance/fallback legado preservados.
+- `NpcScheduleTests`: portal/chegada da casa em `(3,6)` e tiles `(3,9)`, `(3,10)`,
+  `(4,9)`, `(4,10)`; agenda ativa/inativa e restauração em tiles livres `(6,5)`/`(4,5)`.
+- `DemoSaveValidationTests`: aceita save no spawn novo; revisões antigas reconciliam
+  atores/objetos da casa (inválidos → `start`, objeto antigo realocado, objeto válido
+  preservado, ticks preservados); sem espaço gera `InvalidDataException`; `phase29-2`
+  não sintetiza NPCs; revisão atual com coordenadas antigas continua rejeitada;
+  `phase29-1`/`phase25-1` mantêm a síntese de NPCs.
+- `SaveMigrationTests`: `TravelerOnlyContentRevision` aceita com/sem baús; `phase29-1`
+  adiciona apenas itinerant; legado já em `farmhouse` reconcilia posição/objeto ao
+  `start`; validação de conteúdo e `Validate` continuam rejeitando saves atuais
+  inválidos.
+- **Resultado:** **1.935/1.935** testes em Debug e Release, 0 falhas/0 skips; build
+  Debug/Release 0 warnings/0 erros; `--validate-content` 0/0; smoke Release isolado
+  rc=0 (`426 updates, 180 frames`, descarte 0/0/0, iluminação 0). Limite: confirmação
+  visual/manual em `./play` `NOT VERIFIED`; F32-007 permanece aberto.
+
+## Cartão superior do HUD (28/12/2026)
+
+- `HudCardAtlasTests` (3 fatos, novos): contrato 128×32/16 células/16 frames;
+  `Cell` no grid 16 com rejeição de -1/16 e célula 15 em `(112,16)`; mapeamento de
+  `WeatherKind` (5 climas) e `SeasonIndex` (4 estações) com rejeição de inválidos.
+- `DemoHudLayoutTests`: cartão padrão 100% em `(328,21,148,48)`, dentro da tela e sem
+  sobrepor hotbar/saúde/energia; expansão dinâmica para data longa/ouro alto; em 150%
+  sem offset `(168,21,148,48)` e com offset 17 `(140,38,148,48)` recuando para
+  `health.Left - 2`; rejeição de larguras negativas/cartão sem espaço; theory de
+  escalas 75–150% mantém o cartão dentro da tela e separado dos controles.
+- `DemoHotbarPlacementTests`: `TopHudOffsetY` = 17 em 480×270 com hotbar elevada e 0
+  nos demais casos; cartão deslocado em `(328,38,148,48)` não sobrepõe hotbar nem
+  barras; theory de escalas preserva encaixe.
+- `DemoUiStateTests`: `TopHudOffsetY == 17`; ponteiro inalterado
+  (`DemoUiPointerTests` sem mudanças, o cartão não consome cliques).
+- `ContentValidatorTests.HudCardAtlasDimensionsMustMatchTheContract`: copiar PNG
+  128×64 sobre `HudCard.png` no fixture gera um único diagnóstico em
+  `Content/Content.mgcb`, nome `hudCard`, mensagem com `128x64` e requisito `128×32`.
+- **Resultado:** **1.940/1.940** testes em Debug e Release, 0 falhas/0 skips; builds
+  Debug/Release 0 warnings/0 erros; `--validate-content` 0/0; captura Release isolada
+  rc=0 (12 PNGs); smoke Release isolado rc=0 (`189 updates, 180 frames`, descarte
+  0/0/0, iluminação 0). Limites: confirmação visual/manual em `./play`
+  `OWNER_VISUAL_REVIEW = NOT VERIFIED`; F32-007 permanece aberto.
+
+## Itens do inventário jogados no chão (29/12/2026)
+
+- `DroppedItemTests` (novo, 13 casos): `AddAdvanceAndRemoveKeepAreasIndependentAndIdsUnique`
+  (áreas/IDs únicos, avanço de idade e remoção); `CaptureAndRestoreRoundTripIdentityPositionStackAndQuality`
+  (round-trip por Farm e Farmhouse, ID e sequência preservados); `RestoreRejectsUnknownProtectedOverstackedOrInvalidQualityItems`
+  (teoria com 6 rejeições: item desconhecido, mochila, hoe, bambooRod, estoque acima do
+  máximo e qualidade inválida); `ValidateSaveStructureRejectsMalformedDroppedItemData`
+  (dados malformados); `DropTileSelectionPrefersFacingWithDeterministicFallbacks`;
+  `CollectNearRespectsDelayRadiusQualityAndPartialCapacity`; `CollectNearLeavesRemainderWhenInventoryIsPartiallyOrFullyFull`;
+  `ItemDroppedUnderPlayerWaitsUntilPlayerLeavesPickupRadius` (pilha sob o jogador só
+  recolhe depois de sair do raio uma vez).
+- `PlayerMenuTests` (+6 casos): `DropTakesHeldStackCommitsTheSlotAndPreservesQuality`;
+  `DropProtectsSingleSlotItemsAndKeepsThemHeld` (teoria hoe/starterSword/bambooRod);
+  `DropCannotCommitAStaleRevisionAndLeavesInventoryUntouched`;
+  `LayoutClassifiesOutsidePointsAndKeepsMenuChromeInteractive`.
+- `DemoSaveValidationTests` (+1 caso): `AcceptsValidDroppedItemsAndRejectsInvalidAreaOrBounds`
+  (área desconhecida e coordenadas fora dos limites do mapa).
+- **Resultado:** builds Debug/Release 0 warnings/0 erros; suíte **1.985/1.985** em
+  Debug e Release, 0 falhas/0 skips; `--validate-content` 0/0; smoke Release isolado
+  rc=0 (`189 updates, 180 frames`, descarte 0/0/0, iluminação 0).
+- **Limites:** os testes cobrem domínio, save, edição de inventário e geometria do
+  menu sem `GraphicsDevice`/`DemoScene`; o gesto físico de arrastar/soltar, o desenho
+  8×8 com sombra/salto e a coleta visual em `./play` permanecem `NOT VERIFIED` e do
+  proprietário. F32-007 permanece aberto.
+
+## Notificações de item recebido no HUD (29/12/2026)
+
+- `PickupNoticeTests` (novo, 5 casos): inclusão de item com nome, quantidade,
+  `QuantityText`, permanência de 3,5 s, opacidade e escala inicial do ícone;
+  mesclagem do mesmo `ItemId` somando quantidade, reiniciando tempo/opacidade e
+  preservando a posição; permanência completa, fade de 0,02 por atualização e remoção
+  em transparência negativa; rejeição de tempo negativo e `TimeSpan.Zero` como no-op;
+  limpeza e rejeição de item/nome nulos ou vazios e quantidade zero/negativa.
+- `DemoHudLayoutTests` (+1 fato e teoria de 16 escalas): base em `y=208`/limite 232,
+  4 linhas visíveis em 480×270, largura máxima 442, texto máximo 406, retângulos por
+  linha dentro da tela e sem sobrepor hotbar, dica, cabeçalho com ou sem diagnósticos,
+  vida e energia; rejeição de linha/ largura fora dos limites; teoria 75–150% (passo
+  de 5) garante ao menos uma linha, largura mínima, texto positivo e ausência de
+  sobreposição entre linhas e regiões do HUD.
+- `AtmosphereTests` atualizado: os 10 construtores de `SceneEffects` deixam de passar
+  textos de coleta e `Pickup(origin)` usa a nova assinatura sem quantidade; o contrato
+  de partículas e determinismo permanece coberto.
+- **Resultado:** builds Debug/Release 0 warnings/0 erros; suíte **2.007/2.007** em
+  Debug e Release, 0 falhas/0 skips; `--validate-content src/CCChaos.Game` Release 0
+  erros/0 avisos; smoke Release isolado rc=0 (`240 updates, 180 frames`, descarte
+  0/0/0, iluminação 0); `git diff --check` limpo.
+- **Limites:** os testes cobrem o feed, a geometria e o contrato de efeitos sem
+  `GraphicsDevice`/`DemoScene`; a aparência final das caixas, o encaixe visual em
+  `./play`, o fade e a escala do ícone em execução permanecem `NOT VERIFIED` e do
+  proprietário. F32-007 permanece aberto.
+
+## Itens no chão sem sobreposição e texto das notificações nítido (29/12/2026)
+
+- `DroppedItemTests.DropTileSelectionSkipsTilesOccupiedByExistingDroppedItems`:
+  confirma que `OccupiesTile` consulta somente a área informada, rejeita tile ocupado
+  pelo primeiro drop, escolhe um segundo tile livre e distinto para a queda seguinte e
+  lança `ArgumentOutOfRangeException` para `tileSize` não positivo.
+- **Resultado:** builds Debug (8,41 s) e Release (10,43 s) 0 warnings/0 erros; suíte
+  **2.008/2.008** em Debug e Release, 0 falhas/0 skips; `--validate-content
+  src/CCChaos.Game` Release 0 erros/0 avisos; smoke Release isolado rc=0 (`217 updates,
+  180 frames`, descarte 0/0/0, iluminação 0); `git diff --check` limpo.
+- **Limites:** o teste cobre a escolha de tiles e a ocupação sem `GraphicsDevice`; a
+  confirmação visual de dois sprites 8×8 separados no chão e do nome nítido nas
+  notificações em `./play` permanece `NOT VERIFIED` e é do proprietário. F32-007
+  permanece aberto.

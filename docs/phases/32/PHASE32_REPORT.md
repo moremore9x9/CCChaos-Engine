@@ -360,3 +360,268 @@ ouro do HUD superior descem juntos 15 px em 480×270 para não sobrepor a barra.
   mapa, opção nas Opções, fade com Lock Toolbar, topo real e deslocamento de
   relógio/ouro) permanece `NOT VERIFIED` e do proprietário; a Fase 32 continua aberta e
   as Fases 33+ não foram iniciadas.
+
+## Ajuste posterior — Saída automática por contato de casa e estufa (28/12/2026)
+
+A pedido do proprietário, as saídas internas da casa e da estufa deixaram de exigir
+`CheckAction` e passaram a disparar automaticamente ao pisar na região demarcada de
+saída, mantendo o fade out/fade in. A consulta à wiki de Stardew Valley
+(`Modding:Maps` e o tutorial de warps) descreve warps de saída como gatilhos de passo
+nos tiles de borda com fade para preto e fade in no destino, enquanto entradas de
+construções usam ações de porta acionadas por clique/interação; o warp de entrada fica
+afastado do de saída para evitar re-disparo.
+
+- **Implementação:** `Farmhouse.tmj` (`toFarm` em `(15..16,20)`, 32×16, alvo
+  `farm/houseDoor`) e `Greenhouse.tmj` (`toFarm` em `(9..10,14)`, 32×16, alvo
+  `farm/greenhouseDoor`) passaram `requiresInteraction` de `true` para `false`.
+  `Farm.tmj` manteve `toFarmhouse`, `toGreenhouse` e `toEcologyGrove`; `EcologyGrove.tmj`
+  manteve o retorno interativo. `TransitionInteraction.TriggersOnContact` centraliza
+  `!RequiresInteraction && Region.Intersects(...)`; `TransitionInteraction.Find`
+  continua restrito a `RequiresInteraction`, e `DemoScene.Update` chama o helper no
+  contato. O fade já existente em `DemoGame` (`_areaFade`/`ScreenFade`, 420 ms out e
+  320 ms in, bloqueio de relógio/gameplay/input e troca no preto) cobre o fluxo.
+- **Ownership:** Game **EXTEND** (dados autorados, helper de gatilho, comentários e
+  testes); Engine **KEEP** — nenhuma alteração em `src/CCChaos.Engine`; `ScreenFade` e o
+  loop existentes já atendem. Sem novo `Dnnn` (D107 segue único registro da Fase 32),
+  sem arte nova, sem commit/tag/push.
+- **Testes e verificação:** `TransitionInteractionTests` reescrito com 4 Fatos
+  (entradas interativas x saídas por contato, casa, estufa e retorno do bosque, com
+  regiões, linhas vizinhas, tiles livres e rejeição de `CheckAction` nas saídas);
+  `ContentStructureTests` e `GreenhouseMapTests` ajustados. Builds Debug/Release 0/0
+  (27,64 s / 20,47 s); suíte **1.930/1.930** em Debug (33,191 s) e Release (28,187 s),
+  0 falhas/0 skips; `--validate-content` 0/0; smoke Release isolado `--frames 180` rc=0
+  (`1401 updates, 180 frames`, descarte 0/0/0, iluminação 0;
+  `/tmp/opencode/exit-door-smoke.log`); `git diff --check` limpo.
+- **Limites:** a confirmação visual/interativa em `./play` (entrar por `CheckAction`,
+  caminhar até o vão de saída da casa/estufa, observar o fade out/fade in e a chegada
+  ao spawn externo) permanece `NOT VERIFIED` e do proprietário; a Fase 32 continua
+  aberta e as Fases 33+ não foram iniciadas.
+
+## Ajuste posterior — Casa compacta 12×11, arte provisória e revisão `phase32-1` (28/12/2026)
+
+A pedido explícito do proprietário, o interior da casa padrão foi reduzido ao padrão
+sem expansões do Stardew Valley (**12×11 tiles**, interior útil 10×7) e os móveis foram
+reposicionados mantendo cama e televisão:
+
+- **Mapa/layout:** `Farmhouse.tmj` com interior útil em colunas 1–10 e linhas 2–8;
+  cama vertical `bed.farmhouse` 16×32 em `(160,112)` (canto inferior direito, tiles
+  10,7–8); televisão/previsão `weatherForecast` em `(40,56)` (canto superior esquerdo,
+  tile 2,3); mesa `(80,64)`, cadeira `(64,64)`, planta `(16,112)`, janela (linha 1,
+  colunas 4–5), tapete (colunas 5–8, linhas 6–8) e lâmpada `(104,88)`; sem baú nem
+  lareira. Saída `toFarm` em `(48,144)` (linha 9, colunas 3–4, 32×16,
+  `requiresInteraction=false`), `start` em `(48,96)` (3,6) e `wake`/`sleep` em
+  `(144,128)` (9,8). `Props.Count` continua 4 e a revisão do mapa é `phase32-1`.
+- **Arte provisória original:** sob autorização explícita e sem copiar/traçar/reutilizar
+  pixels, composição ou paleta reconhecível de terceiros, `Props.png` teve quatro
+  recortes redesenhados por script Python inline fora do repositório (sem geradores
+  bloqueados e sem `CCCHAOS_OWNER_ART_GENERATION`): cama vertical 16×32 em `(160,0)`,
+  mesa 32×16 em `(0,64)`, cadeira 16×16 em `(32,64)` e planta 16×32 em `(48,48)` —
+  1.696 pixels alterados, 0 fora das regiões, 22 cores opacas e alfa binário 0/255.
+  Demais recortes preservados; `props.json` atualizou apenas `bed` para a nova origem e
+  footprint 16×32; `Atmosphere.png` e `FarmhouseTerrain.png` intocados. SHA-256 de
+  `Props.png`: antes `a9cccc12e6a27a85c59b3521b1e53a684f7d4505b29db8bb318e6be55c10c497`,
+  depois `e315636b5ae55376620d6128646766424b04412f3690eadf8c3d49d445e50eca`; preview
+  nearest-neighbor 8× em `docs/phases/32/art/farmhouse-props-preview-8x.png`; exceção e
+  limites em `docs/ART_PRODUCTION.md`; manifesto mantém `sprite.objects.props`
+  `provisional`; `OWNER_VISUAL_REVIEW = NOT VERIFIED`.
+- **Revisão e migração:** `CurrentContentRevision=phase32-1`, `PreviousContentRevision=phase29-2`,
+  `TravelerOnlyContentRevision=phase29-1`, `EarlierContentRevision=phase25-1`;
+  `SaveMigrationGuard` aceita as três anteriores e exige baús. `MigrateLegacyContent` e
+  `MigrateContentRevision` reconciliam `farmhouse`: player/NPCs fora dos limites, em
+  célula sólida ou sobre transição vão para `GetSpawn("start")`; objetos colocados
+  válidos permanecem e os inválidos são realocados deterministicamente no primeiro tile
+  livre com o footprint real (`getProp`/`PlaceableCatalog`, fallback 1×1), falhando com
+  `InvalidDataException` sem espaço; ticks, recursos, inventário e calendário
+  preservados. A síntese de NPCs por revisão permanece (`phase25-1` adiciona traveler e
+  itinerant; `phase29-1` adiciona apenas itinerant; `phase29-2` não sintetiza NPCs).
+- **Ownership:** Game **EXTEND** (mapa, props, arte provisória, migração/reconciliação);
+  Engine **KEEP** — nenhuma alteração em `src/CCChaos.Engine`; a reconciliação reutiliza
+  `TileCollision`, mapa e props existentes.
+- **Verificações realmente executadas:** builds Debug/Release 0 warnings/0 erros; suíte
+  **1.935/1.935** em Debug e Release, 0 falhas/0 skips; `--validate-content
+  src/CCChaos.Game` Release 0 erros/0 avisos; smoke Release isolado `--frames 180` com
+  save temporário `/tmp/opencode/ccchaos-farmhouse-smoke` rc=0 (`426 updates, 180
+  frames`, descarte 0/0/0, iluminação 0); logs em `/tmp/opencode/farmhouse-*.log`.
+- **Limites e estado:** a confirmação visual/manual em `./play` da nova planta e da arte
+  provisória permanece `NOT VERIFIED` e do proprietário; a Fase 32 continua aberta;
+  Fases 33+ não iniciadas; sem commit, tag ou push.
+
+## Ajuste posterior — Cartão superior do HUD com arte provisória original (28/12/2026)
+
+A pedido explícito do proprietário, dentro da Fase 32 contínua e aberta, o HUD
+superior direito (dia/estação/ano, horário, clima e ouro) foi redesenhado como um
+cartão compacto original. A inspiração em Stardew Valley foi de função e legibilidade;
+não houve cópia, traço, recorte ou reutilização de pixels, composição reconhecível ou
+paleta do jogo ou de terceiros. As regras de calendário, estação, horário, clima,
+economia e save não mudaram.
+
+- **Arte provisória original:** `Content/Sprites/UI/HudCard.png` (128×32 RGBA, 8×2
+  células 16×16), com 10 frames usados — 0–4 clima (sol, chuva, vento, trovoada, neve),
+  5–8 estações (primavera, verão, outono, inverno) e 9 moeda — e 6 células vazias; 20
+  cores opacas originais, alfa binário 0/255 e sem AA/blur/gradiente. Gerada por script
+  Python/Pillow inline em `/tmp/opencode/build_hud_atlas.py` (fora do repositório,
+  matrizes próprias), sem executar os geradores bloqueados de `scripts/art/*` nem usar
+  `CCCHAOS_OWNER_ART_GENERATION`. SHA-256:
+  `33fc10072fb6acf1eb342d2fc1e5d5e5d1d9c92af4d1b1aec02e5c0c3e72a55c`. Previews
+  nearest-neighbor e capturas runtime em `docs/phases/32/art/hud-card-*`; exceção,
+  hashes e limites em `docs/ART_PRODUCTION.md`.
+- **Contrato e desenho no Game:** `Presentation/UI/HudCardAtlas.cs` (NEW) define
+  `TextureAsset="Sprites/UI/HudCard"`, 128×32, célula 16, 8×2, 16 frames, índices,
+  `Cell(int)`, `WeatherFrame(WeatherKind)` e `SeasonFrame(int)`. `Presentation/UI/DemoHudCardView.cs`
+  (NEW) desenha moldura de madeira, papel, medalhão de estação, caixa de clima, divisor e
+  rodapé por `renderer.DrawRectangle`, os ícones por `renderer.DrawSprite`/`DrawSprite`
+  (atlas) e data, horário e ouro com `_font` (`DrawText`); não guarda estado nem aloca
+  por frame. `DemoHudLayout` ganhou as constantes do cartão e
+  `GetHudCardBounds(dateTextWidth, goldTextWidth, offsetY = 0)` (mínimo 148×48 = painel
+  30 + rodapé 18, largura dinâmica por data/ouro, topo `HeaderTop + offsetY`, borda
+  direita `LogicalSize.X - EdgeMargin`, recuo para `min(health.Left, energy.Left) - 2 - width`
+  quando cruza as barras e `ArgumentOutOfRangeException` se não couber). Em 480×270 o
+  cartão padrão fica `(328,21,148,48)`; em 150% com offset 17 fica `(140,38,148,48)`.
+- **Integração e pipeline:** `DemoGame.DrawHudCard` substitui `DrawCalendarText` e
+  `DrawEconomyHud` (ambos removidos), chamado quando `!IsMenuOpen && !_developerPanel.IsOpen`;
+  `RefreshCalendarText` deriva `_calendarDate` de `GameCalendar.FormatDate`,
+  `_calendarTime` de `GameCalendar.DisplayBlockText` e `_calendarSeason` de
+  `GameDate.FromDayIndex(day).SeasonIndex`; `RefreshEconomyHud` segue formatando o ouro
+  com `EconomyHudFormat`. `_hudCardAtlas` é carregado/validado (128×32) em
+  `DemoGame.PlayerMenu.LoadPlayerMenu`. `DemoHotbarPlacement.TopHudOffsetY` agora usa a
+  altura do cartão e vale **17** em 480×270 com a hotbar elevada no topo (0 caso
+  contrário), deslocando o cartão para `(328,38,148,48)`. `Content.mgcb`,
+  `assets.json` (`sprite.ui.hudcard`, `provisional`, `runtime`) e `ContentValidator`
+  (`AssetUsage.HudCard`, dimensão 128×32) acompanham o asset; `GetPlayerGoldBounds` e
+  as constantes antigas de ícone/ouro foram removidos. `calendarFormat`/`dateFormat`
+  permanecem em `settings.json`/`DemoConfiguration`/`GameCalendar` e testes.
+- **Ownership:** Game **EXTEND** (geometria, view, atlas, hotbar, pipeline, docs e
+  testes); Engine **KEEP** (`SpriteRenderer`, `SpriteFont` e escala existentes bastavam;
+  nenhuma alteração em `src/CCChaos.Engine`). Sem novo `Dnnn` (D107 permanece o único).
+- **Verificações realmente executadas:** builds Debug/Release 0 warnings/0 erros
+  (Debug 13,97 s; Release 21,55 s); suíte **1.940/1.940** em Debug e Release, 0 falhas/0
+  skips (Debug 44 s 744 ms; Release 25 s 367 ms); `--validate-content src/CCChaos.Game`
+  Release 0 erros/0 avisos; captura Release isolada `--phase31-capture
+  /tmp/opencode/hud-capture-20261228` rc=0 com 12 PNGs (`225 updates, 12 frames;
+  recursos descartados`); smoke Release isolado `--frames 180 --save-directory
+  /tmp/opencode/hud-smoke-20261228` rc=0 (`189 updates, 180 frames`, descarte 0/0/0,
+  iluminação 0); `git diff --check` limpo. Logs em `/tmp/opencode/hud-*.log`. Testes
+  novos/atualizados: `HudCardAtlasTests` (3), `DemoHudLayoutTests` (cartão, dinâmica,
+  recuo e rejeições), `DemoHotbarPlacementTests`, `DemoUiStateTests` e
+  `ContentValidatorTests.HudCardAtlasDimensionsMustMatchTheContract`.
+- **Limites e estado:** a arte é provisória, não final; a revisão visual/manual do
+  proprietário em `./play` permanece `OWNER_VISUAL_REVIEW = NOT VERIFIED` (capturas e
+  smoke não comprovam revisão estética, input ou áudio). A Fase 32 continua aberta,
+  Fases 33+ não foram iniciadas; alterações não commitadas, sem commit, tag ou push.
+
+## Ajuste posterior — itens do inventário jogados no chão (29/12/2026)
+
+A pedido do proprietário, dentro da Fase 32 contínua e aberta, pilhas do inventário
+podem ser largadas no chão com o gesto de Stardew Valley: clicar no slot, arrastar para
+fora do painel do menu/janela e soltar. A pilha é retirada do slot via
+`InventoryEdit.TryTakeHeldForDrop` e aparece no primeiro tile livre próximo ao jogador
+(escolha determinística de 16 deslocamentos, priorizando a direção em que ele olha); o
+desenho usa o ícone do item em 8×8 com sombra e salto curto, ordenado por profundidade.
+Ferramentas/itens de slot único e mochilas ficam protegidos no cursor; fechar o menu ou
+perder o ponteiro cancela sem perda.
+
+- **Domínio e coleta:** novo `World/DroppedItemCollection.cs` (Game) com `DroppedItem`,
+  `DroppedPickupResult`, `Add`/`Remove`/`Advance`/`CollectNear`, atraso de 0,35 s, raio
+  de 11 px, `PickupArmed` (pilha sob o jogador só recolhe após sair do raio uma vez),
+  coleta parcial preservando o resto, aviso único de inventário cheio e
+  `TryChooseDropTile`. `DemoScene` atualiza, coleta, escolhe tile livre com a colisão
+  existente e desenha; `DemoGame`/`DemoSaveData` incluem o campo aditivo opcional
+  `DroppedItems` com validação/restauro (IDs únicos, área/limites, quantidade/qualidade,
+  rejeição de item desconhecido/protegido/acima do estoque).
+- **UI:** `PlayerMenuLayout.IsOutsideMenu` (ponteiro nulo conta como fora) e
+  `DemoGame.PlayerMenu` disparam a soltura; `InventoryEdit` ganhou
+  `TryTakeHeldForDrop`. Teclado/segunda instância, fechar menu e revisão obsoleta
+  preservam o inventário.
+- **Ownership:** Game **EXTEND** (coleção, `DemoScene`, `InventoryEdit`,
+  `PlayerMenuLayout`, `DemoGame.PlayerMenu`, `DemoSaveData`, testes e documentação);
+  Engine **KEEP** — entrada/ponteiro, UI modal, colisão, câmera, `SlotGridLayout` e
+  `DepthSort` existentes já bastavam; nenhuma alteração em `src/CCChaos.Engine`. Sem
+  novo asset e sem novo `Dnnn` (D107 mantido).
+- **Verificações realmente executadas:** builds Debug (29,83 s) e Release (14,20 s)
+  0 warnings/0 erros; suíte **1.985/1.985** em Debug e Release, 0 falhas/0 skips;
+  `--validate-content src/CCChaos.Game` 0 erros/0 avisos; smoke Release isolado
+  `--frames 180` rc=0 (`189 updates, 180 frames`, descarte 0/0/0, iluminação 0; smoke
+  anterior de 60 frames com throttling inicial de 6.905 ms e ~58,6 FPS depois);
+  `git diff --check` limpo. Testes novos/atualizados: `DroppedItemTests` (13 casos),
+  `PlayerMenuTests` (6 casos), `DemoSaveValidationTests` (1 caso). Logs em
+  `/tmp/opencode/drop-*.log`.
+- **Limites:** a confirmação visual/manual do gesto físico de arrastar/soltar, do
+  desenho 8×8, da sombra/salto, da coleta e do aviso de inventário cheio em `./play`
+  permanece `NOT VERIFIED` e é do proprietário; Fase 32 continua aberta, sem commit,
+  tag ou push.
+
+## Ajuste posterior — notificações de item recebido no HUD (29/12/2026)
+
+A pedido do proprietário, dentro da Fase 32 contínua e aberta, o feedback de coleta
+deixou de mostrar o texto flutuante `+N Gosma` no mundo e passou a usar notificações de
+item recebido no canto inferior esquerdo, no formato do `HUDMessage`/`ForItemGained`
+do Stardew Valley 1.6: sprite do item, nome e quantidade (somente quando >1, como no
+original), permanência de 3,5 s, mesclagem por `ItemId` somando a quantidade e
+reiniciando o tempo, entrada do ícone (~1,55× até 1× em 0,5 s), fade de 0,02 por
+atualização e empilhamento das mais novas na base, acima da hotbar.
+
+- **Domínio e apresentação:** novo `Presentation/UI/PickupNoticeFeed.cs` (Game) com
+  `PickupNotice` e `PickupNoticeFeed` (`Add`, `Update`, `Clear`, mesclagem, timer/fade
+  e validação); novo `Presentation/UI/DemoPickupNoticeView.cs` desenha as caixas com
+  primitivas do renderer, fonte do HUD e atlas de ícones existentes, em papel/madeira
+  original, com nome ajustado por elipse, ícone escalado e quantidade no canto do
+  ícone quando >1. `DemoHudLayout` ganhou a geometria das notificações (24 px de
+  altura, passo 28, base acima da hotbar, topo abaixo do cabeçalho com diagnósticos,
+  largura limitada antes das barras do jogador, 4 linhas visíveis em 480×270 e 1 em
+  150%). Não foi criado novo asset nem alterada arte existente.
+- **Integração:** `SceneEffects` removeu `pickupText`/texto flutuante e `Pickup(Vector2)`
+  só dispara faíscas; `ResourceActionExecutor` expõe `ResourceActionResult.Reward`
+  apenas em sucesso; `DemoScene` recebe o callback opcional `itemGained` e notifica
+  aquisições reais (arena, itens no chão, pesca/covos, coleta silvestre, árvores,
+  cultivos, recursos e remoção de objetos/árvores), sem notificar falhas/reembolsos;
+  `DemoGame` resolve o nome de exibição, atualiza o feed a cada frame, desenha fora de
+  menu/diálogo/painel de desenvolvedor e limpa ao iniciar/restaurar/descartar a sessão.
+- **Ownership:** Game **EXTEND** (`PickupNoticeFeed`, `DemoPickupNoticeView`,
+  `DemoHudLayout`, `SceneEffects`, `ResourceActionExecutor`, `DemoScene`, `DemoGame`,
+  `DemoGame.Title`, testes e documentação); Engine **KEEP** (`SpriteRenderer`,
+  `SpriteFont`, UI modal e atlas existentes bastavam; nenhuma alteração em
+  `src/CCChaos.Engine`). Sem novo `Dnnn` (D107 mantido).
+- **Verificações realmente executadas:** builds Debug (42,40 s) e Release (11,35 s)
+  0 warnings/0 erros; suíte **2.007/2.007** em Debug e Release, 0 falhas/0 skips;
+  `--validate-content src/CCChaos.Game` Release 0 erros/0 avisos; smoke Release
+  isolado `--frames 180 --save-directory /tmp/opencode/pickup-smoke-20261229` rc=0
+  (`240 updates, 180 frames`, descarte 0/0/0, iluminação 0); `git diff --check` limpo.
+  Testes novos/atualizados: `PickupNoticeTests` (5 casos), `DemoHudLayoutTests` (+1
+  fato e teoria de 16 escalas 75–150%) e `AtmosphereTests`. Logs em
+  `/tmp/opencode/pickup-*.log`.
+- **Limites:** a confirmação visual/manual das caixas no canto inferior esquerdo, do
+  sprite/nome/quantidade, da escala de entrada, do empilhamento e do fade em `./play`
+  permanece `NOT VERIFIED` e é do proprietário; o smoke não exercita aquisição de
+  itens. Fase 32 continua aberta, sem commit, tag ou push.
+
+## Ajuste posterior — itens no chão sem sobreposição e texto das notificações nítido (29/12/2026)
+
+Dentro da Fase 32 contínua e aberta, a pedido do proprietário, dois problemas foram
+corrigidos. Ao jogar mais de um item para fora do inventário, apenas o primeiro
+aparecia visualmente no chão: `DemoScene.TryFindDropTile` consultava apenas a colisão
+estática e não considerava itens já largados, então quedas sucessivas escolhiam o mesmo
+tile e os sprites 8×8 ficavam sobrepostos no mesmo ponto. O novo
+`DroppedItemCollection.OccupiesTile(areaId, tileX, tileY, tileSize)` deteta itens por
+área e `TryFindDropTile` agora rejeita tiles sólidos ou ocupados, usando o próximo
+deslocamento determinístico livre. O nome nas caixas de notificação do canto inferior
+esquerdo parecia duplicado por causa de uma sombra deslocada desenhada como segundo
+texto; `DemoPickupNoticeView` passou a desenhar o nome uma única vez em tinta escura
+nítida, removendo a constante de sombra não utilizada.
+
+- **Arquivos e testes:** `World/DroppedItemCollection.cs`, `Gameplay/DemoScene.cs`,
+  `Presentation/UI/DemoPickupNoticeView.cs` e novo teste
+  `DropTileSelectionSkipsTilesOccupiedByExistingDroppedItems` em `DroppedItemTests`.
+- **Ownership:** Game **EXTEND**; Engine **KEEP** (nenhuma alteração em
+  `src/CCChaos.Engine`; colisão, renderer e fonte existentes bastavam). Sem novo asset
+  e sem novo `Dnnn` (D107 mantido).
+- **Verificações realmente executadas:** builds Debug (8,41 s) e Release (10,43 s)
+  0 warnings/0 erros; suíte **2.008/2.008** em Debug e Release, 0 falhas/0 skips;
+  `--validate-content src/CCChaos.Game` Release 0 erros/0 avisos; smoke Release
+  isolado `--frames 180 --save-directory
+  /tmp/opencode/drop-visual-smoke-20261229` rc=0 (`217 updates, 180 frames`, descarte
+  0/0/0, iluminação 0); `git diff --check` limpo. Logs em
+  `/tmp/opencode/drop-visual-*.log`.
+- **Limites:** a confirmação visual/manual de dois itens separados no chão e do texto
+  nítido das notificações em `./play` permanece `NOT VERIFIED` e é do proprietário; o
+  smoke não exercita drops nem aquisição de itens. Fase 32 continua aberta, sem
+  commit, tag ou push.

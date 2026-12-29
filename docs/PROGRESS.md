@@ -1,5 +1,482 @@
 # Progresso
 
+## Fase 32 — revisão contínua: itens no chão sem sobreposição e texto das notificações nítido (29/12/2026)
+
+Dentro da Fase 32 contínua e aberta, a pedido explícito do proprietário, dois ajustes
+foram feitos. Primeiro, ao jogar mais de um item para fora do inventário, apenas o
+primeiro aparecia visualmente no chão: a escolha do tile de queda só consultava a
+colisão estática e não considerava os itens já largados, então todos caíam no mesmo
+tile e ficavam sobrepostos no mesmo ponto. `DroppedItemCollection.OccupiesTile(areaId,
+tileX, tileY, tileSize)` passou a detectar itens já presentes naquele tile (por área,
+com validação de entrada), e `DemoScene.TryFindDropTile` agora rejeita candidatos
+sólidos **ou** ocupados por item largado; quedas sucessivas usam os próximos
+deslocamentos determinísticos livres. Segundo, o nome nas caixas de notificação do
+canto inferior esquerdo parecia duplicado por causa de uma sombra deslocada desenhada
+como segundo texto; `DemoPickupNoticeView` passou a desenhar o nome uma única vez em
+tinta escura nítida sobre o papel, removendo a constante de sombra não utilizada.
+
+- **Arquivos e testes:** `src/CCChaos.Game/World/DroppedItemCollection.cs`
+  (`OccupiesTile` por área e validação de parâmetros);
+  `src/CCChaos.Game/Gameplay/DemoScene.cs` (`TryFindDropTile` considera colisão e
+  ocupação por itens largados); `src/CCChaos.Game/Presentation/UI/DemoPickupNoticeView.cs`
+  (nome em chamada única de `DrawText`, sem sombra duplicada). Novo teste em
+  `tests/CCChaos.Engine.Tests/DroppedItemTests.cs`
+  (`DropTileSelectionSkipsTilesOccupiedByExistingDroppedItems`) cobre independência
+  entre áreas, primeiro tile livre, segundo tile distinto e rejeição de `tileSize`
+  não positivo.
+- **Verificações executadas:** builds Debug (8,41 s) e Release (10,43 s) 0 warnings/0
+  erros; suíte **2.008/2.008** em Debug e Release (0 falhas/0 skips);
+  `--validate-content src/CCChaos.Game` Release 0 erros/0 avisos; smoke Release
+  isolado `--frames 180 --save-directory /tmp/opencode/drop-visual-smoke-20261229`
+  rc=0 (`217 updates, 180 frames`, descarte 0/0/0, iluminação 0); `git diff --check`
+  limpo. Logs em `/tmp/opencode/drop-visual-*.log`.
+- **Ownership e limites:** **Engine KEEP** — nenhuma alteração em
+  `src/CCChaos.Engine`; `SpriteRenderer`, `SpriteFont`, colisão e a coleção de itens
+  largados do Game já bastavam. **Game EXTEND** — ocupação de tile, predicado de
+  queda, desenho do texto e testes. Sem novo asset, sem novo `Dnnn` (D107 mantido). A
+  confirmação visual/manual dos dois itens no chão e do texto nítido das notificações
+  em `./play` permanece `NOT VERIFIED`; sem commit, tag ou push.
+
+## Fase 32 — revisão contínua: notificações de item recebido no HUD (29/12/2026)
+
+Dentro da Fase 32 contínua e aberta, a pedido explícito do proprietário, o feedback de
+coleta deixou de mostrar o texto flutuante `+N Gosma` no mundo e passou a usar
+notificações de item recebido no canto inferior esquerdo, inspiradas no
+`HUDMessage`/`ForItemGained` do Stardew Valley 1.6: sprite do item, nome e quantidade
+(oculta quando igual a 1 e exibida quando maior, como no original), permanência de
+3,5 s, mesclagem por ID do item somando a quantidade e reiniciando o tempo na mesma
+posição, entrada do ícone de aproximadamente 1,55× até 1× nos primeiros 0,5 s, fade de
+0,02 por atualização ao expirar e empilhamento das mensagens mais novas junto à base,
+acima da hotbar. As caixas usam somente as primitivas do renderer, a fonte do HUD e os
+atlas de ícones já existentes, em papel/madeira original no mesmo estilo visual do
+cartão superior, sem novo asset. O HUD de notificações fica oculto em menu, diálogo e
+painel de desenvolvedor e é limpo ao iniciar/restaurar o mundo e ao descartar a sessão.
+Todas as aquisições reais notificam: gosma da arena e itens largados no chão, capturas
+e covos de pesca, coleta silvestre, colheita de cultivos e árvores frutíferas, corte de
+árvore silvestre, recompensas de recursos, remoção de objeto colocado e de árvore
+frutífera; falhas e devoluções de inventário cheio não notificam. `SceneEffects.Pickup`
+mantém apenas a explosão de partículas.
+
+- **Arquivos e testes:** `src/CCChaos.Game/Presentation/UI/PickupNoticeFeed.cs` (novo,
+  `PickupNotice` e `PickupNoticeFeed` com `Add`, `Update`, `Clear`, `Count`, `Notices`,
+  mesclagem, timer e fade); `src/CCChaos.Game/Presentation/UI/DemoPickupNoticeView.cs`
+  (novo, desenho empilhado, ajuste/elipse do nome, ícone com escala de entrada,
+  quantidade no canto do ícone e fallback de inicial);
+  `src/CCChaos.Game/Presentation/UI/DemoHudLayout.cs` (geometria
+  `PickupNoticeHeight=24`, `PickupNoticeGap=4`, `PickupNoticeStackStep=28`,
+  `PickupNoticeIconWidth=26`, `PickupNoticeTextOffsetX=30`,
+  `PickupNoticeRightPadding=6`, `PickupNoticeMinimumWidth=36`, limite superior abaixo
+  do cabeçalho com diagnósticos, largura máxima antes das barras do jogador,
+  `VisiblePickupNoticeCount` e `GetPickupNoticeBounds`; 4 linhas visíveis em 480×270 e
+  1 em 150%); `src/CCChaos.Game/Presentation/Effects/SceneEffects.cs` (remove texto
+  `pickupText`/`_pickup`; `Pickup(Vector2)` só dispara faíscas);
+  `src/CCChaos.Game/Gameplay/Resources/ResourceActionExecutor.cs`
+  (`ResourceActionResult.Reward` opcional apenas em sucesso); `DemoScene.cs` (callback
+  `itemGained`, auxiliares `NotifyItemGained`/`NotifyForageGain` e ganchos acima);
+  `DemoGame.cs` e `Presentation/UI/Title/DemoGame.Title.cs` (feed/view, atualização a
+  cada frame, desenho no bloco jogável, resolução do nome, limpeza e restauração).
+  Testes novos/atualizados: `tests/CCChaos.Engine.Tests/PickupNoticeTests.cs` (novo, 5
+  fatos: inclusão, mesclagem, timer/fade/remoção, tempo inválido e entradas
+  inválidas/limpeza), `DemoHudLayoutTests.cs` (novo fato de geometria e teoria de 16
+  escalas 75–150% sem sobreposição) e `AtmosphereTests.cs` (construtor de
+  `SceneEffects` e `Pickup` sem texto).
+- **Verificações executadas:** builds Debug (42,40 s) e Release (11,35 s) 0 warnings/
+  0 erros; suíte **2.007/2.007** em Debug e Release (0 falhas/0 skips);
+  `--validate-content src/CCChaos.Game` Release 0 erros/0 avisos; smoke Release
+  isolado `--frames 180 --save-directory /tmp/opencode/pickup-smoke-20261229` rc=0
+  (`240 updates, 180 frames`, descarte 0/0/0, iluminação 0); `git diff --check` limpo.
+  Logs em `/tmp/opencode/pickup-*.log`.
+- **Ownership e limites:** **Engine KEEP** — nenhuma alteração em
+  `src/CCChaos.Engine`; `SpriteRenderer`, `SpriteFont`, câmera, UI modal e os atlas de
+  ícones existentes já bastavam. **Game EXTEND** — feed, view, geometria, callbacks de
+  aquisição e testes. Sem novo asset nem novo `Dnnn` (D107 permanece o único registro da
+  Fase 32). O layout limita as linhas visíveis para não invadir cabeçalho, barras ou
+  hotbar; as notificações antigas excedentes permanecem na fila. A confirmação
+  visual/manual das caixas em `./play` permanece `NOT VERIFIED`; sem commit, tag ou
+  push.
+
+## Fase 32 — revisão contínua: itens do inventário jogados no chão (29/12/2026)
+
+Dentro da Fase 32 contínua e aberta, a pedido explícito do proprietário, pilhas do
+inventário agora podem ser largadas no chão com o gesto de Stardew Valley: clicar no
+slot, arrastar para fora do painel do menu (inclusive para fora da área lógica da
+janela, com ponteiro nulo) e soltar. A pilha sai do slot e aparece no primeiro tile
+livre nas imediações do jogador, priorizando a direção em que ele está olhando com até
+16 deslocamentos determinísticos; o item é desenhado em 8×8 (metade do tile) com sombra
+e um pequeno salto de 0,30 s, ordenado por profundidade. Ferramentas, itens de slot
+único e mochilas ficam protegidos e permanecem no cursor; fechar o menu ou perder o
+ponteiro cancela a captura sem perder a pilha. A coleta automática preserva item,
+quantidade e qualidade, respeita atraso de 0,35 s e raio de 11 px, deixa o restante no
+chão quando o inventário está parcialmente cheio, avisa uma vez quando está cheio
+(`FullNoticeShown`) e exige que o jogador saia do raio antes de recolher uma pilha que
+tenha sido largada sob ele. O save ganhou o campo aditivo opcional `DroppedItems`
+(identidade, área, item, quantidade, qualidade e posição), com validação estrutural,
+rejeição de item desconhecido/protegido/acima do estoque/qualidade inválida/área ou
+coordenadas fora do mapa e restauração com sequência de IDs preservada.
+
+- **Arquivos e testes:** `src/CCChaos.Game/World/DroppedItemCollection.cs` (novo,
+  `DroppedItemSaveData`, `DroppedItemsSaveData`, `DroppedItem`,
+  `DroppedPickupResult` e `DroppedItemCollection` com `Add`, `Remove`, `Advance`,
+  `CollectNear`, `CaptureState`, `Restore`, `ValidateSaveStructure` e
+  `TryChooseDropTile`); `src/CCChaos.Game/Gameplay/DemoScene.cs` (atualização, coleta,
+  escolha de tile com colisão, `SpawnDroppedItem` e desenho por profundidade);
+  `src/CCChaos.Game/Gameplay/Farming/InventoryEdit.cs` (`TryTakeHeldForDrop`);
+  `src/CCChaos.Game/Presentation/UI/PlayerMenu/PlayerMenuLayout.cs`
+  (`IsOutsideMenu`) e `DemoGame.PlayerMenu.cs` (soltura fora do menu e proteção);
+  `src/CCChaos.Game/DemoGame.cs` e `src/CCChaos.Game/Persistence/DemoSaveData.cs`
+  (captura, restauração e validação do save). Testes novos/atualizados:
+  `tests/CCChaos.Engine.Tests/DroppedItemTests.cs` (novo, 13 casos: áreas/IDs,
+  round-trip, rejeições de restauração e estrutura, escolha de tile, atraso/raio/
+  qualidade/capacidade parcial, inventário cheio e pilha largada sob o jogador),
+  `PlayerMenuTests.cs` (6 casos novos: drop da pilha preserva qualidade, proteção de
+  slot único, revisão obsoleta e classificação de fora do menu) e
+  `DemoSaveValidationTests.cs` (`AcceptsValidDroppedItemsAndRejectsInvalidAreaOrBounds`).
+- **Verificações executadas:** builds Debug (29,83 s) e Release (14,20 s) 0 warnings/
+  0 erros; suíte **1.985/1.985** em Debug e Release (0 falhas/0 skips);
+  `--validate-content src/CCChaos.Game` Debug 0 erros/0 avisos; smoke Release isolado
+  `--frames 180 --save-directory /tmp/opencode/ccchaos-drop-smoke180-BLkp1I` rc=0
+  (`189 updates, 180 frames`, descarte 0/0/0, iluminação 0, ~59 FPS ao final; o smoke
+  anterior de 60 frames teve throttling inicial de 6.905 ms antes de estabilizar em
+  ~58,6 FPS). Logs em `/tmp/opencode/drop-*.log`; `git diff --check` limpo.
+- **Ownership e limites:** **Engine KEEP** — nenhuma alteração em `src/CCChaos.Engine`;
+  entrada física/ponteiro, UI modal, `SlotGridLayout`, colisão, câmera e `DepthSort`
+  existentes já atendiam. **Game EXTEND** — coleção, política de drop/coleta, save, HUD
+  de desenho e testes. Sem novo asset nem novo `Dnnn` (D107 permanece o único registro
+  da Fase 32). A confirmação visual/manual do gesto de arrastar e soltar em `./play`
+  permanece `NOT VERIFIED`; sem commit, tag ou push.
+
+## Fase 32 — revisão contínua: bordas da estufa sem tiles de pedra (29/12/2026)
+
+Dentro da Fase 32 contínua e aberta, a pedido explícito do proprietário, o mapa interno
+`Greenhouse.tmj` deixou de exibir os tiles de pedra ao redor da estufa: as **154**
+células de `Ground` com o contorno de terra/pedra (`gid 13`, `dirtPath`) foram
+substituídas por espaço vazio (`gid 0`), e as **66** células de `Obstacles` com o anel de
+pedra externo (`gid 33`, `stone`, sólido) também viraram `0`. Permanecem apenas a grama
+farmável do interior (120 células, `gid 1`), o piso de madeira (46, `gid 65`) e as
+paredes de madeira sólidas (46, `gid 80`), com o mesmo vão da porta em `(9..10,13)` e o
+portal de contato `toFarm` em `(9..10,14)`; o contorno externo agora é o fundo escuro do
+jogo, sem moldura de pedra. A colisão continua contendo o jogador pelas paredes de
+madeira e pelos limites do mapa; o mapa interno, os objetos, `contentRevision`
+(`phase28-1`) e o save não mudaram.
+
+- **Arquivos e testes:** `src/CCChaos.Game/Content/Maps/Greenhouse.tmj`;
+  `tests/CCChaos.Engine.Tests/GreenhouseMapTests.cs` (novo
+  `GreenhouseOuterBorderHasNoStoneTilesAndLeavesEmptySpace`, contagens 120/46/154 no
+  `Ground` e 46/274 no `Obstacles`, ausência de 13/33, borda vazia e moldura preservada)
+  e `ContentStructureTests.cs` (colisão apenas nas paredes de madeira; `(0,0)`, `(1,14)` e
+  `(10,15)` livres; vão da porta e portal livres).
+- **Verificações executadas:** builds Debug e Release 0 warnings/0 erros; suíte
+  **1.965/1.965** em Debug e Release (0 falhas/0 skips); `--validate-content
+  src/CCChaos.Game` Release 0 erros/0 avisos; smoke Release isolado `--frames 180
+  --save-directory /tmp/opencode/greenhouse-border-smoke-1798543365` rc=0 (`222 updates,
+  180 frames`, descarte 0/0/0, iluminação 0). Logs em
+  `/tmp/opencode/greenhouse-border-*.log`; `git diff --check` limpo.
+- **Ownership e limites:** **Engine KEEP** — nenhuma alteração em `src/CCChaos.Engine`;
+  leitor Tiled, colisão e renderização existentes já suportam `gid 0`. **Game EXTEND** —
+  mapa, testes e documentação. Sem novo `Dnnn` (D107 permanece o único registro da Fase
+  32). A revisão visual/manual em `./play` permanece `NOT VERIFIED`; sem commit, tag ou
+  push.
+
+## Fase 32 — revisão contínua: estufa separada horizontalmente da casa (29/12/2026)
+
+Dentro da Fase 32 contínua e aberta, a pedido explícito do proprietário, a estufa externa
+foi afastada horizontalmente da casa para se aproximar da disposição do mapa padrão de
+Stardew Valley. Em `Farm.tmj`, a estrutura de 7×6 tiles (112×96 px) passou de
+`x73..79,y6..11` (colada à casa em `x80..85,y6..11`) para `x36..42,y6..11`; a
+separação entre centros ficou em 43,5 tiles (~43,5% da largura de 100 tiles), próxima
+dos ~43,75% do mapa padrão, deixando um campo aberto de 37 colunas (`x43..79`) entre a
+estufa e a casa. Os 42 tiles da camada `FarmGreenhouse` (`FeetY=192`) foram movidos
+juntos, assim como os 41 obstáculos da estrutura; o vão da porta continua livre na linha
+11, agora em `(39,11)`. `toGreenhouse` foi para `(39,11)` 16×16 (px `624,176`),
+`requiresInteraction=true`, e o spawn `greenhouseDoor` para `(39,14)` (px `624,224`).
+`farm.tree.37` foi deslocada de `x41..43,y7..10` para `x57..59,y7..10` (bloqueio em
+`(58,10)`) para liberar a área da estufa; totais de 52 árvores, 30 rochas, 42 tiles da
+estufa, 86 obstáculos, 83 camadas de profundidade e 23 objetos foram preservados. A fala
+do viajante em `Farm.tmj` foi atualizada para mencionar a estufa a oeste depois do campo.
+`contentRevision=phase29-2` e o save não mudaram.
+
+- **Arquivos e testes:** `src/CCChaos.Game/Content/Maps/Farm.tmj` (camadas
+  `FarmGreenhouse`, `Obstacles`, `Locations` e `FarmTree37`), `Content/Data/resources.json`
+  (`farm.tree.37`), `tests/CCChaos.Engine.Tests/FarmMapTests.cs`, `ContentStructureTests.cs` e
+  `TransitionInteractionTests.cs` (novas coordenadas e asserção de que o campo
+  `x43..79,y6..11` entre estufa e casa permanece livre).
+- **Verificações executadas:** builds Debug e Release 0 warnings/0 erros; suíte
+  **1.964/1.964** em Debug e Release (0 falhas/0 skips); `--validate-content
+  src/CCChaos.Game` Release 0 erros/0 avisos; smoke Release isolado `--frames 180
+  --save-directory /tmp/opencode/greenhouse-sep-smoke-1798542741` rc=0 (`223 updates,
+  180 frames`, descarte 0/0/0, iluminação 0). Logs em
+  `/tmp/opencode/greenhouse-sep-*.log`. `git diff --check` limpo.
+- **Ownership e limites:** **Engine KEEP** — nenhuma alteração em `src/CCChaos.Engine`;
+  leitura Tiled, colisão, profundidade e transições genéricas já atendiam. **Game
+  EXTEND** — mapa, recursos, testes e documentação. Sem novo `Dnnn` (D107 permanece o
+  único registro da Fase 32). A revisão visual/manual em `./play` permanece
+  `NOT VERIFIED`; sem commit, tag ou push.
+
+## Fase 32 — revisão contínua: página Ouro & cheats no Developer Tools (29/12/2026)
+
+Dentro da Fase 32 contínua e aberta, a pedido explícito do proprietário, o Developer
+Tools ganhou uma página **Ouro & cheats** no estilo de menus de cheat de Stardew
+Valley: cinco botões de valor fixo (`Adicionar 100g`, `1.000g`, `10.000g`,
+`100.000g` e `1.000.000g`) creditam ouro real no sandbox. Não há campo numérico
+livre. Cada clique registra um lançamento `AdministrativeAdjustment` no ledger
+existente da `Wallet` via `Wallet.TryRecord`, com chave idempotente
+`developer-gold:{revisão+1}`, motivo `devtools-gold`, canal `developer-tools` e
+metadata `cheat=add-gold`, sem alterar ganhos vitalícios. A carteira continua
+imutável: valores não positivos, instante inválido, revisão esgotada, chave
+duplicada ou teto `MaximumGold` ultrapassado são recusados sem truncar o saldo. A
+ativação captura o checkpoint do painel antes de mutar (quando disponível),
+atualiza o HUD econômico com `RefreshEconomyHud` e marca o sandbox como dirty;
+fechar o painel mantém o ouro na sessão e nada é salvo automaticamente — somente
+`Salvar sandbox`/F5 ou o save normal do sono persistem, e rewind/checkpoint/restauração
+desfazem a mutação pelo estado já capturado. O painel passou a ter dez abas, com
+**Ouro** entre **Fazenda** e **Jogador**; os cinco botões cabem na área visível sem
+rolagem.
+
+- **Arquivos e testes:** `Presentation/UI/DeveloperTools/DeveloperPanelState.cs`
+  (`DeveloperPanelPage.Gold`); `Presentation/UI/DeveloperTools/DemoGame.DeveloperTools.cs`
+  (aba, título, botões, desenho, `TryCreateDeveloperGoldGrant`, `FormatDeveloperGold`
+  e ativação com checkpoint/dirty/HUD); novo
+  `tests/CCChaos.Engine.Tests/DeveloperGoldCheatTests.cs` (4 fatos: lançamento
+  administrativo auditável e round-trip da Wallet, sequência de créditos com chaves
+  únicas, rejeições de valor/instante/teto/revisão e seleção da página no estado do
+  painel).
+- **Verificações executadas:** builds Debug e Release 0 warnings/0 erros; suíte
+  **1.945/1.945** em Debug e Release (0 falhas/0 skips; baseline anterior 1.941);
+  `--validate-content src/CCChaos.Game` Release 0 erros/0 avisos; smoke Release
+  isolado `--frames 180 --save-directory /tmp/opencode/devtools-gold-smoke-save-*`
+  rc=0 (`222 updates, 180 frames`, descarte 0/0/0, iluminação 0). Logs em
+  `/tmp/opencode/devtools-gold-*.log`; `git diff --check` limpo.
+- **Ownership e limites:** **Engine KEEP** — nenhuma alteração em `src/CCChaos.Engine`;
+  `SimulationClock` e a validação/transação já existentes bastavam. **Game EXTEND** —
+  painel, testes e documentação; a `Wallet` existente foi reutilizada sem alterar o
+  schema de save ou `contentRevision`. Sem arte nova e sem novo `Dnnn` (D107 permanece
+  o único registro da Fase 32). A revisão visual/manual/interativa da página em
+  `./play` permanece `NOT VERIFIED`; o agente verificou testes, build, validação de
+  conteúdo e smoke, sem prova visual manual. Fase 32 continua aberta, Fases 33+ não
+  iniciadas, alterações não commitadas, sem commit, tag ou push.
+
+## Fase 32 — revisão contínua: borda natural da Fazenda sem tiles de pedra (29/12/2026)
+
+Dentro da Fase 32 contínua e aberta, a pedido explícito do proprietário, a Fazenda teve
+as bordas corrigidas para se aproximar do design do mapa padrão de Stardew Valley:
+**407 tiles de pedra** (`gid` 33/34, terreno `stone`) que formavam uma moldura cinza nas
+duas primeiras linhas (`y=0..1`) e nas três primeiras colunas (`x=0..2`) de
+`Farm.tmj` foram substituídos por grama natural determinística (`gid` 1..6, mesma
+fórmula `1 + (x*7 + y*11) % 6` já usada pelo gerador da Fase 25), integrando-se à grama
+vizinha. Não restou nenhum tile `stone` no mapa; as 12 células de grama já preservadas
+e todas as demais camadas, objetos, colisões autoradas, contagens de água, árvores,
+rochas, casa, estufa, trilhas e locais foram mantidos intactos. Não houve nova arte,
+novo asset, mudança de `contentRevision` (`phase29-2`) ou migração de save: a alteração
+é apenas de terreno. As bordas continuam intransponíveis para fora da grade, pois
+`DynamicObstacleGrid`/`TileCollision` tratam coordenadas fora do mapa como sólidas; por
+dentro, a borda de grama agora é caminhável, farmável e escarificável até o limite do
+mapa, coerente com a borda natural de árvores/folhagem do mapa padrão. Os geradores
+históricos `scripts/generate_phase25_content.py` e `scripts/art/generate_farm_map.py`
+(já desatualizados em relação ao mapa atual e o segundo bloqueado pela política de arte)
+não foram executados nem editados; a edição foi feita diretamente no `.tmj`, conforme o
+fluxo documentado.
+
+- **Arquivos e testes:** `src/CCChaos.Game/Content/Maps/Farm.tmj` (somente `Ground`);
+  `tests/CCChaos.Engine.Tests/FarmMapTests.cs` ganhou
+  `FarmMapBorderIsNaturalGrassWithoutStoneTiles` (varre todo o mapa sem `stone`, valida
+  grama farmável/escarificável/caminhável nas bordas e a colisão externa sólida) e teve a
+  asserção de pedra em `(0,0)` substituída por grama;
+  `tests/CCChaos.Engine.Tests/TerrainSemanticsTests.cs` atualizou a expectativa de
+  `(0,0)` para grama farmável/escarificável/caminhável.
+- **Verificações executadas:** build Debug e Release 0 warnings/0 erros; suíte
+  **1.941/1.941** em Debug e Release (0 falhas/0 skips); `--validate-content
+  src/CCChaos.Game` Release 0 erros/0 avisos; smoke Release isolado `--frames 180
+  --save-directory /tmp/opencode/farm-border-smoke-save` rc=0 (`222 updates, 180
+  frames`, descarte 0/0/0, iluminação 0). Logs em `/tmp/opencode/farm-border-*.log`;
+  prévias visuais do mapa antes/depois em `/tmp/opencode/farm-*-after.png` (não
+  rastreadas). `git diff --check` limpo.
+- **Ownership e limites:** **Engine KEEP** — nenhuma alteração em `src/CCChaos.Engine`;
+  `DynamicObstacleGrid`, `TileCollision` e o leitor Tiled existentes já garantiam o
+  limite externo e a semântica de terreno. **Game EXTEND** — mapa e testes de conteúdo.
+  Sem novo `Dnnn` (D107 permanece o único registro da Fase 32). A revisão visual/manual
+  da borda no jogo pelo proprietário permanece `NOT VERIFIED`; a inspeção atual é da
+  prévia renderizada e dos testes. Fase 32 continua aberta, Fases 33+ não iniciadas,
+  alterações não commitadas, sem commit, tag ou push.
+
+## Fase 32 — revisão contínua: cartão superior do HUD com arte provisória original (28/12/2026)
+
+Dentro da Fase 32 contínua e aberta, a pedido explícito do proprietário, a barra
+superior do HUD que mostra dia/estação/ano, horário, clima e ouro foi redesenhada como
+um cartão compacto original, inspirado apenas na função e legibilidade do HUD de
+Stardew Valley, sem copiar, traçar ou reutilizar pixels, composição reconhecível ou
+paleta do jogo ou de terceiros. As regras de calendário, estação, horário, clima,
+economia e persistência não mudaram: a alteração é visual e de layout.
+
+- **Arte provisória:** sob autorização explícita, `Content/Sprites/UI/HudCard.png`
+  (128×32 RGBA, 8 colunas × 2 linhas de células 16×16) reúne 10 ícones originais:
+  frames 0–4 de clima (sol, chuva, vento, trovoada e neve), 5–8 de estações
+  (primavera, verão, outono e inverno) e 9 de moeda; as seis células restantes ficam
+  transparentes. Usa 20 cores opacas originais (paleta do próprio CCChaos derivada da
+  usada no resumo de remessa), alfa binário 0/255 e nenhum antialiasing, blur ou
+  gradiente. Foi gerada por script Python/Pillow inline em
+  `/tmp/opencode/build_hud_atlas.py` (fora do repositório, matrizes de pixels próprias),
+  sem executar os geradores bloqueados de `scripts/art/*` nem usar
+  `CCCHAOS_OWNER_ART_GENERATION`; nenhum asset autoral existente foi editado. SHA-256:
+  `33fc10072fb6acf1eb342d2fc1e5d5e5d1d9c92af4d1b1aec02e5c0c3e72a55c`. Previews
+  nearest-neighbor em `docs/phases/32/art/hud-card-atlas-preview-8x.png` (1024×256),
+  `hud-card-preview-4x.png` (624×224) e `hud-card-scene-preview-2x.png` (960×540); a
+  exceção e seus limites estão registrados em `docs/ART_PRODUCTION.md`
+  (`OWNER_VISUAL_REVIEW = NOT VERIFIED`).
+- **Integração e pipeline:** novo `Presentation/UI/HudCardAtlas.cs` (contrato
+  128×32/16 células, `Cell`, `WeatherFrame` e `SeasonFrame`), novo
+  `Presentation/UI/DemoHudCardView.cs` (draw estático sem estado/alocação por frame; a
+  moldura de madeira, o papel, os medalhões de estação/clima e o rodapé são desenhados
+  em código por `DrawRectangle`, e os ícones por `DrawSprite` via `renderer.DrawSprite`),
+  `Content/Content.mgcb` (`ColorKeyEnabled=False`), manifesto `assets.json` com
+  `sprite.ui.hudcard` em estado `provisional` e consumidor `runtime`, e
+  `ContentValidation/ContentValidator.cs` (`AssetUsage.HudCard`, validação 128×32 e
+  teste negativo de dimensões em `ContentValidatorTests`). `DemoGame.PlayerMenu` carrega
+  `_hudCardAtlas` em `LoadPlayerMenu` e valida 128×32. O cartão substitui os dois
+  desenhos anteriores (`DrawCalendarText` e `DrawEconomyHud`, removidos) quando o menu
+  e o painel de desenvolvimento estão fechados.
+- **Geometria e layout:** `DemoHudLayout` passou a expor constantes do cartão
+  (`HudCardMinWidth = 148`, altura total 48 = painel principal 30 + faixa de ouro 18) e
+  `GetHudCardBounds(dateTextWidth, goldTextWidth, offsetY = 0)`, que mede a largura
+  necessária para data/hora e para o ouro, mantém o cartão no topo direito
+  (`480×270`: `(328,21,148,48)`), recua horizontalmente para não sobrepor as barras de
+  vida/energia quando deslocado em escalas maiores (150% com offset 17:
+  `(140,38,148,48)`) e rejeita larguras negativas ou posição fora da tela. A data
+  (`_calendarDate`) continua vindo de `GameCalendar.FormatDate`, o horário
+  (`_calendarTime`) de `GameCalendar.DisplayBlockText`, a estação (`_calendarSeason`) de
+  `GameDate.FromDayIndex(day).SeasonIndex` e o clima de `_weather.Today`; o ouro segue
+  formatado por `EconomyHudFormat` em `RefreshEconomyHud`. `calendarFormat` e
+  `dateFormat` permanecem no contrato de `settings.json`, `DemoConfiguration` e
+  `GameCalendar` (com testes), ainda que o cartão desenhe data e hora em posições
+  separadas. `DemoHotbarPlacement.TopHudOffsetY` agora considera a altura do cartão:
+  com a hotbar elevada no topo em 480×270 o deslocamento é **17 px** (era 15), e o
+  cartão fica em `(328,38,148,48)`; sem hotbar elevada ou com a hotbar abaixo do cartão
+  o offset é 0. Previews de desenvolvedor não alteram o cartão; ele usa o estado real.
+- **Testes e verificações executadas:** novas coberturas em `HudCardAtlasTests` (3
+  fatos), `DemoHudLayoutTests` (cartão padrão/dinâmico, recuo em 150% e rejeições),
+  `DemoHotbarPlacementTests` (offset 17 e encaixe sem sobreposição),
+  `DemoUiStateTests` (offset 17) e
+  `ContentValidatorTests.HudCardAtlasDimensionsMustMatchTheContract`. Build Debug e
+  Release 0 warnings/0 erros; suíte **1.940/1.940** em Debug e Release (0 falhas/0
+  skips); `--validate-content src/CCChaos.Game` Release 0 erros/0 avisos; captura
+  runtime Release isolada `--phase31-capture` rc=0 com 12 PNGs (copiadas evidências
+  representativas para `docs/phases/32/art/hud-card-runtime-960x540.png`,
+  `hud-card-runtime-escala-960x540.png` e `hud-card-runtime-nativa-480x270.png`); smoke
+  Release isolado `--frames 180 --save-directory /tmp/opencode/...` rc=0 (189 updates,
+  180 frames, descarte 0/0/0, iluminação 0). Logs em `/tmp/opencode/hud-*.log`.
+- **Ownership e limites:** **Engine KEEP** — `SpriteRenderer`, `SpriteFont` e a escala
+  lógica existentes já atendiam, sem alteração em `src/CCChaos.Engine`; **Game
+  EXTEND** para geometria, view, contrato do atlas, pipeline e testes. Sem novo `Dnnn`
+  (D107 permanece o único registro da revisão contínua). A arte é provisória, não
+  final; a revisão visual/manual em `./play` e a aprovação estética pertencem ao
+  proprietário (`OWNER_VISUAL_REVIEW = NOT VERIFIED`). Fase 32 continua aberta, Fases
+  33+ não foram iniciadas; alterações não commitadas, sem commit, tag ou push.
+
+## Fase 32 — revisão contínua: casa compacta 12×11, arte provisória e revisão phase32-1 (28/12/2026)
+
+Dentro da Fase 32 contínua e aberta, a pedido explícito do proprietário, a casa padrão
+da fazenda foi reduzida ao tamanho sem expansões do Stardew Valley: **12×11 tiles**
+(192×176 px), com interior útil de 10×7 tiles (colunas 1–10, linhas 2–8). A cama
+(`bed.farmhouse`, 16×32, vertical) foi para o canto inferior direito (tile 10,7 em px
+`160,112`); a televisão/previsão (`weatherForecast`) foi para o canto superior esquerdo
+(tile 2,3 em px `40,56`); mesa (5,4), cadeira (4,4), planta (1,7), janela (linha 1,
+colunas 4–5) e tapete (colunas 5–8, linhas 6–8) ocupam o arranjo compacto, sem baú nem
+lareira. A saída `toFarm` fica no vão da linha 9, colunas 3–4 (`48,144`, 32×16,
+`requiresInteraction=false`), com `start` em `(48,96)` (tile 3,6) e `wake`/`sleep` em
+`(144,128)` (tile 9,8). O mapa preserva os IDs estáveis e os quatro props autorados.
+
+- **Arte provisória:** sob autorização explícita do proprietário e sem copiar, traçar
+  ou reutilizar pixels/composição/paleta reconhecível de Stardew Valley ou terceiros,
+  quatro recortes de `Content/Sprites/Objects/Props.png` foram redesenhados com script
+  Python/Pillow inline fora do repositório (sem executar `scripts/art/*` bloqueados nem
+  `CCCHAOS_OWNER_ART_GENERATION`): cama vertical 16×32 em `(160,0)`, mesa 32×16 em
+  `(0,64)`, cadeira 16×16 em `(32,64)` e planta 16×32 em `(48,48)`. Foram 1.696 pixels
+  alterados, 0 fora dessas regiões, alfa binário 0/255 e 22 cores opacas originais; os
+  demais recortes do atlas foram preservados. `props.json` atualizou apenas a cama
+  (`sourceX=160, sourceY=0, 16×32, footprint 16×32`). `FarmhouseTerrain.png` e
+  `Atmosphere.png` (frame `ForecastBoard` da TV) não foram editados. `Props.png` passou
+  de SHA-256 `a9cccc12e6a27a85c59b3521b1e53a684f7d4505b29db8bb318e6be55c10c497` para
+  `e315636b5ae55376620d6128646766424b04412f3690eadf8c3d49d445e50eca`; preview
+  nearest-neighbor 8× em `docs/phases/32/art/farmhouse-props-preview-8x.png`; o
+  manifesto mantém `sprite.objects.props` como `provisional`; a exceção e seus limites
+  estão registrados em `docs/ART_PRODUCTION.md` (`OWNER_VISUAL_REVIEW = NOT VERIFIED`).
+- **Persistência e migração:** `DemoSaveData.CurrentContentRevision` passou a
+  `phase32-1` (anterior `phase29-2`, `TravelerOnlyContentRevision = phase29-1`,
+  `EarlierContentRevision = phase25-1`); `SaveMigrationGuard.IsPreviousRevision` aceita
+  as três revisões anteriores. `MigrateLegacyContent` e `MigrateContentRevision`
+  reconciliam a casa em todas as revisões aceitas, recebendo `playerSize` e um resolvedor
+  de props de `DemoGame.RestoreLoadedData`: jogador e NPCs em `farmhouse` fora dos
+  limites, em célula sólida ou sobre transição vão para `farmhouse.GetSpawn("start")`;
+  `PlacedObjects` válidos são preservados e os inválidos (limites, colisão, transição,
+  spawns, sobreposição entre objetos ou com o jogador ativo) são realocados
+  deterministicamente no primeiro tile livre com o footprint real do objeto, falhando
+  com `InvalidDataException` se não houver espaço. A migração de NPCs por revisão foi
+  preservada (`phase25-1` adiciona `farm.traveler` e `farm.itinerant`; `phase29-1`
+  adiciona apenas `farm.itinerant`; `phase29-2` não sintetiza NPCs), assim como ticks,
+  inventário, recursos, relógio/calendário e cópia `.phase25-recovery`.
+- **Código e testes:** `Farmhouse.tmj`, `props.json`, `Props.png`,
+  `DemoSaveData.cs`, `SaveMigrationGuard.cs` e `DemoGame.cs`; testes atualizados e
+  ampliados em `ContentStructureTests`, `TransitionInteractionTests`,
+  `BedInteractionTests`, `NpcScheduleTests`, `DemoSaveValidationTests` (reconciliação de
+  atores/objetos, falta de espaço, revisão atual sem migração) e `SaveMigrationTests`
+  (legado já em `farmhouse`, revisões anteriores, validação de baús).
+- **Verificações executadas:** build Debug e Release 0 warnings/0 erros; suíte
+  **1.935/1.935** em Debug e Release (0 falhas/0 skips); `--validate-content
+  src/CCChaos.Game` Release 0 erros/0 avisos; smoke Release isolado `--frames 180` com
+  save temporário em `/tmp/opencode` rc=0 (`426 updates, 180 frames`, descarte 0/0/0,
+  iluminação 0). Logs em `/tmp/opencode/farmhouse-*.log`.
+- **Ownership:** Engine **KEEP** — nenhuma alteração em `src/CCChaos.Engine`; a
+  reconciliação usa `TileCollision`, mapa e props já existentes do Game. Game
+  **EXTEND** (layout, arte provisória, props, revisão/migração e testes).
+- **Limites e próximo passo:** arte provisória e revisão visual/manual em `./play`
+  permanecem `OWNER_VISUAL_REVIEW = NOT VERIFIED`; Fase 32 continua aberta; nenhum
+  commit, tag ou push foi criado; Fases 33+ não foram iniciadas.
+
+## Fase 32 — revisão contínua: saída automática de construções por contato (28/12/2026)
+
+Dentro da Fase 32 contínua e aberta, a pedido do proprietário, as saídas internas da
+casa e da estufa passaram a disparar automaticamente ao pisar na região demarcada de
+saída, com fade out/fade in, em vez de exigir `CheckAction`. A documentação de modding
+de Stardew Valley (`Modding:Maps` e o tutorial de warps) descreve esse padrão: warps de
+saída disparam ao pisar no tile com fade para preto e fade in no destino, enquanto
+entradas de construções usam ações de porta acionadas por clique/interação; o warps de
+entrada deve ficar afastado do de saída para evitar re-disparo. No CCChaos, as entradas
+externas continuam interativas e apenas as saídas internas das construções mudaram.
+
+- **Conteúdo:** `src/CCChaos.Game/Content/Maps/Farmhouse.tmj` (`toFarm` em
+  `(15..16,20)`, 32×16, alvo `farm/houseDoor`) e
+  `src/CCChaos.Game/Content/Maps/Greenhouse.tmj` (`toFarm` em `(9..10,14)`, 32×16,
+  alvo `farm/greenhouseDoor`) passaram `requiresInteraction` de `true` para `false`.
+  `Farm.tmj` manteve `toFarmhouse`, `toGreenhouse` e `toEcologyGrove`; `EcologyGrove.tmj`
+  manteve o retorno interativo `toFarm`.
+- **Gatilho:** `src/CCChaos.Game/World/TransitionInteraction.cs` ganhou
+  `TriggersOnContact(transition, position, size)` (`!RequiresInteraction` e interseção
+  da região); `TransitionInteraction.Find` continua resolvendo apenas transições
+  `RequiresInteraction` (portanto `CheckAction` não captura mais as saídas internas).
+  `src/CCChaos.Game/Gameplay/DemoScene.cs` usa o helper no teste de contato do `Update`
+  e documenta no `CheckAction` que entradas externas seguem interativas.
+- **Fade:** nenhuma mudança de runtime foi necessária; o contato já chama
+  `RequestAreaTransition` e usa `_areaFade` (`ScreenFade` da Engine, fade out 420 ms,
+  troca no preto, fade in 320 ms, bloqueio de relógio/gameplay/input e reset existentes).
+- **Ownership:** Game **EXTEND** (dados dos mapas, helper de gatilho/comentários e
+  testes); Engine **KEEP** — nenhuma alteração em `src/CCChaos.Engine`; `ScreenFade` e o
+  loop existentes já atendem. Sem novo `Dnnn` (D107 segue único registro da Fase 32),
+  sem arte nova, sem commit/tag/push.
+- **Testes:** `tests/CCChaos.Engine.Tests/TransitionInteractionTests.cs` reescrito
+  (4 Fatos: entradas interativas x saídas por contato, casa, estufa e retorno do bosque,
+  incluindo regiões, linhas vizinhas, tiles livres e rejeição de `CheckAction` nas
+  saídas); `ContentStructureTests` e `GreenhouseMapTests` atualizados para as saídas
+  `false`. Suíte **1.930/1.930** em Debug e Release.
+- **Verificação real:** builds Debug 0/0 (27,64 s) e Release 0/0 (20,47 s); testes
+  **1.930/1.930** em Debug (33,191 s) e Release (28,187 s), 0 falhas/0 skips;
+  `--validate-content src/CCChaos.Game` (Release) 0 erros/0 avisos; smoke Release
+  isolado `--frames 180` rc=0 (`1401 updates, 180 frames`, descarte 0/0/0, iluminação 0;
+  `/tmp/opencode/exit-door-smoke.log`); logs em `/tmp/opencode/exit-door-*.log`;
+  `git diff --check` limpo.
+- **Limites:** a confirmação visual/interativa em `./play` (entrar por `CheckAction`,
+  caminhar até o vão de saída da casa/estufa, ver o fade out/fade in e a chegada ao
+  spawn externo) permanece `NOT VERIFIED` e do proprietário; a Fase 32 continua aberta e
+  as Fases 33+ não foram iniciadas.
+
 ## Fase 32 — revisão contínua: hotbar dinâmica no topo e HUD superior deslocada (28/12/2026)
 
 Dentro da Fase 32 contínua e aberta, a pedido do proprietário, a hotbar passou a

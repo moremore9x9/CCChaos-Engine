@@ -86,7 +86,7 @@ internal sealed partial class DemoGame
         long ticks = _simulationClock.WorldTicks;
         _shippingSession = new ShippingSession(_shippingBin, _farming.Inventory,
             _farming.Items, _economyPricing, GameCalendar.DayIndex(ticks), ticks, _wallet);
-        _shippingLayout = new ShippingMenuLayout(_uiState.LogicalSize);
+        _shippingLayout = new ShippingMenuLayout(_uiState.LogicalSize, _farming!.Inventory.Slots.Count);
         _shippingPointer = null;
         _shippingFeedback = null;
         ClosePlayerMenu();
@@ -107,7 +107,7 @@ internal sealed partial class DemoGame
     private void UpdateShipping(GameTime gameTime)
     {
         if (_shippingSession is null) return;
-        _shippingLayout = new ShippingMenuLayout(_uiState.LogicalSize);
+        _shippingLayout = new ShippingMenuLayout(_uiState.LogicalSize, _farming!.Inventory.Slots.Count);
         Point? pointer = TryGetLogicalCursor(out Point cursor) ? cursor : null;
         _shippingPointer = pointer;
         _simulationClock.Pause();
@@ -201,7 +201,7 @@ internal sealed partial class DemoGame
     private void DrawShipping(SpriteRenderer renderer)
     {
         if (_shippingSession is null) return;
-        _shippingLayout = new ShippingMenuLayout(_uiState.LogicalSize);
+        _shippingLayout = new ShippingMenuLayout(_uiState.LogicalSize, _farming!.Inventory.Slots.Count);
         ShippingMenuLayout layout = _shippingLayout;
         renderer.DrawRectangle(_uiState.LogicalBounds, Color.Black * .42f);
         MenuFrame(renderer, layout.Panel, Paper, false);
@@ -237,7 +237,7 @@ internal sealed partial class DemoGame
                 ? _interfaceText[TitleKey.ShippingInventoryLabelWide]
                 : _interfaceText[TitleKey.ShippingInventoryLabelNarrow],
             layout.InventoryLabel.X, layout.InventoryLabel.Y);
-        for (int i = 0; i < Inventory.SlotCount; i++)
+        for (int i = 0; i < layout.InventorySlotCount; i++)
         {
             Rectangle slot = layout.InventorySlot(i);
             bool selected = i == _uiState.HotbarSelection.Index;

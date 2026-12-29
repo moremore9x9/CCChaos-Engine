@@ -358,3 +358,411 @@
   logs `/tmp/opencode/smoke-32-11.log` e `/tmp/opencode/smoke-32-11b.log`);
   `git diff --check` limpo. A confirmação visual/manual em `./play` permanece
   `NOT VERIFIED`.
+
+## Saída automática por contato de casa e estufa (28/12/2026)
+
+### Alterado
+
+- `src/CCChaos.Game/Content/Maps/Farmhouse.tmj`: `toFarm` em `(15..16,20)` (32×16,
+  alvo `farm/houseDoor`) com `requiresInteraction: false`.
+- `src/CCChaos.Game/Content/Maps/Greenhouse.tmj`: `toFarm` em `(9..10,14)` (32×16,
+  alvo `farm/greenhouseDoor`) com `requiresInteraction: false`.
+- `src/CCChaos.Game/World/TransitionInteraction.cs`: novo
+  `TriggersOnContact(transition, position, size)`; documentação da classe atualizada
+  para separar entradas interativas e saídas internas por contato.
+- `src/CCChaos.Game/Gameplay/DemoScene.cs`: uso de `TriggersOnContact` no Update e
+  comentário do `CheckAction` atualizado.
+- Testes: `TransitionInteractionTests.cs` reescrito (4 Fatos),
+  `ContentStructureTests.cs` e `GreenhouseMapTests.cs` com as saídas internas `false`.
+
+### Alterado (documentação)
+
+- `README.md`, `docs/ARCHITECTURE.md`, `docs/GAME_DEVELOPMENT_GUIDE.md`,
+  `docs/PROGRESS.md`, `docs/phases/32/PHASE32_REPORT.md`, `PHASE32_CHANGELOG.md`,
+  `PHASE32_TEST_MATRIX.md`, `PHASE32_RUNTIME_VALIDATION.md`,
+  `PHASE32_BASELINE_REPORT.md`, `PHASE32_FINDINGS.md`,
+  `PHASE32_ARCHITECTURE_REVIEW.md` e `.omo/state.md` (ignorado pelo Git).
+
+### Não alterado
+
+- Nenhum arquivo em `src/CCChaos.Engine` (Engine **KEEP**); `Farm.tmj` e
+  `EcologyGrove.tmj` preservados; sem arte, saves pessoais, scripts, novo `Dnnn` (D107
+  mantido) ou operação Git mutável.
+
+### Verificação desta entrega
+
+- Builds Debug/Release 0 warnings/0 erros (Debug 27,64 s; Release 20,47 s); testes
+  **1.930/1.930** em Debug (33,191 s) e Release (28,187 s), 0 falhas/0 skips;
+  `--validate-content src/CCChaos.Game` 0 erros/0 avisos; smoke Release isolado
+  `--frames 180` rc=0 (`1401 updates, 180 frames`, descarte 0/0/0, iluminação 0;
+  `/tmp/opencode/exit-door-smoke.log`); logs em `/tmp/opencode/exit-door-*.log`;
+  `git diff --check` limpo. Confirmação visual/manual em `./play` `NOT VERIFIED`.
+
+## Casa compacta, arte provisória e revisão `phase32-1` (28/12/2026)
+
+### Alterado
+
+- `src/CCChaos.Game/Content/Maps/Farmhouse.tmj`: 12×11 (192×176), interior útil 10×7,
+  cama vertical/televisão reposicionadas, mesa/cadeira/planta/tapete/janela compactos,
+  saída `toFarm` em `(3..4,9)`, `start` em `(3,6)`, `wake`/`sleep` em `(9,8)` e
+  `contentRevision` `phase32-1`.
+- `src/CCChaos.Game/Content/Sprites/Objects/Props.png`: arte provisória original de
+  cama (16×32 em `160,0`), mesa (32×16 em `0,64`), cadeira (16×16 em `32,64`) e planta
+  (16×32 em `48,48`); 1.696 px alterados, 0 fora; alfa binário; 22 cores; demais crops
+  preservados.
+- `src/CCChaos.Game/Content/Data/props.json`: `bed` com `sourceX=160`, `sourceY=0`,
+  16×32 e footprint 16×32.
+- `src/CCChaos.Game/Persistence/DemoSaveData.cs`: revisões `phase32-1`/`phase29-2`/
+  `phase29-1`/`phase25-1`; reconciliação da casa em `MigrateLegacyContent` e
+  `MigrateContentRevision` (atores inválidos para `start`; objetos realocados com
+  footprint real ou erro sem espaço), aceitando `playerSize`/`getProp`.
+- `src/CCChaos.Game/Persistence/SaveMigrationGuard.cs`: `IsPreviousRevision` aceita
+  `TravelerOnlyContentRevision`.
+- `src/CCChaos.Game/DemoGame.cs`: `RestoreLoadedData` passa tamanho do jogador e
+  resolvedor de props às migrações.
+- Testes: `ContentStructureTests`, `TransitionInteractionTests`, `BedInteractionTests`,
+  `NpcScheduleTests`, `DemoSaveValidationTests` e `SaveMigrationTests` atualizados e
+  ampliados (reconciliação, sem espaço, revisão atual rejeitada, legado em farmhouse).
+- Documentação: `docs/ART_PRODUCTION.md`, `docs/PROGRESS.md`, `README.md`,
+  `docs/ARCHITECTURE.md`, `docs/GAME_DEVELOPMENT_GUIDE.md`, os sete `PHASE32_*.md` e
+  `.omo/state.md` (ignorado).
+
+### Criado
+
+- `docs/phases/32/art/farmhouse-props-preview-8x.png` (preview 8× não rastreado).
+
+### Não alterado
+
+- `src/CCChaos.Engine` (Engine **KEEP**); `FarmhouseTerrain.png`, `Atmosphere.png`,
+  `Farm.tmj`, `Greenhouse.tmj`, `EcologyGrove.tmj`; demais recortes de `Props.png`;
+  `docs/DECISIONS.md` (D107 mantido).
+
+### Verificação desta entrega
+
+- Builds Debug/Release 0 warnings/0 erros; suíte **1.935/1.935** em Debug e Release
+  (0 falhas/0 skips); `--validate-content src/CCChaos.Game` Release 0 erros/0 avisos;
+  smoke Release isolado rc=0 (`426 updates, 180 frames`, descarte 0/0/0, iluminação 0);
+  logs em `/tmp/opencode/farmhouse-*.log`; confirmação visual/manual em `./play`
+  `NOT VERIFIED`; sem commit/tag/push.
+
+## Cartão superior do HUD com arte provisória original (28/12/2026)
+
+### Criado
+
+- `src/CCChaos.Game/Content/Sprites/UI/HudCard.png` (atlas provisório original 128×32,
+  10 frames 16×16, 20 cores opacas, alfa binário; SHA-256
+  `33fc10072fb6acf1eb342d2fc1e5d5e5d1d9c92af4d1b1aec02e5c0c3e72a55c`).
+- `src/CCChaos.Game/Presentation/UI/HudCardAtlas.cs` (contrato do atlas, frames,
+  `Cell`, `WeatherFrame`, `SeasonFrame`).
+- `src/CCChaos.Game/Presentation/UI/DemoHudCardView.cs` (desenho procedural da moldura,
+  papel, medalhões e rodapé + ícones do atlas + textos).
+- `tests/CCChaos.Engine.Tests/HudCardAtlasTests.cs` (3 fatos).
+- Previews e capturas runtime não rastreadas em `docs/phases/32/art/`:
+  `hud-card-atlas-preview-8x.png`, `hud-card-preview-4x.png`,
+  `hud-card-scene-preview-2x.png`, `hud-card-runtime-960x540.png`,
+  `hud-card-runtime-escala-960x540.png` e `hud-card-runtime-nativa-480x270.png`.
+
+### Atualizado
+
+- `src/CCChaos.Game/Presentation/UI/DemoHudLayout.cs`: constantes do cartão e
+  `GetHudCardBounds` (substitui `GetPlayerGoldBounds`).
+- `src/CCChaos.Game/Presentation/UI/DemoHotbarPlacement.cs`: `TopHudOffsetY` baseado na
+  altura do cartão (17 em 480×270 com hotbar elevada).
+- `src/CCChaos.Game/DemoGame.cs`: `DrawHudCard`, `RefreshCalendarText` com
+  data/horário/estação separados; removidos `DrawCalendarText`/`_calendarText`/
+  `_calendarFormat`.
+- `src/CCChaos.Game/Presentation/UI/DemoGame.Commerce.cs`: removido `DrawEconomyHud`,
+  mantido `RefreshEconomyHud`.
+- `src/CCChaos.Game/Presentation/UI/PlayerMenu/DemoGame.PlayerMenu.cs`: carga e
+  validação de `_hudCardAtlas` (128×32).
+- `src/CCChaos.Game/Presentation/UI/Title/DemoGame.Title.cs`: reset de
+  `_calendarDate`/`_calendarTime`/`_calendarSeason`.
+- `src/CCChaos.Game/Content/Content.mgcb` (`HudCard.png`, `ColorKeyEnabled=False`),
+  `Content/Manifests/assets.json` (`sprite.ui.hudcard`, `provisional`, `runtime`) e
+  `ContentValidation/ContentValidator.cs` (`AssetUsage.HudCard`, dimensão 128×32).
+- Testes: `DemoHudLayoutTests`, `DemoHotbarPlacementTests`, `DemoUiStateTests` e
+  `ContentValidatorTests.HudCardAtlasDimensionsMustMatchTheContract`.
+- Documentação: `docs/ART_PRODUCTION.md`, `docs/PROGRESS.md`, `docs/ARCHITECTURE.md`,
+  `docs/GAME_DEVELOPMENT_GUIDE.md`, `docs/ART_DIRECTION.md`, `README.md`,
+  `docs/README.md`, os sete `PHASE32_*.md` e `.omo/state.md` (ignorado).
+
+### Não alterado
+
+- `src/CCChaos.Engine` (Engine **KEEP**); `DemoUiPointer`/`DemoUiPointerTests`;
+  `settings.json`/`DemoConfiguration`/`GameCalendar` (`calendarFormat`/`dateFormat`
+  preservados); assets autorais existentes (`FarmhouseTerrain.png`, `Atmosphere.png`,
+  `PlayerMenu.png`, `ShippingSummary.png`, `Props.png` etc.); `docs/DECISIONS.md` (D107
+  mantido).
+
+### Verificação desta entrega
+
+- Builds Debug/Release 0 warnings/0 erros; suíte **1.940/1.940** em Debug e Release
+  (0 falhas/0 skips); `--validate-content src/CCChaos.Game` Release 0 erros/0 avisos;
+  captura Release isolada rc=0 com 12 PNGs; smoke Release isolado rc=0 (`189 updates,
+  180 frames`, descarte 0/0/0, iluminação 0); `git diff --check` limpo. Logs em
+  `/tmp/opencode/hud-*.log`; revisão visual/manual em `./play` `OWNER_VISUAL_REVIEW = NOT VERIFIED`;
+  sem commit/tag/push.
+
+## Ajuste — borda natural da Fazenda sem tiles de pedra (29/12/2026)
+
+### Alterado
+
+- `src/CCChaos.Game/Content/Maps/Farm.tmj`: as 407 células de pedra (`gid` 33/34) das
+  duas primeiras linhas (`y=0..1`) e três primeiras colunas (`x=0..2`) do `Ground`
+  passaram a grama natural determinística (`gid` 1..6, fórmula
+  `1 + (x*7 + y*11) % 6`); nenhum tile `stone` permanece no mapa. Demais camadas,
+  objetos, colisões, contagens e `contentRevision=phase29-2` preservados.
+- Testes: `FarmMapTests.cs` (novo
+  `FarmMapBorderIsNaturalGrassWithoutStoneTiles`, incluindo colisão externa sólida, e
+  expectativa de `(0,0)` como grama) e `TerrainSemanticsTests.cs` (idem para `(0,0)`).
+- Documentação: `docs/PROGRESS.md`, `docs/GAME_DEVELOPMENT_GUIDE.md` (§7.8) e este
+  changelog; `.omo/state.md` (ignorado).
+
+### Não alterado
+
+- `src/CCChaos.Engine` (Engine **KEEP**); `Farmhouse.tmj`, `Greenhouse.tmj`,
+  `EcologyGrove.tmj`, demais assets e mapas; geradores históricos
+  (`scripts/generate_phase25_content.py`, `scripts/art/generate_farm_map.py`) não foram
+  executados nem editados; `docs/DECISIONS.md` (D107 mantido).
+
+### Verificação
+
+- Builds Debug/Release 0 warnings/0 erros; suíte **1.941/1.941** em Debug e Release
+  (0 falhas/0 skips); `--validate-content src/CCChaos.Game` Release 0 erros/0 avisos;
+  smoke Release isolado `--frames 180` rc=0 (`222 updates, 180 frames`, descarte
+  0/0/0, iluminação 0); `git diff --check` limpo. Logs em
+  `/tmp/opencode/farm-border-*.log`; revisão visual/manual em `./play` `NOT VERIFIED`;
+  sem commit/tag/push.
+
+## Ajuste — página Ouro & cheats no Developer Tools (29/12/2026)
+
+### Alterado
+
+- `src/CCChaos.Game/Presentation/UI/DeveloperTools/DeveloperPanelState.cs`: enum
+  `DeveloperPanelPage.Gold` entre `Farm` e `Player`.
+- `src/CCChaos.Game/Presentation/UI/DeveloperTools/DemoGame.DeveloperTools.cs`: aba
+  **Ouro** (título **Ouro & cheats**) com cinco botões fixos (`Adicionar 100g`,
+  `1.000g`, `10.000g`, `100.000g`, `1.000.000g`), estado saldo/revisão/teto/ganhos
+  vitalícios/ledger, ativação com `TryCreateDeveloperGoldGrant` (transação
+  `AdministrativeAdjustment` no ledger real via `Wallet.TryRecord`, sem truncar teto
+  ou revisão), captura de checkpoint, `RefreshEconomyHud`, marcação dirty e status;
+  fechar o painel mantém a sessão e só o save explícito/normal persiste.
+- Testes: novo `tests/CCChaos.Engine.Tests/DeveloperGoldCheatTests.cs` (4 fatos:
+  crédito administrativo auditável/round-trip, créditos sequenciais com chaves
+  idempotentes únicas, rejeições de valor/instante/teto/revisão saturada e seleção
+  da página).
+- Documentação: `docs/PROGRESS.md`, `docs/GAME_DEVELOPMENT_GUIDE.md`,
+  `docs/ARCHITECTURE.md`, `README.md`, `docs/README.md` e este changelog;
+  `.omo/state.md` (ignorado).
+
+### Não alterado
+
+- `src/CCChaos.Engine` (Engine **KEEP**); `Wallet`/`EconomyPricing`, schema de save,
+  `contentRevision` e arte; `docs/DECISIONS.md` (D107 mantido). Sem campo de valor
+  livre nem remoção de ouro nesta página.
+
+### Verificação
+
+- Builds Debug/Release 0 warnings/0 erros; suíte **1.945/1.945** em Debug e Release
+  (0 falhas/0 skips); `--validate-content src/CCChaos.Game` Release 0 erros/0 avisos;
+  smoke Release isolado `--frames 180` rc=0 (`222 updates, 180 frames`, descarte
+  0/0/0, iluminação 0); `git diff --check` limpo. Logs em
+  `/tmp/opencode/devtools-gold-*.log`; revisão visual/manual em `./play`
+  `NOT VERIFIED`; sem commit/tag/push.
+
+## Ajuste — estufa separada horizontalmente da casa (29/12/2026)
+
+### Alterado
+
+- `src/CCChaos.Game/Content/Maps/Farm.tmj`: estrutura externa de 7×6 tiles (112×96 px)
+  movida de `x73..79,y6..11` para `x36..42,y6..11`, com separação central de 43,5 tiles
+  (~43,5% da largura, próxima dos ~43,75% do mapa padrão de Stardew Valley) e campo
+  aberto em `x43..79,y6..11`; 42 tiles `FarmGreenhouse` (`FeetY=192`) e 41 obstáculos
+  correspondentes realocados, vão da porta em `(39,11)`, `toGreenhouse` em `(39,11)`
+  16×16 e spawn `greenhouseDoor` em `(39,14)`; `FarmTree37`/`farm.tree.37` deslocada para
+  `x57..59,y7..10` (bloqueio `(58,10)`); fala do viajante atualizada; `contentRevision`
+  permanece `phase29-2`.
+- `src/CCChaos.Game/Content/Data/resources.json`: nova posição/bloqueio de
+  `farm.tree.37`; contagens de 52 árvores e 30 rochas preservadas.
+- Testes: `FarmMapTests.cs`, `ContentStructureTests.cs` e `TransitionInteractionTests.cs`
+  atualizados para as novas coordenadas e para a asserção de que o campo entre estufa e
+  casa permanece livre.
+- Documentação: `docs/PROGRESS.md`, `docs/ARCHITECTURE.md`,
+  `docs/GAME_DEVELOPMENT_GUIDE.md`, `README.md` e este changelog; `.omo/state.md`
+  (ignorado).
+
+### Não alterado
+
+- `src/CCChaos.Engine` (Engine **KEEP**); `Greenhouse.tmj`, `Farmhouse.tmj`,
+  `EcologyGrove.tmj`, demais assets e mapas; geradores históricos não foram executados
+  nem editados; `docs/DECISIONS.md` (D107 mantido).
+
+### Verificação
+
+- Builds Debug/Release 0 warnings/0 erros; suíte **1.964/1.964** em Debug e Release
+  (0 falhas/0 skips); `--validate-content src/CCChaos.Game` Release 0 erros/0 avisos;
+  smoke Release isolado `--frames 180` rc=0 (`223 updates, 180 frames`, descarte
+  0/0/0, iluminação 0); `git diff --check` limpo. Logs em
+  `/tmp/opencode/greenhouse-sep-*.log`; revisão visual/manual em `./play`
+  `NOT VERIFIED`; sem commit/tag/push.
+
+## Ajuste — bordas da estufa sem tiles de pedra (29/12/2026)
+
+### Alterado
+
+- `src/CCChaos.Game/Content/Maps/Greenhouse.tmj`: 154 células de `Ground` com `gid 13`
+  (`dirtPath`, contorno de terra/pedra) e 66 células de `Obstacles` com `gid 33`
+  (`stone`, anel externo sólido) foram substituídas por espaço vazio (`gid 0`). Ficaram
+  apenas a grama farmável (120 células, `gid 1`), o piso de madeira (46, `gid 65`) e as
+  paredes de madeira sólidas (46, `gid 80`); vão da porta em `(9..10,13)` e portal
+  `toFarm` em `(9..10,14)` preservados. Colisão do jogador permanece contida pelas
+  paredes de madeira e pelos limites do mapa; `contentRevision` continua `phase28-1`.
+- Testes: novo `GreenhouseOuterBorderHasNoStoneTilesAndLeavesEmptySpace` em
+  `GreenhouseMapTests.cs` (contagens e ausência de gids 13/33, borda vazia, portal e
+  moldura preservados) e asserções de colisão em `ContentStructureTests.cs`.
+- Documentação: `docs/PROGRESS.md`, `docs/ARCHITECTURE.md`,
+  `docs/GAME_DEVELOPMENT_GUIDE.md` e este changelog; `.omo/state.md` (ignorado).
+
+### Não alterado
+
+- `src/CCChaos.Engine` (Engine **KEEP**); `Farm.tmj`, `Farmhouse.tmj`,
+  `EcologyGrove.tmj`, assets, manifestos e `docs/DECISIONS.md` (D107 mantido); demais
+  camadas e objetos de `Greenhouse.tmj`.
+
+### Verificação
+
+- Builds Debug/Release 0 warnings/0 erros; suíte **1.965/1.965** em Debug e Release
+  (0 falhas/0 skips); `--validate-content src/CCChaos.Game` Release 0 erros/0 avisos;
+  smoke Release isolado `--frames 180` rc=0 (`222 updates, 180 frames`, descarte
+  0/0/0, iluminação 0); `git diff --check` limpo. Logs em
+  `/tmp/opencode/greenhouse-border-*.log`; revisão visual/manual em `./play`
+  `NOT VERIFIED`; sem commit/tag/push.
+
+## Ajuste — itens do inventário jogados no chão (29/12/2026)
+
+### Alterado
+
+- `src/CCChaos.Game/World/DroppedItemCollection.cs` (novo): `DroppedItem`,
+  `DroppedPickupResult` e `DroppedItemCollection` com `Add`/`Remove`/`Advance`/
+  `CollectNear`/`CaptureState`/`Restore`/`ValidateSaveStructure`/
+  `TryChooseDropTile`; atraso de coleta de 0,35 s, raio de 11 px, `VisualSize = 8`,
+  `PickupArmed` (pilha largada sob o jogador só é recolhida após sair do raio) e
+  escolha determinística de tile livre à frente com 16 deslocamentos.
+- `src/CCChaos.Game/Gameplay/DemoScene.cs`: atualização e coleta por update,
+  `SpawnDroppedItem` no centro do tile livre, desenho do ícone 8×8 com sombra e salto
+  de 0,30 s, ordenado por profundidade (`dropped.Y + VisualSize/2`, ID).
+- `src/CCChaos.Game/Gameplay/Farming/InventoryEdit.cs` (`TryTakeHeldForDrop`);
+  `src/CCChaos.Game/Presentation/UI/PlayerMenu/PlayerMenuLayout.cs` (`IsOutsideMenu`);
+  `src/CCChaos.Game/Presentation/UI/PlayerMenu/DemoGame.PlayerMenu.cs` (soltura fora
+  do painel/janela, proteção de itens de slot único/mochila e devolução ao cancelar).
+- `src/CCChaos.Game/DemoGame.cs` e `src/CCChaos.Game/Persistence/DemoSaveData.cs`:
+  campo aditivo opcional `DroppedItems`, captura, validação e restauração após carga.
+- Testes: novo `tests/CCChaos.Engine.Tests/DroppedItemTests.cs` (13 casos);
+  `PlayerMenuTests.cs` (+6 casos); `DemoSaveValidationTests.cs` (+1 caso).
+- Documentação: `docs/PROGRESS.md`, `docs/ARCHITECTURE.md`,
+  `docs/GAME_DEVELOPMENT_GUIDE.md`, `README.md`, `docs/README.md`, relatório/matriz/
+  validação runtime/changelog da Fase 32; `.omo/state.md` (ignorado).
+
+### Não alterado
+
+- `src/CCChaos.Engine` (Engine **KEEP**); câmera, colisão, `DepthSort`, entrada e
+  `SlotGridLayout` existentes já atendiam. Sem novo asset, sem novo `Dnnn` (D107
+  mantido); demais sistemas, conteúdo e mapas preservados.
+
+### Verificação
+
+- Builds Debug (29,83 s) e Release (14,20 s) 0 warnings/0 erros; suíte
+  **1.985/1.985** em Debug e Release (0 falhas/0 skips); `--validate-content
+  src/CCChaos.Game` Debug 0 erros/0 avisos; smoke Release isolado `--frames 180`
+  rc=0 (`189 updates, 180 frames`, descarte 0/0/0, iluminação 0; o smoke anterior de
+  60 frames registrou throttling inicial de 6.905 ms e estabilizou em ~58,6 FPS);
+  `git diff --check` limpo. Logs em `/tmp/opencode/drop-*.log`; revisão visual/manual
+  do gesto em `./play` `NOT VERIFIED`; sem commit/tag/push.
+
+## Ajuste — notificações de item recebido no HUD (29/12/2026)
+
+### Alterado
+
+- `src/CCChaos.Game/Presentation/UI/PickupNoticeFeed.cs` (novo): `PickupNotice` e
+  `PickupNoticeFeed` com permanência de 3,5 s, mesclagem por `ItemId` somando a
+  quantidade e reiniciando tempo/opacidade, `PopScale` de entrada, fade de 0,02 por
+  atualização ao expirar, remoção em transparência negativa, `Update`/`Clear` e
+  validação de entradas.
+- `src/CCChaos.Game/Presentation/UI/DemoPickupNoticeView.cs` (novo): desenho das
+  caixas no canto inferior esquerdo com primitivas do renderer, fonte e atlas de
+  ícones existentes, nome com ajuste/elipse, ícone com escala de entrada, quantidade
+  somente quando >1 e fallback de inicial; sem novo asset.
+- `src/CCChaos.Game/Presentation/UI/DemoHudLayout.cs`: geometria das notificações
+  (altura 24, gap 4, passo 28, ícone 26, texto em x+30, padding direito 6, mínimo 36,
+  base acima da hotbar, topo abaixo do cabeçalho com diagnósticos, largura máxima antes
+  das barras do jogador, linhas visíveis e `GetPickupNoticeBounds`).
+- `src/CCChaos.Game/Presentation/Effects/SceneEffects.cs`: removido `pickupText`/
+  `_pickup` e o texto flutuante; `Pickup(Vector2)` só dispara partículas.
+- `src/CCChaos.Game/Gameplay/Resources/ResourceActionExecutor.cs`:
+  `ResourceActionResult.Reward` opcional somente em sucesso aplicado.
+- `src/CCChaos.Game/Gameplay/DemoScene.cs`: callback opcional `itemGained`,
+  `NotifyItemGained`/`NotifyForageGain` e notificações nas aquisições reais (arena,
+  itens no chão, pesca/covos, coleta silvestre, árvores, cultivos, recursos, remoção de
+  objetos/árvores), sem notificar falhas/reembolsos.
+- `src/CCChaos.Game/DemoGame.cs` e `Presentation/UI/Title/DemoGame.Title.cs`: feed/view,
+  atualização por frame, resolução de nome, desenho fora de menu/diálogo/painel e
+  limpeza ao iniciar/restaurar/descartar.
+- Testes: novo `tests/CCChaos.Engine.Tests/PickupNoticeTests.cs` (5 casos);
+  `DemoHudLayoutTests.cs` (+1 fato e teoria de 16 escalas 75–150%);
+  `AtmosphereTests.cs` atualizado para o novo contrato de `SceneEffects`.
+- Documentação: `docs/PROGRESS.md`, `docs/ARCHITECTURE.md`,
+  `docs/GAME_DEVELOPMENT_GUIDE.md`, `README.md`, `docs/README.md`, relatório/matriz/
+  validação runtime/changelog da Fase 32; `.omo/state.md` (ignorado).
+
+### Não alterado
+
+- `src/CCChaos.Engine` (Engine **KEEP**); renderer, fonte, UI modal e atlas existentes
+  já atendiam. Sem novo asset e sem novo `Dnnn` (D107 mantido); mapas, saves e demais
+  sistemas preservados.
+
+### Verificação
+
+- Builds Debug (42,40 s) e Release (11,35 s) 0 warnings/0 erros; suíte
+  **2.007/2.007** em Debug e Release (0 falhas/0 skips); `--validate-content
+  src/CCChaos.Game` Release 0 erros/0 avisos; smoke Release isolado `--frames 180
+  --save-directory /tmp/opencode/pickup-smoke-20261229` rc=0 (`240 updates, 180
+  frames`, descarte 0/0/0, iluminação 0); `git diff --check` limpo. Logs em
+  `/tmp/opencode/pickup-*.log`; revisão visual/manual em `./play` `NOT VERIFIED`; sem
+  commit/tag/push.
+
+## Ajuste — itens no chão sem sobreposição e texto das notificações nítido (29/12/2026)
+
+### Alterado
+
+- `src/CCChaos.Game/World/DroppedItemCollection.cs`: novo
+  `OccupiesTile(string areaId, int tileX, int tileY, int tileSize)`, com validação de
+  área e tamanho e consulta por área, para detectar item já largado no tile.
+- `src/CCChaos.Game/Gameplay/DemoScene.cs`: `TryFindDropTile` rejeita candidatos
+  sólidos ou ocupados por item largado, evitando que dois drops caiam no mesmo ponto e
+  fiquem visualmente sobrepostos.
+- `src/CCChaos.Game/Presentation/UI/DemoPickupNoticeView.cs`: nome desenhado uma única
+  vez em tinta escura, removendo a segunda chamada deslocada que parecia duplicar as
+  letras e a constante `ShadowWood` não utilizada.
+- `tests/CCChaos.Engine.Tests/DroppedItemTests.cs`: novo teste
+  `DropTileSelectionSkipsTilesOccupiedByExistingDroppedItems` (independência entre
+  áreas, escolha do primeiro tile livre, segundo drop em tile distinto e validação de
+  `tileSize`).
+- Documentação: `docs/PROGRESS.md`, `docs/ARCHITECTURE.md`,
+  `docs/GAME_DEVELOPMENT_GUIDE.md`, `README.md`, `docs/phases/32/PHASE32_CHANGELOG.md`,
+  `PHASE32_TEST_MATRIX.md`, `PHASE32_RUNTIME_VALIDATION.md`, `PHASE32_REPORT.md`;
+  `.omo/state.md` (ignorado).
+
+### Não alterado
+
+- `src/CCChaos.Engine` (Engine **KEEP**); sem novo asset, sem novo `Dnnn` (D107
+  mantido); mapas, save `DroppedItems` e demais sistemas preservados.
+
+### Verificação
+
+- Builds Debug (8,41 s) e Release (10,43 s) 0 warnings/0 erros; suíte
+  **2.008/2.008** em Debug e Release (0 falhas/0 skips); `--validate-content
+  src/CCChaos.Game` Release 0 erros/0 avisos; smoke Release isolado `--frames 180
+  --save-directory /tmp/opencode/drop-visual-smoke-20261229` rc=0 (`217 updates, 180
+  frames`, descarte 0/0/0, iluminação 0); `git diff --check` limpo. Logs em
+  `/tmp/opencode/drop-visual-*.log`; revisão visual/manual em `./play` `NOT VERIFIED`;
+  sem commit/tag/push.

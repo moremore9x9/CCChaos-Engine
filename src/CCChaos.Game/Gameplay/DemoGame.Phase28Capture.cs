@@ -201,7 +201,6 @@ internal sealed partial class DemoGame
         DemoScene scene = CreateScene(sceneIndex: mapIndex, farming: _farming,
             fruitTrees: _fruitTrees, worldState: _worldState, initialPosition: initialPosition,
             fishing: fishing ?? _fishing);
-        scene.HideDemoMarkers = true;
         PublishScene(scene, mapIndex);
         _uiState.RefreshInventory(_farming!.Inventory, _farming.Items);
         RefreshCalendarText(force: true);

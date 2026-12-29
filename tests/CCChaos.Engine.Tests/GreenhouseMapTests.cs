@@ -39,7 +39,7 @@ public sealed class GreenhouseMapTests
             .Single(item => item.GetProperty("name").GetString() == "toFarm");
         Assert.Equal("farm", Property(exit, "targetMap"));
         Assert.Equal("greenhouseDoor", Property(exit, "targetSpawn"));
-        Assert.True(exit.GetProperty("properties").EnumerateArray()
+        Assert.False(exit.GetProperty("properties").EnumerateArray()
             .Single(property => property.GetProperty("name").GetString() == "requiresInteraction")
             .GetProperty("value").GetBoolean());
 
@@ -57,6 +57,49 @@ public sealed class GreenhouseMapTests
         Assert.Equal(1, GroundAt(4, 3));
         Assert.Equal(1, GroundAt(15, 12));
         Assert.Equal(65, GroundAt(3, 2));
+    }
+
+    [Fact]
+    public void GreenhouseOuterBorderHasNoStoneTilesAndLeavesEmptySpace()
+    {
+        using JsonDocument map = Read("Maps/Greenhouse.tmj");
+        JsonElement root = map.RootElement;
+        int[] ground = root.GetProperty("layers").EnumerateArray()
+            .Single(layer => layer.GetProperty("name").GetString() == "Ground")
+            .GetProperty("data").EnumerateArray().Select(tile => tile.GetInt32()).ToArray();
+        int[] obstacles = root.GetProperty("layers").EnumerateArray()
+            .Single(layer => layer.GetProperty("name").GetString() == "Obstacles")
+            .GetProperty("data").EnumerateArray().Select(tile => tile.GetInt32()).ToArray();
+
+        // Apenas grama (1) e piso de madeira (65) permanecem no Ground; o antigo
+        // contorno de terra/pedra (13) virou espaço vazio (0).
+        Assert.Equal(320, ground.Length);
+        Assert.Equal(120, ground.Count(tile => tile == 1));
+        Assert.Equal(46, ground.Count(tile => tile == 65));
+        Assert.Equal(154, ground.Count(tile => tile == 0));
+        Assert.DoesNotContain(13, ground);
+
+        // Apenas as paredes de madeira (80) permanecem nos Obstacles; o anel de
+        // pedra externo (33) virou espaço vazio (0).
+        Assert.Equal(320, obstacles.Length);
+        Assert.Equal(46, obstacles.Count(tile => tile == 80));
+        Assert.Equal(274, obstacles.Count(tile => tile == 0));
+        Assert.DoesNotContain(33, obstacles);
+
+        int GroundAt(int x, int y) => ground[y * 20 + x];
+        int ObstacleAt(int x, int y) => obstacles[y * 20 + x];
+        Assert.Equal(0, GroundAt(0, 0));
+        Assert.Equal(0, GroundAt(10, 14));
+        Assert.Equal(0, GroundAt(1, 14));
+        Assert.Equal(0, ObstacleAt(0, 0));
+        Assert.Equal(0, ObstacleAt(10, 15));
+        Assert.Equal(0, ObstacleAt(1, 14));
+        // A moldura de madeira e o vão da porta continuam intactos.
+        Assert.Equal(65, GroundAt(3, 2));
+        Assert.Equal(80, ObstacleAt(3, 2));
+        Assert.Equal(80, ObstacleAt(16, 13));
+        Assert.Equal(0, ObstacleAt(9, 13));
+        Assert.Equal(0, ObstacleAt(10, 13));
     }
 
     [Fact]
