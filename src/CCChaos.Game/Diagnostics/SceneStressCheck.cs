@@ -21,8 +21,8 @@ internal sealed class SceneStressCheck(int target)
     public void Observe(long transitions, SceneResourceCounts resources, DemoScene scene,
         int lightingResources, int ownedChannels, bool weatherPlaying)
     {
-        if (resources.ActiveScenes != 1 || resources.Textures != 1)
-            throw new InvalidOperationException("A cena deve possuir exatamente uma textura e uma ativação viva.");
+        if (resources.ActiveScenes != 1 || resources.Textures != 0)
+            throw new InvalidOperationException("A cena deve possuir uma ativação viva e nenhuma textura própria.");
         if (_lightingResources == 0) _lightingResources = lightingResources;
         if (resources.Entities != scene.EntityCount || lightingResources <= 0
             || lightingResources != _lightingResources || ownedChannels is not (0 or 4))

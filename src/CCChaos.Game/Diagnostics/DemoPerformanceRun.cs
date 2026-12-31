@@ -126,7 +126,7 @@ internal sealed class DemoPerformanceRun : IInputSource<DemoAction>
     public void RecordUpdate(TimeSpan duration, long allocatedBytes, DemoScene scene, bool dialogueOpen, bool active,
         SceneResourceCounts resources)
     {
-        if (resources.ActiveScenes != 1 || resources.Textures != 1 || resources.Entities != scene.EntityCount)
+        if (resources.ActiveScenes != 1 || resources.Textures != 0 || resources.Entities != scene.EntityCount)
             throw new InvalidOperationException("Recursos ativos inconsistentes durante o perfil.");
         _arena?.Observe(scene, _held);
         Atmosphere?.Observe(scene, _held);

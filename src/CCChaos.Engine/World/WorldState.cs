@@ -38,6 +38,26 @@ public sealed class AreaWorldState
 
     public IReadOnlyCollection<PlacedObjectState> GetAll() => _objectsById.Values;
 
+    /// <summary>
+    /// Enumeração sem boxing para consumidores que iteram o estado em caminhos de desenho
+    /// ou atualização. A ordem é a do dicionário interno e não deve ser tratada como contrato estável.
+    /// </summary>
+    public Enumerator Enumerate() => new(_objectsById.Values.GetEnumerator());
+
+    /// <summary>Enumerador de valor sobre os objetos colocados da área.</summary>
+    public struct Enumerator
+    {
+        private Dictionary<string, PlacedObjectState>.ValueCollection.Enumerator _inner;
+
+        internal Enumerator(Dictionary<string, PlacedObjectState>.ValueCollection.Enumerator inner) => _inner = inner;
+
+        public PlacedObjectState Current => _inner.Current;
+
+        public Enumerator GetEnumerator() => this;
+
+        public bool MoveNext() => _inner.MoveNext();
+    }
+
     public bool TryGetAt(Point tilePosition, out PlacedObjectState? state) =>
         _objectsByPosition.TryGetValue(tilePosition, out state);
 

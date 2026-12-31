@@ -4,7 +4,7 @@
 Metadados do Documento:
 - Projeto: CCChaos Engine
 - Finalidade: Guia técnico oficial para desenvolvimento de jogos 2D sobre a CCChaos Engine
-- Último lote implementado: Fase 32 — Revisão estrutural e técnica abrangente (28–31/12/2026; versão 0.3.2; revisão contínua encerrada em 31/12/2026 com commit, tag anotada `phase-32` e push de `main`/tag para `origin`, 2.036/2.036 testes em Debug e Release, builds 0/0, `--validate-content` 0/0 e captura Release isolada rc=0/15 PNGs; inclui Auto Run, HUD vertical/leitura no hover, colapso sob `--dev-tools`, repetição ao segurar UseTool, dicas sob preferência, hotbar dinâmica/Travar barra, `HudCard.png`, página Ouro & cheats, borda natural da Fazenda, casa compacta 12×11, saída automática de construções, estufa separada sem pedras nas bordas, mochilas 12/24/36 com `BackpackIcons.png`, itens no chão, notificações de item recebido, compra compacta e lançamento de pesca com barra/fisgada; Engine **KEEP**; ver seção própria ao final). Fase anterior: Fase 31 — Coleta Silvestre e Ecologia Sazonal (27/12/2026; coleta data-driven, ecologia sazonal, evento `amberBloom`, sete mapas ecológicos focados com acesso sul por contato na Fazenda e fade out/fade in via `ScreenFade`, árvores via `FarmProps.png`/`WildTreeAtlas`; Engine **EXTEND** em `TileGridQuery`; ver seção própria ao final), consolidada no corte aceito da Fase 31 (**aceita formalmente pelo proprietário em 27/12/2026**, tag `phase-31`; Fase 32 encerrada em 31/12/2026 por solicitação explícita do proprietário, consolidada em commit, marcada com a tag anotada `phase-32` e enviada ao remoto (`main` e tag), com suíte final **2.036/2.036** testes em Debug e Release, builds 0/0, `--validate-content` 0/0 e captura Release isolada rc=0; iniciada em 28/12/2026 como revisão estrutural e técnica contínua, incluindo Corrida automática/Auto Run, HUD vertical de estamina/vida, leitura no hover, colapso obrigatório sob `--dev-tools`, repetição contínua ao segurar UseTool, janela de dicas apenas sob preferência, hotbar dinâmica no topo com Travar barra de ferramentas, HUD superior deslocada e saída automática por contato das construções (casa/estufa), casa compacta 12×11 com arte provisória original de props e revisão/migração `phase32-1` com reconciliação, cartão superior do HUD com data/estação/clima/horário/ouro e arte provisória original `HudCard.png` — ver `docs/phases/32/`), preservando a correção de UX do modal de comércio (26/12/2026; clique esquerdo compra 1 unidade, segurar botão direito repete via `CommerceBuyRepeat` >650/600 ms, remoção de `Comprar`/`- quantidade +`; Engine **KEEP**; ver §16.23), consolidada no corte final da Fase 30 (**aceita formalmente pelo proprietário em 26/12/2026**, tag `phase-30`), preservando a Fase 29-B — Resumo Noturno de Remessas (lote isolado complementar à Fase 29 aceita, tag `phase-29`; Engine **KEEP**; ver seção final e `docs/phases/29b/PHASE29B_REPORT.md`), sucedendo a Fase 29 completa (Lotes A–H) — economia, lojas/comércio, comerciante itinerante, remessa diária, HUD de dinheiro `{0}g` abaixo do relógio, saldo/fazenda/data no inventário, save v1 aditivo, ciclos de 28/112 dias e relatório em `docs/phases/29/PHASE29_REPORT.md`, seguida da extração Engine pós-revisão (LOS em `TileCollision`, `TooltipPlacement`, `DeterministicRandom.NextSingle`, reuso de `ScrollWindow`). Engine: `ContainerTransaction` (EXTEND), `DeterministicRandom` (NEW), `TileCollision.HasLineOfSight` (MOVE/EXTEND), `TooltipPlacement` (MOVE). Game: `EconomyPricing`/`Wallet`/`ShippingBin`/`CommerceCatalog`/`CommerceState`/`CommerceService`/UI/persistência. A Fase 28 foi aceita em 18/12/2026 e a Fase 29 em 22/12/2026 (tag `phase-29`); a Fase 30 — Pesca foi implementada e verificada tecnicamente em 25/12/2026, recebeu arte provisória original (`FishingIcons.png`, D104/D105) e 8 capturas runtime em `docs/phases/30/captures/`, e foi aceita formalmente pelo proprietário em 26/12/2026 (tag `phase-30`, commit local, sem push); a arte final segue exclusiva do proprietário (`BLOCKED_OWNER_ASSET`) e os registros técnicos do agente (aprovação estética/manual `NOT VERIFIED`; gate E `PARTIAL`) permanecem históricos. Em 26/12/2026 a correção de comércio passou a usar abas **Comprar/Inventário** no modal (Inventário à direita de Comprar): Comprar exibe até 4 ofertas visíveis (4 em 480×270/800×600; 2 em 320×200), com sprite à esquerda, nome e preço unitário à direita, barra de rolagem lateral (setas, trilho e polegar arrastável), roda do mouse descendo a seleção item a item e sem botões Próxima/Anterior nem controles `Comprar`/`- quantidade +`; Inventário abre o inventário real 12×1 estilo baú. Na aba Comprar, clique esquerdo compra 1 unidade, `X`/`CheckAction` compra 1 da oferta selecionada e pressionar o botão direito compra 1 na hora, repetindo a compra de 1 em 1 enquanto segurado após >650 ms (reinício de 600 ms por repetição, conforme `ShopMenu`/`Game1` 1.6) via `CommerceBuyRepeat`; `TryBuyCommerceEntry` valida cursor/`CanReceivePurchase`, chama `CommerceService.TryBuy(quantity: 1)` e acumula no cursor via `TakePurchased`. A venda por clique esquerdo da pilha, clique direito de 1 unidade e Shift+direito da metade arredondada para cima usa `CommerceService` com quantidade opcional/idempotência incluindo quantidade; itens não aceitos ficam esmaecidos, cursor de compra só move/empilha/devolve com segurança e guarda de UI de 180 ms protege compras iniciais/`CheckAction` e vendas (sem bloquear os tiques de repetição). **1.825/1.825** testes em Debug e Release, `--validate-content` 0/0 e smoke Release isolado de 180 frames; layouts e `CommerceBuyRepeat` em testes novos/atualizados; Engine KEEP; inspeção visual/manual `NOT VERIFIED`; sem alterar a situação da Fase 29-B nem da Fase 30
+- Último lote implementado: Fase 33 — Auditoria técnica, evolução compatível da Engine e amostra independente (31/12/2026; executada sobre a base `8aecbef`, aguardando revisão/aceite do proprietário; commit local criado em 31/12/2026, sem tag/push; **2.083/2.083** testes em Debug e Release, builds 0/0; Engine **EXTEND** em `AreaWorldState.Enumerate()` e na escrita limitada do `JsonSaveStore`; remediação de `F32-002` no cache de forragem e de `F33-004` no diagnóstico do Game, com `--profile`/`--scene-cycles` rc=0; amostra `CCChaos.Engine.PortabilitySample` sem referência ao Game; ver seção própria ao final e `docs/phases/33/`). Lote anterior: Fase 32 — Revisão estrutural e técnica abrangente (28–31/12/2026; versão 0.3.2; revisão contínua encerrada em 31/12/2026 com commit, tag anotada `phase-32` e push de `main`/tag para `origin`, 2.036/2.036 testes em Debug e Release, builds 0/0, `--validate-content` 0/0 e captura Release isolada rc=0/15 PNGs; inclui Auto Run, HUD vertical/leitura no hover, colapso sob `--dev-tools`, repetição ao segurar UseTool, dicas sob preferência, hotbar dinâmica/Travar barra, `HudCard.png`, página Ouro & cheats, borda natural da Fazenda, casa compacta 12×11, saída automática de construções, estufa separada sem pedras nas bordas, mochilas 12/24/36 com `BackpackIcons.png`, itens no chão, notificações de item recebido, compra compacta e lançamento de pesca com barra/fisgada; Engine **KEEP**; ver seção própria ao final). Fase anterior: Fase 31 — Coleta Silvestre e Ecologia Sazonal (27/12/2026; coleta data-driven, ecologia sazonal, evento `amberBloom`, sete mapas ecológicos focados com acesso sul por contato na Fazenda e fade out/fade in via `ScreenFade`, árvores via `FarmProps.png`/`WildTreeAtlas`; Engine **EXTEND** em `TileGridQuery`; ver seção própria ao final), consolidada no corte aceito da Fase 31 (**aceita formalmente pelo proprietário em 27/12/2026**, tag `phase-31`; Fase 32 encerrada em 31/12/2026 por solicitação explícita do proprietário, consolidada em commit, marcada com a tag anotada `phase-32` e enviada ao remoto (`main` e tag), com suíte final **2.036/2.036** testes em Debug e Release, builds 0/0, `--validate-content` 0/0 e captura Release isolada rc=0; iniciada em 28/12/2026 como revisão estrutural e técnica contínua, incluindo Corrida automática/Auto Run, HUD vertical de estamina/vida, leitura no hover, colapso obrigatório sob `--dev-tools`, repetição contínua ao segurar UseTool, janela de dicas apenas sob preferência, hotbar dinâmica no topo com Travar barra de ferramentas, HUD superior deslocada e saída automática por contato das construções (casa/estufa), casa compacta 12×11 com arte provisória original de props e revisão/migração `phase32-1` com reconciliação, cartão superior do HUD com data/estação/clima/horário/ouro e arte provisória original `HudCard.png` — ver `docs/phases/32/`), preservando a correção de UX do modal de comércio (26/12/2026; clique esquerdo compra 1 unidade, segurar botão direito repete via `CommerceBuyRepeat` >650/600 ms, remoção de `Comprar`/`- quantidade +`; Engine **KEEP**; ver §16.23), consolidada no corte final da Fase 30 (**aceita formalmente pelo proprietário em 26/12/2026**, tag `phase-30`), preservando a Fase 29-B — Resumo Noturno de Remessas (lote isolado complementar à Fase 29 aceita, tag `phase-29`; Engine **KEEP**; ver seção final e `docs/phases/29b/PHASE29B_REPORT.md`), sucedendo a Fase 29 completa (Lotes A–H) — economia, lojas/comércio, comerciante itinerante, remessa diária, HUD de dinheiro `{0}g` abaixo do relógio, saldo/fazenda/data no inventário, save v1 aditivo, ciclos de 28/112 dias e relatório em `docs/phases/29/PHASE29_REPORT.md`, seguida da extração Engine pós-revisão (LOS em `TileCollision`, `TooltipPlacement`, `DeterministicRandom.NextSingle`, reuso de `ScrollWindow`). Engine: `ContainerTransaction` (EXTEND), `DeterministicRandom` (NEW), `TileCollision.HasLineOfSight` (MOVE/EXTEND), `TooltipPlacement` (MOVE). Game: `EconomyPricing`/`Wallet`/`ShippingBin`/`CommerceCatalog`/`CommerceState`/`CommerceService`/UI/persistência. A Fase 28 foi aceita em 18/12/2026 e a Fase 29 em 22/12/2026 (tag `phase-29`); a Fase 30 — Pesca foi implementada e verificada tecnicamente em 25/12/2026, recebeu arte provisória original (`FishingIcons.png`, D104/D105) e 8 capturas runtime em `docs/phases/30/captures/`, e foi aceita formalmente pelo proprietário em 26/12/2026 (tag `phase-30`, commit local, sem push); a arte final segue exclusiva do proprietário (`BLOCKED_OWNER_ASSET`) e os registros técnicos do agente (aprovação estética/manual `NOT VERIFIED`; gate E `PARTIAL`) permanecem históricos. Em 26/12/2026 a correção de comércio passou a usar abas **Comprar/Inventário** no modal (Inventário à direita de Comprar): Comprar exibe até 4 ofertas visíveis (4 em 480×270/800×600; 2 em 320×200), com sprite à esquerda, nome e preço unitário à direita, barra de rolagem lateral (setas, trilho e polegar arrastável), roda do mouse descendo a seleção item a item e sem botões Próxima/Anterior nem controles `Comprar`/`- quantidade +`; Inventário abre o inventário real 12×1 estilo baú. Na aba Comprar, clique esquerdo compra 1 unidade, `X`/`CheckAction` compra 1 da oferta selecionada e pressionar o botão direito compra 1 na hora, repetindo a compra de 1 em 1 enquanto segurado após >650 ms (reinício de 600 ms por repetição, conforme `ShopMenu`/`Game1` 1.6) via `CommerceBuyRepeat`; `TryBuyCommerceEntry` valida cursor/`CanReceivePurchase`, chama `CommerceService.TryBuy(quantity: 1)` e acumula no cursor via `TakePurchased`. A venda por clique esquerdo da pilha, clique direito de 1 unidade e Shift+direito da metade arredondada para cima usa `CommerceService` com quantidade opcional/idempotência incluindo quantidade; itens não aceitos ficam esmaecidos, cursor de compra só move/empilha/devolve com segurança e guarda de UI de 180 ms protege compras iniciais/`CheckAction` e vendas (sem bloquear os tiques de repetição). **1.825/1.825** testes em Debug e Release, `--validate-content` 0/0 e smoke Release isolado de 180 frames; layouts e `CommerceBuyRepeat` em testes novos/atualizados; Engine KEEP; inspeção visual/manual `NOT VERIFIED`; sem alterar a situação da Fase 29-B nem da Fase 30
 - Última tag local: `phase-32` no commit de encerramento da Fase 32 (tag anterior: `phase-31`; tags históricas: `phase-30`, `phase-29`, `phase-28` etc.; fases 25–27 evoluíram localmente, Fase 27 em `7136316`)
 - Revisão Git de Referência: commit de encerramento da Fase 32 (revisão estrutural e técnica contínua, documentação e testes) marcado com a tag anotada `phase-32`; `main` e `phase-32` enviados para `origin`
 - Data de Publicação: Dezembro de 2026
@@ -3158,13 +3158,14 @@ O objetivo é “zero alocações no caminho medido quando nada muda”, não �
 
 ## Capítulo 19: Limitações Atuais e Roadmap de Desenvolvimento
 
-> **Status em 31/12/2026:** HEAD `9cbd1d9`; a **Fase 32 — Revisão estrutural e técnica abrangente** foi encerrada e aceita pelo proprietário em 31/12/2026 (commit consolidado, tag anotada `phase-32`, `main` e tag enviados ao `origin`), com identidade de versão **0.3.2** (alterações locais de versão/README ainda sem commit). Verificação do corte: **2.036/2.036** testes em Debug e Release, builds 0/0, `--validate-content` 0/0 e captura Release isolada rc=0 (15 PNGs); a build local 0.3.2 está em `artifacts/release/0.3.2/` (Linux x64/Windows x64). A revisão manual/interativa e a aprovação estética permanecem `NOT VERIFIED`; as Fases 33+ não estão autorizadas. Consulte [PROGRESS.md](PROGRESS.md), [ARCHITECTURE.md](ARCHITECTURE.md), [DECISIONS.md](DECISIONS.md) e [GITHUB_READINESS.md](operations/GITHUB_READINESS.md) (auditoria histórica de 05/12/2026 com atualização de estado de 31/12/2026).
+> **Status em 31/12/2026:** HEAD `8aecbef`; a **Fase 32 — Revisão estrutural e técnica abrangente** foi encerrada e aceita pelo proprietário em 31/12/2026 (commit `9cbd1d9` da tag anotada `phase-32`, `main` e tag no `origin`), com identidade de versão **0.3.2**. Sobre essa HEAD, a **Fase 33 — Auditoria técnica, evolução compatível da Engine e amostra independente** foi **executada** em 31/12/2026 e aguarda revisão/aceite do proprietário (commit local criado em 31/12/2026, sem tag/push). Verificação da Fase 33: **2.083/2.083** testes em Debug e Release, builds 0/0, amostra Release isolada em duas execuções com save/captura rc=0, `--validate-content` 0/0, smoke do Game isolado rc=0 e `--profile 1800`/`--scene-cycles 2` rc=0 após a correção de `F33-004`; `F32-002` corrigido com cache por revisão no desenho de forragem (2.752 B/frame → 0 B/1.000 chamadas). A revisão manual/interativa e a aprovação estética permanecem `NOT VERIFIED`; a Fase 34 não está autorizada. Consulte [PROGRESS.md](PROGRESS.md), [ARCHITECTURE.md](ARCHITECTURE.md), [DECISIONS.md](DECISIONS.md), `docs/phases/33/` e [GITHUB_READINESS.md](operations/GITHUB_READINESS.md) (auditoria histórica de 05/12/2026 com atualização de estado de 31/12/2026).
 
 ### 19.1 Estado Atual
 
 | Área | Estado | Limite principal |
 |---|---|---|
-| Engine reutilizável | Implementada | Cenas, mapas Tiled, colisão, entidades, input composto, targeting, animação, áudio, câmera, UI de slots, navegação BFS, relógio/scheduler, persistência JSON, combate genérico e diagnóstico |
+| Engine reutilizável | Implementada e comprovada por segundo consumidor independente | Cenas, mapas Tiled, colisão, entidades, input composto, targeting, animação, áudio, câmera, UI de slots, navegação BFS, relógio/scheduler, persistência JSON, combate genérico e diagnóstico; a amostra `CCChaos.Engine.PortabilitySample` usa o núcleo sem referenciar o Game |
+| Amostra independente | Implementada e verificada tecnicamente (Fase 33, aguardando revisão/aceite) | `Lumen Drift`: dois mapas Tiled próprios, sessão pura, save/load JSON próprio, host MonoGame com captura e descarte; 25 testes próprios + 18 contratos Engine-only novos + 4 de forragem; sem arte PNG/áudio e sem aprovação visual |
 | Jogo de demonstração | Implementado até a Fase 32 (aceita em 31/12/2026, tag `phase-32`; versão 0.3.2) | Fazenda com borda natural, casa compacta 12×11, estufa separada, agricultura, inventário real 12/24/36, itens no chão com coleta e notificações, recursos, NPCs, baú de 36 slots, treino diagnóstico, título, perfis, menu do jogador, economia/lojas/comércio itinerante, remessa diária, HUD superior/cartão e ouro; pesca com lançamento por carga, fisgada por timing, minijogo, equipamento, covos, coleção e tesouros; coleta silvestre em sete mapas ecológicos; arte final pendente |
 | Interface | Parcial | Funcionam inventário, opções, mapa, título, diálogo, hotbar/HUD e as abas Inventory, Social (lista de NPCs), Map, Collections (Peixes), Options e Exit; Skills, Crafting, Animals e Powers seguem parciais/placeholders explícitos |
 | Conteúdo | Parcial | Mapas e assets originais/provisórios; sete mapas ecológicos, estufa e recursos atuais; sem elenco completo, festivais ou áudio final |
@@ -3173,7 +3174,7 @@ O objetivo é “zero alocações no caminho medido quando nada muda”, não �
 | Co-op/multiplayer | Removido do escopo | Não há rede, servidor ou segundo jogador |
 | Distribuição | Pipeline local (`scripts/publish.sh`); pacotes 0.3.2 em `artifacts/release/0.3.2/` | Pacotes self-contained não publicados; sem updater, code signing ou loja; Windows empacotado não executado |
 
-A baseline da Fase 25 tinha **1.194 testes** em Debug e Release; após a Fase 29 foram **1.736**, após a Fase 30 **1.825** no corte final aceito (tag `phase-30`) e após a Fase 31 **1.895**. Em 31/12/2026 a revisão pós-aceite da Fase 31 passou a **2.032/2.032** testes (sete mapas ecológicos, 15 capturas) e o encerramento da Fase 32 fixou a baseline atual em **2.036/2.036** testes em Debug e Release (0 falhas/skips), builds 0 warnings/0 erros, `--validate-content` 0 erros/0 avisos, `--phase31-capture` Release isolado rc=0 (15 PNGs) e pacotes locais 0.3.2 verificados. Contagens e resultados devem ser reconfirmados na HEAD usada, não presumidos a partir deste capítulo.
+A baseline da Fase 25 tinha **1.194 testes** em Debug e Release; após a Fase 29 foram **1.736**, após a Fase 30 **1.825** no corte final aceito (tag `phase-30`) e após a Fase 31 **1.895**. Em 31/12/2026 a revisão pós-aceite da Fase 31 passou a **2.032/2.032** testes (sete mapas ecológicos, 15 capturas) e o encerramento da Fase 32 fixou a baseline atual em **2.036/2.036** testes em Debug e Release (0 falhas/skips), builds 0 warnings/0 erros, `--validate-content` 0 erros/0 avisos, `--phase31-capture` Release isolado rc=0 (15 PNGs) e pacotes locais 0.3.2 verificados. A Fase 33, executada em 31/12/2026 sobre a HEAD `8aecbef`, elevou a suíte para **2.083/2.083** testes em Debug e Release (2.036 anteriores + 47 novos: 25 da amostra/arquitetura, 18 contratos Engine-only e 4 de forragem), com builds 0/0, `--profile 1800`/`--scene-cycles 2` rc=0 e `F32-002`/`F33-004` remediados; o aceite da Fase 33 permanece pendente. Contagens e resultados devem ser reconfirmados na HEAD usada, não presumidos a partir deste capítulo.
 
 ### 19.2 Limitações Técnicas
 
@@ -3205,7 +3206,7 @@ Pacote self-contained dispensa o SDK .NET no destino, mas ainda depende de drive
 
 ### 19.4 Roadmap e Limites de Autorização
 
-O Master Development Plan 3.0 e as decisões registradas continuam sendo as referências de planejamento. A **Fase 32** é a fase atual encerrada e aceita (versão 0.3.2), com commit `9cbd1d9`, tag `phase-32` e push de `main`/tag para o `origin`; **as Fases 33+ não estão autorizadas**, o bloco originalmente planejado como Fase 32 (Minas) não foi executado e aguarda decisão do proprietário sobre numeração/escopo, e este guia não define cronograma, escopo ou promessa de release.
+O Master Development Plan 3.0 e as decisões registradas continuam sendo as referências de planejamento. A **Fase 32** está encerrada e aceita (versão 0.3.2), com commit `9cbd1d9` marcado pela tag `phase-32`, `main`/tag no `origin`. Em 31/12/2026 a **Fase 33** foi executada sobre a HEAD `8aecbef` (auditoria, dois `EXTEND` compatíveis e amostra independente; ver `docs/phases/33/`) e aguarda revisão/aceite do proprietário; **as Fases 34+ não estão autorizadas**, o bloco originalmente planejado como Fase 32 (Minas) não foi executado e aguarda decisão do proprietário sobre numeração/escopo, e este guia não define cronograma, escopo ou promessa de release.
 
 Trabalho futuro precisa de autorização explícita e deve priorizar correção, fidelidade funcional verificável, integridade de save e estabilidade antes de apresentação. Candidatos já registrados, sem autorização automática:
 
@@ -3260,6 +3261,17 @@ dotnet run --project src/CCChaos.Game -c Debug --no-build -- \
 
 A validação de conteúdo não abre janela. O smoke gráfico precisa de uma sessão gráfica; se não abrir, verifique display/Wayland/XWayland, driver OpenGL e `DOTNET_ROOT`. Use sempre um diretório de save isolado.
 
+A amostra independente da Fase 33 pode ser verificada sem tocar em `CCChaos.Game`:
+
+```sh
+dotnet run --project src/CCChaos.Engine.PortabilitySample -c Release --no-build -- --version
+dotnet run --project src/CCChaos.Engine.PortabilitySample -c Release --no-build -- \
+  --frames 330 --save-directory "$(mktemp -d /tmp/ccchaos-drift-smoke.XXXXXX)" \
+  --capture /tmp/ccchaos-drift-capture.png
+```
+
+Ela referencia somente `CCChaos.Engine` + MonoGame DesktopGL, usa mapas/save próprios (`drift-save.json`) e tem testes em `tests/CCChaos.Engine.PortabilitySample.Tests`. Execute-a também duas vezes no mesmo diretório isolado para provar `Loaded`/`loadedFromSave=True`; a captura PNG prova dimensões, não aprovação visual.
+
 ### 20.3 Criar um Projeto de Jogo
 Não existe `dotnet new ccchaos-game`. O caminho manual:
 1. Crie um projeto `net10.0` (exe) e adicione `MonoGame.Framework.DesktopGL` 3.8.6 e `MonoGame.Content.Builder.Task` 3.8.6.
@@ -3272,7 +3284,7 @@ Não existe `dotnet new ccchaos-game`. O caminho manual:
 8. No `UnloadContent`/`Dispose`, descarte o `SceneManager` e o `SpriteRenderer`; não descarte assets do `Content`.
 9. Adicione um smoke `--frames N` desde o início para provar o ciclo de vida.
 
-O Capítulo 5 tem o esqueleto comentado; ele foi inspecionado, não compilado como projeto separado.
+O Capítulo 5 tem o esqueleto comentado; ele foi inspecionado, não compilado como projeto separado. Para um segundo consumidor real da Engine, o caminho mais novo e verificado é a amostra `src/CCChaos.Engine.PortabilitySample` (host + sessão pura + save próprio + testes), sem copiar conteúdo do Game; consulte **`docs/phases/33/NEW_GAME_GUIDE.md`** para o guia passo a passo e `docs/phases/33/ENGINE_CAPABILITY_PARITY.md` para o que a Engine já cobre e o que continua específico de cada jogo.
 
 ### 20.4 Adicionar um Asset/Objeto de Cenário
 Exemplo: uma nova árvore.
@@ -4160,7 +4172,9 @@ com **Engine KEEP** (sem API genérica nova; detalhes de uso em §16.13 e §16.1
   `main`. A identidade de versão foi atualizada de 0.2.9 para **0.3.2** em
   `Directory.Build.props`, no título do painel Developer Tools e no `README.md`; as
   alterações de versão/README permanecem locais e sem commit. O bloco originalmente
-  planejado como Fase 32 (Minas) não foi executado; Fases 33+ não estão autorizadas.
+  planejado como Fase 32 (Minas) não foi executado; naquele encerramento, as Fases
+  33+ não estavam autorizadas (a Fase 33 foi executada depois, em 31/12/2026,
+  aguardando revisão/aceite; Fases 34+ seguem não autorizadas).
 - **Verificação do corte:** builds Debug e Release 0 warnings/0 erros; suíte
   **2.036/2.036** em Debug e Release (0 falhas/0 skips); `--validate-content` 0/0;
   `--phase31-capture` Release isolado rc=0 (15 PNGs, 446 updates/15 frames, descarte
@@ -4188,3 +4202,83 @@ com **Engine KEEP** (sem API genérica nova; detalhes de uso em §16.13 e §16.1
   finais). A arte nova da fase é provisória original sob D104 e registrada em
   `docs/ART_PRODUCTION.md` (`provisional`), nunca substituta da arte final do
   proprietário.
+
+## Fase 33 — auditoria da Engine, evolução compatível e amostra independente (31/12/2026)
+
+- **Escopo e estado:** executada sobre a HEAD `8aecbef` e **aguardando revisão/aceite
+  do proprietário**; sem commit, tag, push ou Fase 34. A auditoria integral, a matriz
+  de paridade, o guia para novos jogos e o relatório estão em `docs/phases/33/`
+  (`ENGINE_REUSE_AUDIT.md`, `ENGINE_CAPABILITY_PARITY.md`, `NEW_GAME_GUIDE.md`,
+  `PHASE33_REPORT.md`). Não foi criado projeto de módulo de gameplay compartilhado
+  (F33-003): não há dois consumidores independentes com contrato comum; mecanismos
+  ficam na Engine e regras/dados ficam em cada jogo.
+- **`AreaWorldState.Enumerate()` (Engine EXTEND, F33-001):**
+  `src/CCChaos.Engine/World/WorldState.cs` adicionou `Enumerate()` retornando o
+  `struct Enumerator` público, sem boxing sobre `Dictionary.Values`. `GetAll()` foi
+  preservado e a ordem do dicionário não é contrato estável. Use `Enumerate()` em
+  laços por frame/desenho e mantenha `GetAll()` onde a API pedir coleção; o Game
+  adotou a API em 4 call sites quentes (`DemoScene` e `SprinklerIrrigation`).
+  Medição anterior com laço estável: `GetAll()` 40 B/chamada, `Enumerate()` 0 B;
+  contrato em `tests/CCChaos.Engine.Contracts.Tests/AreaWorldStateEnumerationContractTests.cs`.
+- **`JsonSaveStore<T>` com escrita limitada (Engine EXTEND, F33-002):**
+  `src/CCChaos.Engine/Persistence/JsonSaveStore.cs` grava a serialização através de
+  `BoundedWriteStream` privado e falha assim que o payload excederia o limite
+  configurado, sem crescer o arquivo temporário nem publicar/substituir o slot.
+  Envelope `{version,data}`, status, mensagem `"Save excede o limite de tamanho."`,
+  métricas, `Flush(true)` e `File.Move` atômico foram preservados. Use-o para
+  validar limites sem serializar megabytes em memória antes da recusa (F32-004);
+  contrato em `tests/CCChaos.Engine.Contracts.Tests/JsonSaveStoreBoundContractTests.cs`.
+- **Amostra `CCChaos.Engine.PortabilitySample` (“Lumen Drift”) e testes:**
+  referência somente a `CCChaos.Engine` + `MonoGame.Framework.DesktopGL` 3.8.6, sem
+  `CCChaos.Game` direta ou transitivamente. Possui mapas Tiled próprios
+  (`Content/Maps/courtyard.json`, `terrace.json`, tileset `DriftTiles`, IDs
+  `drift.*`), sessão pura `SampleWorldSession`, DTO/schema `SampleSaveData` v1 em
+  `drift-save.json`, host `PortabilitySampleGame`, texturas procedurais sem PNG e
+  texto bitmap 3×5 próprio. Exercita mapas, colisão, obstáculos dinâmicos,
+  `WorldState`/`AreaGraph`, entidades, `TargetResolver`, input/gate, tempo/pausa,
+  scheduler, `DeterministicRandom`, contêineres transacionais, `DialogueSession`,
+  `ScreenFade`, `Camera2D`, `SlotGridLayout`, `Light2D`, `FrameDiagnostics` e
+  descarte (`PresentationLayout` é exercitado apenas em `SamplePresentationTests`,
+  não no loop da amostra). CLI: `--version`, `--frames N`, `--save-directory
+  <absoluto>`, `--capture <absoluto>`; use sempre diretório isolado. Comandos em
+  §20.2; 25 testes em `tests/CCChaos.Engine.PortabilitySample.Tests` (16 de sessão/
+  persistência/apresentação + 5 de `SampleArchitectureTests` + 4 de
+  `SolutionArchitectureTests`) mais 18 contratos Engine-only novos em
+  `tests/CCChaos.Engine.Contracts.Tests` (`AreaWorldStateEnumeration`,
+  `JsonSaveStoreBound`, `EnginePublicApiBoundary`, `ParticlePool`,
+  `RenderingSettings`) e 4 testes de forragem em `tests/CCChaos.Engine.Tests`.
+- **Remediação `F32-002`/`F33-004` e classificação de testes:** `ForagingSession`
+  passou a cachear por revisão (`ActiveForMap`, `TreesForMap`, `BushesForMap`,
+  invalidados em `AdvanceDay`/`CollectAt`/`PlantWildSeed`/`ChopWildTree`):
+  2.752 B/frame em 100 frames com 6 views no Meadow → 0 B/1.000 chamadas;
+  `ForagingViewCacheTests` e `ForagingTransactionTests` (4 casos novos) e 70
+  testes de forragem em Release. `DemoPerformanceRun`/`SceneStressCheck`/
+  `TitleDiagnostics` passaram a exigir `Textures == 0` (a cena não possui textura
+  própria; `Cenas/texturas 1/0`) e `SceneResourceCounts` perdeu métodos mortos;
+  `--profile 1800` e `--scene-cycles 2` voltaram a rc=0. Rótulos de teste:
+  `ENGINE_CONTRACT_TEST` (105 em Contracts), `ENGINE_UNIT_TEST` (501 casos de
+  `Engine.Tests` em 33 arquivos de teste sem Game + 1 auxiliar `MapTestData.cs`),
+  `GAME_UNIT_TEST`/`GAME_INTEGRATION_TEST`/
+  `CONTENT_VALIDATION_TEST` (1.452 casos em 108 arquivos com Game; 10 classes/266
+  de conteúdo), `RUNTIME_OR_GRAPHICS_TEST` (smokes/perfil/ciclos/capturas, fora do
+  xunit); nenhum teste instancia `GraphicsDevice`/`Game`.
+- **Verificação real:** builds Debug/Release 0 warnings/0 erros; suíte
+  **2.083/2.083** em Debug e Release (0 falhas/skips; +47 novos sobre 2.036);
+  `--validate-content` do Game 0/0; smoke Release do Game `--frames 180` rc=0;
+  `--profile 1800` e `--scene-cycles 2` Release rc=0 (descarte 0/0/0; ciclos com
+  Cenas 2/2 e texturas 0); amostra Release isolada em duas execuções no mesmo save
+  rc=0 (1ª `load=Missing`/`save=Saved`, 2ª `load=Loaded`/`loadedFromSave=True`,
+  pulsos 3→6, baú/inventário atualizados em `drift-save.json`, PNG 768×448 válido e
+  descarte 1/1, 2/2, iluminação 4, entidades 0). `F32-006` (throttling inicial em
+  Wayland) foi observado em 3 runs Release controlados com rc=0: primeiro intervalo
+  39,7/33,5/36,4 FPS e depois 59,5–59,8 estáveis — variância de aquecimento/
+  compositor, `NOT VERIFIED` como defeito da Engine. Não houve inspeção visual/pixel,
+  teste de áudio, input físico, HiDPI/redimensionamento ou Windows.
+- **Limites de cobertura e `F32-005`:** Cenas (`IScene`/`SceneManager`), animação,
+  áudio, combate, partículas, `HoldInputTracker`, `GridPathFollower`, `SpriteSheet`,
+  `UiRasterSnap`, `UiScaleTransform`, `TextWrapper`, `ScrollWindow`,
+  `TooltipPlacement` e outros utilitários não têm uso de runtime na amostra (alguns
+  só têm cobertura de unidade/contrato); `PresentationLayout` é usado apenas no
+  teste da amostra. Ver matriz de paridade e `ENGINE_REUSE_AUDIT.md`. `F32-005`
+  (Minas) permanece encaminhado para decisão futura do proprietário, sem Fase 34;
+  nenhum `Dnnn` novo foi criado.

@@ -97,6 +97,17 @@ internal sealed class ForagingSession
     private readonly Dictionary<string, WildTreeState> _trees = new(StringComparer.Ordinal);
     private readonly Dictionary<string, GridReachability> _reachCache = new(StringComparer.Ordinal);
     private readonly Dictionary<string, HashSet<Point>> _reserved = new(StringComparer.Ordinal);
+    private int _viewRevision;
+    private string? _activeViewMapId;
+    private int _activeViewRevision = -1;
+    private ActiveForageView[] _activeViewSnapshot = [];
+    private string? _treeViewMapId;
+    private int _treeViewRevision = -1;
+    private WildTreeView[] _treeViewSnapshot = [];
+    private string? _bushViewMapId;
+    private int _bushViewRevision = -1;
+    private long _bushViewDay = -1;
+    private ForageBushView[] _bushViewSnapshot = [];
 
     public ForagingCatalog Catalog => _catalog;
     public long LastProcessedDay { get; private set; }
@@ -165,18 +176,63 @@ internal sealed class ForagingSession
 
     public IReadOnlyCollection<ForagingActiveSaveData> ActiveItems => _active.Values;
 
-    public IReadOnlyList<ActiveForageView> ActiveForMap(string mapId) => _active.Values
-        .Where(item => item.MapId == mapId)
-        .OrderBy(item => item.TileY).ThenBy(item => item.TileX).ThenBy(item => item.Id, StringComparer.Ordinal)
-        .Select(item => new ActiveForageView(item.Id, item.MapId, item.TileX, item.TileY, item.ItemId,
-            item.Quantity, ParseSourceKind(item.SourceKind), item.SpawnedDay, item.ExpiresDay, item.EventOnly))
-        .ToArray();
+    public IReadOnlyList<ActiveForageView> ActiveForMap(string mapId)
+    {
+        if (string.Equals(_activeViewMapId, mapId, StringComparison.Ordinal)
+            && _activeViewRevision == _viewRevision)
+            return _activeViewSnapshot;
+        ActiveForageView[] views = BuildActiveForMap(mapId);
+        _activeViewMapId = mapId;
+        _activeViewRevision = _viewRevision;
+        _activeViewSnapshot = views;
+        return views;
+    }
 
-    public IReadOnlyList<WildTreeView> TreesForMap(string mapId) => _trees.Values
-        .Where(tree => tree.MapId == mapId)
-        .OrderBy(tree => tree.TileY).ThenBy(tree => tree.TileX).ThenBy(tree => tree.EntityId, StringComparer.Ordinal)
-        .Select(ToView)
-        .ToArray();
+    private ActiveForageView[] BuildActiveForMap(string mapId)
+    {
+        var views = new List<ActiveForageView>();
+        foreach (ForagingActiveSaveData item in _active.Values)
+        {
+            if (item.MapId != mapId) continue;
+            views.Add(new ActiveForageView(item.Id, item.MapId, item.TileX, item.TileY, item.ItemId,
+                item.Quantity, ParseSourceKind(item.SourceKind), item.SpawnedDay, item.ExpiresDay, item.EventOnly));
+        }
+        views.Sort(static (left, right) =>
+        {
+            int compare = left.TileY.CompareTo(right.TileY);
+            if (compare != 0) return compare;
+            compare = left.TileX.CompareTo(right.TileX);
+            return compare != 0 ? compare : string.CompareOrdinal(left.Id, right.Id);
+        });
+        return views.ToArray();
+    }
+
+    public IReadOnlyList<WildTreeView> TreesForMap(string mapId)
+    {
+        if (string.Equals(_treeViewMapId, mapId, StringComparison.Ordinal)
+            && _treeViewRevision == _viewRevision)
+            return _treeViewSnapshot;
+        WildTreeView[] views = BuildTreesForMap(mapId);
+        _treeViewMapId = mapId;
+        _treeViewRevision = _viewRevision;
+        _treeViewSnapshot = views;
+        return views;
+    }
+
+    private WildTreeView[] BuildTreesForMap(string mapId)
+    {
+        var views = new List<WildTreeView>();
+        foreach (WildTreeState tree in _trees.Values)
+            if (tree.MapId == mapId) views.Add(ToView(tree));
+        views.Sort(static (left, right) =>
+        {
+            int compare = left.TileY.CompareTo(right.TileY);
+            if (compare != 0) return compare;
+            compare = left.TileX.CompareTo(right.TileX);
+            return compare != 0 ? compare : string.CompareOrdinal(left.EntityId, right.EntityId);
+        });
+        return views.ToArray();
+    }
 
     /// <summary>Projeta a árvore que a ação de corte atingiria, antes de a sessão removê-la.</summary>
     public WildTreeView? FindTreeNearView(string mapId, int tileX, int tileY)
@@ -191,18 +247,39 @@ internal sealed class ForagingSession
 
     public IReadOnlyList<ForageBushView> BushesForMap(string mapId, long day)
     {
+        if (string.Equals(_bushViewMapId, mapId, StringComparison.Ordinal)
+            && _bushViewRevision == _viewRevision && _bushViewDay == day)
+            return _bushViewSnapshot;
+        ForageBushView[] views = BuildBushesForMap(mapId, day);
+        _bushViewMapId = mapId;
+        _bushViewRevision = _viewRevision;
+        _bushViewDay = day;
+        _bushViewSnapshot = views;
+        return views;
+    }
+
+    private ForageBushView[] BuildBushesForMap(string mapId, long day)
+    {
         GameDate date = GameDate.FromDayIndex(day);
-        return _bushes.Values.Where(bush => bush.MapId == mapId)
-            .OrderBy(bush => bush.TileY).ThenBy(bush => bush.TileX).ThenBy(bush => bush.EntityId, StringComparer.Ordinal)
-            .Select(bush =>
-            {
-                ForageBushSpecies species = _catalog.GetBush(bush.SpeciesId);
-                bool inSeason = species.Windows.Any(window => window.Season == date.SeasonIndex
-                    && date.Day >= window.FirstDay && date.Day <= window.LastDay);
-                bool harvested = bush.LastHarvestDay == day;
-                return new ForageBushView(bush.EntityId, bush.MapId, bush.SpeciesId, bush.TileX, bush.TileY,
-                    harvested, inSeason, inSeason && !harvested ? species.Quantity : 0);
-            }).ToArray();
+        var views = new List<ForageBushView>();
+        foreach (BushState bush in _bushes.Values)
+        {
+            if (bush.MapId != mapId) continue;
+            ForageBushSpecies species = _catalog.GetBush(bush.SpeciesId);
+            bool inSeason = species.Windows.Any(window => window.Season == date.SeasonIndex
+                && date.Day >= window.FirstDay && date.Day <= window.LastDay);
+            bool harvested = bush.LastHarvestDay == day;
+            views.Add(new ForageBushView(bush.EntityId, bush.MapId, bush.SpeciesId, bush.TileX, bush.TileY,
+                harvested, inSeason, inSeason && !harvested ? species.Quantity : 0));
+        }
+        views.Sort(static (left, right) =>
+        {
+            int compare = left.TileY.CompareTo(right.TileY);
+            if (compare != 0) return compare;
+            compare = left.TileX.CompareTo(right.TileX);
+            return compare != 0 ? compare : string.CompareOrdinal(left.EntityId, right.EntityId);
+        });
+        return views.ToArray();
     }
 
     public ForagingEventView? ActiveEventView
@@ -250,6 +327,7 @@ internal sealed class ForagingSession
     public ForagingAdvanceResult AdvanceDay(long newDay, WeatherKind weather, ulong? seedOverride = null,
         Func<string, int, int, bool>? occupied = null)
     {
+        _viewRevision++;
         if (newDay < LastProcessedDay)
             throw new ArgumentOutOfRangeException(nameof(newDay),
                 "A ecologia não pode retroceder no tempo.");
@@ -287,6 +365,7 @@ internal sealed class ForagingSession
     public ForageActionOutcome CollectAt(string mapId, int tileX, int tileY, long day,
         Inventory inventory, ItemCatalog items)
     {
+        _viewRevision++;
         ArgumentNullException.ThrowIfNull(inventory);
         ArgumentNullException.ThrowIfNull(items);
         ForagingActiveSaveData? ground = _active.Values.FirstOrDefault(item => item.MapId == mapId
@@ -338,6 +417,7 @@ internal sealed class ForagingSession
     public ForageActionOutcome PlantWildSeed(string mapId, int tileX, int tileY, string selectedItemId,
         long day, Inventory inventory, ItemCatalog items, Func<string, int, int, bool>? occupied = null)
     {
+        _viewRevision++;
         ArgumentNullException.ThrowIfNull(inventory);
         ArgumentNullException.ThrowIfNull(items);
         string? speciesId = _catalog.FindTreeSpeciesForSeed(selectedItemId);
@@ -378,6 +458,7 @@ internal sealed class ForagingSession
     public ForageActionOutcome ChopWildTree(string mapId, int tileX, int tileY, string selectedItemId,
         Inventory inventory, ItemCatalog items)
     {
+        _viewRevision++;
         ArgumentNullException.ThrowIfNull(inventory);
         ArgumentNullException.ThrowIfNull(items);
         if (selectedItemId != FarmingItemIds.Axe)

@@ -278,7 +278,7 @@ internal sealed class TitleDiagnostics
 
     public void EnteredGameplay(SceneResourceCounts counts, bool subscribed, int channels)
     {
-        if (subscribed || counts.ActiveScenes != 1 || counts.Textures != 1 || counts.Entities <= 0)
+        if (subscribed || counts.ActiveScenes != 1 || counts.Textures != 0 || counts.Entities <= 0)
             throw new InvalidOperationException("Publicação de gameplay inconsistente.");
         _gameChannels = Math.Max(channels, _gameChannels);
         _entries++;

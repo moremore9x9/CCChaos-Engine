@@ -335,7 +335,7 @@ internal sealed class DemoScene : IScene
             _configuration.TileSize, _configuration.InteractionRange);
         Camera.Zoom = _configuration.WorldZoomPercent / 100f;
 
-        foreach (PlacedObjectState placed in _areaState.GetAll())
+        foreach (PlacedObjectState placed in _areaState.Enumerate())
         {
             PropAssets.PropDefinition def = _propAssets.Get(placed.DefinitionId);
             int tilesX = (int)(def.FootprintSize.X / _configuration.TileSize);
@@ -1845,7 +1845,7 @@ internal sealed class DemoScene : IScene
             _staticDrawOrder[staticIndex++] = new DrawItem(_enemies[i]);
         for (int i = 0; i < _area.Props.Count; i++)
             _staticDrawOrder[staticIndex++] = new DrawItem(null, _area.Props[i]);
-        foreach (PlacedObjectState placed in _areaState.GetAll())
+        foreach (PlacedObjectState placed in _areaState.Enumerate())
         {
             // Aspersores são placeables desenhados por DrawPlaceables com o atlas de farming;
             // não pertencem ao catálogo de props autorados e não entram na faixa estática.
@@ -2440,7 +2440,7 @@ internal sealed class DemoScene : IScene
     private void DrawPlaceables()
     {
         int tileSize = _configuration.TileSize;
-        foreach (PlacedObjectState placed in _areaState.GetAll())
+        foreach (PlacedObjectState placed in _areaState.Enumerate())
         {
             if (!PlaceableCatalog.TryGetByPlacedId(placed.DefinitionId, out PlaceableDefinition? definition)
                 || definition?.Sprinkler is not SprinklerKind kind) continue;

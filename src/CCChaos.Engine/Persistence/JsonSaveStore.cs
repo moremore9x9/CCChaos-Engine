@@ -112,6 +112,7 @@ public sealed class JsonSaveStore<T> where T : class
         string directory = Path.GetDirectoryName(FilePath)!;
         string temporary = Path.Combine(directory, "." + Path.GetFileName(FilePath) + "." + Guid.NewGuid().ToString("N") + ".tmp");
         bool ownsTemporary = false;
+        long serializeStarted = 0;
         try
         {
             Directory.CreateDirectory(directory);
@@ -119,19 +120,27 @@ public sealed class JsonSaveStore<T> where T : class
             using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
             {
                 ownsTemporary = true;
-                long started = Stopwatch.GetTimestamp();
+                serializeStarted = Stopwatch.GetTimestamp();
                 beforePhase?.Invoke(SaveWritePhase.Serialize);
-                using (var writer = new Utf8JsonWriter(stream, new JsonWriterOptions { Indented = true }))
+                try
                 {
-                    writer.WriteStartObject();
-                    writer.WriteNumber("version", _version);
-                    writer.WritePropertyName("data");
-                    JsonSerializer.Serialize(writer, data, _options);
-                    writer.WriteEndObject();
+                    using var bounded = new BoundedWriteStream(stream, _maxFileBytes);
+                    using (var writer = new Utf8JsonWriter(bounded, new JsonWriterOptions { Indented = true }))
+                    {
+                        writer.WriteStartObject();
+                        writer.WriteNumber("version", _version);
+                        writer.WritePropertyName("data");
+                        JsonSerializer.Serialize(writer, data, _options);
+                        writer.WriteEndObject();
+                    }
+                    metrics = new(stream.Length, Stopwatch.GetElapsedTime(serializeStarted), default, default);
                 }
-                metrics = new(stream.Length, Stopwatch.GetElapsedTime(started), default, default);
-                if (metrics.Bytes > _maxFileBytes) return new(false, "Save excede o limite de tamanho.");
-                started = Stopwatch.GetTimestamp();
+                catch (SaveSizeLimitExceededException exceeded)
+                {
+                    metrics = new(exceeded.AttemptedBytes, Stopwatch.GetElapsedTime(serializeStarted), default, default);
+                    return new(false, "Save excede o limite de tamanho.");
+                }
+                long started = Stopwatch.GetTimestamp();
                 try
                 {
                     beforePhase?.Invoke(SaveWritePhase.Flush);
@@ -161,5 +170,51 @@ public sealed class JsonSaveStore<T> where T : class
                 // Uma falha de limpeza não deve ocultar o erro original nem tocar no slot publicado.
             }
         }
+    }
+
+    /// <summary>
+    /// Stream de escrita que rejeita bytes além do limite antes de alcançar o arquivo temporário.
+    /// Não possui nem descarta o stream subjacente; o chamador mantém o flush e a publicação atômicos.
+    /// </summary>
+    private sealed class BoundedWriteStream : Stream
+    {
+        private readonly Stream _inner;
+        private readonly long _limit;
+        private long _written;
+
+        public BoundedWriteStream(Stream inner, long limit)
+        {
+            _inner = inner;
+            _limit = limit;
+        }
+
+        public override bool CanRead => false;
+        public override bool CanSeek => false;
+        public override bool CanWrite => true;
+        public override long Length => _written;
+        public override long Position { get => _written; set => throw new NotSupportedException(); }
+
+        public override void Flush() => _inner.Flush();
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count) =>
+            Write(buffer.AsSpan(offset, count));
+
+        public override void Write(ReadOnlySpan<byte> buffer)
+        {
+            if (buffer.Length == 0) return;
+            long attempted = checked(_written + buffer.Length);
+            if (attempted > _limit)
+                throw new SaveSizeLimitExceededException(attempted);
+            _inner.Write(buffer);
+            _written = attempted;
+        }
+    }
+
+    private sealed class SaveSizeLimitExceededException(long attemptedBytes) : Exception
+    {
+        public long AttemptedBytes { get; } = attemptedBytes;
     }
 }

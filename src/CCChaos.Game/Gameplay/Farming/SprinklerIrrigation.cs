@@ -18,7 +18,7 @@ internal static class SprinklerIrrigation
 
         int watered = 0;
         foreach (KeyValuePair<string, AreaWorldState> area in world.Areas)
-        foreach (PlacedObjectState placed in area.Value.GetAll())
+        foreach (PlacedObjectState placed in area.Value.Enumerate())
         {
             if (!SprinklerCatalog.TryGet(placed.DefinitionId, out SprinklerDefinition? sprinkler)
                 || sprinkler is null) continue;
