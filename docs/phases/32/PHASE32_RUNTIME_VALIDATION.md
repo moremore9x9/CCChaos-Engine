@@ -386,3 +386,17 @@ diagnósticos visível; cena inicial Fazenda; escala inteira.
   Lago Leste e nenhum painel preto de diagnóstico. Não houve teste interativo em
   `./play`, entrada física, áudio ou aceite estético; permanecem `NOT VERIFIED`.
 - **`git diff --check`:** limpo (sem commit/tag/push).
+
+## Atualização de encerramento da Fase 32 (31/12/2026)
+
+- **Builds:** Debug e Release concluídos com 0 warnings/0 erros.
+- **Testes:** `dotnet test --solution CCChaos.sln -c Debug --no-build` e Release:
+  **2.036/2.036** em ambas, 0 falhas/0 skips.
+- **Validação de conteúdo:** `--validate-content src/CCChaos.Game` Release 0 erros/0
+  avisos.
+- **Captura Release isolada:** `--phase31-capture /tmp/opencode/phase31-capture-visual`
+  rc=0; 15 PNGs, 446 updates/15 frames, descarte cenas/texturas/entidades 0/0/0;
+  nenhum save pessoal acessado.
+- **`git diff --check`:** limpo. A Fase 32 foi encerrada por solicitação explícita do
+  proprietário com commit, tag anotada `phase-32` e push de `main`/tag para `origin`;
+  revisão manual/interativa permanece `NOT VERIFIED`; Fases 33+ não iniciadas.

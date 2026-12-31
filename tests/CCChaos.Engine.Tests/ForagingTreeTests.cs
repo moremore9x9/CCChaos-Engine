@@ -391,6 +391,28 @@ public sealed class ForagingTreeTests
     }
 
     [Fact]
+    public void FindTreeNearViewMatchesChopTargetBeforeRemoval()
+    {
+        ForagingSession session = ForagingTestData.Create();
+        WildTreeView? exact = session.FindTreeNearView(ForagingTestData.GroveMapId, 8, 8);
+        Assert.NotNull(exact);
+        Assert.Equal("tree.grove.sunwillow01", exact!.EntityId);
+        Assert.Equal(exact, session.FindTreeNearView(ForagingTestData.GroveMapId, 9, 8));
+        Assert.Equal(exact, session.FindTreeNearView(ForagingTestData.GroveMapId, 8, 9));
+        Assert.Null(session.FindTreeNearView(ForagingTestData.GroveMapId, 8, 10));
+        Assert.Null(session.FindTreeNearView("unknown", 8, 8));
+
+        Inventory inventory = ForagingTestData.NewInventory();
+        for (int hit = 1; hit <= 3; hit++)
+            Assert.Equal(ForageActionResult.Damaged, session.ChopWildTree(ForagingTestData.GroveMapId, 8, 8,
+                FarmingItemIds.Axe, inventory, ForagingTestData.Items).Result);
+        Assert.Equal(ForageActionResult.Chopped, session.ChopWildTree(ForagingTestData.GroveMapId, 8, 8,
+            FarmingItemIds.Axe, inventory, ForagingTestData.Items).Result);
+        Assert.Null(session.FindTreeNearView(ForagingTestData.GroveMapId, 8, 8));
+        Assert.Null(session.FindTreeNearView(ForagingTestData.GroveMapId, 9, 8));
+    }
+
+    [Fact]
     public void TreeShakeIsDeterministicOncePerDayAndPreservesStateWhenInventoryFull()
     {
         Point tile = ForagingTestData.FreePlantingTile(ForagingTestData.Create());

@@ -3,6 +3,7 @@ using CCChaos.Engine.Randomness;
 using CCChaos.Engine.Rendering;
 using CCChaos.Game.Calendar;
 using CCChaos.Game.Farming;
+using CCChaos.Game.Foraging;
 using CCChaos.Game.Resources;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -126,6 +127,17 @@ internal sealed class SceneEffects
             tree ? new Color(198, 144, 95) : new Color(187, 198, 206), result.StateChanged ? 18 : 8, Vector2.Zero);
         if (tree) Burst(at - new Vector2(0, 9), EffectFrame.Leaf, Color.LightGreen, result.StateChanged ? 12 : 4, Vector2.Zero);
         return result.Outcome == ResourceHitResult.BecameStump;
+    }
+
+    /// <summary>Feedback de golpe/corte em árvore silvestre, equivalente ao de recursos da fazenda.</summary>
+    public void WildTree(ForageActionResult result, string? item, Vector2 at, Point facing, bool startPose = true)
+    {
+        if (result is not (ForageActionResult.Damaged or ForageActionResult.Chopped)) return;
+        bool chopped = result == ForageActionResult.Chopped;
+        Events++;
+        if (startPose) Tool(item, facing);
+        Burst(at, EffectFrame.Chip, new Color(198, 144, 95), chopped ? 18 : 8, Vector2.Zero);
+        Burst(at - new Vector2(0, 9), EffectFrame.Leaf, Color.LightGreen, chopped ? 12 : 4, Vector2.Zero);
     }
 
     public void Damage(Vector2 at, int damage, bool player, bool defeated)

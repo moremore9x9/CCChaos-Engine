@@ -175,10 +175,19 @@ internal sealed class ForagingSession
     public IReadOnlyList<WildTreeView> TreesForMap(string mapId) => _trees.Values
         .Where(tree => tree.MapId == mapId)
         .OrderBy(tree => tree.TileY).ThenBy(tree => tree.TileX).ThenBy(tree => tree.EntityId, StringComparer.Ordinal)
-        .Select(tree => new WildTreeView(tree.EntityId, tree.MapId, tree.SpeciesId, tree.TileX, tree.TileY,
-            tree.Stage, tree.GrowthDays, tree.RemainingHits, tree.MossLevel, tree.Planted,
-            tree.Stage >= _catalog.GetTree(tree.SpeciesId).MatureStage))
+        .Select(ToView)
         .ToArray();
+
+    /// <summary>Projeta a árvore que a ação de corte atingiria, antes de a sessão removê-la.</summary>
+    public WildTreeView? FindTreeNearView(string mapId, int tileX, int tileY)
+    {
+        WildTreeState? tree = FindTreeNear(mapId, tileX, tileY);
+        return tree is null ? null : ToView(tree);
+    }
+
+    private WildTreeView ToView(WildTreeState tree) => new(tree.EntityId, tree.MapId, tree.SpeciesId,
+        tree.TileX, tree.TileY, tree.Stage, tree.GrowthDays, tree.RemainingHits, tree.MossLevel, tree.Planted,
+        tree.Stage >= _catalog.GetTree(tree.SpeciesId).MatureStage);
 
     public IReadOnlyList<ForageBushView> BushesForMap(string mapId, long day)
     {

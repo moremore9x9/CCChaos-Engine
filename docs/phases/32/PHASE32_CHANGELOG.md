@@ -952,3 +952,14 @@ caixa de ouro foram preservados.
   `/tmp/opencode/fishing-final-*.log`. Inspeção visual apenas das imagens estáticas 09
   (barra verde + `Máx`) e 02 (bóia + `!`, sem painel preto); interação manual, áudio
   e aceite estético permanecem `NOT VERIFIED`. Sem commit, tag ou push; Fase 32 aberta.
+
+## Encerramento da Fase 32 (31/12/2026)
+
+Por solicitação explícita do proprietário, a Fase 32 foi encerrada em 31/12/2026 com
+commit, tag anotada `phase-32` e push de `main`/tag para `origin`. O corte final inclui
+as alterações finais de código, testes e documentação da revisão contínua, com builds
+Debug/Release 0 warnings/0 erros, suíte **2.036/2.036** em Debug e Release (0 falhas/0
+skips), `--validate-content src/CCChaos.Game` 0 erros/0 avisos, `--phase31-capture`
+Release isolado rc=0 (15 PNGs, 446 updates/15 frames, descarte 0/0/0) e `git diff
+--check` limpo. Revisão manual/interativa e aprovação estética permanecem `NOT
+VERIFIED`; Fases 33+ não foram iniciadas.

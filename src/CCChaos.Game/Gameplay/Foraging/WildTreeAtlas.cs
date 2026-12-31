@@ -47,7 +47,21 @@ internal static class WildTreeAtlas
         int width = Math.Max(8, (int)MathF.Round(FrameWidth * scale));
         int height = Math.Max(8, (int)MathF.Round(FrameHeight * scale));
         int centerX = tileX * tileSize + tileSize / 2;
-        int bottom = (tileY + 1) * tileSize;
+        int bottom = GetFeetY(tileY, tileSize);
         return new Rectangle(centerX - width / 2, bottom - height, width, height);
+    }
+
+    /// <summary>Linha dos pés da árvore, usada pela ordenação por profundidade.</summary>
+    public static int GetFeetY(int tileY, int tileSize = CellSize)
+    {
+        if (tileSize <= 0) throw new ArgumentOutOfRangeException(nameof(tileSize));
+        return (tileY + 1) * tileSize;
+    }
+
+    /// <summary>Pivô de rotação/queda na base central do tronco.</summary>
+    public static Vector2 GetBasePivot(int tileX, int tileY, int tileSize = CellSize)
+    {
+        if (tileSize <= 0) throw new ArgumentOutOfRangeException(nameof(tileSize));
+        return new Vector2(tileX * tileSize + tileSize / 2f, GetFeetY(tileY, tileSize));
     }
 }

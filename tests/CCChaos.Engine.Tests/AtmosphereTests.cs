@@ -6,6 +6,7 @@ using CCChaos.Engine.Simulation;
 using CCChaos.Game;
 using CCChaos.Game.Calendar;
 using CCChaos.Game.Farming;
+using CCChaos.Game.Foraging;
 using CCChaos.Game.Resources;
 using Microsoft.Xna.Framework;
 using Xunit;
@@ -37,6 +38,30 @@ public sealed class AtmosphereTests
         float remainder = 0;
         Assert.Equal(10, ParticlePool.CountDue(ref remainder, TimeSpan.FromDays(1), 100, 10));
         Assert.Equal(0, ParticlePool.CountDue(ref remainder, TimeSpan.Zero, 100, 10));
+    }
+
+    [Fact]
+    public void WildTreeEffectsEmitChipsAndLeavesOnlyForDamagedOrChopped()
+    {
+        var effects = new SceneEffects(64, 16, ["0", "1", "2"]);
+        effects.WildTree(ForageActionResult.Unavailable, FarmingItemIds.Axe,
+            new Vector2(30, 40), new Point(0, 1));
+        Assert.Equal(0, effects.Events);
+        Assert.Empty(effects.WorldParticles.ToArray());
+
+        effects.WildTree(ForageActionResult.Damaged, FarmingItemIds.Axe,
+            new Vector2(30, 40), new Point(0, 1));
+        Assert.Equal(1, effects.Events);
+        Particle[] damaged = effects.WorldParticles.ToArray();
+        Assert.Equal(12, damaged.Length);
+        Assert.Contains(damaged, particle => particle.Frame == (int)EffectFrame.Chip);
+        Assert.Contains(damaged, particle => particle.Frame == (int)EffectFrame.Leaf);
+
+        effects.Clear();
+        effects.WildTree(ForageActionResult.Chopped, FarmingItemIds.Axe,
+            new Vector2(30, 40), new Point(0, 1));
+        Assert.Equal(2, effects.Events);
+        Assert.Equal(30, effects.Count);
     }
 
     [Fact]

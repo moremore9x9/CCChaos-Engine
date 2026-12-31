@@ -445,3 +445,13 @@ proximidade, não prova de cobertura por ramo.
   desenho da barra/bóia/`!`, áudio ou minijogo em tela. A revisão visual/interativa
   manual permanece `NOT VERIFIED`; as capturas 09 e 02 foram inspecionadas apenas
   como imagens estáticas. F32-007 permanece aberto.
+
+## Corte de encerramento da Fase 32 (31/12/2026)
+
+- **Resultado real:** builds Debug/Release 0 warnings/0 erros; suíte **2.036/2.036**
+  em Debug e Release (0 falhas/0 skips); `--validate-content src/CCChaos.Game` 0/0;
+  `--phase31-capture` Release isolado rc=0 (15 PNGs, 446 updates/15 frames, descarte
+  0/0/0); `git diff --check` limpo.
+- **Encerramento:** por solicitação explícita do proprietário, a Fase 32 foi encerrada
+  em 31/12/2026 com commit, tag anotada `phase-32` e push de `main`/tag para `origin`;
+  revisão manual/interativa permanece `NOT VERIFIED` e Fases 33+ não foram iniciadas.

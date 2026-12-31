@@ -1,5 +1,14 @@
 # Progresso
 
+## Fase 32 — encerramento formal (31/12/2026)
+
+Por solicitação explícita do proprietário, a **Fase 32 — Revisão estrutural e técnica abrangente** foi encerrada em 31/12/2026, consolidada em commit e marcada com a tag anotada `phase-32`, com push de `main` e da tag para `origin`.
+
+- **Escopo consolidado:** revisão contínua iniciada em 28/12/2026, com Auto Run, HUD vertical de estamina/vida e leitura no hover, colapso obrigatório sob `--dev-tools`, repetição contínua ao segurar `UseTool`, dicas sob preferência, hotbar dinâmica com Travar barra de ferramentas e HUD superior/cartão de HUD, página Ouro & cheats, borda natural da Fazenda, casa compacta 12×11, saída automática de construções, estufa separada, expansões de mochila 12/24/36, itens do inventário no chão, notificações de item recebido, janela de compra compacta e lançamento de pesca com barra de carga e fisgada por timing. O corte final inclui as alterações finais de código e testes da revisão contínua.
+- **Ownership:** a entrega final não altera `src/CCChaos.Engine` (Engine **KEEP**); o Game consolidou o restante (**EXTEND**). O histórico detalhado de cada lote permanece nas seções datadas abaixo e em `docs/phases/32/PHASE32_REPORT.md`.
+- **Verificação real do corte:** builds Debug e Release 0 warnings/0 erros; testes **2.036/2.036** em Debug e Release (0 falhas/0 skips); `--validate-content src/CCChaos.Game` 0 erros/0 avisos; `--phase31-capture` Release isolado rc=0 (15 PNGs, 446 updates/15 frames, descarte 0/0/0); `git diff --check` limpo. Logs em `/tmp/opencode/*.log`.
+- **Limites e sucessão:** revisão manual/interativa em `./play` e aprovação estética permanecem `NOT VERIFIED`; Fases 33+ não foram iniciadas.
+
 ## Fase 31 — correções pós-revisão: ícones da hotbar, colisão de arbustos e placas interativas (31/12/2026)
 
 Ajustes autorizados após a revisão do proprietário sobre a revisão pós-aceite da Fase 31:

@@ -333,6 +333,14 @@ public sealed class ForagingContentTests
             WildTreeAtlas.GetDestination(tileX, tileY, 99));
         Assert.Equal(WildTreeAtlas.GetDestination(tileX, tileY, 0),
             WildTreeAtlas.GetDestination(tileX, tileY, -3));
+        Assert.Equal((tileY + 1) * 16, WildTreeAtlas.GetFeetY(tileY));
+        Assert.Equal(new Vector2(tileX * 16 + 8, (tileY + 1) * 16),
+            WildTreeAtlas.GetBasePivot(tileX, tileY));
+        Rectangle mature = WildTreeAtlas.GetDestination(tileX, tileY, WildTreeAtlas.MatureStage);
+        Assert.Equal(mature.Bottom, WildTreeAtlas.GetFeetY(tileY));
+        Assert.Equal(mature.Left + mature.Width / 2f, WildTreeAtlas.GetBasePivot(tileX, tileY).X);
+        Assert.Throws<ArgumentOutOfRangeException>(() => WildTreeAtlas.GetFeetY(tileY, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => WildTreeAtlas.GetBasePivot(tileX, tileY, 0));
     }
 
     [Fact]

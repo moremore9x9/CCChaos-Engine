@@ -74,7 +74,10 @@ internal sealed class DemoScene : IScene
     private readonly SceneEffects _effects;
     private readonly FallingTree[] _falling = new FallingTree[4];
     private int _fallingCount;
+    private readonly FallingWildTree[] _fallingWild = new FallingWildTree[4];
+    private int _fallingWildCount;
     private MapAssets.DepthElement? _shakingTree;
+    private string? _shakingWildTreeId;
     private float _shakeRemaining;
     private readonly Point _viewSize;
     private readonly Func<Vector2, bool> _supportsFootstep;
@@ -457,7 +460,9 @@ internal sealed class DemoScene : IScene
         _holdInput.Reset();
         _effects.Clear();
         _fallingCount = 0;
+        _fallingWildCount = 0;
         _shakingTree = null;
+        _shakingWildTreeId = null;
         _defeatPending = false;
         _entered = false;
         _resources.SceneExited();
@@ -1518,11 +1523,37 @@ internal sealed class DemoScene : IScene
                 }
                 else if (itemId == FarmingItemIds.Axe && HasWildTreeNear(tile))
                 {
+                    WildTreeView? hitTree = _foraging.FindTreeNearView(_area.Id, tile.X, tile.Y);
                     ForageActionOutcome outcome = _foraging.ChopWildTree(_area.Id, tile.X, tile.Y,
                         itemId, _farming.Inventory, _farming.Items);
                     succeeded = outcome.Result is ForageActionResult.Damaged or ForageActionResult.Chopped;
                     repeatable = outcome.Result == ForageActionResult.Damaged;
                     ActionFeedback = outcome.Message;
+                    if (succeeded && hitTree is not null)
+                    {
+                        Vector2 pivot = WildTreeAtlas.GetBasePivot(hitTree.TileX, hitTree.TileY,
+                            _configuration.TileSize);
+                        _effects.WildTree(outcome.Result, itemId, pivot, facing, startPose: false);
+                        if (outcome.Result == ForageActionResult.Damaged)
+                        {
+                            _shakingTree = null;
+                            _shakingWildTreeId = hitTree.EntityId;
+                            _shakeRemaining = .17f;
+                        }
+                        else if (outcome.Result == ForageActionResult.Chopped)
+                        {
+                            if (string.Equals(_shakingWildTreeId, hitTree.EntityId, StringComparison.Ordinal))
+                                _shakingWildTreeId = null;
+                            if (_fallingWildCount < _fallingWild.Length)
+                            {
+                                int direction = Math.Sign(pivot.X - PlayerCenter.X);
+                                if (direction == 0) direction = facing.X < 0 ? -1 : 1;
+                                _fallingWild[_fallingWildCount++] = new FallingWildTree(hitTree, pivot,
+                                    direction, 0);
+                                TreeFalls++;
+                            }
+                        }
+                    }
                     if (outcome.Result == ForageActionResult.Chopped)
                     {
                         SyncForagingCollision();
@@ -1605,6 +1636,7 @@ internal sealed class DemoScene : IScene
             else if (resource.Stage == ResourceStage.Intact)
             {
                 _shakingTree = depth;
+                _shakingWildTreeId = null;
                 _shakeRemaining = .17f;
             }
             break;
@@ -1841,7 +1873,7 @@ internal sealed class DemoScene : IScene
         _staticDrawCount = staticIndex;
 
         int workingCapacity = _staticDrawCount + _npcs.Length + _enemies.Length + _falling.Length
-            + _effects.StepCapacity + _droppedItems.ForArea(_area.Id).Count;
+            + _fallingWild.Length + _effects.StepCapacity + _droppedItems.ForArea(_area.Id).Count;
         if (workingCapacity > _drawOrder.Length)
             Array.Resize(ref _drawOrder, Math.Max(_drawOrder.Length * 2, workingCapacity));
     }
@@ -1850,8 +1882,9 @@ internal sealed class DemoScene : IScene
     {
         if (!_entered) throw new InvalidOperationException("A cena precisa estar ativa para desenhar.");
         IReadOnlyList<DroppedItem> droppedItems = _droppedItems.ForArea(_area.Id);
+        IReadOnlyList<WildTreeView> wildTrees = _foraging.TreesForMap(_area.Id);
         int workingCapacity = _staticDrawCount + _npcs.Length + _enemies.Length + _falling.Length
-            + _effects.StepCapacity + droppedItems.Count;
+            + _fallingWild.Length + wildTrees.Count + _effects.StepCapacity + droppedItems.Count;
         if (workingCapacity > _drawOrder.Length)
             Array.Resize(ref _drawOrder, Math.Max(_drawOrder.Length * 2, workingCapacity));
         int tileSize = _configuration.TileSize;
@@ -1903,6 +1936,10 @@ internal sealed class DemoScene : IScene
             _drawOrder[_drawCount++] = new DrawItem(dropped, texture, source);
         }
         for (int i = 0; i < _fallingCount; i++) _drawOrder[_drawCount++] = new DrawItem(_falling[i]);
+        for (int i = 0; i < _fallingWildCount; i++)
+            _drawOrder[_drawCount++] = new DrawItem(_fallingWild[i], tileSize);
+        for (int i = 0; i < wildTrees.Count; i++)
+            _drawOrder[_drawCount++] = new DrawItem(wildTrees[i], tileSize);
         ReadOnlySpan<Particle> steps = _effects.StepParticles;
         for (int i = 0; i < steps.Length; i++) _drawOrder[_drawCount++] = new DrawItem(steps[i]);
         for (int i = 0; i < _drawCount; i++) _drawOrder[i].RefreshKey(i);
@@ -1918,10 +1955,12 @@ internal sealed class DemoScene : IScene
                     && _drawOrder[propIndex].CompareTo(_farmDrawOrder[farmIndex]) <= 0);
             if (drawProp) _drawOrder[propIndex++].Draw(_renderer, Camera, _effectsAtlas, _propAssets.Texture,
                 _farmingPlantTexture, _combatTexture, _farmingTexture, _farmingIconTexture, _mapRenderer, worldView, _player,
-                _posesAtlas, _playerPose, _shakingTree, _shakeRemaining);
+                _posesAtlas, _playerPose, _shakingTree, _shakeRemaining, _farmPropsTexture, _foragingSprites,
+                _shakingWildTreeId);
             else _farmDrawOrder[farmIndex++].Draw(_renderer, Camera, _effectsAtlas, _propAssets.Texture,
                 _farmingPlantTexture, _combatTexture, _farmingTexture, _farmingIconTexture, _mapRenderer, worldView, _player,
-                _posesAtlas, _playerPose, _shakingTree, _shakeRemaining);
+                _posesAtlas, _playerPose, _shakingTree, _shakeRemaining, _farmPropsTexture, _foragingSprites,
+                _shakingWildTreeId);
         }
         _effects.DrawWorld(_renderer, _effectsAtlas, worldView);
         if (_area.Data.ForecastPoint is Vector2 forecast)
@@ -2135,7 +2174,11 @@ internal sealed class DemoScene : IScene
     private void UpdateTrees(float dt)
     {
         _shakeRemaining = Math.Max(0, _shakeRemaining - dt);
-        if (_shakeRemaining == 0) _shakingTree = null;
+        if (_shakeRemaining == 0)
+        {
+            _shakingTree = null;
+            _shakingWildTreeId = null;
+        }
         int alive = 0;
         for (int i = 0; i < _fallingCount; i++)
         {
@@ -2143,9 +2186,18 @@ internal sealed class DemoScene : IScene
             if (tree.Age < .54f) _falling[alive++] = tree;
         }
         _fallingCount = alive;
+        int wildAlive = 0;
+        for (int i = 0; i < _fallingWildCount; i++)
+        {
+            FallingWildTree tree = _fallingWild[i] with { Age = _fallingWild[i].Age + dt };
+            if (tree.Age < .54f) _fallingWild[wildAlive++] = tree;
+        }
+        _fallingWildCount = wildAlive;
     }
 
     private readonly record struct FallingTree(MapAssets.DepthElement Depth, Vector2 Pivot, int Direction, int FirstStumpRow, float Age);
+
+    private readonly record struct FallingWildTree(WildTreeView Tree, Vector2 Pivot, int Direction, float Age);
 
     private void DrawFarmSoil()
     {
@@ -2606,21 +2658,6 @@ internal sealed class DemoScene : IScene
                 ForagingSpriteAtlas.GetCell(frame));
         }
 
-        foreach (WildTreeView tree in _foraging.TreesForMap(_area.Id))
-        {
-            var cellRect = new Rectangle(tree.TileX * tileSize, tree.TileY * tileSize, tileSize, tileSize);
-            Rectangle destination = WildTreeAtlas.GetDestination(tree.TileX, tree.TileY, tree.Stage, tileSize);
-            if (!cellRect.Intersects(visible) && !destination.Intersects(visible)) continue;
-            _renderer.DrawSprite(_farmPropsTexture, destination, Color.White,
-                WildTreeAtlas.GetSource(tree.SpeciesId));
-            if (tree.MossLevel > 0)
-            {
-                int mossFrame = tree.MossLevel >= 2 ? 19 : 17;
-                _renderer.DrawSprite(_foragingSprites,
-                    new Vector2(cellRect.X - 8, cellRect.Y - 16), Color.White,
-                    ForagingSpriteAtlas.GetCell(mossFrame));
-            }
-        }
     }
 
     private void DrawFruitTrees()
@@ -2851,6 +2888,9 @@ internal sealed class DemoScene : IScene
         public readonly Texture2D? DroppedTexture;
         public readonly Rectangle DroppedSource;
         public readonly FallingTree? Fall;
+        public readonly WildTreeView? WildTree;
+        public readonly FallingWildTree? FallWild;
+        public readonly int WildTreeTileSize;
         public readonly MapAssets.PropPlacement? Prop;
         public readonly MapAssets.DepthElement? Depth;
         public readonly Particle? Step;
@@ -2907,6 +2947,20 @@ internal sealed class DemoScene : IScene
         public DrawItem(FallingTree fall)
         {
             Fall = fall;
+        }
+
+        public DrawItem(WildTreeView tree, int tileSize)
+        {
+            Key = default;
+            WildTree = tree;
+            WildTreeTileSize = tileSize;
+        }
+
+        public DrawItem(FallingWildTree fall, int tileSize)
+        {
+            Key = default;
+            FallWild = fall;
+            WildTreeTileSize = tileSize;
         }
 
         public DrawItem(ArenaPickup pickup, int frame)
@@ -2997,6 +3051,17 @@ internal sealed class DemoScene : IScene
                 Key = new DepthSortKey(fall.Pivot.Y, fall.Depth.Id, partIndex: 1, sequence: sequence);
                 return;
             }
+            if (FallWild is FallingWildTree fallingWild)
+            {
+                Key = new DepthSortKey(fallingWild.Pivot.Y, fallingWild.Tree.EntityId, partIndex: 1, sequence: sequence);
+                return;
+            }
+            if (WildTree is WildTreeView wildTree)
+            {
+                Key = new DepthSortKey(WildTreeAtlas.GetFeetY(wildTree.TileY, WildTreeTileSize),
+                    wildTree.EntityId, sequence: sequence);
+                return;
+            }
             if (IsFarm)
             {
                 Key = new DepthSortKey(Farm.FeetY, Farm.Id, sequence: sequence);
@@ -3046,7 +3111,8 @@ internal sealed class DemoScene : IScene
         public readonly void Draw(SpriteRenderer renderer, Camera2D camera, Texture2D effectsTexture,
             Texture2D propTexture, Texture2D farmTexture, Texture2D combatTexture, Texture2D itemTexture,
             Texture2D iconTexture, TileMapRenderer mapRenderer, Rectangle worldView, DemoCharacter player, Texture2D poses,
-            Rectangle? pose, MapAssets.DepthElement? shaking, float shakeRemaining)
+            Rectangle? pose, MapAssets.DepthElement? shaking, float shakeRemaining,
+            Texture2D farmPropsTexture, Texture2D foragingSpritesTexture, string? shakingWildTreeId)
         {
             if (Dropped is DroppedItem dropped)
             {
@@ -3065,6 +3131,35 @@ internal sealed class DemoScene : IScene
             if (Step is Particle step)
             {
                 SceneEffects.DrawFootstep(renderer, effectsTexture, step, camera, worldView);
+                return;
+            }
+            if (FallWild is FallingWildTree fallWild)
+            {
+                float progress = fallWild.Age / .54f;
+                float angle = fallWild.Direction * MathHelper.PiOver2 * progress * progress;
+                float opacity = Math.Min(1, (1 - progress) * 5);
+                Rectangle cull = worldView;
+                cull.Inflate(80, 80);
+                if (!cull.Contains(fallWild.Pivot)) return;
+                DrawWildTreeVisual(renderer, farmPropsTexture, foragingSpritesTexture, fallWild.Tree,
+                    WildTreeTileSize, fallWild.Pivot, Vector2.Zero, angle, opacity);
+                return;
+            }
+            if (WildTree is WildTreeView wildTree)
+            {
+                int tileSize = WildTreeTileSize;
+                var cellRect = new Rectangle(wildTree.TileX * tileSize, wildTree.TileY * tileSize,
+                    tileSize, tileSize);
+                Rectangle destination = WildTreeAtlas.GetDestination(wildTree.TileX, wildTree.TileY,
+                    wildTree.Stage, tileSize);
+                if (!cellRect.Intersects(worldView) && !destination.Intersects(worldView)) return;
+                Vector2 pivot = WildTreeAtlas.GetBasePivot(wildTree.TileX, wildTree.TileY, tileSize);
+                Vector2 offset = shakeRemaining > 0
+                    && string.Equals(wildTree.EntityId, shakingWildTreeId, StringComparison.Ordinal)
+                    ? new Vector2(MathF.Sin(shakeRemaining * 48f) * 2f, 0f)
+                    : Vector2.Zero;
+                DrawWildTreeVisual(renderer, farmPropsTexture, foragingSpritesTexture, wildTree,
+                    tileSize, pivot, offset, 0f, 1f);
                 return;
             }
             if (Fall is FallingTree fall)
@@ -3190,6 +3285,27 @@ internal sealed class DemoScene : IScene
             position = new Vector2(MathF.Round(position.X, MidpointRounding.AwayFromZero),
                 MathF.Round(position.Y, MidpointRounding.AwayFromZero));
             renderer.DrawSprite(propTexture, position, Color.White, prop.Definition.SourceRectangle);
+        }
+
+        private static void DrawWildTreeVisual(SpriteRenderer renderer, Texture2D farmPropsTexture,
+            Texture2D foragingSpritesTexture, WildTreeView tree, int tileSize, Vector2 pivot,
+            Vector2 offset, float rotation, float opacity)
+        {
+            Rectangle destination = WildTreeAtlas.GetDestination(tree.TileX, tree.TileY, tree.Stage, tileSize);
+            Rectangle source = WildTreeAtlas.GetSource(tree.SpeciesId);
+            Vector2 scale = new(destination.Width / (float)WildTreeAtlas.FrameWidth,
+                destination.Height / (float)WildTreeAtlas.FrameHeight);
+            Vector2 origin = new(WildTreeAtlas.FrameWidth / 2f, WildTreeAtlas.FrameHeight);
+            Vector2 position = pivot + offset;
+            Color tint = Color.White * opacity;
+            renderer.DrawTransformedSprite(farmPropsTexture, position, source, tint, rotation, origin, scale);
+            if (tree.MossLevel > 0)
+            {
+                Vector2 mossPosition = new(tree.TileX * tileSize - 8, tree.TileY * tileSize - 16);
+                Rectangle mossSource = ForagingSpriteAtlas.GetCell(tree.MossLevel >= 2 ? 19 : 17);
+                renderer.DrawTransformedSprite(foragingSpritesTexture, position, mossSource, tint,
+                    rotation, pivot - mossPosition, Vector2.One);
+            }
         }
     }
 

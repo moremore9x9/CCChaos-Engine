@@ -1,10 +1,18 @@
 # Relatório da Fase 32 — Revisão estrutural e técnica abrangente
 
+## Estado de encerramento
+
+**Fase 32 encerrada por solicitação explícita do proprietário em 31/12/2026.** O corte
+final foi consolidado em commit, marcado com a tag anotada `phase-32` e enviado ao
+remoto (`main` e tag). As seções abaixo preservam o histórico datado das entregas
+contínuas; a fase permaneceu aberta até este encerramento. Nenhuma Fase 33+ foi
+iniciada.
+
 ## Estado desta entrega
 
 **Fase 32 contínua — auditoria inicial e linha de base concluídas (28/12/2026).**
-A Fase 32 não é um lote fechado com tamanho ou escopo predeterminados: ela permanece
-aberta até declaração explícita de encerramento pelo proprietário. Esta entrega não
+A Fase 32 não é um lote fechado com tamanho ou escopo predeterminados: ela permaneceu
+aberta até a declaração explícita de encerramento pelo proprietário em 31/12/2026. Esta entrega não
 altera código, conteúdo, arte, dados ou saves; registra a linha de base real, o plano
 curto de auditoria e os achados iniciais priorizados/classificados. Nenhuma Fase 33–53
 foi iniciada e nenhum scaffold foi criado.
@@ -771,3 +779,15 @@ foge e uma nova mordida é sorteada (`RecurringBiteChannel = 0x56`).
   aleatório (25–75 ms/±5 px), a espera-base é 2,2–4,8 s sem fator de primeira fisgada
   0,75 e não há áudio nem XP/níveis. Sem commit, tag ou push; Fase 32 continua aberta e
   Fases 33+ não foram iniciadas.
+
+## Encerramento da Fase 32 (31/12/2026)
+
+Por solicitação explícita do proprietário, a Fase 32 foi encerrada em 31/12/2026:
+o corte final foi consolidado em commit, marcado com a tag anotada `phase-32` e
+enviado ao remoto (`main` e tag). O encerramento preserva todo o histórico datado
+acima e registra a verificação final real: builds Debug e Release 0 warnings/0 erros;
+suíte **2.036/2.036** em Debug e Release (0 falhas/0 skips); `--validate-content
+src/CCChaos.Game` 0 erros/0 avisos; `--phase31-capture` Release isolado rc=0 (15 PNGs,
+446 updates/15 frames, descarte 0/0/0); `git diff --check` limpo. Revisão
+manual/interativa em `./play` e aprovação estética permanecem `NOT VERIFIED`; Fases
+33+ não foram iniciadas.
