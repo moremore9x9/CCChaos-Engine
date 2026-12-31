@@ -1734,6 +1734,11 @@ builds 0 warnings/0 erros, `--validate-content` 0/0 e smoke Release isolado 180 
 exit 0. A Fase 32 permanece contínua e aberta; sem alteração de arte, sem tocar saves
 pessoais e sem commit, tag ou push.
 
+**Nota de estado posterior (31/12/2026):** a Fase 32 foi encerrada por solicitação do
+proprietário, consolidada no commit `9cbd1d9`, marcada com a tag anotada `phase-32` e
+enviada ao `origin` com `main`; a identidade de versão foi atualizada para 0.3.2. O
+histórico desta decisão permanece como registrado em 28/12/2026.
+
 ## D108 — Fase 31: sete mapas ecológicos focados e árvores silvestres via FarmProps (31/12/2026)
 
 - **Contexto:** o mapa único `EcologyGrove` (60×42, sete zonas) concentrava todos os
@@ -1760,3 +1765,7 @@ pessoais e sem commit, tag ou push.
   12 para 15. O aceite original de 27/12/2026 (D106, tag `phase-31`) permanece
   histórico; esta revisão não altera a política de arte final nem o escopo das fases
   seguintes, e foi entregue sem commit, tag ou push.
+
+**Nota de estado posterior (31/12/2026):** a revisão da Fase 31 foi consolidada nos
+commits `1aba714`/`9cbd1d9` dentro do encerramento da Fase 32; a Fase 31 mantém a tag
+`phase-31` e a Fase 32 recebeu a tag `phase-32`.

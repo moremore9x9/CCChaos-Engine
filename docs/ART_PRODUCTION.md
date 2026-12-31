@@ -97,8 +97,9 @@ executados (`CCCHAOS_OWNER_ART_GENERATION` não foi usado).
   `provisional` nem a arte autoral. Os frames 12–23 seguem em uso para arbustos, musgo e
   overlay de evento. O pacote `docs/phases/31/captures/` foi substituído por 15 capturas
   dos sete mapas (`01-prado-primavera-hub` … `15-visao-nativa-480x270`); o pacote
-  anterior de 12 capturas do mapa único permanece apenas como histórico. Fases 32+
-  seguem com seu próprio manifesto; nenhum gerador bloqueado foi executado.
+  anterior de 12 capturas do mapa único permanece apenas como histórico. A Fase 32
+  registra suas exceções pontuais nas seções deste documento; Fases 33+ seguem com seu
+  próprio manifesto; nenhum gerador bloqueado foi executado.
 - **Evidência runtime:** 15 capturas reais da Fase 31 em
   `docs/phases/31/captures/` (PNGs + README), geradas por `--phase31-capture` em
   Debug e Release isolados, cobrindo os sete mapas nas quatro estações, musgo, costa
@@ -108,6 +109,19 @@ executados (`CCCHAOS_OWNER_ART_GENERATION` não foi usado).
   estética final e a arte final continuam exclusivas do proprietário
   (`BLOCKED_OWNER_ASSET`), e a revisão estética/manual do agente permanece
   `OWNER_VISUAL_REVIEW = NOT VERIFIED` como registro técnico.
+
+### Situação da Fase 32 — exceções pontuais e arte provisória (28–31/12/2026)
+
+A **Fase 32 — Revisão estrutural e técnica abrangente** foi aceita e encerrada pelo
+proprietário em 31/12/2026 (commit `9cbd1d9`, tag anotada `phase-32`, versão 0.3.2).
+As peças criadas ou editadas na fase — props da casa compacta em `Props.png`,
+`Sprites/UI/HudCard.png` e `Sprites/UI/BackpackIcons.png`, com fontes e previews em
+`docs/phases/32/art/` — são **arte provisória original**, registradas como
+`provisional` em `Content/Manifests/assets.json` (`sprite.objects.props`,
+`sprite.ui.hudcard`, `sprite.ui.backpackicons`) e detalhadas nas exceções pontuais
+abaixo. Nenhuma substitui a arte final do proprietário
+(`BLOCKED_OWNER_ASSET`; revisão visual/estética `NOT VERIFIED`), e nenhum gerador
+bloqueado foi executado.
 
 ## Auditoria dos scripts que produzem imagens
 
@@ -321,7 +335,7 @@ sprites, composições ou paletas reconhecíveis. A entrega é **provisória ori
   editado ou substituído; os geradores históricos bloqueados de `scripts/art/` não
   foram executados e `CCCHAOS_OWNER_ART_GENERATION` não foi usado; a Fase 30 foi aceita
   formalmente pelo proprietário em 26/12/2026 (commit local e tag `phase-30`, sem push),
-  com a arte de pesca mantida como provisória, e a Fase 31 não foi iniciada.
+  com a arte de pesca mantida como provisória; a Fase 31 ainda não havia sido iniciada naquele momento.
 
 ### Exceção pontual autorizada — casa compacta e props originais (28/12/2026)
 

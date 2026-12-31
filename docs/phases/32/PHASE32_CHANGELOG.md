@@ -963,3 +963,23 @@ skips), `--validate-content src/CCChaos.Game` 0 erros/0 avisos, `--phase31-captu
 Release isolado rc=0 (15 PNGs, 446 updates/15 frames, descarte 0/0/0) e `git diff
 --check` limpo. Revisão manual/interativa e aprovação estética permanecem `NOT
 VERIFIED`; Fases 33+ não foram iniciadas.
+
+## Atualização posterior — versão 0.3.2 e build local (31/12/2026)
+
+- **Versão:** após o encerramento, a pedido do proprietário, `Directory.Build.props`
+  passou de `0.2.9` para `0.3.2`; o título do painel Developer Tools e o `README.md`
+  foram alinhados. O README registra que **0.3.2 corresponde à Fase 32 aceita**
+  (commit `9cbd1d9`, tag `phase-32`).
+- **Build local:** `scripts/publish.sh --version 0.3.2 --target both` (rc=0), com
+  `--validate-content` 0 erros/0 avisos e `release_package.py verify` rc=0 nos dois
+  pacotes. Artefatos em `artifacts/release/0.3.2/`:
+  `CCChaos-0.3.2-linux-x64.tar.gz` (SHA-256
+  `c100151303411d185ec83e4126b9af50e5070d4b5f645f2eb53b41ec0bb9c9af`),
+  `CCChaos-0.3.2-win-x64.zip` (SHA-256
+  `07d3710b137c66535afb52f0e7c2aa58f3dddf47e6131c757a527745c5336e26`), pastas
+  publicadas e `SHA256SUMS`. `release.json`: `head: 9cbd1d9`, `dirty: true`,
+  `version: 0.3.2`, SDK 10.0.403, runtime 10.0.14, MonoGame 3.8.6.
+- **Limites:** a build 0.3.2 anterior foi substituída e não havia builds antigas
+  (0.2.9/0.3.0/0.3.1) em `artifacts/release`, no home ou em `/tmp`; smoke gráfico não
+  reexecutado nesta atualização; alterações de versão/documentação permanecem sem
+  commit, tag ou push.

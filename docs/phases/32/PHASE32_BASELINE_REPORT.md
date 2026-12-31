@@ -1,5 +1,11 @@
 # Fase 32 — Linha de base real (28/12/2026)
 
+> **Nota histórica:** esta linha de base foi registrada em 28/12/2026, quando a
+> identidade de versão vigente ainda era `0.2.9`. Após o encerramento da Fase 32, a
+> versão do projeto foi atualizada para `0.3.2` (Fase 32 aceita); ver
+> `PHASE32_REPORT.md` e `docs/PROGRESS.md`. O valor `0.2.9` abaixo preserva o dado
+> observado naquele momento.
+
 ## Repositório e ambiente
 
 - **Data:** 28/12/2026 (horário local das execuções em `-03:00`).

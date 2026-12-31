@@ -1,10 +1,12 @@
 # Prontidão para GitHub — auditoria local
 
+> **Atualização de estado (31/12/2026):** este documento preserva como snapshot histórico a auditoria local de 05/12/2026 (HEAD `437caa4`, branch `master`, tag `phase-24`, sem remote, 1.165 testes). O estado atual verificado é: HEAD `9cbd1d9` (+ alterações locais de versão/README ainda sem commit), branch `main`, remoto `origin` `https://github.com/moremore9x9/ccchaos.git`, tag anotada `phase-32` enviada ao `origin` junto com `main`, versão 0.3.2, suíte 2.036/2.036 em Debug e Release, builds 0/0, `--validate-content` 0/0, captura Release isolada rc=0 (15 PNGs) e pacotes locais em `artifacts/release/0.3.2/` (`CCChaos-0.3.2-linux-x64.tar.gz`, `CCChaos-0.3.2-win-x64.zip`, `SHA256SUMS`). `LICENSE` continua ausente e a execução remota do CI ainda não foi confirmada nesta rodada. As seções abaixo descrevem o snapshot de 05/12/2026, não um retrato atual; decisões pendentes de licença/segurança/CI continuam válidas.
+
 **Data:** 05/12/2026
 
 **Escopo:** preparação local do repositório para uma futura publicação. Esta auditoria **não** cria repositório remoto, não configura remote, não faz stage/commit/tag/push e não aprova fases de gameplay.
 
-## Classificação
+## Classificação (snapshot de 05/12/2026)
 
 **Categoria 1 — preparado para revisão local do proprietário.** A publicação pública permanece **condicionada** à decisão de licença, visibilidade, canal de segurança e revisão das referências que serão enviadas; a categoria “pronta para publicar após aprovação” só poderá ser declarada depois dessas decisões. Nenhum segredo confirmado ou blob acima dos limites do GitHub foi encontrado na varredura disponível, mas isso não é uma garantia absoluta de segurança ou conformidade legal.
 

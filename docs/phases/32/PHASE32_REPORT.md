@@ -791,3 +791,21 @@ src/CCChaos.Game` 0 erros/0 avisos; `--phase31-capture` Release isolado rc=0 (15
 446 updates/15 frames, descarte 0/0/0); `git diff --check` limpo. Revisão
 manual/interativa em `./play` e aprovação estética permanecem `NOT VERIFIED`; Fases
 33+ não foram iniciadas.
+
+### Atualização posterior — versão 0.3.2 e build local (31/12/2026)
+
+Após o encerramento, por solicitação explícita do proprietário, a identidade de versão
+do projeto foi atualizada de `0.2.9` para `0.3.2` em `Directory.Build.props`, no título
+do painel Developer Tools (`DemoGame.DeveloperTools.cs`) e no `README.md`, que passou a
+registrar explicitamente que **0.3.2 corresponde à Fase 32 aceita**. A build de
+distribuição local foi gerada com `scripts/publish.sh --version 0.3.2 --target both`
+(rc=0), com `--validate-content` 0 erros/0 avisos e `release_package.py verify` rc=0
+para os dois pacotes em `artifacts/release/0.3.2/`:
+`CCChaos-0.3.2-linux-x64.tar.gz` (SHA-256
+`c100151303411d185ec83e4126b9af50e5070d4b5f645f2eb53b41ec0bb9c9af`),
+`CCChaos-0.3.2-win-x64.zip` (SHA-256
+`07d3710b137c66535afb52f0e7c2aa58f3dddf47e6131c757a527745c5336e26`), pastas
+publicadas e `SHA256SUMS`. O `release.json` registra `head: 9cbd1d9` e `dirty: true`,
+pois as alterações de versão/documentação ainda estavam sem commit. Não houve novo
+smoke gráfico, commit, tag ou push nesta atualização; a execução Windows permanece não
+verificada.

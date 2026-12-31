@@ -1,5 +1,9 @@
 # Progresso
 
+## Build de distribuição 0.3.2 (31/12/2026)
+
+A pedido do proprietário, após o encerramento e aceite da Fase 32, a identidade de versão foi atualizada de **`0.2.9`** para **`0.3.2`** em `Directory.Build.props` (`Version`, `PackageVersion`, `AssemblyVersion`, `FileVersion`, `InformationalVersion`), no literal do painel Developer Tools (`DemoGame.DeveloperTools.cs`) e nas referências do `README.md`; o README passou a declarar que a versão 0.3.2 corresponde à Fase 32 aceita (commit `9cbd1d9`, tag `phase-32`). A build local foi regenerada com `scripts/publish.sh --version 0.3.2 --target both` (rc=0; `--validate-content` 0 erros/0 avisos em ambos os alvos; `python3 scripts/release_package.py verify` rc=0 para o `.tar.gz` e o `.zip`). Ambiente: SDK 10.0.403, runtime 10.0.14 e MonoGame 3.8.6. Artefatos em `artifacts/release/0.3.2/`: `CCChaos-0.3.2-linux-x64.tar.gz` (SHA-256 `c100151303411d185ec83e4126b9af50e5070d4b5f645f2eb53b41ec0bb9c9af`), `CCChaos-0.3.2-win-x64.zip` (SHA-256 `07d3710b137c66535afb52f0e7c2aa58f3dddf47e6131c757a527745c5336e26`), `SHA256SUMS` e as pastas publicadas linux-x64/win-x64; `release.json` registra `head: 9cbd1d9`, `dirty: true`, `version: 0.3.2`. A build anterior de 0.3.2 foi substituída; buscas em `artifacts/release`, no home e em `/tmp` não localizaram builds antigas 0.2.9/0.3.0/0.3.1. Nesta rodada o smoke gráfico não foi reexecutado; as alterações de versão/README permanecem sem commit, tag ou push.
+
 ## Fase 32 — encerramento formal (31/12/2026)
 
 Por solicitação explícita do proprietário, a **Fase 32 — Revisão estrutural e técnica abrangente** foi encerrada em 31/12/2026, consolidada em commit e marcada com a tag anotada `phase-32`, com push de `main` e da tag para `origin`.
@@ -1243,7 +1247,7 @@ estão registrados na seção acima.
   `docs/phases/31/PHASE31_REPORT.md` e plano/roteiro manual de 14 itens em
   `docs/phases/31/PHASE31_TEST_PLAN.md`. Gate O `PARTIAL`: percurso manual físico
   completo (incluindo descer a trilha sul e observar o fade out/fade in) e aprovação
-  estética do proprietário não realizados; Fases 32+ não implementadas; nenhuma
+  estética do proprietário não realizados; Fases 32+ ainda não implementadas naquele momento; nenhuma
   operação Git mutável executada. Próximo passo permitido: revisão manual/visual do
   proprietário e decisão de aceite; somente após autorização explícita consolidar
   commit/tag e iniciar a Fase 32.

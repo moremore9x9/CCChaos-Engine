@@ -4,7 +4,7 @@
 Metadados do Documento:
 - Projeto: CCChaos Engine
 - Finalidade: Guia técnico oficial para desenvolvimento de jogos 2D sobre a CCChaos Engine
-- Último lote implementado: Fase 31 — Coleta Silvestre e Ecologia Sazonal (27/12/2026; coleta data-driven, ecologia sazonal, evento `amberBloom`, sete mapas ecológicos focados com acesso sul por contato na Fazenda e fade out/fade in via `ScreenFade`, árvores via `FarmProps.png`/`WildTreeAtlas`; Engine **EXTEND** em `TileGridQuery`; ver seção própria ao final), consolidada no corte aceito da Fase 31 (**aceita formalmente pelo proprietário em 27/12/2026**, tag `phase-31`; Fase 32 encerrada em 31/12/2026 por solicitação explícita do proprietário, consolidada em commit, marcada com a tag anotada `phase-32` e enviada ao remoto (`main` e tag), com suíte final **2.036/2.036** testes em Debug e Release, builds 0/0, `--validate-content` 0/0 e captura Release isolada rc=0; iniciada em 28/12/2026 como revisão estrutural e técnica contínua, incluindo Corrida automática/Auto Run, HUD vertical de estamina/vida, leitura no hover, colapso obrigatório sob `--dev-tools`, repetição contínua ao segurar UseTool, janela de dicas apenas sob preferência, hotbar dinâmica no topo com Travar barra de ferramentas, HUD superior deslocada e saída automática por contato das construções (casa/estufa), casa compacta 12×11 com arte provisória original de props e revisão/migração `phase32-1` com reconciliação, cartão superior do HUD com data/estação/clima/horário/ouro e arte provisória original `HudCard.png` — ver `docs/phases/32/`), preservando a correção de UX do modal de comércio (26/12/2026; clique esquerdo compra 1 unidade, segurar botão direito repete via `CommerceBuyRepeat` >650/600 ms, remoção de `Comprar`/`- quantidade +`; Engine **KEEP**; ver §16.23), consolidada no corte final da Fase 30 (**aceita formalmente pelo proprietário em 26/12/2026**, tag `phase-30`), preservando a Fase 29-B — Resumo Noturno de Remessas (lote isolado complementar à Fase 29 aceita, tag `phase-29`; Engine **KEEP**; ver seção final e `docs/phases/29b/PHASE29B_REPORT.md`), sucedendo a Fase 29 completa (Lotes A–H) — economia, lojas/comércio, comerciante itinerante, remessa diária, HUD de dinheiro `{0}g` abaixo do relógio, saldo/fazenda/data no inventário, save v1 aditivo, ciclos de 28/112 dias e relatório em `docs/phases/29/PHASE29_REPORT.md`, seguida da extração Engine pós-revisão (LOS em `TileCollision`, `TooltipPlacement`, `DeterministicRandom.NextSingle`, reuso de `ScrollWindow`). Engine: `ContainerTransaction` (EXTEND), `DeterministicRandom` (NEW), `TileCollision.HasLineOfSight` (MOVE/EXTEND), `TooltipPlacement` (MOVE). Game: `EconomyPricing`/`Wallet`/`ShippingBin`/`CommerceCatalog`/`CommerceState`/`CommerceService`/UI/persistência. A Fase 28 foi aceita em 18/12/2026 e a Fase 29 em 22/12/2026 (tag `phase-29`); a Fase 30 — Pesca foi implementada e verificada tecnicamente em 25/12/2026, recebeu arte provisória original (`FishingIcons.png`, D104/D105) e 8 capturas runtime em `docs/phases/30/captures/`, e foi aceita formalmente pelo proprietário em 26/12/2026 (tag `phase-30`, commit local, sem push); a arte final segue exclusiva do proprietário (`BLOCKED_OWNER_ASSET`) e os registros técnicos do agente (aprovação estética/manual `NOT VERIFIED`; gate E `PARTIAL`) permanecem históricos. Em 26/12/2026 a correção de comércio passou a usar abas **Comprar/Inventário** no modal (Inventário à direita de Comprar): Comprar exibe até 4 ofertas visíveis (4 em 480×270/800×600; 2 em 320×200), com sprite à esquerda, nome e preço unitário à direita, barra de rolagem lateral (setas, trilho e polegar arrastável), roda do mouse descendo a seleção item a item e sem botões Próxima/Anterior nem controles `Comprar`/`- quantidade +`; Inventário abre o inventário real 12×1 estilo baú. Na aba Comprar, clique esquerdo compra 1 unidade, `X`/`CheckAction` compra 1 da oferta selecionada e pressionar o botão direito compra 1 na hora, repetindo a compra de 1 em 1 enquanto segurado após >650 ms (reinício de 600 ms por repetição, conforme `ShopMenu`/`Game1` 1.6) via `CommerceBuyRepeat`; `TryBuyCommerceEntry` valida cursor/`CanReceivePurchase`, chama `CommerceService.TryBuy(quantity: 1)` e acumula no cursor via `TakePurchased`. A venda por clique esquerdo da pilha, clique direito de 1 unidade e Shift+direito da metade arredondada para cima usa `CommerceService` com quantidade opcional/idempotência incluindo quantidade; itens não aceitos ficam esmaecidos, cursor de compra só move/empilha/devolve com segurança e guarda de UI de 180 ms protege compras iniciais/`CheckAction` e vendas (sem bloquear os tiques de repetição). **1.825/1.825** testes em Debug e Release, `--validate-content` 0/0 e smoke Release isolado de 180 frames; layouts e `CommerceBuyRepeat` em testes novos/atualizados; Engine KEEP; inspeção visual/manual `NOT VERIFIED`; sem alterar a situação da Fase 29-B nem da Fase 30
+- Último lote implementado: Fase 32 — Revisão estrutural e técnica abrangente (28–31/12/2026; versão 0.3.2; revisão contínua encerrada em 31/12/2026 com commit, tag anotada `phase-32` e push de `main`/tag para `origin`, 2.036/2.036 testes em Debug e Release, builds 0/0, `--validate-content` 0/0 e captura Release isolada rc=0/15 PNGs; inclui Auto Run, HUD vertical/leitura no hover, colapso sob `--dev-tools`, repetição ao segurar UseTool, dicas sob preferência, hotbar dinâmica/Travar barra, `HudCard.png`, página Ouro & cheats, borda natural da Fazenda, casa compacta 12×11, saída automática de construções, estufa separada sem pedras nas bordas, mochilas 12/24/36 com `BackpackIcons.png`, itens no chão, notificações de item recebido, compra compacta e lançamento de pesca com barra/fisgada; Engine **KEEP**; ver seção própria ao final). Fase anterior: Fase 31 — Coleta Silvestre e Ecologia Sazonal (27/12/2026; coleta data-driven, ecologia sazonal, evento `amberBloom`, sete mapas ecológicos focados com acesso sul por contato na Fazenda e fade out/fade in via `ScreenFade`, árvores via `FarmProps.png`/`WildTreeAtlas`; Engine **EXTEND** em `TileGridQuery`; ver seção própria ao final), consolidada no corte aceito da Fase 31 (**aceita formalmente pelo proprietário em 27/12/2026**, tag `phase-31`; Fase 32 encerrada em 31/12/2026 por solicitação explícita do proprietário, consolidada em commit, marcada com a tag anotada `phase-32` e enviada ao remoto (`main` e tag), com suíte final **2.036/2.036** testes em Debug e Release, builds 0/0, `--validate-content` 0/0 e captura Release isolada rc=0; iniciada em 28/12/2026 como revisão estrutural e técnica contínua, incluindo Corrida automática/Auto Run, HUD vertical de estamina/vida, leitura no hover, colapso obrigatório sob `--dev-tools`, repetição contínua ao segurar UseTool, janela de dicas apenas sob preferência, hotbar dinâmica no topo com Travar barra de ferramentas, HUD superior deslocada e saída automática por contato das construções (casa/estufa), casa compacta 12×11 com arte provisória original de props e revisão/migração `phase32-1` com reconciliação, cartão superior do HUD com data/estação/clima/horário/ouro e arte provisória original `HudCard.png` — ver `docs/phases/32/`), preservando a correção de UX do modal de comércio (26/12/2026; clique esquerdo compra 1 unidade, segurar botão direito repete via `CommerceBuyRepeat` >650/600 ms, remoção de `Comprar`/`- quantidade +`; Engine **KEEP**; ver §16.23), consolidada no corte final da Fase 30 (**aceita formalmente pelo proprietário em 26/12/2026**, tag `phase-30`), preservando a Fase 29-B — Resumo Noturno de Remessas (lote isolado complementar à Fase 29 aceita, tag `phase-29`; Engine **KEEP**; ver seção final e `docs/phases/29b/PHASE29B_REPORT.md`), sucedendo a Fase 29 completa (Lotes A–H) — economia, lojas/comércio, comerciante itinerante, remessa diária, HUD de dinheiro `{0}g` abaixo do relógio, saldo/fazenda/data no inventário, save v1 aditivo, ciclos de 28/112 dias e relatório em `docs/phases/29/PHASE29_REPORT.md`, seguida da extração Engine pós-revisão (LOS em `TileCollision`, `TooltipPlacement`, `DeterministicRandom.NextSingle`, reuso de `ScrollWindow`). Engine: `ContainerTransaction` (EXTEND), `DeterministicRandom` (NEW), `TileCollision.HasLineOfSight` (MOVE/EXTEND), `TooltipPlacement` (MOVE). Game: `EconomyPricing`/`Wallet`/`ShippingBin`/`CommerceCatalog`/`CommerceState`/`CommerceService`/UI/persistência. A Fase 28 foi aceita em 18/12/2026 e a Fase 29 em 22/12/2026 (tag `phase-29`); a Fase 30 — Pesca foi implementada e verificada tecnicamente em 25/12/2026, recebeu arte provisória original (`FishingIcons.png`, D104/D105) e 8 capturas runtime em `docs/phases/30/captures/`, e foi aceita formalmente pelo proprietário em 26/12/2026 (tag `phase-30`, commit local, sem push); a arte final segue exclusiva do proprietário (`BLOCKED_OWNER_ASSET`) e os registros técnicos do agente (aprovação estética/manual `NOT VERIFIED`; gate E `PARTIAL`) permanecem históricos. Em 26/12/2026 a correção de comércio passou a usar abas **Comprar/Inventário** no modal (Inventário à direita de Comprar): Comprar exibe até 4 ofertas visíveis (4 em 480×270/800×600; 2 em 320×200), com sprite à esquerda, nome e preço unitário à direita, barra de rolagem lateral (setas, trilho e polegar arrastável), roda do mouse descendo a seleção item a item e sem botões Próxima/Anterior nem controles `Comprar`/`- quantidade +`; Inventário abre o inventário real 12×1 estilo baú. Na aba Comprar, clique esquerdo compra 1 unidade, `X`/`CheckAction` compra 1 da oferta selecionada e pressionar o botão direito compra 1 na hora, repetindo a compra de 1 em 1 enquanto segurado após >650 ms (reinício de 600 ms por repetição, conforme `ShopMenu`/`Game1` 1.6) via `CommerceBuyRepeat`; `TryBuyCommerceEntry` valida cursor/`CanReceivePurchase`, chama `CommerceService.TryBuy(quantity: 1)` e acumula no cursor via `TakePurchased`. A venda por clique esquerdo da pilha, clique direito de 1 unidade e Shift+direito da metade arredondada para cima usa `CommerceService` com quantidade opcional/idempotência incluindo quantidade; itens não aceitos ficam esmaecidos, cursor de compra só move/empilha/devolve com segurança e guarda de UI de 180 ms protege compras iniciais/`CheckAction` e vendas (sem bloquear os tiques de repetição). **1.825/1.825** testes em Debug e Release, `--validate-content` 0/0 e smoke Release isolado de 180 frames; layouts e `CommerceBuyRepeat` em testes novos/atualizados; Engine KEEP; inspeção visual/manual `NOT VERIFIED`; sem alterar a situação da Fase 29-B nem da Fase 30
 - Última tag local: `phase-32` no commit de encerramento da Fase 32 (tag anterior: `phase-31`; tags históricas: `phase-30`, `phase-29`, `phase-28` etc.; fases 25–27 evoluíram localmente, Fase 27 em `7136316`)
 - Revisão Git de Referência: commit de encerramento da Fase 32 (revisão estrutural e técnica contínua, documentação e testes) marcado com a tag anotada `phase-32`; `main` e `phase-32` enviados para `origin`
 - Data de Publicação: Dezembro de 2026
@@ -2564,7 +2564,7 @@ Pesca foi implementada e verificada tecnicamente (1.796/1.796 testes em Debug e 
 validação de conteúdo 0/0, smoke Release isolado, arte provisória original `FishingIcons.png`
 e 8 capturas runtime em `docs/phases/30/captures/`), sem commit/tag/push; a aprovação
 estética/manual do proprietário e a arte final seguem pendentes (`NOT VERIFIED`/
-`BLOCKED_OWNER_ASSET`, gate E `PARTIAL`), e a Fase 31 não foi iniciada.
+`BLOCKED_OWNER_ASSET`, gate E `PARTIAL`), e a Fase 31 ainda não havia sido iniciada naquele momento.
 
 ### 16.22 Comércio com abas Comprar/Inventário, ofertas com sprite e lista rolável (26/12/2026)
 
@@ -3158,32 +3158,32 @@ O objetivo é “zero alocações no caminho medido quando nada muda”, não �
 
 ## Capítulo 19: Limitações Atuais e Roadmap de Desenvolvimento
 
-> **Status em 05/12/2026:** HEAD de referência `aacbe8b`; a Fase 25 está implementada na árvore local como desenvolvimento **0.2.5**, sem commit, tag ou release da fase. As Fases 0–24 têm trabalho implementado e registros de verificação automática; a Fase 25 ainda depende de aceite manual do proprietário. Consulte [PROGRESS.md](PROGRESS.md), [DECISIONS.md](DECISIONS.md) e [GITHUB_READINESS.md](operations/GITHUB_READINESS.md).
+> **Status em 31/12/2026:** HEAD `9cbd1d9`; a **Fase 32 — Revisão estrutural e técnica abrangente** foi encerrada e aceita pelo proprietário em 31/12/2026 (commit consolidado, tag anotada `phase-32`, `main` e tag enviados ao `origin`), com identidade de versão **0.3.2** (alterações locais de versão/README ainda sem commit). Verificação do corte: **2.036/2.036** testes em Debug e Release, builds 0/0, `--validate-content` 0/0 e captura Release isolada rc=0 (15 PNGs); a build local 0.3.2 está em `artifacts/release/0.3.2/` (Linux x64/Windows x64). A revisão manual/interativa e a aprovação estética permanecem `NOT VERIFIED`; as Fases 33+ não estão autorizadas. Consulte [PROGRESS.md](PROGRESS.md), [ARCHITECTURE.md](ARCHITECTURE.md), [DECISIONS.md](DECISIONS.md) e [GITHUB_READINESS.md](operations/GITHUB_READINESS.md) (auditoria histórica de 05/12/2026 com atualização de estado de 31/12/2026).
 
 ### 19.1 Estado Atual
 
 | Área | Estado | Limite principal |
 |---|---|---|
 | Engine reutilizável | Implementada | Cenas, mapas Tiled, colisão, entidades, input composto, targeting, animação, áudio, câmera, UI de slots, navegação BFS, relógio/scheduler, persistência JSON, combate genérico e diagnóstico |
-| Jogo de demonstração | Implementado até a Fase 30 (Fase 29 aceita em 22/12/2026, tag `phase-29`; Fase 30 aceita em 26/12/2026, tag `phase-30`) | Fazenda e casa jogáveis, agricultura, inventário real, recursos, NPC, baú de 36 slots, treino diagnóstico, título, perfis, menu do jogador, economia/lojas/comércio itinerante, remessa diária, HUD de ouro e pesca (Fase 30: minijogo, equipamento, covos, coleção, tesouros, ícones provisórios originais e capturas runtime; arte final pendente); distribuição desktop |
-| Interface | Parcial | Inventário, opções, mapa, título e diálogo funcionam; várias abas do menu são placeholders explícitos |
-| Conteúdo | Parcial | Mapas e assets originais/provisórios; sem elenco, conteúdo de temporadas ou áudio final |
-| Persistência | Implementada | Save JSON versionado por perfil; sem checksum, criptografia, autosave contínuo ou sincronização em nuvem |
+| Jogo de demonstração | Implementado até a Fase 32 (aceita em 31/12/2026, tag `phase-32`; versão 0.3.2) | Fazenda com borda natural, casa compacta 12×11, estufa separada, agricultura, inventário real 12/24/36, itens no chão com coleta e notificações, recursos, NPCs, baú de 36 slots, treino diagnóstico, título, perfis, menu do jogador, economia/lojas/comércio itinerante, remessa diária, HUD superior/cartão e ouro; pesca com lançamento por carga, fisgada por timing, minijogo, equipamento, covos, coleção e tesouros; coleta silvestre em sete mapas ecológicos; arte final pendente |
+| Interface | Parcial | Funcionam inventário, opções, mapa, título, diálogo, hotbar/HUD e as abas Inventory, Social (lista de NPCs), Map, Collections (Peixes), Options e Exit; Skills, Crafting, Animals e Powers seguem parciais/placeholders explícitos |
+| Conteúdo | Parcial | Mapas e assets originais/provisórios; sete mapas ecológicos, estufa e recursos atuais; sem elenco completo, festivais ou áudio final |
+| Persistência | Implementada | Save JSON versionado por perfil, aditivo e com migrações; sem checksum, criptografia, autosave contínuo ou sincronização em nuvem |
 | Plataformas | Linux x64 executado; Windows x64 cross-published | Execução Windows não verificada; Android/macOS fora do escopo atual |
 | Co-op/multiplayer | Removido do escopo | Não há rede, servidor ou segundo jogador |
-| Distribuição | Pipeline local da Fase 23 | Pacotes self-contained não publicados; sem updater, code signing ou loja |
+| Distribuição | Pipeline local (`scripts/publish.sh`); pacotes 0.3.2 em `artifacts/release/0.3.2/` | Pacotes self-contained não publicados; sem updater, code signing ou loja; Windows empacotado não executado |
 
-A baseline da Fase 25 tinha **1.194 testes** em Debug e Release, builds sem warnings/erros e validação de conteúdo 0/0 na origem e nas saídas. Em 22/12/2026, após a Fase 29 (Lotes A–H), o segundo NPC `farm.traveler`, os ajustes de arte/UI/NPC itinerante e a extração Engine pós-revisão, a suíte tem **1.736 testes aprovados em Debug e Release**, 0 falhas/skips, `--validate-content` 0 erros/0 avisos e smoke Release isolado com 180 frames; a Fase 29 foi aceita formalmente pelo proprietário em 22/12/2026 (tag `phase-29`). Em 25/12/2026, após a Fase 30 — Pesca, sua arte provisória e capturas, a suíte tinha **1.796 testes aprovados em Debug e Release**, 0 falhas/skips, `--validate-content` 0 erros/0 avisos, smoke Release isolado com 180 frames exit 0 e captura Release isolada rc=0 com 8 PNGs. Em 26/12/2026, após as correções finais de comércio, o corte final foi verificado com **1.825 testes aprovados em Debug e Release** (0 falhas/skips, `--validate-content` 0/0, smoke Release isolado de 180 frames exit 0) e **aceito formalmente pelo proprietário** com commit local e tag `phase-30`; a arte de pesca permanece provisória (arte final `BLOCKED_OWNER_ASSET`, exclusiva do proprietário), os registros do agente de gate E `PARTIAL`/revisão visual `NOT VERIFIED` permanecem históricos e a Fase 31 não foi iniciada. Contagens e resultados devem ser reconfirmados na HEAD usada, não presumidos a partir deste capítulo.
+A baseline da Fase 25 tinha **1.194 testes** em Debug e Release; após a Fase 29 foram **1.736**, após a Fase 30 **1.825** no corte final aceito (tag `phase-30`) e após a Fase 31 **1.895**. Em 31/12/2026 a revisão pós-aceite da Fase 31 passou a **2.032/2.032** testes (sete mapas ecológicos, 15 capturas) e o encerramento da Fase 32 fixou a baseline atual em **2.036/2.036** testes em Debug e Release (0 falhas/skips), builds 0 warnings/0 erros, `--validate-content` 0 erros/0 avisos, `--phase31-capture` Release isolado rc=0 (15 PNGs) e pacotes locais 0.3.2 verificados. Contagens e resultados devem ser reconfirmados na HEAD usada, não presumidos a partir deste capítulo.
 
 ### 19.2 Limitações Técnicas
 
 - **Sem física:** `TileCollision` resolve AABBs contra uma grade; não há gravidade, impulso, plataformas móveis ou resposta entre corpos.
 - **Sem ECS:** `Entity` representa identidade, posição e tamanho; comportamento é composto no jogo.
 - **Navegação restrita:** BFS determinística em quatro direções para agentes de 1×1 tile; sem A*, navmesh, custo por terreno, diagonais, suavização ou ocupação entre agentes.
-- **Tempo game-owned:** `SimulationClock` e o scheduler são mecanismos da Engine; calendário, sono, colapso e virada de dia são políticas do Game. Não há clima, festivais ou rotina geral de NPC.
+- **Tempo e clima game-owned:** `SimulationClock` e o scheduler são mecanismos da Engine; calendário, sono, colapso, virada de dia e clima (`ValleyWeather`/`WeatherKind`: Sunny, Rain, Wind, Storm, Snow) são políticas do Game. Não há festivais nem rotina geral/agenda ampla de NPCs.
 - **Sem framework genérico de ferramentas:** `TargetResolver` fornece targeting; elegibilidade, alcance, custo e mutações continuam no Game.
 - **UI específica:** a Engine fornece geometria/seleção de slots, foco e utilidades de texto; o menu, HUD, título e diálogo são do jogo. Não há framework de widgets.
-- **Conteúdo parcial:** o menu tem dez abas, mas apenas inventário, opções, mapa, saída e Social (parcial) têm função; as demais são placeholders.
+- **Conteúdo parcial:** o menu tem dez abas; Inventory, Options, Map, Exit, Social (lista de NPCs) e Collections (Peixes) têm função real; Skills, Crafting, Animals e Powers seguem parciais/placeholders. Não há culinária, máquinas, missões, museu, XP/profissões ou relacionamentos completos.
 - **Sem hot reload ou streaming:** mapas e JSON são carregados no startup; todos os mapas da demo ficam em memória.
 - **Sem threading ou save assíncrono:** `JsonSaveStore` é síncrono e não deve rodar no caminho por frame.
 - **Sem criptografia/checksum:** saves são JSON legível; não armazene dados sensíveis.
@@ -3201,11 +3201,11 @@ A baseline da Fase 25 tinha **1.194 testes** em Debug e Release, builds sem warn
 | Android | Fora do escopo atual | Sem projeto, build ou runtime |
 | macOS | Não verificado | Sem build ou teste registrado; não presuma suporte |
 
-Pacote self-contained dispensa o SDK .NET no destino, mas ainda depende de driver OpenGL, bibliotecas nativas do sistema, áudio e permissões de arquivo. Publicar não prova execução.
+Pacote self-contained dispensa o SDK .NET no destino, mas ainda depende de driver OpenGL, bibliotecas nativas do sistema, áudio e permissões de arquivo. Publicar não prova execução. O pipeline local `scripts/publish.sh` gera pacotes self-contained 0.3.2 para linux-x64 e win-x64 em `artifacts/release/0.3.2/`; Windows continua cross-published e não executado.
 
 ### 19.4 Roadmap e Limites de Autorização
 
-O Master Development Plan 3.0 e as decisões registradas continuam sendo as referências de planejamento. A Fase 25 é o lote atualmente implementado; **a Fase 26 não está autorizada**, e este guia não define cronograma, escopo ou promessa de release.
+O Master Development Plan 3.0 e as decisões registradas continuam sendo as referências de planejamento. A **Fase 32** é a fase atual encerrada e aceita (versão 0.3.2), com commit `9cbd1d9`, tag `phase-32` e push de `main`/tag para o `origin`; **as Fases 33+ não estão autorizadas**, o bloco originalmente planejado como Fase 32 (Minas) não foi executado e aguarda decisão do proprietário sobre numeração/escopo, e este guia não define cronograma, escopo ou promessa de release.
 
 Trabalho futuro precisa de autorização explícita e deve priorizar correção, fidelidade funcional verificável, integridade de save e estabilidade antes de apresentação. Candidatos já registrados, sem autorização automática:
 
@@ -3573,9 +3573,11 @@ alteração da Engine (**KEEP**) e sem iniciar a Fase 30. Documentação complet
 
 ## Fase 30 — Pesca
 
-Lote implementado em 25/12/2026 sobre `main` / `ecbfc60`, sem mutações Git; **não
-aceito** (gate N com arte provisória e capturas entregues, mas aprovação estética/manual
-do proprietário `NOT VERIFIED`; arte final `BLOCKED_OWNER_ASSET`; gate E `PARTIAL`). A
+Lote implementado em 25/12/2026 sobre `main` / `ecbfc60`, sem mutações Git naquele
+momento; **aceito formalmente pelo proprietário em 26/12/2026** (commit local e tag
+anotada `phase-30`, sem push), preservando o registro técnico como histórico (gate N com
+arte provisória e capturas entregues, aprovação estética/manual do proprietário
+`NOT VERIFIED`; arte final `BLOCKED_OWNER_ASSET`; gate E `PARTIAL`). A
 política D104 (25/12/2026) autorizou pixels provisórios originais e a D105 registrou o
 atlas `FishingIcons.png`, o `iconTextureAsset` opcional por item e o modo
 `--phase30-capture`. A verificação técnica observou builds Debug/Release 0/0,
@@ -3906,7 +3908,8 @@ aditivo: fixtures legadas sem `foraging.json` continuam aceitas.
   estética/manual, percurso físico manual pela trilha sul/zonas e observação manual do
   fade (Gate O `PARTIAL`) `NOT VERIFIED`; capturas não provam input físico, áudio,
   transições contínuas nem Windows/Android; sem XP/profissões/culinária/crafting/
-  máquinas/missões/museu/novas regiões (Fases 32+ não implementadas).
+  máquinas/missões/museu/novas regiões (Fases 33+ não implementadas; a Fase 32 foi
+  encerrada em 31/12/2026 — ver seção própria ao final).
 
 ## Fase 32 — revisão contínua: Corrida automática (28/12/2026)
 
@@ -4148,3 +4151,40 @@ com **Engine KEEP** (sem API genérica nova; detalhes de uso em §16.13 e §16.1
   suíte **2.008/2.008** em Debug e Release, `--validate-content` 0/0 e smoke Release
   isolado `--frames 180` rc=0. A confirmação visual/manual em `./play` permanece
   `NOT VERIFIED`.
+
+## Encerramento da Fase 32, versão 0.3.2 e lotes finais (31/12/2026)
+
+- **Estado e Git:** a Fase 32 — Revisão estrutural e técnica abrangente foi encerrada
+  em 31/12/2026 por solicitação explícita do proprietário, consolidada no commit
+  `9cbd1d9`, marcada com a tag anotada `phase-32` e enviada ao `origin` junto com
+  `main`. A identidade de versão foi atualizada de 0.2.9 para **0.3.2** em
+  `Directory.Build.props`, no título do painel Developer Tools e no `README.md`; as
+  alterações de versão/README permanecem locais e sem commit. O bloco originalmente
+  planejado como Fase 32 (Minas) não foi executado; Fases 33+ não estão autorizadas.
+- **Verificação do corte:** builds Debug e Release 0 warnings/0 erros; suíte
+  **2.036/2.036** em Debug e Release (0 falhas/0 skips); `--validate-content` 0/0;
+  `--phase31-capture` Release isolado rc=0 (15 PNGs, 446 updates/15 frames, descarte
+  0/0/0); `git diff --check` limpo. A build de distribuição
+  `scripts/publish.sh --version 0.3.2 --target both` terminou com rc=0 para linux-x64
+  e win-x64, com `--validate-content` 0/0 e `release_package.py verify` rc=0 nos dois
+  pacotes em `artifacts/release/0.3.2/` (`CCChaos-0.3.2-linux-x64.tar.gz`,
+  `CCChaos-0.3.2-win-x64.zip`, pastas publicadas e `SHA256SUMS`). Revisão
+  manual/interativa, aprovação estética, áudio e execução Windows permanecem
+  `NOT VERIFIED`.
+- **Borda natural da Fazenda (29/12/2026):** `Content/Maps/Farm.tmj` teve 407 tiles de
+  pedra (`gid` 33/34, terreno `stone`) das bordas substituídos por grama natural
+  determinística (`gid` 1–6 via `1 + (x*7 + y*11) % 6`), sem tile `stone` restante,
+  preservando camadas, objetos, colisões, contagens e `contentRevision` (`phase29-2`).
+  A colisão externa continua sólida via `DynamicObstacleGrid`/`TileCollision`; a borda
+  interna de grama é caminhável/farmável/escarificável. Engine **KEEP**; Game
+  **EXTEND**. Teste `FarmMapBorderIsNaturalGrassWithoutStoneTiles` em
+  `FarmMapTests` e expectativa de `(0,0)` atualizada em `TerrainSemanticsTests`.
+- **Demais lotes finais:** já documentados nas seções próprias deste guia — Ouro &
+  cheats no Developer Tools (`AdministrativeAdjustment`, botões fixos de 100g a
+  1.000.000g pela `Wallet`, checkpoint/rewind), casa compacta 12×11 e estufa separada
+  sem pedras nas bordas (§16.15), mochilas 12/24/36 com `BackpackIcons.png` e compra
+  compacta (§16.24/§16.25), lançamento de pesca com barra de carga e fisgada por
+  timing (seção da Fase 30), itens do inventário no chão e notificações (seções
+  finais). A arte nova da fase é provisória original sob D104 e registrada em
+  `docs/ART_PRODUCTION.md` (`provisional`), nunca substituta da arte final do
+  proprietário.
