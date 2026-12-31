@@ -104,9 +104,9 @@ public sealed class ForagingInventoryTests
         ForagingSession bushSession = ForagingTestData.Create(seed: 31, startingDay: 4);
         Inventory full = ForagingTestData.NewInventory();
         ForagingTestData.FillInventory(full);
-        ForageActionOutcome bushFail = bushSession.CollectAt(ForagingTestData.MapId, 25, 20, 4, full, Items);
+        ForageActionOutcome bushFail = bushSession.CollectAt(ForagingTestData.BrambleMapId, 8, 10, 4, full, Items);
         Assert.Equal(ForageActionResult.InventoryFull, bushFail.Result);
-        Assert.All(bushSession.BushesForMap(ForagingTestData.MapId, 4),
+        Assert.All(bushSession.BushesForMap(ForagingTestData.BrambleMapId, 4),
             bush => Assert.False(bush.HarvestedToday));
         bushSession.ValidateState(Items);
 
@@ -117,15 +117,15 @@ public sealed class ForagingInventoryTests
             trees: [ForagingTestData.TreeSave(entity, "sunwillow", tile.X, tile.Y, 4, mossLevel: 2)]);
         ForagingSession mossSession = ForagingTestData.Restore(state);
         Assert.Equal(ForageActionResult.InventoryFull,
-            mossSession.CollectAt(ForagingTestData.MapId, tile.X, tile.Y, 4, full, Items).Result);
-        Assert.Equal(2, mossSession.TreesForMap(ForagingTestData.MapId).Single(tree => tree.EntityId == entity).MossLevel);
+            mossSession.CollectAt(ForagingTestData.NurseryMapId, tile.X, tile.Y, 4, full, Items).Result);
+        Assert.Equal(2, mossSession.TreesForMap(ForagingTestData.NurseryMapId).Single(tree => tree.EntityId == entity).MossLevel);
         full.Remove("cropAProduce", full.Slots.Single(slot => slot.ItemId == "cropAProduce").Quantity, Items);
-        ForageActionOutcome moss = mossSession.CollectAt(ForagingTestData.MapId, tile.X, tile.Y, 4, full, Items);
+        ForageActionOutcome moss = mossSession.CollectAt(ForagingTestData.NurseryMapId, tile.X, tile.Y, 4, full, Items);
         Assert.Equal(ForageActionResult.Collected, moss.Result);
         Assert.Equal("treeMoss", moss.ItemId);
         Assert.Equal(2, moss.Quantity);
-        Assert.Equal(0, mossSession.TreesForMap(ForagingTestData.MapId).Single(tree => tree.EntityId == entity).MossLevel);
-        Assert.Single(mossSession.TreesForMap(ForagingTestData.MapId));
+        Assert.Equal(0, mossSession.TreesForMap(ForagingTestData.NurseryMapId).Single(tree => tree.EntityId == entity).MossLevel);
+        Assert.Single(mossSession.TreesForMap(ForagingTestData.NurseryMapId));
 
         // Corte maduro: recompensas wood+sap são atômicas; com um slot apenas falha e preserva a árvore.
         Inventory oneSlot = ForagingTestData.NewInventory();
@@ -133,15 +133,15 @@ public sealed class ForagingInventoryTests
         oneSlot.Remove("cropAProduce", oneSlot.Slots.Single(slot => slot.ItemId == "cropAProduce").Quantity, Items);
         ForagingSession chopSession = ForagingTestData.Create(seed: 31, startingDay: 4);
         for (int hit = 0; hit < 3; hit++)
-            Assert.Equal(ForageActionResult.Damaged, chopSession.ChopWildTree(ForagingTestData.MapId,
-                31, 5, FarmingItemIds.Axe, oneSlot, Items).Result);
-        ForageActionOutcome chopFail = chopSession.ChopWildTree(ForagingTestData.MapId, 31, 5,
+            Assert.Equal(ForageActionResult.Damaged, chopSession.ChopWildTree(ForagingTestData.GroveMapId,
+                8, 8, FarmingItemIds.Axe, oneSlot, Items).Result);
+        ForageActionOutcome chopFail = chopSession.ChopWildTree(ForagingTestData.GroveMapId, 8, 8,
             FarmingItemIds.Axe, oneSlot, Items);
         Assert.Equal(ForageActionResult.InventoryFull, chopFail.Result);
         Assert.Equal(0, oneSlot.Count("wood"));
         Assert.Equal(0, oneSlot.Count("sap"));
-        WildTreeView preserved = chopSession.TreesForMap(ForagingTestData.MapId)
-            .Single(tree => tree.EntityId == "tree.ecology.sunwillow01");
+        WildTreeView preserved = chopSession.TreesForMap(ForagingTestData.GroveMapId)
+            .Single(tree => tree.EntityId == "tree.grove.sunwillow01");
         Assert.Equal(1, preserved.RemainingHits);
         chopSession.ValidateState(Items);
 
@@ -150,12 +150,12 @@ public sealed class ForagingInventoryTests
         ForagingTestData.FillInventory(twoSlots);
         twoSlots.Remove("cropAProduce", twoSlots.Slots.Single(slot => slot.ItemId == "cropAProduce").Quantity, Items);
         twoSlots.Remove("slime", twoSlots.Slots.Single(slot => slot.ItemId == "slime").Quantity, Items);
-        Assert.Equal(ForageActionResult.Chopped, chopSession.ChopWildTree(ForagingTestData.MapId,
-            31, 5, FarmingItemIds.Axe, twoSlots, Items).Result);
+        Assert.Equal(ForageActionResult.Chopped, chopSession.ChopWildTree(ForagingTestData.GroveMapId,
+            8, 8, FarmingItemIds.Axe, twoSlots, Items).Result);
         Assert.Equal(6, twoSlots.Count("wood"));
         Assert.Equal(2, twoSlots.Count("sap"));
-        Assert.DoesNotContain(chopSession.TreesForMap(ForagingTestData.MapId),
-            tree => tree.EntityId == "tree.ecology.sunwillow01");
+        Assert.DoesNotContain(chopSession.TreesForMap(ForagingTestData.GroveMapId),
+            tree => tree.EntityId == "tree.grove.sunwillow01");
     }
 
     [Fact]

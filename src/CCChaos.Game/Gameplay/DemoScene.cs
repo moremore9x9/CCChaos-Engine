@@ -124,6 +124,7 @@ internal sealed class DemoScene : IScene
     private readonly ForagingCatalog _foragingCatalog;
     private readonly Texture2D _foragingSprites;
     private readonly Texture2D _foragingIcons;
+    private readonly Texture2D _farmPropsTexture;
     private readonly HashSet<Point> _foragingBlockedCells = [];
     private readonly HoldInputTracker<DemoAction> _holdInput = new();
     private FishingPhase _fishingPhase = FishingPhase.Idle;
@@ -256,7 +257,8 @@ internal sealed class DemoScene : IScene
         Func<TitleKey, string>? getText = null, Func<ulong>? getWorldSeed = null,
         ForagingSession? foraging = null, ForagingCatalog? foragingCatalog = null,
         Texture2D? foragingSpriteTexture = null, Texture2D? foragingIconTexture = null,
-        Func<bool>? isAutoRun = null, Action<string, int>? itemGained = null)
+        Func<bool>? isAutoRun = null, Action<string, int>? itemGained = null,
+        Texture2D? farmPropsTexture = null)
     {
         _graphicsDevice = graphicsDevice;
         _renderer = renderer;
@@ -316,6 +318,7 @@ internal sealed class DemoScene : IScene
         _foragingCatalog = foragingCatalog ?? throw new ArgumentNullException(nameof(foragingCatalog));
         _foragingSprites = foragingSpriteTexture ?? throw new ArgumentNullException(nameof(foragingSpriteTexture));
         _foragingIcons = foragingIconTexture ?? throw new ArgumentNullException(nameof(foragingIconTexture));
+        _farmPropsTexture = farmPropsTexture ?? throw new ArgumentNullException(nameof(farmPropsTexture));
         _farmSlots = CreateFarmSlots(farming.Farmland, area.Id, configuration.TileSize);
         _farmDrawOrder = new DrawItem[Math.Max(1, _farmSlots.Length)];
         _collisionGrid = new DynamicObstacleGrid(_area.Map);
@@ -2504,14 +2507,15 @@ internal sealed class DemoScene : IScene
     }
 
     /// <summary>
-    /// Mantém na grade dinâmica somente as células ocupadas por árvores silvestres já enraizadas.
-    /// A colisão de recursos continua sob posse exclusiva do ResourceCollisionHydrator.
+    /// Mantém na grade dinâmica as células ocupadas por árvores silvestres já enraizadas e por
+    /// arbustos persistentes. A colisão de recursos continua sob posse exclusiva do
+    /// ResourceCollisionHydrator.
     /// </summary>
     private void SyncForagingCollision()
     {
-        var desired = new HashSet<Point>();
-        foreach (WildTreeView tree in _foraging.TreesForMap(_area.Id))
-            if (tree.Stage >= 1) desired.Add(new Point(tree.TileX, tree.TileY));
+        HashSet<Point> desired = ForagingCollisionCells(
+            _foraging.TreesForMap(_area.Id),
+            _foraging.BushesForMap(_area.Id, _getDay()));
         var removed = new List<Point>();
         foreach (Point cell in _foragingBlockedCells)
             if (!desired.Contains(cell)) removed.Add(cell);
@@ -2522,6 +2526,17 @@ internal sealed class DemoScene : IScene
         }
         foreach (Point cell in desired)
             if (_foragingBlockedCells.Add(cell)) _collisionGrid.AddObstacle(cell.X, cell.Y);
+    }
+
+    internal static HashSet<Point> ForagingCollisionCells(
+        IEnumerable<WildTreeView> trees, IEnumerable<ForageBushView> bushes)
+    {
+        var cells = new HashSet<Point>();
+        foreach (WildTreeView tree in trees)
+            if (tree.Stage >= 1) cells.Add(new Point(tree.TileX, tree.TileY));
+        foreach (ForageBushView bush in bushes)
+            cells.Add(new Point(bush.TileX, bush.TileY));
+        return cells;
     }
 
     private void DrawForaging()
@@ -2594,23 +2609,15 @@ internal sealed class DemoScene : IScene
         foreach (WildTreeView tree in _foraging.TreesForMap(_area.Id))
         {
             var cellRect = new Rectangle(tree.TileX * tileSize, tree.TileY * tileSize, tileSize, tileSize);
-            if (!cellRect.Intersects(visible)) continue;
-            int speciesIndex = 0;
-            for (int i = 0; i < _foragingCatalog.TreeSpecies.Count; i++)
-                if (string.Equals(_foragingCatalog.TreeSpecies[i].Id, tree.SpeciesId, StringComparison.Ordinal))
-                {
-                    speciesIndex = i;
-                    break;
-                }
-            int stage = Math.Clamp(tree.Stage, 0, 3);
-            int frame = speciesIndex * 4 + stage;
-            var position = new Vector2(cellRect.X - 8, cellRect.Y - 16);
-            _renderer.DrawSprite(_foragingSprites, position, Color.White,
-                ForagingSpriteAtlas.GetCell(frame));
+            Rectangle destination = WildTreeAtlas.GetDestination(tree.TileX, tree.TileY, tree.Stage, tileSize);
+            if (!cellRect.Intersects(visible) && !destination.Intersects(visible)) continue;
+            _renderer.DrawSprite(_farmPropsTexture, destination, Color.White,
+                WildTreeAtlas.GetSource(tree.SpeciesId));
             if (tree.MossLevel > 0)
             {
                 int mossFrame = tree.MossLevel >= 2 ? 19 : 17;
-                _renderer.DrawSprite(_foragingSprites, position, Color.White,
+                _renderer.DrawSprite(_foragingSprites,
+                    new Vector2(cellRect.X - 8, cellRect.Y - 16), Color.White,
                     ForagingSpriteAtlas.GetCell(mossFrame));
             }
         }

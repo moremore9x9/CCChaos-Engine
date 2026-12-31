@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using CCChaos.Game.Economy;
 using CCChaos.Game.Farming;
 using CCChaos.Game.Foraging;
+using Microsoft.Xna.Framework;
 using Xunit;
 
 namespace CCChaos.Engine.Tests;
@@ -19,9 +20,12 @@ public sealed class ForagingContentTests
         ForagingCatalog catalog = ForagingTestData.Catalog;
         Assert.Equal(ForagingCatalog.CurrentVersion, catalog.Version);
         Assert.Equal(19, catalog.Items.Count);
-        Assert.Single(catalog.Maps);
-        Assert.Equal("ecologyGrove", catalog.Maps[0].MapId);
-        Assert.Equal(9, catalog.Maps[0].PoolList.Length);
+        Assert.Equal(
+            ["ecologyMeadow", "ecologyGrove", "ecologyNursery", "ecologyShaded",
+                "ecologyBramble", "ecologyBeach", "ecologyAmberGlade"],
+            catalog.Maps.Select(map => map.MapId));
+        Assert.Equal([4, 1, 1, 1, 1, 2, 1], catalog.Maps.Select(map => map.PoolList.Length));
+        Assert.Equal(11, catalog.Maps.Sum(map => map.PoolList.Length));
         Assert.Equal(3, catalog.BushSpecies.Count);
         Assert.Equal(3, catalog.TreeSpecies.Count);
         Assert.Equal("amberBloom", catalog.Event.Id);
@@ -35,27 +39,42 @@ public sealed class ForagingContentTests
     [Fact]
     public void CatalogTablesDeclareExpectedSourcesAndLimits()
     {
-        ForageMapDefinition map = ForagingTestData.MapConfig;
-        Assert.Equal(6, map.DailyBudget);
-        Assert.Equal(24, map.WeeklyBudget);
-        Assert.Equal(24, map.MaxActive);
-        Assert.Equal(2, map.MinimumSpacing);
-        Assert.Equal(3, map.ExpiresAfterDays);
-        Assert.Equal(3, map.SpawnMinimumDistanceFromPlayer);
-        Assert.All(map.PoolList, pool =>
+        (string MapId, int Daily, int Weekly, int Max)[] budgets =
+        [
+            ("ecologyMeadow", 6, 24, 24),
+            ("ecologyGrove", 4, 16, 16),
+            ("ecologyNursery", 2, 8, 8),
+            ("ecologyShaded", 4, 16, 16),
+            ("ecologyBramble", 3, 12, 12),
+            ("ecologyBeach", 5, 20, 20),
+            ("ecologyAmberGlade", 3, 12, 8),
+        ];
+        foreach ((string mapId, int daily, int weekly, int max) in budgets)
         {
-            Assert.NotEmpty(pool.Seasons);
-            Assert.NotEmpty(pool.TerrainTags);
-            Assert.All(pool.Entries, entry => Assert.True(entry.Weight > 0 && entry.MinQuantity >= 1
-                && entry.MaxQuantity >= entry.MinQuantity));
-        });
+            ForageMapDefinition map = ForagingTestData.MapConfigFor(mapId);
+            Assert.Equal(daily, map.DailyBudget);
+            Assert.Equal(weekly, map.WeeklyBudget);
+            Assert.Equal(max, map.MaxActive);
+            Assert.Equal(2, map.MinimumSpacing);
+            Assert.Equal(3, map.ExpiresAfterDays);
+            Assert.Equal(3, map.SpawnMinimumDistanceFromPlayer);
+            Assert.All(map.PoolList, pool =>
+            {
+                Assert.NotEmpty(pool.Seasons);
+                Assert.NotEmpty(pool.TerrainTags);
+                Assert.All(pool.Entries, entry => Assert.True(entry.Weight > 0 && entry.MinQuantity >= 1
+                    && entry.MaxQuantity >= entry.MinQuantity));
+            });
+        }
 
-        ForagePoolDefinition eventPool = map.PoolList.Single(pool => pool.Id == "event_bloom");
+        ForagePoolDefinition eventPool = ForagingTestData.MapConfigFor(ForagingTestData.AmberMapId)
+            .PoolList.Single(pool => pool.Id == "event_bloom");
         Assert.Equal("event", eventPool.ZoneKind);
         Assert.Equal(2, eventPool.BudgetCost);
         Assert.All(eventPool.Entries, entry => Assert.True(entry.EventOnly));
 
-        ForagePoolDefinition rainPool = map.PoolList.Single(pool => pool.Id == "coast_rain");
+        ForagePoolDefinition rainPool = ForagingTestData.MapConfigFor(ForagingTestData.BeachMapId)
+            .PoolList.Single(pool => pool.Id == "coast_rain");
         Assert.All(rainPool.Entries, entry => Assert.NotNull(entry.Weathers));
         Assert.Contains("Rain", rainPool.Entries[0].Weathers!);
         Assert.Contains("Storm", rainPool.Entries[0].Weathers!);
@@ -116,8 +135,14 @@ public sealed class ForagingContentTests
                 entry["minQuantity"] = 3;
                 entry["maxQuantity"] = 2;
             },
-            "weather" => root => root["maps"]![0]!["pools"]![7]!["entries"]![0]!["weathers"] =
-                new JsonArray("Fog"),
+            "weather" => root =>
+            {
+                JsonNode beach = root["maps"]!.AsArray().Single(node =>
+                    node!["mapId"]!.GetValue<string>() == "ecologyBeach")!;
+                beach["pools"]!.AsArray().Single(node =>
+                    node!["id"]!.GetValue<string>() == "coast_rain")!["entries"]![0]!["weathers"] =
+                    new JsonArray("Fog");
+            },
             "bushOverlap" => root =>
             {
                 JsonNode bush = root["bushes"]![0]!;
@@ -201,7 +226,9 @@ public sealed class ForagingContentTests
         ForagingCatalog eventCatalog = ForagingTestData.MutateCatalog(root =>
         {
             root["event"]!["seasons"] = new JsonArray(3);
-            JsonNode pool = root["maps"]![0]!["pools"]!.AsArray().Single(node =>
+            JsonNode amber = root["maps"]!.AsArray().Single(node =>
+                node!["mapId"]!.GetValue<string>() == "ecologyAmberGlade")!;
+            JsonNode pool = amber["pools"]!.AsArray().Single(node =>
                 node!["id"]!.GetValue<string>() == "event_bloom")!;
             pool["seasons"] = new JsonArray(0, 1, 2);
             foreach (JsonNode? entry in pool["entries"]!.AsArray())
@@ -263,6 +290,49 @@ public sealed class ForagingContentTests
             Assert.True(ForagingIconAtlas.GetCell(frame).Right <= ForagingIconAtlas.TextureWidth);
         for (int frame = 0; frame < 32; frame++)
             Assert.True(ForagingSpriteAtlas.GetCell(frame).Bottom <= ForagingSpriteAtlas.TextureHeight);
+    }
+
+    [Fact]
+    public void WildTreesReuseFarmPropsAtlasWithSpeciesVariantsAndContainedStages()
+    {
+        Assert.Equal("Sprites/Objects/FarmProps", WildTreeAtlas.TextureAsset);
+        Assert.Equal(256, WildTreeAtlas.TextureWidth);
+        Assert.Equal(128, WildTreeAtlas.TextureHeight);
+        Assert.Equal(48, WildTreeAtlas.FrameWidth);
+        Assert.Equal(64, WildTreeAtlas.FrameHeight);
+        Assert.Equal(WildTreeAtlas.VariantCount, ForagingTestData.Catalog.TreeSpecies.Count);
+        string[] species = ["sunwillow", "ironoak", "mistpine"];
+        Assert.Equal(species, ForagingTestData.Catalog.TreeSpecies.Select(entry => entry.Id));
+        for (int variant = 0; variant < WildTreeAtlas.VariantCount; variant++)
+        {
+            Rectangle source = WildTreeAtlas.GetSourceByVariant(variant);
+            Assert.Equal(new Rectangle(variant * 48, 0, 48, 64), source);
+            Assert.Equal(source, WildTreeAtlas.GetSource(species[variant]));
+            Assert.True(source.Right <= WildTreeAtlas.TextureWidth && source.Bottom <= WildTreeAtlas.TextureHeight);
+        }
+        Assert.Throws<ArgumentOutOfRangeException>(() => WildTreeAtlas.GetSourceByVariant(-1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => WildTreeAtlas.GetSourceByVariant(WildTreeAtlas.VariantCount));
+
+        const int tileX = 8;
+        const int tileY = 10;
+        int previousWidth = 0;
+        int previousHeight = 0;
+        for (int stage = 0; stage <= WildTreeAtlas.MatureStage; stage++)
+        {
+            Rectangle destination = WildTreeAtlas.GetDestination(tileX, tileY, stage);
+            Assert.Equal((tileY + 1) * 16, destination.Bottom);
+            Assert.Equal(tileX * 16 + 8, destination.Left + destination.Width / 2);
+            Assert.True(destination.Width > previousWidth);
+            Assert.True(destination.Height > previousHeight);
+            previousWidth = destination.Width;
+            previousHeight = destination.Height;
+        }
+        Assert.Equal(new Rectangle(tileX * 16 - 16, tileY * 16 - 48, 48, 64),
+            WildTreeAtlas.GetDestination(tileX, tileY, WildTreeAtlas.MatureStage));
+        Assert.Equal(WildTreeAtlas.GetDestination(tileX, tileY, WildTreeAtlas.MatureStage),
+            WildTreeAtlas.GetDestination(tileX, tileY, 99));
+        Assert.Equal(WildTreeAtlas.GetDestination(tileX, tileY, 0),
+            WildTreeAtlas.GetDestination(tileX, tileY, -3));
     }
 
     [Fact]

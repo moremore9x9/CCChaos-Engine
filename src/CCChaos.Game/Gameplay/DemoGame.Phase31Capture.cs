@@ -11,29 +11,33 @@ namespace CCChaos.Game;
 
 /// <summary>
 /// Modo opt-in de evidências visuais da Fase 31 — Coleta Silvestre e Ecologia Sazonal.
-/// Monta sessões reais pelo mesmo catálogo/serviço do jogo, percorre o mapa ecológico nas
-/// quatro estações e grava capturas pelos passes normais de renderização. A arte provisional
+/// Monta sessões reais pelo mesmo catálogo/serviço do jogo e percorre os sete mapas
+/// ecológicos focados (prado sazonal, bosque, viveiro, bosque sombrio, sebe, praia e
+/// clareira âmbar), gravando capturas pelos passes normais de renderização. As árvores
+/// silvestres reutilizam o sprite existente de FarmProps.png; a arte provisional restante
 /// não substitui a revisão estética do proprietário.
 /// </summary>
 internal sealed partial class DemoGame
 {
-    private const string Phase31CaptureMapId = "ecologyGrove";
-    private const int Phase31CaptureCount = 12;
+    private const string Phase31MeadowId = "ecologyMeadow";
+    private const string Phase31GroveId = "ecologyGrove";
+    private const string Phase31NurseryId = "ecologyNursery";
+    private const string Phase31ShadedId = "ecologyShaded";
+    private const string Phase31BrambleId = "ecologyBramble";
+    private const string Phase31BeachId = "ecologyBeach";
+    private const string Phase31AmberId = "ecologyAmberGlade";
+    private const int Phase31CaptureCount = 15;
     private const int Phase31CaptureHour = 10;
     private const int Phase31TileSize = 16;
 
-    private static readonly Vector2 Phase31ClearingLook = new(14.5f * 16, 8.5f * 16);
-    private static readonly Vector2 Phase31GroveLook = new(36.5f * 16, 8.5f * 16);
-    private static readonly Vector2 Phase31ShadedLook = new(12.5f * 16, 27.5f * 16);
-    private static readonly Vector2 Phase31BushesLook = new(29.5f * 16, 22.5f * 16);
-    private static readonly Vector2 Phase31CoastLook = new(49.5f * 16, 27.5f * 16);
-    private static readonly Vector2 Phase31EventLook = new(52.5f * 16, 8.5f * 16);
-    private static readonly Vector2 Phase31PlantingLook = new(31.5f * 16, 34.5f * 16);
-
-    private static readonly (string ItemId, int Quantity)[] Phase31Tools =
-    [
-        ("hoe", 1), ("wateringCan", 1), ("axe", 1), ("pickaxe", 1),
-    ];
+    private static readonly Vector2 Phase31MeadowHubLook = new(17f * 16, 11f * 16);
+    private static readonly Vector2 Phase31MeadowLook = new(24f * 16, 16f * 16);
+    private static readonly Vector2 Phase31GroveLook = new(21f * 16, 15f * 16);
+    private static readonly Vector2 Phase31NurseryLook = new(16f * 16, 15f * 16);
+    private static readonly Vector2 Phase31ShadedLook = new(21f * 16, 15f * 16);
+    private static readonly Vector2 Phase31BrambleLook = new(27f * 16, 15f * 16);
+    private static readonly Vector2 Phase31BrambleUnavailableLook = new(27f * 16, 13f * 16);
+    private static readonly Vector2 Phase31BeachLook = new(24f * 16, 24f * 16);
 
     private static readonly (string ItemId, int Quantity)[] Phase31FullInventory =
     [
@@ -72,130 +76,154 @@ internal sealed partial class DemoGame
     {
         _phase31CaptureFileName = stage switch
         {
-            0 => "01-primavera-clareira-960x540.png",
-            1 => "02-primavera-bosque-musgo-960x540.png",
-            2 => "03-verao-clareira-960x540.png",
-            3 => "04-outono-sombra-cogumelos-960x540.png",
-            4 => "05-inverno-arbustos-960x540.png",
-            5 => "06-costa-chuva-960x540.png",
-            6 => "07-evento-florescimento-ambar-960x540.png",
-            7 => "08-plantio-silvestre-960x540.png",
-            8 => "09-inventario-cheio-fonte-preservada-960x540.png",
-            9 => "10-fonte-indisponivel-arbusto-960x540.png",
-            10 => "11-inventario-coletaveis-960x540.png",
-            11 => "12-clareira-nativa-480x270.png",
+            0 => "01-prado-primavera-hub-960x540.png",
+            1 => "02-prado-verao-clareira-960x540.png",
+            2 => "03-prado-outono-clareira-960x540.png",
+            3 => "04-prado-inverno-clareira-960x540.png",
+            4 => "05-bosque-arvores-musgo-960x540.png",
+            5 => "06-viveiro-plantio-silvestre-960x540.png",
+            6 => "07-bosque-sombrio-cogumelos-960x540.png",
+            7 => "08-sebe-arbustos-inverno-960x540.png",
+            8 => "09-sebe-arbusto-indisponivel-960x540.png",
+            9 => "10-praia-costa-seca-960x540.png",
+            10 => "11-praia-costa-chuva-960x540.png",
+            11 => "12-clareira-ambar-evento-960x540.png",
+            12 => "13-inventario-cheio-fonte-preservada-960x540.png",
+            13 => "14-inventario-coletaveis-960x540.png",
+            14 => "15-visao-nativa-480x270.png",
             _ => throw new ArgumentOutOfRangeException(nameof(stage)),
         };
 
         switch (stage)
         {
             case 0:
-                PreparePhase31ZoneSpring(960, 540, 100, dayIndex: 12, season: 0, "clearing",
-                    extra: null, Phase31ClearingLook);
+                PreparePhase31MeadowSeason(960, 540, 100, dayIndex: 12, season: 0,
+                    Phase31MeadowHubLook,
+                    [("hoe", 1), ("wateringCan", 1), ("axe", 1), ("dawnClover", 2), ("meadowViolet", 1)]);
                 break;
             case 1:
-                PreparePhase31GroveMoss();
+                PreparePhase31MeadowSeason(960, 540, 100, dayIndex: 39, season: 1,
+                    Phase31MeadowLook,
+                    [("hoe", 1), ("wateringCan", 1), ("axe", 1), ("dawnClover", 3), ("meadowViolet", 1), ("sunPeach", 1)]);
                 break;
             case 2:
-                PreparePhase31ZoneSpring(960, 540, 100, dayIndex: 39, season: 1, "clearing",
-                    extra: null, Phase31ClearingLook);
+                PreparePhase31MeadowSeason(960, 540, 100, dayIndex: 63, season: 2,
+                    Phase31MeadowLook,
+                    [("hoe", 1), ("wateringCan", 1), ("axe", 1), ("goldenFern", 2), ("russetPear", 1)]);
                 break;
             case 3:
-                PreparePhase31ShadedAutumn();
+                PreparePhase31MeadowSeason(960, 540, 100, dayIndex: 91, season: 3,
+                    Phase31MeadowLook,
+                    [("hoe", 1), ("wateringCan", 1), ("axe", 1), ("winterRoot", 2), ("snowTrumpet", 1)]);
                 break;
             case 4:
-                PreparePhase31WinterBushes();
+                PreparePhase31Grove(960, 540, 100);
                 break;
             case 5:
-                PreparePhase31CoastRain();
-                break;
-            case 6:
-                PreparePhase31Event();
-                break;
-            case 7:
                 PreparePhase31Planting();
                 break;
-            case 8:
-                PreparePhase31InventoryFull();
+            case 6:
+                PreparePhase31ShadedAutumn();
                 break;
-            case 9:
+            case 7:
+                PreparePhase31WinterBushes();
+                break;
+            case 8:
                 PreparePhase31UnavailableBush();
                 break;
+            case 9:
+                PreparePhase31Beach(dry: true);
+                break;
             case 10:
-                PreparePhase31InventoryMenu();
+                PreparePhase31Beach(dry: false);
                 break;
             case 11:
-                PreparePhase31ZoneSpring(480, 270, 100, dayIndex: 12, season: 0, "clearing",
-                    extra: null, Phase31ClearingLook);
+                PreparePhase31Event();
+                break;
+            case 12:
+                PreparePhase31InventoryFull();
+                break;
+            case 13:
+                PreparePhase31InventoryMenu();
+                break;
+            case 14:
+                PreparePhase31Grove(480, 270, 100);
                 break;
             default:
                 throw new ArgumentOutOfRangeException(nameof(stage));
         }
     }
 
-    private void PreparePhase31ZoneSpring(int width, int height, int scale, long dayIndex, int season,
-        string zoneKind, Func<ActiveForageView, bool>? extra, Vector2 lookAt)
+    private void PreparePhase31MeadowSeason(int width, int height, int scale, long dayIndex, int season,
+        Vector2 lookAt, (string ItemId, int Quantity)[] items)
     {
         uint selectedSeed = 0;
         ForagingSession? selected = null;
+        ActiveForageView? target = null;
         int best = 0;
-        int target = season == 0 ? 3 : 4;
-        for (uint seed = 1; seed <= 192; seed++)
+        for (uint seed = 1; seed <= 64; seed++)
         {
             WeatherKind weather = ValleyWeather.Forecast(seed, dayIndex);
             if (weather is not (WeatherKind.Sunny or WeatherKind.Wind)) continue;
             ForagingSession session = BuildPhase31Session(seed, dayIndex);
-            int count = session.ActiveForMap(Phase31CaptureMapId).Count(item =>
-                Phase31InZone(Phase31CaptureMapId, zoneKind, item.TileX, item.TileY)
-                && (extra is null || extra(item)));
-            if (count > best)
-            {
-                best = count;
-                selectedSeed = seed;
-                selected = session;
-            }
-            if (best >= target) break;
-        }
-        if (selected is null)
-            throw new InvalidOperationException($"Fixture da Fase 31 não encontrou spawn em {zoneKind} no dia {dayIndex}.");
-        MapAssets.Definition map = Phase31Map();
-        ForagingSession sessionForLayout = selected;
-        Point playerTile = Phase31OpenTile(sessionForLayout, map, zoneKind,
-            zoneKind == "clearing" ? 13 : 36, zoneKind == "clearing" ? 10 : 8);
-        var items = season == 0
-            ? new[] { ("hoe", 1), ("wateringCan", 1), ("axe", 1), ("dawnClover", 2), ("meadowViolet", 1) }
-            : new[] { ("hoe", 1), ("wateringCan", 1), ("axe", 1), ("dawnClover", 3), ("sunPeach", 1) };
-        PublishPhase31Scene(width, height, scale, dayIndex, selectedSeed,
-            selected, items, playerTile, lookAt, anchorY: 150f);
-    }
-
-    private void PreparePhase31GroveMoss()
-    {
-        const long dayIndex = 14;
-        uint selectedSeed = 0;
-        ForagingSession? selected = null;
-        int best = 0;
-        for (uint seed = 1; seed <= 192; seed++)
-        {
-            ForagingSession session = BuildPhase31Session(seed, dayIndex);
-            int mossy = session.TreesForMap(Phase31CaptureMapId).Count(tree => tree.MossLevel > 0);
-            if (mossy == 0) continue;
-            int items = session.ActiveForMap(Phase31CaptureMapId).Count(item =>
-                Phase31InZone(Phase31CaptureMapId, "grove", item.TileX, item.TileY));
-            if (items == 0) continue;
-            int score = items * 3 + mossy;
+            ActiveForageView[] visible = session.ActiveForMap(Phase31MeadowId)
+                .Where(item => Phase31InZone(Phase31MeadowId, "clearing", item.TileX, item.TileY)
+                    && Phase31InView(item.TileX, item.TileY, lookAt))
+                .ToArray();
+            if (visible.Length == 0) continue;
+            int score = visible.Length * 4 + visible.Select(item => item.ItemId).Distinct().Count() * 2;
             if (score > best)
             {
                 best = score;
                 selectedSeed = seed;
                 selected = session;
+                target = visible.OrderBy(item => Math.Abs(item.TileX - 24) + Math.Abs(item.TileY - 16)).First();
             }
-            if (items >= 2 && mossy >= 2) break;
+            if (visible.Length >= 2) break;
         }
-        if (selected is null)
-            throw new InvalidOperationException("Fixture da Fase 31 não encontrou bosque com musgo e item no dia 14.");
-        Point playerTile = Phase31OpenTile(selected, Phase31Map(), "grove", 35, 10);
-        PublishPhase31Scene(960, 540, 100, dayIndex, selectedSeed, selected,
+        if (selected is null || target is null)
+            throw new InvalidOperationException($"Fixture da Fase 31 não encontrou spawn visível no prado na estação {season}.");
+        MapAssets.Definition map = Phase31Map(Phase31MeadowId);
+        Point playerTile = Phase31AdjacentOpenTile(selected, Phase31MeadowId, map, target.TileX, target.TileY);
+        PublishPhase31Scene(Phase31MeadowId, width, height, scale, dayIndex, selectedSeed,
+            selected, items, playerTile, lookAt, anchorY: 150f);
+    }
+
+    private void PreparePhase31Grove(int width, int height, int scale)
+    {
+        const long dayIndex = 14;
+        uint selectedSeed = 0;
+        ForagingSession? selected = null;
+        ActiveForageView? target = null;
+        int best = 0;
+        for (uint seed = 1; seed <= 64; seed++)
+        {
+            ForagingSession session = BuildPhase31Session(seed, dayIndex);
+            ActiveForageView[] visibleItems = session.ActiveForMap(Phase31GroveId)
+                .Where(item => Phase31InZone(Phase31GroveId, "grove", item.TileX, item.TileY)
+                    && Phase31InView(item.TileX, item.TileY, Phase31GroveLook))
+                .ToArray();
+            if (visibleItems.Length == 0) continue;
+            int visibleMossy = session.TreesForMap(Phase31GroveId)
+                .Count(tree => tree.MossLevel > 0 && Phase31InView(tree.TileX, tree.TileY, Phase31GroveLook));
+            if (visibleMossy == 0) continue;
+            int score = visibleItems.Length * 4 + visibleMossy * 2
+                + (visibleItems.Any(item => item.ItemId == "sunPeach") ? 2 : 0);
+            if (score > best)
+            {
+                best = score;
+                selectedSeed = seed;
+                selected = session;
+                target = visibleItems.OrderBy(item =>
+                    Math.Abs(item.TileX - 21) + Math.Abs(item.TileY - 15)).First();
+            }
+            if (visibleItems.Length >= 2 && visibleMossy >= 2) break;
+        }
+        if (selected is null || target is null)
+            throw new InvalidOperationException("Fixture da Fase 31 não encontrou bosque com musgo e item visíveis no dia 14.");
+        MapAssets.Definition map = Phase31Map(Phase31GroveId);
+        Point playerTile = Phase31AdjacentOpenTile(selected, Phase31GroveId, map, target.TileX, target.TileY);
+        PublishPhase31Scene(Phase31GroveId, width, height, scale, dayIndex, selectedSeed, selected,
             [("hoe", 1), ("axe", 1), ("sunPeach", 1), ("treeMoss", 2), ("sunwillowSeed", 1)],
             playerTile, Phase31GroveLook, anchorY: 150f);
     }
@@ -205,26 +233,34 @@ internal sealed partial class DemoGame
         const long dayIndex = 63;
         uint selectedSeed = 0;
         ForagingSession? selected = null;
+        ActiveForageView? target = null;
         int best = 0;
-        for (uint seed = 1; seed <= 192; seed++)
+        for (uint seed = 1; seed <= 64; seed++)
         {
             ForagingSession session = BuildPhase31Session(seed, dayIndex);
-            ActiveForageView[] visible = session.ActiveForMap(Phase31CaptureMapId)
-                .Where(item => Phase31InZone(Phase31CaptureMapId, "shaded", item.TileX, item.TileY)
-                    && item.TileY is >= 20 and <= 29).ToArray();
-            if (!visible.Any(item => item.ItemId is "amberMorel" or "fireCaps")) continue;
-            if (visible.Length > best)
+            ActiveForageView[] visible = session.ActiveForMap(Phase31ShadedId)
+                .Where(item => Phase31InZone(Phase31ShadedId, "shaded", item.TileX, item.TileY)
+                    && Phase31InView(item.TileX, item.TileY, Phase31ShadedLook)
+                    && item.ItemId is "amberMorel" or "fireCaps")
+                .ToArray();
+            if (visible.Length == 0) continue;
+            int score = visible.Length * 3 + visible.Select(item => item.ItemId).Distinct().Count() * 2;
+            if (score > best)
             {
-                best = visible.Length;
+                best = score;
                 selectedSeed = seed;
                 selected = session;
+                target = visible.OrderBy(item =>
+                    Math.Abs(item.TileX - 21) + Math.Abs(item.TileY - 15)).First();
             }
-            if (visible.Length >= 2) break;
+            if (visible.Length >= 2 && visible.Any(item => item.ItemId == "amberMorel")
+                && visible.Any(item => item.ItemId == "fireCaps")) break;
         }
-        if (selected is null)
-            throw new InvalidOperationException("Fixture da Fase 31 não encontrou cogumelos na sombra no outono.");
-        Point playerTile = Phase31OpenTile(selected, Phase31Map(), "shaded", 11, 27);
-        PublishPhase31Scene(960, 540, 100, dayIndex, selectedSeed, selected,
+        if (selected is null || target is null)
+            throw new InvalidOperationException("Fixture da Fase 31 não encontrou cogumelos visíveis no bosque sombrio no outono.");
+        MapAssets.Definition map = Phase31Map(Phase31ShadedId);
+        Point playerTile = Phase31AdjacentOpenTile(selected, Phase31ShadedId, map, target.TileX, target.TileY);
+        PublishPhase31Scene(Phase31ShadedId, 960, 540, 100, dayIndex, selectedSeed, selected,
             [("hoe", 1), ("axe", 1), ("amberMorel", 1), ("fireCaps", 1), ("goldenFern", 2)],
             playerTile, Phase31ShadedLook, anchorY: 150f);
     }
@@ -232,50 +268,121 @@ internal sealed partial class DemoGame
     private void PreparePhase31WinterBushes()
     {
         const long dayIndex = 97;
-        const uint seed = 31;
-        ForagingSession session = BuildPhase31Session(seed, dayIndex);
-        Point playerTile = Phase31OpenTile(session, Phase31Map(), "bushes", 33, 23);
-        PublishPhase31Scene(960, 540, 100, dayIndex, seed, session,
+        uint selectedSeed = 31;
+        ForagingSession selected = BuildPhase31Session(selectedSeed, dayIndex);
+        int best = -1;
+        for (uint seed = 1; seed <= 32; seed++)
+        {
+            ForagingSession session = BuildPhase31Session(seed, dayIndex);
+            int visible = session.ActiveForMap(Phase31BrambleId).Count(item =>
+                Phase31InZone(Phase31BrambleId, "bushes", item.TileX, item.TileY)
+                && Phase31InView(item.TileX, item.TileY, Phase31BrambleLook));
+            if (visible > best)
+            {
+                best = visible;
+                selectedSeed = seed;
+                selected = session;
+            }
+            if (visible >= 2) break;
+        }
+        MapAssets.Definition map = Phase31Map(Phase31BrambleId);
+        ActiveForageView? target = selected.ActiveForMap(Phase31BrambleId)
+            .Where(item => Phase31InZone(Phase31BrambleId, "bushes", item.TileX, item.TileY)
+                && Phase31InView(item.TileX, item.TileY, Phase31BrambleLook))
+            .OrderBy(item => Math.Abs(item.TileX - 27) + Math.Abs(item.TileY - 15))
+            .Cast<ActiveForageView?>()
+            .FirstOrDefault();
+        Point playerTile = target is { } pick
+            ? Phase31AdjacentOpenTile(selected, Phase31BrambleId, map, pick.TileX, pick.TileY)
+            : Phase31OpenTile(selected, Phase31BrambleId, map, "bushes", 27, 15);
+        PublishPhase31Scene(Phase31BrambleId, 960, 540, 100, dayIndex, selectedSeed, selected,
             [("hoe", 1), ("axe", 1), ("winterRoot", 2), ("winterberry", 1), ("goldenFern", 1)],
-            playerTile, Phase31BushesLook, anchorY: 150f);
+            playerTile, Phase31BrambleLook, anchorY: 150f);
     }
 
-    private void PreparePhase31CoastRain()
+    private void PreparePhase31UnavailableBush()
+    {
+        const long dayIndex = 12;
+        const uint seed = 31;
+        ForagingSession session = BuildPhase31Session(seed, dayIndex);
+        MapAssets.Definition map = Phase31Map(Phase31BrambleId);
+        Point playerTile = Phase31AdjacentOpenTile(session, Phase31BrambleId, map, 24, 10);
+        DemoScene scene = PublishPhase31Scene(Phase31BrambleId, 960, 540, 100, dayIndex, seed, session,
+            [("hoe", 1), ("axe", 1), ("springberry", 2)], playerTile, Phase31BrambleUnavailableLook, anchorY: 150f);
+        // Arbusto de outono em (24,10) fora da janela sazonal: o feedback real explica a indisponibilidade.
+        ForageActionOutcome outcome = scene.CaptureCollectForage(new Point(24, 10));
+        if (outcome.Result != ForageActionResult.Unavailable)
+            throw new InvalidOperationException("Esperado arbusto fora de estação na captura da Fase 31.");
+    }
+
+    private void PreparePhase31Beach(bool dry)
     {
         uint selectedSeed = 0;
         long selectedDay = 0;
         ForagingSession? selected = null;
+        ActiveForageView? target = null;
         int best = 0;
-        for (uint seed = 1; seed <= 128; seed++)
+        if (dry)
         {
-            for (long day = 10; day <= 20; day++)
+            for (uint seed = 1; seed <= 64; seed++)
             {
+                const long day = 10;
                 WeatherKind weather = ValleyWeather.Forecast(seed, day);
-                if (weather is not (WeatherKind.Rain or WeatherKind.Storm)) continue;
+                if (weather is not (WeatherKind.Sunny or WeatherKind.Wind)) continue;
                 ForagingSession session = BuildPhase31Session(seed, day);
-                ActiveForageView[] visible = session.ActiveForMap(Phase31CaptureMapId)
-                    .Where(item => Phase31InZone(Phase31CaptureMapId, "coast", item.TileX, item.TileY)
-                        && item.TileY is >= 20 and <= 31).ToArray();
+                ActiveForageView[] visible = session.ActiveForMap(Phase31BeachId)
+                    .Where(item => Phase31InZone(Phase31BeachId, "coast", item.TileX, item.TileY)
+                        && Phase31InView(item.TileX, item.TileY, Phase31BeachLook))
+                    .ToArray();
                 if (visible.Length == 0) continue;
-                bool tideGlass = visible.Any(item => item.ItemId == "tideGlass");
-                int score = visible.Length * 2 + (tideGlass ? 3 : 0);
-                if (score > best)
+                if (visible.Length > best)
                 {
-                    best = score;
+                    best = visible.Length;
                     selectedSeed = seed;
                     selectedDay = day;
                     selected = session;
+                    target = visible.OrderBy(item =>
+                        Math.Abs(item.TileX - 24) + Math.Abs(item.TileY - 22)).First();
                 }
-                if (visible.Length >= 2 && tideGlass) break;
+                if (visible.Length >= 2) break;
             }
-            if (selected is not null && best >= 7) break;
         }
-        if (selected is null)
-            throw new InvalidOperationException("Fixture da Fase 31 não encontrou costa chuvosa com coletáveis.");
-        Point playerTile = Phase31OpenTile(selected, Phase31Map(), "coast", 47, 29);
-        PublishPhase31Scene(960, 540, 100, selectedDay, selectedSeed, selected,
+        else
+        {
+            for (uint seed = 1; seed <= 64 && selected is null; seed++)
+            {
+                for (long day = 10; day <= 20; day++)
+                {
+                    WeatherKind weather = ValleyWeather.Forecast(seed, day);
+                    if (weather is not (WeatherKind.Rain or WeatherKind.Storm)) continue;
+                    ForagingSession session = BuildPhase31Session(seed, day);
+                    ActiveForageView[] visible = session.ActiveForMap(Phase31BeachId)
+                        .Where(item => Phase31InZone(Phase31BeachId, "coast", item.TileX, item.TileY)
+                            && Phase31InView(item.TileX, item.TileY, Phase31BeachLook))
+                        .ToArray();
+                    if (visible.Length == 0) continue;
+                    bool tideGlass = visible.Any(item => item.ItemId == "tideGlass");
+                    int score = visible.Length * 2 + (tideGlass ? 3 : 0);
+                    if (score > best)
+                    {
+                        best = score;
+                        selectedSeed = seed;
+                        selectedDay = day;
+                        selected = session;
+                        target = visible.OrderBy(item =>
+                            Math.Abs(item.TileX - 24) + Math.Abs(item.TileY - 22)).First();
+                    }
+                    if (visible.Length >= 2 && tideGlass) break;
+                }
+            }
+        }
+        if (selected is null || target is null)
+            throw new InvalidOperationException($"Fixture da Fase 31 não encontrou coletáveis visíveis na praia ({(dry ? "seca" : "chuva")}).");
+        MapAssets.Definition map = Phase31Map(Phase31BeachId);
+        Point playerTile = Phase31AdjacentOpenTile(selected, Phase31BeachId, map, target.TileX, target.TileY);
+        PublishPhase31Scene(Phase31BeachId, 960, 540, 100, selectedDay, selectedSeed, selected,
             [("hoe", 1), ("axe", 1), ("tideGlass", 1), ("duneLily", 1), ("goldenFern", 1)],
-            playerTile, Phase31CoastLook, anchorY: 85f);
+            playerTile, Phase31BeachLook, anchorY: 130f);
     }
 
     private void PreparePhase31Event()
@@ -283,7 +390,9 @@ internal sealed partial class DemoGame
         uint selectedSeed = 0;
         long selectedDay = 0;
         ForagingSession? selected = null;
-        for (uint seed = 1; seed <= 128 && selected is null; seed++)
+        ActiveForageView? target = null;
+        int best = 0;
+        for (uint seed = 1; seed <= 48 && best < 2; seed++)
         {
             ForagingSession session = ForagingSession.CreateStarting(_foragingCatalog!, MapDefinitions(), seed, 0);
             for (long day = 1; day <= 22; day++)
@@ -291,26 +400,32 @@ internal sealed partial class DemoGame
                 WeatherKind weather = ValleyWeather.Forecast(seed, day);
                 session.AdvanceDay(day, weather);
                 if (!session.IsEventActive(day)) continue;
-                int count = session.ActiveForMap(Phase31CaptureMapId).Count(item =>
-                    item.EventOnly && Phase31InZone(Phase31CaptureMapId, "event", item.TileX, item.TileY));
-                if (count >= 2)
+                ActiveForageView[] eventItems = session.ActiveForMap(Phase31AmberId)
+                    .Where(item => item.EventOnly
+                        && Phase31InZone(Phase31AmberId, "event", item.TileX, item.TileY))
+                    .ToArray();
+                if (eventItems.Length == 0) continue;
+                if (eventItems.Length > best)
                 {
+                    best = eventItems.Length;
                     selectedSeed = seed;
                     selectedDay = day;
                     selected = session;
-                    break;
+                    target = eventItems.OrderBy(item =>
+                        Math.Abs(item.TileX - 20) + Math.Abs(item.TileY - 15)).First();
                 }
+                if (best >= 2) break;
             }
         }
-        if (selected is null)
-            throw new InvalidOperationException("Fixture da Fase 31 não encontrou evento ecológico com dois itens ativos.");
-        Point playerTile = Phase31OpenTile(selected, Phase31Map(), "event", 51, 9);
-        DemoScene scene = PublishPhase31Scene(960, 540, 100, selectedDay, selectedSeed, selected,
+        if (selected is null || target is null)
+            throw new InvalidOperationException("Fixture da Fase 31 não encontrou evento ecológico com item ativo na clareira âmbar.");
+        MapAssets.Definition map = Phase31Map(Phase31AmberId);
+        Point playerTile = Phase31AdjacentOpenTile(selected, Phase31AmberId, map, target.TileX, target.TileY);
+        Vector2 lookAt = new((target.TileX + 0.5f) * Phase31TileSize,
+            (target.TileY + 0.5f) * Phase31TileSize);
+        DemoScene scene = PublishPhase31Scene(Phase31AmberId, 960, 540, 100, selectedDay, selectedSeed, selected,
             [("hoe", 1), ("axe", 1), ("amberMorel", 1), ("springberry", 1)],
-            playerTile, Phase31EventLook, anchorY: 150f);
-        ActiveForageView target = selected.ActiveForMap(Phase31CaptureMapId)
-            .First(item => item.EventOnly
-                && Phase31InZone(Phase31CaptureMapId, "event", item.TileX, item.TileY));
+            playerTile, lookAt, anchorY: 150f);
         ForageActionOutcome outcome = scene.CaptureCollectForage(new Point(target.TileX, target.TileY));
         if (outcome.Result != ForageActionResult.Collected)
             throw new InvalidOperationException("A coleta de evento da captura da Fase 31 falhou.");
@@ -322,22 +437,23 @@ internal sealed partial class DemoGame
         const long dayIndex = 16;
         uint selectedSeed = 0;
         ForagingSession? selected = null;
-        for (uint seed = 1; seed <= 64 && selected is null; seed++)
+        for (uint seed = 1; seed <= 48 && selected is null; seed++)
         {
             ForagingSession candidate = BuildPlantingPhase31Session(seed, dayIndex);
-            WildTreeView[] planted = candidate.TreesForMap(Phase31CaptureMapId).Where(tree => tree.Planted).ToArray();
+            WildTreeView[] planted = candidate.TreesForMap(Phase31NurseryId).Where(tree => tree.Planted).ToArray();
             if (planted.Length < 3) continue;
             if (!planted.Any(tree => tree.Mature) || !planted.Any(tree => !tree.Mature)) continue;
-            if (!candidate.TreesForMap(Phase31CaptureMapId).Any(tree => tree.MossLevel > 0)) continue;
+            if (!candidate.TreesForMap(Phase31NurseryId).Any(tree => tree.MossLevel > 0)) continue;
             selectedSeed = seed;
             selected = candidate;
         }
         if (selected is null)
-            throw new InvalidOperationException("Fixture da Fase 31 não encontrou plantio com estágios e musgo.");
-        Point playerTile = Phase31OpenTile(selected, Phase31Map(), "planting", 30, 34);
-        PublishPhase31Scene(960, 540, 100, dayIndex, selectedSeed, selected,
+            throw new InvalidOperationException("Fixture da Fase 31 não encontrou plantio com estágios e musgo no viveiro.");
+        MapAssets.Definition map = Phase31Map(Phase31NurseryId);
+        Point playerTile = Phase31OpenTile(selected, Phase31NurseryId, map, "planting", 17, 15);
+        PublishPhase31Scene(Phase31NurseryId, 960, 540, 100, dayIndex, selectedSeed, selected,
             [("hoe", 1), ("axe", 1), ("sunwillowSeed", 2), ("ironoakSeed", 1), ("mistpineSeed", 1)],
-            playerTile, Phase31PlantingLook, anchorY: 150f);
+            playerTile, Phase31NurseryLook, anchorY: 150f);
     }
 
     private void PreparePhase31InventoryFull()
@@ -346,40 +462,26 @@ internal sealed partial class DemoGame
         uint selectedSeed = 0;
         ForagingSession? selected = null;
         ActiveForageView? target = null;
-        for (uint seed = 1; seed <= 192 && selected is null; seed++)
+        for (uint seed = 1; seed <= 96 && selected is null; seed++)
         {
             ForagingSession session = BuildPhase31Session(seed, dayIndex);
-            ActiveForageView? candidate = session.ActiveForMap(Phase31CaptureMapId)
-                .FirstOrDefault(item => Phase31InZone(Phase31CaptureMapId, "clearing", item.TileX, item.TileY));
+            ActiveForageView? candidate = session.ActiveForMap(Phase31MeadowId)
+                .FirstOrDefault(item => Phase31InZone(Phase31MeadowId, "clearing", item.TileX, item.TileY));
             if (candidate is null) continue;
             selectedSeed = seed;
             selected = session;
             target = candidate;
         }
         if (selected is null || target is null)
-            throw new InvalidOperationException("Fixture da Fase 31 não encontrou item na clareira para inventário cheio.");
-        MapAssets.Definition map = Phase31Map();
-        Point playerTile = Phase31AdjacentOpenTile(selected, map, target.TileX, target.TileY);
+            throw new InvalidOperationException("Fixture da Fase 31 não encontrou item no prado para inventário cheio.");
+        MapAssets.Definition map = Phase31Map(Phase31MeadowId);
+        Point playerTile = Phase31AdjacentOpenTile(selected, Phase31MeadowId, map, target.TileX, target.TileY);
         Vector2 lookAt = new((target.TileX + 0.5f) * Phase31TileSize, (target.TileY + 0.5f) * Phase31TileSize);
-        DemoScene scene = PublishPhase31Scene(960, 540, 100, dayIndex, selectedSeed, selected,
+        DemoScene scene = PublishPhase31Scene(Phase31MeadowId, 960, 540, 100, dayIndex, selectedSeed, selected,
             Phase31FullInventory, playerTile, lookAt, anchorY: 150f);
         ForageActionOutcome outcome = scene.CaptureCollectForage(new Point(target.TileX, target.TileY));
         if (outcome.Result != ForageActionResult.InventoryFull)
             throw new InvalidOperationException($"Esperado inventário cheio na captura, obtido {outcome.Result}.");
-    }
-
-    private void PreparePhase31UnavailableBush()
-    {
-        const long dayIndex = 12;
-        const uint seed = 31;
-        ForagingSession session = BuildPhase31Session(seed, dayIndex);
-        Point playerTile = Phase31OpenTile(session, Phase31Map(), "bushes", 29, 22);
-        DemoScene scene = PublishPhase31Scene(960, 540, 100, dayIndex, seed, session,
-            [("hoe", 1), ("axe", 1), ("springberry", 2)], playerTile, Phase31BushesLook, anchorY: 150f);
-        // Arbusto de outono fora da janela sazonal: o feedback real explica a indisponibilidade.
-        ForageActionOutcome outcome = scene.CaptureCollectForage(new Point(30, 22));
-        if (outcome.Result != ForageActionResult.Unavailable)
-            throw new InvalidOperationException("Esperado arbusto fora de estação na captura da Fase 31.");
     }
 
     private void PreparePhase31InventoryMenu()
@@ -387,9 +489,10 @@ internal sealed partial class DemoGame
         const long dayIndex = 12;
         const uint seed = 31;
         ForagingSession session = BuildPhase31Session(seed, dayIndex);
-        Point playerTile = Phase31OpenTile(session, Phase31Map(), "clearing", 13, 10);
-        PublishPhase31Scene(960, 540, 100, dayIndex, seed, session,
-            Phase31MenuItems, playerTile, Phase31ClearingLook, anchorY: 150f);
+        MapAssets.Definition map = Phase31Map(Phase31MeadowId);
+        Point playerTile = Phase31OpenTile(session, Phase31MeadowId, map, "clearing", 17, 11);
+        PublishPhase31Scene(Phase31MeadowId, 960, 540, 100, dayIndex, seed, session,
+            Phase31MenuItems, playerTile, Phase31MeadowHubLook, anchorY: 150f);
         OpenPhase31Menu();
     }
 
@@ -404,7 +507,7 @@ internal sealed partial class DemoGame
         _playerMenu.Prompt = PlayerMenuPrompt.None;
     }
 
-    private DemoScene PublishPhase31Scene(int width, int height, int scale, long dayIndex, uint seed,
+    private DemoScene PublishPhase31Scene(string mapId, int width, int height, int scale, long dayIndex, uint seed,
         ForagingSession session, (string ItemId, int Quantity)[] items, Point playerTile,
         Vector2 lookAt, float anchorY)
     {
@@ -429,7 +532,7 @@ internal sealed partial class DemoGame
         RefreshCaptureUi();
         _uiState.SelectHotbar(0);
         _playerProfile = new PlayerProfile(1, "Produtor", "Fazenda", "Frutas", 0);
-        int mapIndex = FindCaptureMap(Phase31CaptureMapId);
+        int mapIndex = FindCaptureMap(mapId);
         Vector2 position = new(playerTile.X * Phase31TileSize, playerTile.Y * Phase31TileSize);
         DemoScene scene = PublishCaptureScene(mapIndex, position);
         scene.CaptureLookAt(lookAt, anchorY);
@@ -438,8 +541,17 @@ internal sealed partial class DemoGame
         return scene;
     }
 
-    private MapAssets.Definition Phase31Map() =>
-        _maps[FindCaptureMap(Phase31CaptureMapId)].Data;
+    private MapAssets.Definition Phase31Map(string mapId) =>
+        _maps[FindCaptureMap(mapId)].Data;
+
+    private static bool Phase31InView(int tileX, int tileY, Vector2 lookAt)
+    {
+        int centerX = (int)MathF.Floor(lookAt.X / Phase31TileSize);
+        int centerY = (int)MathF.Floor(lookAt.Y / Phase31TileSize);
+        return Math.Abs(tileX - centerX) <= 13
+            && tileY >= centerY - 8
+            && tileY <= centerY + 7;
+    }
 
     private ForagingSession BuildPhase31Session(uint seed, long dayIndex)
     {
@@ -451,20 +563,20 @@ internal sealed partial class DemoGame
 
     private ForagingSession BuildPlantingPhase31Session(uint seed, long dayIndex)
     {
-        MapAssets.Definition map = Phase31Map();
+        MapAssets.Definition map = Phase31Map(Phase31NurseryId);
         ForagingSession session = ForagingSession.CreateStarting(_foragingCatalog!, MapDefinitions(), seed, 0);
         Inventory seeds = CreateCaptureSession(0, ("sunwillowSeed", 1), ("ironoakSeed", 1), ("mistpineSeed", 1)).Inventory;
-        PlantPhase31Wild(session, map, seeds, "sunwillowSeed", day: 0);
+        PlantPhase31Wild(session, Phase31NurseryId, map, seeds, "sunwillowSeed", day: 0);
         for (long day = 1; day <= dayIndex; day++)
         {
             session.AdvanceDay(day, ValleyWeather.Forecast(seed, day));
-            if (day == 5) PlantPhase31Wild(session, map, seeds, "ironoakSeed", day);
-            if (day == 13) PlantPhase31Wild(session, map, seeds, "mistpineSeed", day);
+            if (day == 5) PlantPhase31Wild(session, Phase31NurseryId, map, seeds, "ironoakSeed", day);
+            if (day == 13) PlantPhase31Wild(session, Phase31NurseryId, map, seeds, "mistpineSeed", day);
         }
         return session;
     }
 
-    private void PlantPhase31Wild(ForagingSession session, MapAssets.Definition map, Inventory seeds,
+    private void PlantPhase31Wild(ForagingSession session, string mapId, MapAssets.Definition map, Inventory seeds,
         string seedItemId, long day)
     {
         MapAssets.ForageZoneDefinition? zone = map.ForageZones.FirstOrDefault(candidate =>
@@ -475,12 +587,12 @@ internal sealed partial class DemoGame
             for (int x = zone.TileBounds.Left; x < zone.TileBounds.Right; x++)
             {
                 if (TerrainSemantics.GetCell(map.Map, x, y).Id != "soil") continue;
-                if (map.Map.IsSolid(x, y) || session.IsTileReserved(Phase31CaptureMapId, x, y)) continue;
-                if (session.ActiveForMap(Phase31CaptureMapId).Any(item => item.TileX == x && item.TileY == y))
+                if (map.Map.IsSolid(x, y) || session.IsTileReserved(mapId, x, y)) continue;
+                if (session.ActiveForMap(mapId).Any(item => item.TileX == x && item.TileY == y))
                     continue;
-                if (session.TreesForMap(Phase31CaptureMapId).Any(tree =>
+                if (session.TreesForMap(mapId).Any(tree =>
                         Math.Abs(tree.TileX - x) <= 2 && Math.Abs(tree.TileY - y) <= 2)) continue;
-                ForageActionOutcome outcome = session.PlantWildSeed(Phase31CaptureMapId, x, y, seedItemId,
+                ForageActionOutcome outcome = session.PlantWildSeed(mapId, x, y, seedItemId,
                     day, seeds, _farmingAssets!.Items);
                 if (outcome.Result == ForageActionResult.Planted) return;
             }
@@ -490,17 +602,16 @@ internal sealed partial class DemoGame
 
     private bool Phase31InZone(string mapId, string zoneKind, int tileX, int tileY)
     {
-        MapAssets.Definition map = Phase31Map();
-        if (!string.Equals(map.Id, mapId, StringComparison.Ordinal)) return false;
+        MapAssets.Definition map = Phase31Map(mapId);
         return map.ForageZones.Any(zone => string.Equals(zone.ZoneKind, zoneKind, StringComparison.Ordinal)
             && zone.TileBounds.Contains(tileX, tileY));
     }
 
-    private Point Phase31OpenTile(ForagingSession session, MapAssets.Definition map, string zoneKind,
+    private Point Phase31OpenTile(ForagingSession session, string mapId, MapAssets.Definition map, string zoneKind,
         int preferredX, int preferredY) =>
-        Phase31FindOpenTile(session, map, zoneKind, preferredX, preferredY, requireClearNeighbors: true);
+        Phase31FindOpenTile(session, mapId, map, zoneKind, preferredX, preferredY, requireClearNeighbors: true);
 
-    private Point Phase31AdjacentOpenTile(ForagingSession session, MapAssets.Definition map,
+    private Point Phase31AdjacentOpenTile(ForagingSession session, string mapId, MapAssets.Definition map,
         int targetX, int targetY)
     {
         foreach (int dy in new[] { 0, -1, 1, -2, 2 })
@@ -509,15 +620,15 @@ internal sealed partial class DemoGame
             {
                 int x = targetX + dx;
                 int y = targetY + dy;
-                if (map.Map.IsSolid(x, y) || session.IsTileReserved(Phase31CaptureMapId, x, y)) continue;
-                if (Phase31IsOccupied(session, map, x, y)) continue;
+                if (map.Map.IsSolid(x, y) || session.IsTileReserved(mapId, x, y)) continue;
+                if (Phase31IsOccupied(session, mapId, map, x, y)) continue;
                 return new Point(x, y);
             }
         }
         return new Point(targetX, targetY);
     }
 
-    private Point Phase31FindOpenTile(ForagingSession session, MapAssets.Definition map, string zoneKind,
+    private Point Phase31FindOpenTile(ForagingSession session, string mapId, MapAssets.Definition map, string zoneKind,
         int preferredX, int preferredY, bool requireClearNeighbors)
     {
         MapAssets.ForageZoneDefinition? zone = map.ForageZones.FirstOrDefault(candidate =>
@@ -529,14 +640,14 @@ internal sealed partial class DemoGame
         {
             for (int x = zone.TileBounds.Left; x < zone.TileBounds.Right; x++)
             {
-                if (map.Map.IsSolid(x, y) || session.IsTileReserved(Phase31CaptureMapId, x, y)) continue;
-                if (Phase31IsOccupied(session, map, x, y)) continue;
+                if (map.Map.IsSolid(x, y) || session.IsTileReserved(mapId, x, y)) continue;
+                if (Phase31IsOccupied(session, mapId, map, x, y)) continue;
                 if (requireClearNeighbors)
                 {
                     bool clear = true;
                     for (int ny = y - 1; ny <= y + 1 && clear; ny++)
                         for (int nx = x - 1; nx <= x + 1; nx++)
-                            if (Phase31IsOccupied(session, map, nx, ny) || map.Map.IsSolid(nx, ny))
+                            if (Phase31IsOccupied(session, mapId, map, nx, ny) || map.Map.IsSolid(nx, ny))
                             {
                                 clear = false;
                                 break;
@@ -553,12 +664,12 @@ internal sealed partial class DemoGame
         return best.Value;
     }
 
-    private static bool Phase31IsOccupied(ForagingSession session, MapAssets.Definition map, int x, int y)
+    private static bool Phase31IsOccupied(ForagingSession session, string mapId, MapAssets.Definition map, int x, int y)
     {
         if (x < 0 || y < 0 || x >= map.Map.Width || y >= map.Map.Height) return true;
-        if (session.TreesForMap(Phase31CaptureMapId).Any(tree => tree.Stage >= 1
+        if (session.TreesForMap(mapId).Any(tree => tree.Stage >= 1
                 && tree.TileX == x && tree.TileY == y)) return true;
-        if (session.ActiveForMap(Phase31CaptureMapId).Any(item => item.TileX == x && item.TileY == y))
+        if (session.ActiveForMap(mapId).Any(item => item.TileX == x && item.TileY == y))
             return true;
         return map.ForageBushes.Any(bush => bush.TileX == x && bush.TileY == y);
     }

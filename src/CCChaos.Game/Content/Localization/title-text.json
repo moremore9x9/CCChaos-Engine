@@ -83,7 +83,7 @@
     "MenuCourtyard": "Fazenda",
     "MenuRoom": "Casa da fazenda",
     "MenuGreenhouse": "Estufa",
-    "MenuEcologyGrove": "Bosque Ecológico",
+    "MenuEcologyGrove": "Bosque das Árvores",
     "MenuArena": "Arena",
     "MenuHere": "Você está aqui",
     "MenuFarming": "Agricultura",
@@ -331,7 +331,13 @@
     "CommerceErrorPrerequisiteMissing": "Requer a Mochila Grande primeiro.",
     "CommerceFeedbackBackpackFormat": "Mochila ampliada para {0} slots.",
     "MenuCategoryBackpack": "Mochila",
-    "MenuBackpackDescription": "Aumenta a mochila em 12 slots."
+    "MenuBackpackDescription": "Aumenta a mochila em 12 slots.",
+    "MenuEcologyMeadow": "Prado Sazonal",
+    "MenuEcologyNursery": "Viveiro Silvestre",
+    "MenuEcologyShaded": "Bosque Sombrio",
+    "MenuEcologyBramble": "Sebe dos Arbustos",
+    "MenuEcologyBeach": "Praia das Marés",
+    "MenuEcologyAmberGlade": "Clareira Âmbar"
   },
   "en": {
     "New": "NEW",
@@ -417,7 +423,7 @@
     "MenuCourtyard": "Farm",
     "MenuRoom": "Farmhouse",
     "MenuGreenhouse": "Greenhouse",
-    "MenuEcologyGrove": "Ecology Grove",
+    "MenuEcologyGrove": "Wild Grove",
     "MenuArena": "Arena",
     "MenuHere": "You are here",
     "MenuFarming": "Farming",
@@ -665,6 +671,12 @@
     "CommerceErrorPrerequisiteMissing": "Requires the Large Pack first.",
     "CommerceFeedbackBackpackFormat": "Backpack upgraded to {0} slots.",
     "MenuCategoryBackpack": "Backpack",
-    "MenuBackpackDescription": "Adds 12 inventory slots."
+    "MenuBackpackDescription": "Adds 12 inventory slots.",
+    "MenuEcologyMeadow": "Seasonal Meadow",
+    "MenuEcologyNursery": "Wild Nursery",
+    "MenuEcologyShaded": "Shaded Woods",
+    "MenuEcologyBramble": "Bramble Hedge",
+    "MenuEcologyBeach": "Tidal Beach",
+    "MenuEcologyAmberGlade": "Amber Glade"
   }
 }

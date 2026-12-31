@@ -298,3 +298,29 @@ sem push).
 - Critério de aceite técnico: builds 0/0, 1.895/1.895 testes nas duas configurações,
   `--validate-content` 0/0, smoke e captura Release rc=0, 12 capturas reais e mapa
   ecológico documentado. O aceite da fase permanece do proprietário.
+
+## 7. Adenda pós-aceite — sete mapas e `WildTreeAtlas` (31/12/2026)
+
+Revisão solicitada pelo proprietário, preservando o aceite histórico de 27/12/2026:
+o mapa único foi dividido em sete mapas ecológicos focados (`ecologyMeadow`,
+`ecologyGrove`, `ecologyNursery`, `ecologyShaded`, `ecologyBramble`, `ecologyBeach`,
+`ecologyAmberGlade`) e as árvores silvestres passaram a usar `Sprites/Objects/FarmProps`
+via `WildTreeAtlas` (frames 0–11 de `ForagingSprites.png` aposentados em runtime, sem
+alterar PNG/manifesto).
+
+- **Verificação executada:** build Debug/Release 0 avisos/0 erros; **2.032/2.032 testes**
+  em Debug e **2.032/2.032** em Release; `--validate-content` Release 0/0; captura
+  `--phase31-capture` Release rc=0 (448 updates/15 frames, 15 PNGs) e Debug rc=0
+  (451 updates/15 frames, 15 PNGs byte-idênticos aos de Release).
+- **Testes novos/ajustados:** `ForagingContentTests` valida o atlas `FarmProps`
+  (256×128, frame 48×64, três variantes, estágios 0–4 monotônicos, âncora e clamp);
+  `ForagingMapTests` cobre os sete mapas e cenários negativos; suítes de forragem
+  migradas para o contrato multi-mapa; `ContentStructureTests`, `FarmMapTests`,
+  `TransitionInteractionTests`, `DayTransitionTestWorld` e `SeasonalIntegrationTests`
+  atualizados.
+- **Capturas:** 15 quadros em `docs/phases/31/captures/` cobrindo prado nas quatro
+  estações (incluindo hub), bosque com musgo, viveiro com plantio, bosque sombrio,
+  sebe no inverno e arbusto indisponível, praia seca e chuvosa, evento âmbar, inventário
+  cheio/coletáveis e visão nativa 480×270.
+- **Pendências:** revisão visual/manual do proprietário e arte final continuam pendentes;
+  o roteiro físico de 14 itens desta seção não foi reexecutado manualmente nesta revisão.

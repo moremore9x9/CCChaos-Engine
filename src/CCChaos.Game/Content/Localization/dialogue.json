@@ -49,6 +49,70 @@
       "lines": [
         "O suporte está vazio. A Espada Simples já está com você."
       ]
+    },
+    {
+      "id": "sign.ecologyTrail",
+      "speaker": "Placa da trilha ecológica",
+      "lines": [
+        "Trilha Ecológica. Siga para o sul por este caminho para chegar ao Prado Sazonal, ponto de partida dos seis mapas ecológicos.",
+        "No prado, as passagens nas bordas levam ao Bosque das Árvores, Viveiro Silvestre, Bosque Sombrio, Sebe dos Arbustos, Praia das Marés e Clareira Âmbar."
+      ]
+    },
+    {
+      "id": "sign.meadow",
+      "speaker": "Placa do Prado Sazonal",
+      "lines": [
+        "Prado Sazonal. Este é o centro dos caminhos ecológicos, ligado à fazenda pela trilha ao sul.",
+        "Itens comuns de cada estação crescem pelo prado. As passagens nas bordas levam aos seis mapas focados ao redor."
+      ]
+    },
+    {
+      "id": "sign.grove",
+      "speaker": "Placa do Bosque das Árvores",
+      "lines": [
+        "Bosque das Árvores. Use o machado nas árvores adultas para derrubá-las e obter madeira e seiva.",
+        "Interaja com as árvores para sacudi-las à procura de sementes e recolher o musgo acumulado. As mudas pequenas ainda estão crescendo."
+      ]
+    },
+    {
+      "id": "sign.nursery",
+      "speaker": "Placa do Viveiro Silvestre",
+      "lines": [
+        "Viveiro Silvestre. O solo desta clareira é próprio para plantar sementes de árvores silvestres e acompanhar o crescimento.",
+        "Árvores maduras nas bordas completam o bosque e também podem fornecer sementes e musgo."
+      ]
+    },
+    {
+      "id": "sign.shaded",
+      "speaker": "Placa do Bosque Sombrio",
+      "lines": [
+        "Bosque Sombrio. A umidade favorece cogumelos e plantas de sombra, que aparecem conforme a estação e o clima.",
+        "A água no centro pode ser contornada. Interaja com as árvores para colher musgo."
+      ]
+    },
+    {
+      "id": "sign.bramble",
+      "speaker": "Placa do Sebe dos Arbustos",
+      "lines": [
+        "Sebe dos Arbustos. Cada arbusto frutifica em uma estação: primavera, outono ou inverno.",
+        "Interaja com o arbusto na estação certa para colher frutos. Cada arbusto rende uma colheita por dia."
+      ]
+    },
+    {
+      "id": "sign.beach",
+      "speaker": "Placa da Praia das Marés",
+      "lines": [
+        "Praia das Marés. Conchas, flores e outros itens costeiros aparecem na areia conforme a estação e o clima, inclusive depois da chuva.",
+        "A faixa de areia ao sul encontra a água; explore a costa em dias diferentes para encontrar novas espécies."
+      ]
+    },
+    {
+      "id": "sign.amber",
+      "speaker": "Placa da Clareira Âmbar",
+      "lines": [
+        "Clareira Âmbar. Durante a floração de âmbar, a clareira fica coberta de musgo e itens raros aparecem na área.",
+        "O evento acontece em dias específicos do calendário. Fora desse período, a clareira permanece tranquila."
+      ]
     }
   ]
 }

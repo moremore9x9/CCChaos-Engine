@@ -35,7 +35,7 @@ public sealed class ForagingPersistenceTests
             ForagingSession session = ForagingTestData.Create(seed: 31, startingDay: 4);
             Inventory inventory = ForagingTestData.NewInventory();
             // Arbusto colhido na janela de primavera (dia 5 = índice 4).
-            Assert.Equal(ForageActionResult.Collected, session.CollectAt(ForagingTestData.MapId, 25, 20,
+            Assert.Equal(ForageActionResult.Collected, session.CollectAt(ForagingTestData.BrambleMapId, 8, 10,
                 4, inventory, Items).Result);
             // Árvore plantada persistente.
             WildTreeView planted = ForagingTestData.PlantTree(session, inventory, "sunwillowSeed");
@@ -43,12 +43,12 @@ public sealed class ForagingPersistenceTests
             Assert.True(next.Spawned > 0);
             // Remove uma árvore autorada para garantir que o save não a ressuscita.
             for (int hit = 0; hit < 3; hit++)
-                Assert.Equal(ForageActionResult.Damaged, session.ChopWildTree(ForagingTestData.MapId,
-                    31, 5, FarmingItemIds.Axe, inventory, Items).Result);
-            Assert.Equal(ForageActionResult.Chopped, session.ChopWildTree(ForagingTestData.MapId,
-                31, 5, FarmingItemIds.Axe, inventory, Items).Result);
+                Assert.Equal(ForageActionResult.Damaged, session.ChopWildTree(ForagingTestData.GroveMapId,
+                    8, 8, FarmingItemIds.Axe, inventory, Items).Result);
+            Assert.Equal(ForageActionResult.Chopped, session.ChopWildTree(ForagingTestData.GroveMapId,
+                8, 8, FarmingItemIds.Axe, inventory, Items).Result);
             // Mantém uma fonte de chão ativa e uma fonte de musgo persistente.
-            Assert.NotEmpty(session.ActiveForMap(ForagingTestData.MapId));
+            Assert.NotEmpty(session.ActiveItems);
             Point mossTile = ForagingTestData.FreePlantingTile(session);
             ForagingSaveData state = session.CaptureState();
             state = state with
@@ -58,11 +58,11 @@ public sealed class ForagingPersistenceTests
             };
             ForagingSession expected = ForagingTestData.Restore(state);
             expected.ValidateState(Items);
-            Assert.DoesNotContain(expected.TreesForMap(ForagingTestData.MapId),
-                tree => tree.EntityId == "tree.ecology.sunwillow01");
-            Assert.Contains(expected.TreesForMap(ForagingTestData.MapId),
+            Assert.DoesNotContain(expected.TreesForMap(ForagingTestData.GroveMapId),
+                tree => tree.EntityId == "tree.grove.sunwillow01");
+            Assert.Contains(expected.TreesForMap(ForagingTestData.NurseryMapId),
                 tree => tree.EntityId == planted.EntityId && tree.Planted);
-            Assert.Equal(2, expected.TreesForMap(ForagingTestData.MapId)
+            Assert.Equal(2, expected.TreesForMap(ForagingTestData.NurseryMapId)
                 .Single(tree => tree.EntityId == "wild.save.moss").MossLevel);
 
             var world = new DayTransitionTestWorld();
@@ -191,8 +191,10 @@ public sealed class ForagingPersistenceTests
                 ForagingTestData.Maps, loaded.Value.Foraging, loaded.Value.Weather!.Seed,
                 GameCalendar.DayIndex(loaded.Value.WorldTime.WorldTicks), Items);
             Assert.Equal(2, migrated.LastProcessedDay);
-            Assert.Equal(8, migrated.TreesForMap(ForagingTestData.MapId).Count);
-            Assert.Equal(3, migrated.BushesForMap(ForagingTestData.MapId, 2).Count);
+            Assert.Equal(12, migrated.TreesForMap(ForagingTestData.GroveMapId).Count);
+            Assert.Equal(4, migrated.TreesForMap(ForagingTestData.NurseryMapId).Count);
+            Assert.Equal(6, migrated.TreesForMap(ForagingTestData.ShadedMapId).Count);
+            Assert.Equal(6, migrated.BushesForMap(ForagingTestData.BrambleMapId, 2).Count);
             Assert.Empty(migrated.ActiveItems);
             migrated.ValidateState(Items);
             Assert.True(store.Save(loaded.Value with { Foraging = migrated.CaptureState() }).Succeeded);
@@ -240,7 +242,7 @@ public sealed class ForagingPersistenceTests
             Assert.Equal(0, published);
             Assert.Null(prepared);
             Assert.Equal(2, session.LastProcessedDay);
-            Assert.Empty(session.ActiveForMap(ForagingTestData.MapId));
+            Assert.Empty(session.ActiveItems);
 
             bool success = DayTransitionRunner.TryRun(ticks, voluntarySleep: true, context,
                 (_, _) => [], (_, _, _, _, _) => new WakeScene(), store.Save,
@@ -251,7 +253,7 @@ public sealed class ForagingPersistenceTests
             Assert.NotNull(prepared!.Foraging);
             Assert.Equal(3, prepared.Plan.FarmingDay);
             Assert.Equal(3, prepared.Foraging!.LastProcessedDay);
-            Assert.NotEmpty(prepared.Foraging.ActiveForMap(ForagingTestData.MapId));
+            Assert.NotEmpty(prepared.Foraging.ActiveItems);
             Assert.NotNull(prepared.Candidate.Foraging);
             Assert.Equal(CommerceTestData.SaveSnapshot(prepared.Foraging.CaptureState()),
                 CommerceTestData.SaveSnapshot(prepared.Candidate.Foraging));

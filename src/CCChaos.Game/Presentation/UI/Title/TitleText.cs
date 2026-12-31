@@ -11,7 +11,7 @@ internal enum TitleKey
     MenuInventory, MenuSkills, MenuSocial, MenuMap, MenuCrafting, MenuAnimals,
     MenuPowers, MenuCollections, MenuOptions, MenuExit, MenuUnavailable, MenuOrganize,
     MenuTrash, MenuLocked, MenuEquipment, MenuFunds, MenuFarmer, MenuFarm,
-    MenuCourtyard, MenuRoom, MenuGreenhouse, MenuEcologyGrove, MenuArena, MenuHere, MenuFarming, MenuForaging,
+    MenuCourtyard, MenuRoom, MenuGreenhouse, MenuEcologyGrove, MenuEcologyMeadow, MenuEcologyNursery, MenuEcologyShaded, MenuEcologyBramble, MenuEcologyBeach, MenuEcologyAmberGlade, MenuArena, MenuHere, MenuFarming, MenuForaging,
     MenuFishing, MenuMining, MenuCombat, MenuMastery, MenuFriendship, MenuRecipe,
     MenuAnimalCare, MenuSpecial, MenuBooks, MenuShipping, MenuFish, MenuArtifacts,
     MenuMinerals, MenuCooking, MenuAchievements, MenuLetters, MenuNotes, MenuSound,

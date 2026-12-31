@@ -67,12 +67,13 @@ public sealed class ForagingEventTests
     {
         (ulong seed, long activeDay, ForagingSession original) = FindEventWithSpawnedEventItem();
         ForagingEventSaveData active = original.ActiveEvent!;
-        var activeItems = original.ActiveForMap(ForagingTestData.MapId);
+        var activeItems = original.ActiveForMap(ForagingTestData.AmberMapId);
         ActiveForageView eventItem = activeItems.First(item => item.EventOnly);
         Assert.Contains(eventItem.ItemId, new[] { "galeBloom", "amberMorel" });
-        MapAssets.ForageZoneDefinition eventZone = ForagingTestData.Zone("event");
+        MapAssets.ForageZoneDefinition eventZone = ForagingTestData.Zone("event", ForagingTestData.AmberMapId);
         Assert.True(eventZone.TileBounds.Contains(eventItem.TileX, eventItem.TileY));
-        Assert.Equal(2, ForagingTestData.MapConfig.PoolList.Single(pool => pool.Id == "event_bloom").BudgetCost);
+        Assert.Equal(2, ForagingTestData.MapConfigFor(ForagingTestData.AmberMapId).PoolList
+            .Single(pool => pool.Id == "event_bloom").BudgetCost);
 
         ForagingSaveData midState = original.CaptureState();
         ForagingSession restored = ForagingSession.Restore(ForagingTestData.Catalog, ForagingTestData.Maps,
@@ -85,7 +86,7 @@ public sealed class ForagingEventTests
         ForagingSession collector = ForagingSession.Restore(ForagingTestData.Catalog, ForagingTestData.Maps,
             midState, seed, activeDay, ForagingTestData.Items);
         Inventory collectorInventory = ForagingTestData.NewInventory();
-        ForageActionOutcome collectOutcome = collector.CollectAt(ForagingTestData.MapId,
+        ForageActionOutcome collectOutcome = collector.CollectAt(ForagingTestData.AmberMapId,
             eventItem.TileX, eventItem.TileY, activeDay, collectorInventory, ForagingTestData.Items);
         Assert.Equal(ForageActionResult.Collected, collectOutcome.Result);
         Assert.Contains("Florescimento Âmbar", collectOutcome.Message);
@@ -93,7 +94,7 @@ public sealed class ForagingEventTests
         ForagingSession a = ForagingSession.Restore(ForagingTestData.Catalog, ForagingTestData.Maps,
             midState, seed, activeDay, ForagingTestData.Items);
         ForagingSession b = restored;
-        string[] treeIdsBefore = a.TreesForMap(ForagingTestData.MapId).Select(tree => tree.EntityId).ToArray();
+        string[] treeIdsBefore = a.TreesForMap(ForagingTestData.GroveMapId).Select(tree => tree.EntityId).ToArray();
         for (long day = activeDay + 1; day <= active.EndDay + 1; day++)
         {
             ForagingAdvanceResult resultA = a.AdvanceDay(day, WeatherKind.Sunny);
@@ -108,9 +109,9 @@ public sealed class ForagingEventTests
         Assert.Equal(Json(a.CaptureState()), Json(b.CaptureState()));
         Assert.Null(a.ActiveEvent);
         Assert.DoesNotContain(a.ActiveItems, item => item.EventOnly);
-        string[] treeIdsAfter = a.TreesForMap(ForagingTestData.MapId).Select(tree => tree.EntityId).ToArray();
+        string[] treeIdsAfter = a.TreesForMap(ForagingTestData.GroveMapId).Select(tree => tree.EntityId).ToArray();
         Assert.Equal(treeIdsBefore, treeIdsAfter);
-        Assert.Equal(8, treeIdsAfter.Length);
+        Assert.Equal(12, treeIdsAfter.Length);
         a.ValidateState(ForagingTestData.Items);
     }
 
@@ -156,7 +157,7 @@ public sealed class ForagingEventTests
     }
 
     private static int FindMoss(ForagingSession session, string entityId) =>
-        session.TreesForMap(ForagingTestData.MapId).Single(tree => tree.EntityId == entityId).MossLevel;
+        session.TreesForMap(ForagingTestData.NurseryMapId).Single(tree => tree.EntityId == entityId).MossLevel;
 
     private static (ulong Seed, long Day) FindEventStart()
     {
@@ -179,7 +180,7 @@ public sealed class ForagingEventTests
             {
                 session.AdvanceDay(day, WeatherKind.Sunny);
                 if (!session.IsEventActive(day)) continue;
-                if (session.ActiveForMap(ForagingTestData.MapId).Any(item => item.EventOnly))
+                if (session.ActiveForMap(ForagingTestData.AmberMapId).Any(item => item.EventOnly))
                     return (seed, day, session);
             }
         }

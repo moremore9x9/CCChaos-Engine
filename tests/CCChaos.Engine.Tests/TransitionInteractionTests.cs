@@ -42,9 +42,12 @@ public sealed class TransitionInteractionTests
         Assert.Equal(new Vector2(9 * 16, 14 * 16), greenhouseExit.Region.Position);
         Assert.Equal(new Vector2(32, 16), greenhouseExit.Region.Size);
 
-        // O portal externo do Bosque Ecológico continua sendo uma entrada interativa.
-        MapAssets.Transition ecologyReturn = Assert.Single(ecology.Transitions);
+        // O portal de retorno do Prado para a fazenda continua sendo uma entrada interativa.
+        MapAssets.Transition ecologyReturn = Assert.Single(ecology.Transitions,
+            transition => transition.Region.Name == "toFarm");
         Assert.True(ecologyReturn.RequiresInteraction);
+        Assert.Equal("fromEcologyMeadow", ecologyReturn.TargetSpawn);
+        Assert.Equal("farm", ecologyReturn.TargetMap);
     }
 
     [Fact]
@@ -138,11 +141,11 @@ public sealed class TransitionInteractionTests
     public void FarmSouthEcologyExitIsContactOnlyAndDoesNotRespondToCheckAction()
     {
         MapAssets.Definition farm = World.Maps[0];
-        MapAssets.Definition ecology = World.Maps[3];
+        MapAssets.Definition meadow = World.Maps[3];
         var playerSize = new Vector2(16, 16);
 
         MapAssets.Transition farmExit = Assert.Single(farm.Transitions,
-            transition => transition.TargetMap == "ecologyGrove");
+            transition => transition.TargetMap == "ecologyMeadow");
         Assert.False(farmExit.RequiresInteraction);
         Assert.Equal(new Vector2(60 * 16, 74 * 16), farmExit.Region.Position);
         Assert.Equal(new Vector2(32, 16), farmExit.Region.Size);
@@ -155,16 +158,22 @@ public sealed class TransitionInteractionTests
             new Point(60, 74)));
         Assert.Null(TransitionInteraction.Find(farm, new Vector2(61 * 16, 74 * 16), playerSize,
             new Point(61, 74)));
-        // O jogador chega do Bosque uma linha acima e não sobrepõe o gatilho.
+        // O jogador chega do Prado uma linha acima e não sobrepõe o gatilho.
         var arrival = new Vector2(60 * 16, 72 * 16);
-        Assert.Equal(arrival, farm.GetSpawn("fromEcologyGrove"));
+        Assert.Equal(arrival, farm.GetSpawn("fromEcologyMeadow"));
         Assert.False(farmExit.Region.Intersects(arrival, playerSize));
 
-        // O retorno pelo Bosque continua sendo um portal interativo, sem disparo por contato.
-        MapAssets.Transition ecologyReturn = Assert.Single(ecology.Transitions);
-        Assert.True(ecologyReturn.RequiresInteraction);
-        Assert.False(TransitionInteraction.TriggersOnContact(ecologyReturn,
-            new Vector2(3 * 16, 36 * 16), playerSize));
+        // O retorno pelo Prado e pelos satélites continua sendo portal interativo, sem contato.
+        MapAssets.Transition meadowReturn = Assert.Single(meadow.Transitions,
+            transition => transition.Region.Name == "toFarm");
+        Assert.True(meadowReturn.RequiresInteraction);
+        Assert.False(TransitionInteraction.TriggersOnContact(meadowReturn,
+            meadowReturn.Region.Position, playerSize));
+        MapAssets.Definition grove = World.Maps[4];
+        MapAssets.Transition groveReturn = Assert.Single(grove.Transitions);
+        Assert.True(groveReturn.RequiresInteraction);
+        Assert.False(TransitionInteraction.TriggersOnContact(groveReturn,
+            groveReturn.Region.Position, playerSize));
         Assert.Null(TransitionInteraction.Find(farm, new Vector2(86 * 16, 19 * 16), playerSize));
     }
 }

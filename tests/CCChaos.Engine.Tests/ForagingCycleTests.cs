@@ -39,16 +39,21 @@ public sealed class ForagingCycleTests
 
                 if (day <= 112)
                 {
-                    Assert.InRange(actual.Spawned, 0, 6);
-                    Assert.True(actual.TotalSpawned <= 6);
+                    Assert.InRange(actual.Spawned, 0, 27);
+                    Assert.Equal(actual.Spawned, actual.TotalSpawned);
                 }
                 ForagingSaveData snapshot = reloaded.CaptureState();
-                Assert.Equal(ForagingTestData.MapId, Assert.Single(snapshot.Budgets).MapId);
-                Assert.All(snapshot.Budgets, budget => Assert.InRange(budget.Spent, 0, 24));
-                Assert.True(snapshot.Active.Length <= 24);
+                Assert.Equal(ForagingTestData.EcologyMapIds.OrderBy(id => id, StringComparer.Ordinal),
+                    snapshot.Budgets.Select(budget => budget.MapId).OrderBy(id => id, StringComparer.Ordinal));
+                Assert.All(snapshot.Budgets, budget =>
+                    Assert.InRange(budget.Spent, 0, ForagingTestData.MapConfigFor(budget.MapId).WeeklyBudget));
+                Assert.True(snapshot.Active.Length <= 104);
                 Assert.Equal(snapshot.Active.Length, snapshot.Active.Select(item => item.Id).Distinct().Count());
                 Assert.Equal(snapshot.Active.Length,
-                    snapshot.Active.Select(item => (item.TileX, item.TileY)).Distinct().Count());
+                    snapshot.Active.Select(item => (item.MapId, item.TileX, item.TileY)).Distinct().Count());
+                foreach (string mapId in ForagingTestData.EcologyMapIds)
+                    Assert.True(snapshot.Active.Count(item => item.MapId == mapId)
+                        <= ForagingTestData.MapConfigFor(mapId).MaxActive);
                 foreach (ForagingActiveSaveData item in snapshot.Active)
                 {
                     Assert.InRange(item.SpawnedDay, day - 3, day);
@@ -112,16 +117,16 @@ public sealed class ForagingCycleTests
         // Fonte sintética de verão (fireCaps) ainda não expirada é removida na virada para o inverno.
         var active = new[]
         {
-            new ForagingActiveSaveData("forage.test.season", ForagingTestData.MapId, 7, 5,
+            new ForagingActiveSaveData("forage.test.season", ForagingTestData.MeadowMapId, 8, 5,
                 "fireCaps", 1, "ground", 82, 90, 2, false),
         };
         ForagingSession seasonSession = ForagingTestData.Restore(ForagingTestData.SaveWith(83, active: active));
         ForagingAdvanceResult boundary = seasonSession.AdvanceDay(84, WeatherKind.Sunny);
         Assert.Equal(1, boundary.RemovedBySeason);
         Assert.Equal(0, boundary.Expired);
-        Assert.DoesNotContain(seasonSession.ActiveForMap(ForagingTestData.MapId),
+        Assert.DoesNotContain(seasonSession.ActiveForMap(ForagingTestData.MeadowMapId),
             item => item.Id == "forage.test.season");
-        Assert.DoesNotContain(seasonSession.ActiveForMap(ForagingTestData.MapId), item => item.ItemId == "fireCaps");
+        Assert.DoesNotContain(seasonSession.ActiveForMap(ForagingTestData.MeadowMapId), item => item.ItemId == "fireCaps");
 
         // Orçamento semanal: gasta o máximo de 6 na primeira semana, zera no dia 6 e volta a spawnar no dia 7.
         ForagingCatalog small = ForagingTestData.MutateCatalog(root =>
@@ -137,20 +142,21 @@ public sealed class ForagingCycleTests
         {
             ForagingAdvanceResult result = weekly.AdvanceDay(day, WeatherKind.Sunny);
             if (day == 1) Assert.True(result.Spawned > 0, $"dia {day}");
-            else Assert.Equal(0, result.Spawned);
-            foreach (ActiveForageView item in weekly.ActiveForMap(ForagingTestData.MapId).ToArray())
+            foreach (ActiveForageView item in weekly.ActiveForMap(ForagingTestData.MeadowMapId).ToArray())
             {
                 Inventory inventory = ForagingTestData.NewInventory();
                 Assert.Equal(ForageActionResult.Collected,
                     weekly.CollectAt(item.MapId, item.TileX, item.TileY, day, inventory, Items).Result);
             }
-            Assert.Empty(weekly.ActiveForMap(ForagingTestData.MapId));
+            Assert.Empty(weekly.ActiveForMap(ForagingTestData.MeadowMapId));
         }
-        Assert.Equal(6, Assert.Single(weekly.CaptureState().Budgets, budget => budget.WeekIndex == 0).Spent);
+        Assert.Equal(6, Assert.Single(weekly.CaptureState().Budgets,
+            budget => budget.MapId == ForagingTestData.MeadowMapId && budget.WeekIndex == 0).Spent);
         ForagingAdvanceResult newWeek = weekly.AdvanceDay(7, WeatherKind.Sunny);
         Assert.True(newWeek.Spawned > 0);
         ForagingBudgetSaveData[] budgets = weekly.CaptureState().Budgets;
-        Assert.Contains(budgets, budget => budget.WeekIndex == 1 && budget.Spent > 0);
+        Assert.Contains(budgets, budget => budget.MapId == ForagingTestData.MeadowMapId
+            && budget.WeekIndex == 1 && budget.Spent > 0);
     }
 
     [Fact]
@@ -164,23 +170,23 @@ public sealed class ForagingCycleTests
             map["maxActive"] = 3;
         });
         ForagingSession session = ForagingSession.CreateStarting(capped, ForagingTestData.Maps, 31, 0);
-        ForagingAdvanceResult first = session.AdvanceDay(1, WeatherKind.Sunny);
-        Assert.Equal(3, first.Spawned);
-        Assert.Equal(3, session.ActiveForMap(ForagingTestData.MapId).Count);
-        ForagingAdvanceResult blocked = session.AdvanceDay(2, WeatherKind.Sunny);
-        Assert.Equal(0, blocked.Spawned);
-        int spentBefore = Assert.Single(session.CaptureState().Budgets).Spent;
+        session.AdvanceDay(1, WeatherKind.Sunny);
+        Assert.Equal(3, session.ActiveForMap(ForagingTestData.MeadowMapId).Count);
+        session.AdvanceDay(2, WeatherKind.Sunny);
+        Assert.Equal(3, session.ActiveForMap(ForagingTestData.MeadowMapId).Count);
+        int spentBefore = Assert.Single(session.CaptureState().Budgets,
+            budget => budget.MapId == ForagingTestData.MeadowMapId).Spent;
         Assert.Equal(3, spentBefore);
 
-        ActiveForageView target = session.ActiveForMap(ForagingTestData.MapId)[0];
+        ActiveForageView target = session.ActiveForMap(ForagingTestData.MeadowMapId)[0];
         Inventory inventory = ForagingTestData.NewInventory();
         Assert.Equal(ForageActionResult.Collected,
             session.CollectAt(target.MapId, target.TileX, target.TileY, 2, inventory, Items).Result);
-        Assert.Equal(2, session.ActiveForMap(ForagingTestData.MapId).Count);
-        Assert.Equal(spentBefore, Assert.Single(session.CaptureState().Budgets).Spent);
-        ForagingAdvanceResult resumed = session.AdvanceDay(3, WeatherKind.Sunny);
-        Assert.Equal(1, resumed.Spawned);
-        Assert.Equal(3, session.ActiveForMap(ForagingTestData.MapId).Count);
+        Assert.Equal(2, session.ActiveForMap(ForagingTestData.MeadowMapId).Count);
+        Assert.Equal(spentBefore, Assert.Single(session.CaptureState().Budgets,
+            budget => budget.MapId == ForagingTestData.MeadowMapId).Spent);
+        session.AdvanceDay(3, WeatherKind.Sunny);
+        Assert.Equal(3, session.ActiveForMap(ForagingTestData.MeadowMapId).Count);
 
         // Sem coleta e sem teto artificial, o acúmulo é limitado pela expiração e pelo weeklyBudget.
         ForagingSession full = ForagingTestData.Create(seed: 31, startingDay: 0);
@@ -190,13 +196,14 @@ public sealed class ForagingCycleTests
         {
             ForagingAdvanceResult result = full.AdvanceDay(day, WeatherKind.Sunny);
             expired += result.Expired;
-            int activeNow = full.ActiveForMap(ForagingTestData.MapId).Count;
+            int activeNow = full.ActiveForMap(ForagingTestData.MeadowMapId).Count;
             maxSeen = Math.Max(maxSeen, activeNow);
             Assert.True(activeNow <= 24);
-            Assert.All(full.ActiveForMap(ForagingTestData.MapId), item => Assert.True(item.ExpiresDay >= day));
+            Assert.All(full.ActiveForMap(ForagingTestData.MeadowMapId), item => Assert.True(item.ExpiresDay >= day));
         }
         Assert.True(maxSeen > 3);
         Assert.True(expired > 0);
-        Assert.All(full.CaptureState().Budgets, budget => Assert.InRange(budget.Spent, 0, 24));
+        Assert.All(full.CaptureState().Budgets, budget =>
+            Assert.InRange(budget.Spent, 0, ForagingTestData.MapConfigFor(budget.MapId).WeeklyBudget));
     }
 }

@@ -1020,7 +1020,8 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
                 if (!_uiState.IsMenuOpen && !_developerPanel.IsOpen)
                 {
                     DemoHotbarView.Draw(renderer, _font!, _uiState, _farmingAssets!.Texture,
-                        _farmingAssets.IconTexture, _farmingAssets.FishingIconTexture);
+                        _farmingAssets.IconTexture, _farmingAssets.FishingIconTexture,
+                        _farmingAssets.ForagingIconTexture, _farmingAssets.BackpackIconTexture);
                     DemoTooltipView.Draw(renderer, _font!, _uiState, reservedHudBounds);
                     _pickupNoticeView.Draw(renderer, _font!, _uiState, _pickupNotices, _farmingAssets!);
                     if (scene.IsFishingActive) DrawFishingHud(renderer, hud, scene);
@@ -1478,7 +1479,7 @@ internal sealed partial class DemoGame : Microsoft.Xna.Framework.Game
             () => (ulong)_weather.Seed,
             foraging ?? _foraging!, _foragingCatalog!,
             _farmingAssets!.ForagingSpriteTexture, _farmingAssets!.ForagingIconTexture,
-            () => AutoRunEnabled, OnItemGained);
+            () => AutoRunEnabled, OnItemGained, _farmingAssets!.FarmPropsTexture);
     }
 
     private void OnItemGained(string itemId, int quantity)

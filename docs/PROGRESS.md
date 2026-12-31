@@ -1,5 +1,100 @@
 # Progresso
 
+## Fase 31 — correções pós-revisão: ícones da hotbar, colisão de arbustos e placas interativas (31/12/2026)
+
+Ajustes autorizados após a revisão do proprietário sobre a revisão pós-aceite da Fase 31:
+
+- **Hotbar (inventário minimizado):** `DemoHotbarView` passou a selecionar atlas e célula por
+  `entry.IconTextureAsset` — `FishingIconAtlas`, `ForagingIconAtlas`, `BackpackIconAtlas` e
+  fallback `FarmingIconAtlas` — em vez de tratar somente pesca e farming; `DemoGame` injeta
+  `ForagingIconTexture` e `BackpackIconTexture`. Itens de coleta silvestre deixam de aparecer
+  com o sprite de farming na hotbar; o inventário completo já usava o caminho canônico
+  `FarmingAssets.GetIconTexture/GetIconCell`.
+- **Colisão ecológica:** `DemoScene.SyncForagingCollision` mantém na grade dinâmica as células
+  das árvores enraizadas (`Stage >= 1`) e agora também de todos os arbustos persistentes de
+  `ForagingSession.BushesForMap`, via `ForagingCollisionCells` (regra pura testável); mudas
+  `Stage 0` continuam livres por contrato. O `TEMP SYNC` de diagnóstico foi removido.
+- **Placas:** os sete mapas ecológicos (`sign.meadow`, `sign.grove`, `sign.nursery`,
+  `sign.shaded`, `sign.bramble`, `sign.beach`, `sign.amber`) e `sign.ecologyTrail` na `Farm`
+  receberam `checkDialogueId` apontando para novos diálogos em `dialogue.json` que explicam o
+  intuito de cada mapa/trilha; `docs/phases/31/build_ecology_map.py` passou a gerar a mesma
+  propriedade e diálogo. `ContentValidator` confirma que todas as referências existem.
+- **Ownership:** Engine **KEEP** (nenhum arquivo em `src/CCChaos.Engine`); Game **EXTEND**
+  (`DemoHotbarView`, `DemoGame`, `DemoScene`, mapas/diálogo/gerador e testes). Sem alteração
+  de save, schema ou arte.
+- **Verificação real:** builds Debug e Release 0 warnings/0 erros; testes **2.034/2.034** em
+  Debug e Release (0 falhas/0 skips; logs `/tmp/opencode/test-debug.log`,
+  `/tmp/opencode/test-release.log`); `--validate-content src/CCChaos.Game` 0 erros/0 avisos;
+  `--phase31-capture` Release isolado rc=0 (15 PNGs, 451 updates/15 frames, descarte 0/0/0;
+  `/tmp/opencode/phase31-capture-fix`); `git diff --check` limpo.
+- **Limitações:** revisão manual/interativa em `./play` e aprovação visual do proprietário
+  permanecem `NOT VERIFIED`; capturas não exercitam input físico nem toda a navegação. As
+  árvores `Stage 0` do Bosque são mudas e não bloqueiam; o grid já bloqueava as árvores
+  enraizadas e a captura confirmou células sólidas.
+- **Estado Git:** alterações uncommitted/untracked preservadas, sem commit, tag ou push;
+  HEAD `46fd338`; Fases 33+ não iniciadas.
+
+## Fase 31 — revisão pós-aceite: sete mapas ecológicos focados e árvores via FarmProps (31/12/2026)
+
+Dentro do escopo autorizado de revisão da Fase 31 (fase aceita em 27/12/2026, tag
+`phase-31`), o antigo mapa único `EcologyGrove` foi substituído por **sete mapas
+ecológicos focados** para demonstrar cada família de funcionalidades com profundidade,
+e as árvores silvestres passaram a reutilizar o sprite existente de `FarmProps.png`
+em lugar do sprite gerado especificamente para a fase.
+
+- **Objetivo e decisões:** `ecologyMeadow` (Prado Sazonal, 48×34, `clearing`) é o hub
+  ligado à trilha sul da `Farm` por contato (`toEcologyMeadow` em (60,74),
+  `fromEcologyMeadow` em (60,72)) e aos seis satélites por transições interativas;
+  `ecologyGrove` (44×32, 12 árvores), `ecologyNursery` (40×30, plantio + 4 árvores),
+  `ecologyShaded` (42×32, 6 mistpines/água), `ecologyBramble` (44×30, 6 arbustos),
+  `ecologyBeach` (48×34, água/ilha) e `ecologyAmberGlade` (40×30, evento), cada um com
+  `start`, `fromMeadow` e retorno `toMeadow`. `foraging.json` foi dividido em 7 mapas e
+  11 pools com budgets próprios (Prado 6/24/24; Bosque 4/16/16; Viveiro 2/8/8; Sombra
+  4/16/16; Sebe 3/12/12; Praia 5/20/20; Âmbar 3/12/8), spacing 2, expiração 3 e
+  distância mínima 3; `settings.json`, `title-text.json`, `TitleKey`, `PlayerMenuMap`
+  e `assets.json` registram os 10 mapas. `WildTreeAtlas` desenha as árvores por
+  `Sprites/Objects/FarmProps` (256×128, quadro 48×64, variantes sunwillow/ironoak/
+  mistpine = 0/1/2, estágios 0–4 com âncora inferior-central) e aposenta em runtime os
+  frames 0–11 de `ForagingSprites.png` (PNG/manifesto intactos); frames 12–23 seguem
+  para arbustos, musgo e evento.
+- **Ownership:** Engine **KEEP** — nenhum arquivo em `src/CCChaos.Engine` foi alterado;
+  `ForagingSession`/`ForagingCatalog` já eram multi-mapa, `TileGridQuery`, `ScreenFade`,
+  `ContainerTransaction` e persistência continuaram suficientes. Game **EXTEND**: novos
+  `.tmj`, `foraging.json`, `WildTreeAtlas.cs`, `FarmingAssets`/`DemoGame`/`DemoScene`,
+  captura e testes; o gerador determinístico `docs/phases/31/build_ecology_map.py` foi
+  reescrito para os sete mapas e o patch idempotente de `Farm.tmj`.
+- **Arquivos principais:** `src/CCChaos.Game/Content/Maps/Ecology*.tmj` (sete mapas),
+  `Farm.tmj`, `Gameplay/Foraging/WildTreeAtlas.cs`, `Gameplay/DemoScene.cs`,
+  `Gameplay/Farming/FarmingAssets.cs`, `DemoGame.cs`,
+  `Gameplay/DemoGame.Phase31Capture.cs`, `Program.cs`,
+  `Content/Data/foraging.json`, `settings.json`, `title-text.json`,
+  `Content/Manifests/assets.json`, `Presentation/UI/Title/TitleText.cs`,
+  `Presentation/UI/PlayerMenu/PlayerMenuMap.cs`, `tests/CCChaos.Engine.Tests/Foraging*.cs`
+  e testes de estrutura/mapa/transição/transição diária/estações.
+- **Verificação real:** builds Debug e Release 0 warnings/0 erros; testes
+  **2.032/2.032** em Debug e Release (0 falhas/0 skips; logs
+  `/tmp/opencode/test-debug.log`, `/tmp/opencode/test-release.log`);
+  `dotnet run --project src/CCChaos.Game -c Release --no-build -- --validate-content
+  src/CCChaos.Game` 0 erros/0 avisos; `--phase31-capture` em Debug
+  (`/tmp/opencode/phase31-capture-new-debug`, 451 updates/15 frames) e Release
+  (`/tmp/opencode/phase31-captures-release`, 448 updates/15 frames, descarte 0/0/0),
+  ambos rc=0 e com os 15 PNGs byte-idênticos entre Debug e Release; pacote substituído
+  em `docs/phases/31/captures/` e README reescrito. Nenhuma execução gráfica concorrente;
+  `SIG`/logs em `/tmp/opencode`.
+- **Documentação:** `docs/phases/31/ECOLOGY_GROVE_MAP.md` (agora multi-mapa),
+  `captures/README.md`, `PHASE31_REPORT.md` e `PHASE31_TEST_PLAN.md` (adendas
+  pós-aceite), `README.md`, `docs/README.md`, `docs/ARCHITECTURE.md`,
+  `docs/GAME_DEVELOPMENT_GUIDE.md`, `docs/ART_PRODUCTION.md`, `docs/DECISIONS.md`
+  (D108), roadmap da Fase 31 e `.omo/state.md`.
+- **Limitações:** revisão visual/estética e aceite continuam exclusivos do proprietário
+  (`OWNER_VISUAL_REVIEW = NOT VERIFIED`); a arte não alterada permanece provisória e os
+  frames antigos de árvore só foram aposentados em runtime; capturas não provam input
+  físico, áudio, transições contínuas nem Windows/Android; o smoke/captura usam save
+  temporário isolado e não exercitam o percurso manual completo.
+- **Estado Git e próximo passo permitido:** alterações uncommitted/untracked, sem
+  commit, tag ou push; HEAD permanece `46fd338`; revisão do proprietário em `./play`
+  e aguardo de novo ajuste autorizado. Fases 33+ não iniciadas.
+
 ## Fase 32 — revisão contínua: lançamento de pesca com barra de carga, bóia tremendo e fisgada no estilo Stardew Valley (29/12/2026)
 
 Dentro da Fase 32 contínua e aberta, a pedido explícito do proprietário, a pesca passou a

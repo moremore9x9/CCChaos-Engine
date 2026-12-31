@@ -13,74 +13,75 @@ public sealed class ForagingTreeTests
     [Fact]
     public void PlantWildSeedValidatesSelectionBoundsOccupancyTerrainZoneAndCallback()
     {
+        const string mapId = ForagingTestData.NurseryMapId;
         ForagingSession session = ForagingTestData.Create();
         Inventory inventory = ForagingTestData.NewInventory();
         Assert.Equal(3, inventory.Add("sunwillowSeed", 3, ForagingTestData.Items));
-        MapAssets.Definition map = ForagingTestData.EcologyMap;
-        int treeCount = session.TreesForMap(ForagingTestData.MapId).Count;
+        MapAssets.Definition map = ForagingTestData.Map(mapId);
+        int treeCount = session.TreesForMap(mapId).Count;
 
-        Assert.Equal(ForageActionResult.Unavailable, session.PlantWildSeed(ForagingTestData.MapId, 24, 30,
-            "dawnClover", 0, inventory, ForagingTestData.Items).Result);
-        Assert.Equal(ForageActionResult.Unavailable, session.PlantWildSeed("unknown", 24, 30,
+        Assert.Equal(ForageActionResult.Unavailable, session.PlantWildSeed(mapId, 19, 3,
             "sunwillowSeed", 0, inventory, ForagingTestData.Items).Result);
-        Assert.Equal(ForageActionResult.Unavailable, session.PlantWildSeed(ForagingTestData.MapId, -1, 30,
+        Assert.Equal(ForageActionResult.Unavailable, session.PlantWildSeed("unknown", 19, 3,
             "sunwillowSeed", 0, inventory, ForagingTestData.Items).Result);
-        Assert.Equal(ForageActionResult.Unavailable, session.PlantWildSeed(ForagingTestData.MapId, 60, 30,
+        Assert.Equal(ForageActionResult.Unavailable, session.PlantWildSeed(mapId, -1, 5,
             "sunwillowSeed", 0, inventory, ForagingTestData.Items).Result);
-        // Spawn reservado, água sólida, arbusto, árvore existente e vizinho de árvore.
-        Assert.Contains("ocupado", session.PlantWildSeed(ForagingTestData.MapId, 7, 36, "sunwillowSeed", 0,
+        Assert.Equal(ForageActionResult.Unavailable, session.PlantWildSeed(mapId, 60, 5,
+            "sunwillowSeed", 0, inventory, ForagingTestData.Items).Result);
+        // Spawn reservado, água sólida, árvore existente e vizinho de árvore.
+        Assert.Contains("ocupado", session.PlantWildSeed(mapId, 19, 3, "sunwillowSeed", 0,
             inventory, ForagingTestData.Items).Message);
-        Point water = FirstCoastCell(map, solid: true);
-        Assert.Equal(ForageActionResult.Unavailable, session.PlantWildSeed(ForagingTestData.MapId,
+        Point water = FirstCellWithTerrain(map, "water", solid: true);
+        Assert.Equal(ForageActionResult.Unavailable, session.PlantWildSeed(mapId,
             water.X, water.Y, "sunwillowSeed", 0, inventory, ForagingTestData.Items).Result);
-        Assert.Equal(ForageActionResult.Unavailable, session.PlantWildSeed(ForagingTestData.MapId, 25, 20,
+        Assert.Equal(ForageActionResult.Unavailable, session.PlantWildSeed(mapId, 26, 24,
             "sunwillowSeed", 0, inventory, ForagingTestData.Items).Result);
-        Assert.Equal(ForageActionResult.Unavailable, session.PlantWildSeed(ForagingTestData.MapId, 31, 5,
-            "sunwillowSeed", 0, inventory, ForagingTestData.Items).Result);
-        Assert.Equal(ForageActionResult.Unavailable, session.PlantWildSeed(ForagingTestData.MapId, 32, 5,
+        Assert.Equal(ForageActionResult.Unavailable, session.PlantWildSeed(mapId, 27, 24,
             "sunwillowSeed", 0, inventory, ForagingTestData.Items).Result);
         Assert.Equal(3, inventory.Count("sunwillowSeed"));
-        Assert.Equal(treeCount, session.TreesForMap(ForagingTestData.MapId).Count);
+        Assert.Equal(treeCount, session.TreesForMap(mapId).Count);
 
-        // Areia da costa: terreno inadequado para sunwillow.
-        Point sand = FirstCoastCell(map, solid: false);
-        ForageActionOutcome wrongTerrain = session.PlantWildSeed(ForagingTestData.MapId, sand.X, sand.Y,
+        // Areia do viveiro: terreno inadequado para sunwillow.
+        Point sand = FirstCellWithTerrain(map, "sand", solid: false);
+        ForageActionOutcome wrongTerrain = session.PlantWildSeed(mapId, sand.X, sand.Y,
             "sunwillowSeed", 0, inventory, ForagingTestData.Items);
         Assert.Equal(ForageActionResult.Unavailable, wrongTerrain.Result);
         Assert.Contains("Terreno", wrongTerrain.Message, StringComparison.Ordinal);
 
-        // Grama na zona de arbustos: terreno válido, porém zona inválida para sunwillow.
-        Point wrongZone = FindZoneTile(ForagingTestData.Zone("bushes"), "grass",
-            (x, y) => (x, y) != (25, 20)
-                && !session.IsTileReserved(ForagingTestData.MapId, x, y)
-                && !session.TreesForMap(ForagingTestData.MapId).Any(tree =>
-                    Math.Abs(tree.TileX - x) <= 1 && Math.Abs(tree.TileY - y) <= 1));
-        ForageActionOutcome zoneOutcome = session.PlantWildSeed(ForagingTestData.MapId, wrongZone.X, wrongZone.Y,
-            "sunwillowSeed", 0, inventory, ForagingTestData.Items);
+        // Grama na sebe: terreno válido, porém zona inválida para sunwillow.
+        MapAssets.Definition bramble = ForagingTestData.Map(ForagingTestData.BrambleMapId);
+        MapAssets.ForageZoneDefinition bushes = ForagingTestData.Zone("bushes", ForagingTestData.BrambleMapId);
+        Point wrongZone = FindZoneTile(bramble, bushes, "grass",
+            (x, y) => !session.IsTileReserved(ForagingTestData.BrambleMapId, x, y)
+                && !session.IsTileReserved(ForagingTestData.BrambleMapId, x, y)
+                && session.BushesForMap(ForagingTestData.BrambleMapId, 0).All(bush =>
+                    Math.Abs(bush.TileX - x) + Math.Abs(bush.TileY - y) > 1));
+        ForageActionOutcome zoneOutcome = session.PlantWildSeed(ForagingTestData.BrambleMapId,
+            wrongZone.X, wrongZone.Y, "sunwillowSeed", 0, inventory, ForagingTestData.Items);
         Assert.Equal(ForageActionResult.Unavailable, zoneOutcome.Result);
         Assert.Contains("Zona", zoneOutcome.Message, StringComparison.Ordinal);
 
         Point tile = ForagingTestData.FreePlantingTile(session);
-        ForageActionOutcome callbackBlocked = session.PlantWildSeed(ForagingTestData.MapId, tile.X, tile.Y,
+        ForageActionOutcome callbackBlocked = session.PlantWildSeed(mapId, tile.X, tile.Y,
             "sunwillowSeed", 0, inventory, ForagingTestData.Items,
             occupied: (_, x, y) => x == tile.X && y == tile.Y);
         Assert.Equal(ForageActionResult.Unavailable, callbackBlocked.Result);
         Assert.Equal(3, inventory.Count("sunwillowSeed"));
-        Assert.Equal(treeCount, session.TreesForMap(ForagingTestData.MapId).Count);
+        Assert.Equal(treeCount, session.TreesForMap(mapId).Count);
 
-        ForageActionOutcome planted = session.PlantWildSeed(ForagingTestData.MapId, tile.X, tile.Y,
+        ForageActionOutcome planted = session.PlantWildSeed(mapId, tile.X, tile.Y,
             "sunwillowSeed", 0, inventory, ForagingTestData.Items, occupied: (_, _, _) => false);
         Assert.Equal(ForageActionResult.Planted, planted.Result);
         Assert.Equal(2, inventory.Count("sunwillowSeed"));
-        WildTreeView tree = session.TreesForMap(ForagingTestData.MapId)
+        WildTreeView tree = session.TreesForMap(mapId)
             .Single(candidate => candidate.Planted);
         Assert.Equal(0, tree.Stage);
         Assert.False(tree.Mature);
-        Assert.False(session.BlocksCell(ForagingTestData.MapId, tile.X, tile.Y));
-        Assert.Equal(ForageActionResult.Unavailable, session.PlantWildSeed(ForagingTestData.MapId,
+        Assert.False(session.BlocksCell(mapId, tile.X, tile.Y));
+        Assert.Equal(ForageActionResult.Unavailable, session.PlantWildSeed(mapId,
             tile.X, tile.Y, "sunwillowSeed", 0, inventory, ForagingTestData.Items).Result);
         Point neighbor = new(tile.X + 1, tile.Y);
-        Assert.Equal(ForageActionResult.Unavailable, session.PlantWildSeed(ForagingTestData.MapId,
+        Assert.Equal(ForageActionResult.Unavailable, session.PlantWildSeed(mapId,
             neighbor.X, neighbor.Y, "sunwillowSeed", 0, inventory, ForagingTestData.Items).Result);
         Assert.Equal(2, inventory.Count("sunwillowSeed"));
     }
@@ -97,7 +98,7 @@ public sealed class ForagingTreeTests
             session.AdvanceDay(day, WeatherKind.Sunny);
             WildTreeView current = Find(session, tree.EntityId);
             Assert.Equal(expectedStages[day - 1], current.Stage);
-            Assert.Equal(current.Stage >= 1, session.BlocksCell(ForagingTestData.MapId, tree.TileX, tree.TileY));
+            Assert.Equal(current.Stage >= 1, session.BlocksCell(ForagingTestData.NurseryMapId, tree.TileX, tree.TileY));
             Assert.Equal(day >= 10, current.Mature);
         }
         session.AdvanceDay(20, WeatherKind.Sunny);
@@ -149,7 +150,7 @@ public sealed class ForagingTreeTests
             ForagingTestData.TreeSave("wild.test.d", "sunwillow", d.X, d.Y, 0, remainingHits: 4),
         ]));
         obstacle.AdvanceDay(2, WeatherKind.Sunny,
-            occupied: (map, x, y) => map == ForagingTestData.MapId && x == d.X + 1 && y == d.Y);
+            occupied: (map, x, y) => map == ForagingTestData.NurseryMapId && x == d.X + 1 && y == d.Y);
         Assert.Equal(0, Find(obstacle, "wild.test.d").Stage);
         obstacle.AdvanceDay(4, WeatherKind.Sunny);
         Assert.Equal(1, Find(obstacle, "wild.test.d").Stage);
@@ -159,41 +160,44 @@ public sealed class ForagingTreeTests
     public void AuthoredTreesPersistWithoutDuplicationAndChoppedTreesStayRemoved()
     {
         ForagingSession session = ForagingTestData.Create();
-        WildTreeView[] authored = session.TreesForMap(ForagingTestData.MapId).ToArray();
-        Assert.Equal(8, authored.Length);
+        WildTreeView[] authored = session.TreesForMap(ForagingTestData.GroveMapId).ToArray();
+        Assert.Equal(12, authored.Length);
         Assert.All(authored, tree => Assert.False(tree.Planted));
-        Assert.Equal(8, authored.Select(tree => tree.EntityId).Distinct().Count());
+        Assert.Equal(12, authored.Select(tree => tree.EntityId).Distinct().Count());
 
         Inventory inventory = ForagingTestData.NewInventory();
         WildTreeView planted = ForagingTestData.PlantTree(session, inventory, "ironoakSeed");
         ForagingSaveData state = session.CaptureState();
         ForagingSession restored = ForagingSession.Restore(ForagingTestData.Catalog, ForagingTestData.Maps,
             state, 31, session.LastProcessedDay, ForagingTestData.Items);
-        WildTreeView[] trees = restored.TreesForMap(ForagingTestData.MapId).ToArray();
-        Assert.Equal(9, trees.Length);
-        Assert.Single(trees, tree => tree.Planted);
-        Assert.Equal(8, trees.Count(tree => !tree.Planted));
+        WildTreeView[] groveTrees = restored.TreesForMap(ForagingTestData.GroveMapId).ToArray();
+        WildTreeView[] nurseryTrees = restored.TreesForMap(ForagingTestData.NurseryMapId).ToArray();
+        Assert.Equal(12, groveTrees.Length);
+        Assert.All(groveTrees, tree => Assert.False(tree.Planted));
+        Assert.Equal(5, nurseryTrees.Length);
+        Assert.Single(nurseryTrees, tree => tree.Planted);
+        Assert.Equal(4, nurseryTrees.Count(tree => !tree.Planted));
         foreach (WildTreeView original in authored)
-            Assert.Contains(trees, tree => tree.EntityId == original.EntityId);
+            Assert.Contains(groveTrees, tree => tree.EntityId == original.EntityId);
         restored.ValidateState(ForagingTestData.Items);
 
         // Derrubar uma árvore autorada remove-a do clone e do save sem ressuscitar no Restore.
         ForagingSession chopping = ForagingTestData.Restore(state);
         Inventory axe = ForagingTestData.NewInventory();
         for (int hit = 0; hit < 3; hit++)
-            Assert.Equal(ForageActionResult.Damaged, chopping.ChopWildTree(ForagingTestData.MapId, 31, 5,
+            Assert.Equal(ForageActionResult.Damaged, chopping.ChopWildTree(ForagingTestData.GroveMapId, 8, 8,
                 FarmingItemIds.Axe, axe, ForagingTestData.Items).Result);
-        Assert.Equal(ForageActionResult.Chopped, chopping.ChopWildTree(ForagingTestData.MapId, 31, 5,
+        Assert.Equal(ForageActionResult.Chopped, chopping.ChopWildTree(ForagingTestData.GroveMapId, 8, 8,
             FarmingItemIds.Axe, axe, ForagingTestData.Items).Result);
-        Assert.DoesNotContain(chopping.TreesForMap(ForagingTestData.MapId),
-            tree => tree.EntityId == "tree.ecology.sunwillow01");
+        Assert.DoesNotContain(chopping.TreesForMap(ForagingTestData.GroveMapId),
+            tree => tree.EntityId == "tree.grove.sunwillow01");
         ForagingSession cloned = chopping.Clone();
-        Assert.DoesNotContain(cloned.TreesForMap(ForagingTestData.MapId),
-            tree => tree.EntityId == "tree.ecology.sunwillow01");
+        Assert.DoesNotContain(cloned.TreesForMap(ForagingTestData.GroveMapId),
+            tree => tree.EntityId == "tree.grove.sunwillow01");
         ForagingSession reloaded = ForagingTestData.Restore(chopping.CaptureState());
-        Assert.DoesNotContain(reloaded.TreesForMap(ForagingTestData.MapId),
-            tree => tree.EntityId == "tree.ecology.sunwillow01");
-        Assert.Equal(8, reloaded.TreesForMap(ForagingTestData.MapId).Count);
+        Assert.DoesNotContain(reloaded.TreesForMap(ForagingTestData.GroveMapId),
+            tree => tree.EntityId == "tree.grove.sunwillow01");
+        Assert.Equal(11, reloaded.TreesForMap(ForagingTestData.GroveMapId).Count);
         reloaded.ValidateState(ForagingTestData.Items);
     }
 
@@ -272,7 +276,7 @@ public sealed class ForagingTreeTests
         ]);
         ForagingSession session = ForagingTestData.Restore(save);
         Inventory inventory = ForagingTestData.NewInventory();
-        ForageActionOutcome collected = session.CollectAt(ForagingTestData.MapId, tile.X, tile.Y, 0,
+        ForageActionOutcome collected = session.CollectAt(ForagingTestData.NurseryMapId, tile.X, tile.Y, 0,
             inventory, ForagingTestData.Items);
         Assert.Equal(ForageActionResult.Collected, collected.Result);
         Assert.Equal("treeMoss", collected.ItemId);
@@ -286,7 +290,7 @@ public sealed class ForagingTreeTests
         Assert.Equal(4, after.RemainingHits);
         Assert.True(after.Mature);
 
-        ForageActionOutcome again = session.CollectAt(ForagingTestData.MapId, tile.X, tile.Y, 0,
+        ForageActionOutcome again = session.CollectAt(ForagingTestData.NurseryMapId, tile.X, tile.Y, 0,
             inventory, ForagingTestData.Items);
         Assert.NotEqual(ForageActionResult.Collected, again.Result);
         Assert.NotNull(Find(session, "wild.test.moss"));
@@ -299,7 +303,7 @@ public sealed class ForagingTreeTests
                 remainingHits: 4, mossLevel: 1),
         ]));
         Inventory adjacentInventory = ForagingTestData.NewInventory();
-        ForageActionOutcome adjacentOutcome = adjacent.CollectAt(ForagingTestData.MapId, other.X + 1, other.Y, 0,
+        ForageActionOutcome adjacentOutcome = adjacent.CollectAt(ForagingTestData.NurseryMapId, other.X + 1, other.Y, 0,
             adjacentInventory, ForagingTestData.Items);
         Assert.Equal(ForageActionResult.Collected, adjacentOutcome.Result);
         Assert.Equal("treeMoss", adjacentOutcome.ItemId);
@@ -308,13 +312,13 @@ public sealed class ForagingTreeTests
         ForagingSession fullSession = ForagingTestData.Restore(save);
         Inventory full = ForagingTestData.NewInventory();
         ForagingTestData.FillInventory(full);
-        ForageActionOutcome blocked = fullSession.CollectAt(ForagingTestData.MapId, tile.X, tile.Y, 0,
+        ForageActionOutcome blocked = fullSession.CollectAt(ForagingTestData.NurseryMapId, tile.X, tile.Y, 0,
             full, ForagingTestData.Items);
         Assert.Equal(ForageActionResult.InventoryFull, blocked.Result);
         Assert.Equal(2, Find(fullSession, "wild.test.moss").MossLevel);
         Assert.True(full.Remove("fertilizerQualityBasic", full.Count("fertilizerQualityBasic"),
             ForagingTestData.Items));
-        Assert.Equal(ForageActionResult.Collected, fullSession.CollectAt(ForagingTestData.MapId,
+        Assert.Equal(ForageActionResult.Collected, fullSession.CollectAt(ForagingTestData.NurseryMapId,
             tile.X, tile.Y, 0, full, ForagingTestData.Items).Result);
         Assert.Equal(2, full.Count("treeMoss"));
     }
@@ -324,26 +328,27 @@ public sealed class ForagingTreeTests
     {
         ForagingSession session = ForagingTestData.Create();
         Inventory inventory = ForagingTestData.NewInventory();
-        Assert.Equal(ForageActionResult.WrongTool, session.ChopWildTree(ForagingTestData.MapId, 31, 5,
+        Assert.Equal(ForageActionResult.WrongTool, session.ChopWildTree(ForagingTestData.GroveMapId, 8, 8,
             FarmingItemIds.Pickaxe, inventory, ForagingTestData.Items).Result);
-        Assert.Equal(4, Find(session, "tree.ecology.sunwillow01").RemainingHits);
+        Assert.Equal(4, Find(session, "tree.grove.sunwillow01", ForagingTestData.GroveMapId).RemainingHits);
         for (int hit = 1; hit <= 3; hit++)
         {
-            ForageActionOutcome damaged = session.ChopWildTree(ForagingTestData.MapId, 31, 5,
+            ForageActionOutcome damaged = session.ChopWildTree(ForagingTestData.GroveMapId, 8, 8,
                 FarmingItemIds.Axe, inventory, ForagingTestData.Items);
             Assert.Equal(ForageActionResult.Damaged, damaged.Result);
-            Assert.Equal(4 - hit, Find(session, "tree.ecology.sunwillow01").RemainingHits);
+            Assert.Equal(4 - hit, Find(session, "tree.grove.sunwillow01", ForagingTestData.GroveMapId).RemainingHits);
         }
-        ForageActionOutcome chopped = session.ChopWildTree(ForagingTestData.MapId, 31, 5,
+        ForageActionOutcome chopped = session.ChopWildTree(ForagingTestData.GroveMapId, 8, 8,
             FarmingItemIds.Axe, inventory, ForagingTestData.Items);
         Assert.Equal(ForageActionResult.Chopped, chopped.Result);
         Assert.Equal(6, inventory.Count(FarmingItemIds.Wood));
         Assert.Equal(2, inventory.Count("sap"));
-        Assert.DoesNotContain(session.TreesForMap(ForagingTestData.MapId),
-            tree => tree.EntityId == "tree.ecology.sunwillow01");
-        Assert.Equal(ForageActionResult.Unavailable, session.ChopWildTree(ForagingTestData.MapId, 31, 5,
+        Assert.DoesNotContain(session.TreesForMap(ForagingTestData.GroveMapId),
+            tree => tree.EntityId == "tree.grove.sunwillow01");
+        Assert.Equal(ForageActionResult.Unavailable, session.ChopWildTree(ForagingTestData.GroveMapId, 8, 8,
             FarmingItemIds.Axe, inventory, ForagingTestData.Items).Result);
 
+        const string nursery = ForagingTestData.NurseryMapId;
         Point finalTile = ForagingTestData.FreePlantingTile(ForagingTestData.Create());
         ForagingSaveData finalSave = ForagingTestData.SaveWith(0, trees:
         [
@@ -353,7 +358,7 @@ public sealed class ForagingTreeTests
         ForagingSession fullSession = ForagingTestData.Restore(finalSave);
         Inventory full = ForagingTestData.NewInventory();
         ForagingTestData.FillInventory(full);
-        Assert.Equal(ForageActionResult.InventoryFull, fullSession.ChopWildTree(ForagingTestData.MapId,
+        Assert.Equal(ForageActionResult.InventoryFull, fullSession.ChopWildTree(nursery,
             finalTile.X, finalTile.Y, FarmingItemIds.Axe, full, ForagingTestData.Items).Result);
         Assert.NotNull(Find(fullSession, "wild.test.mature"));
         Assert.Equal(1, Find(fullSession, "wild.test.mature").RemainingHits);
@@ -361,11 +366,11 @@ public sealed class ForagingTreeTests
             ForagingTestData.Items));
         Assert.True(full.Remove("fertilizerQualityQuality", full.Count("fertilizerQualityQuality"),
             ForagingTestData.Items));
-        Assert.Equal(ForageActionResult.Chopped, fullSession.ChopWildTree(ForagingTestData.MapId,
+        Assert.Equal(ForageActionResult.Chopped, fullSession.ChopWildTree(nursery,
             finalTile.X, finalTile.Y, FarmingItemIds.Axe, full, ForagingTestData.Items).Result);
         Assert.Equal(6, full.Count(FarmingItemIds.Wood));
         Assert.Equal(2, full.Count("sap"));
-        Assert.DoesNotContain(fullSession.TreesForMap(ForagingTestData.MapId),
+        Assert.DoesNotContain(fullSession.TreesForMap(nursery),
             tree => tree.EntityId == "wild.test.mature");
 
         Point youngTile = ForagingTestData.FreePlantingTile(ForagingTestData.Create());
@@ -375,14 +380,14 @@ public sealed class ForagingTreeTests
                 remainingHits: 1, planted: true),
         ]));
         Inventory youngInventory = ForagingTestData.NewInventory();
-        ForageActionOutcome youngChop = young.ChopWildTree(ForagingTestData.MapId, youngTile.X, youngTile.Y,
+        ForageActionOutcome youngChop = young.ChopWildTree(nursery, youngTile.X, youngTile.Y,
             FarmingItemIds.Axe, youngInventory, ForagingTestData.Items);
         Assert.Equal(ForageActionResult.Chopped, youngChop.Result);
         Assert.Equal(1, youngInventory.Count("sunwillowSeed"));
         Assert.Equal(0, youngInventory.Count(FarmingItemIds.Wood));
         Assert.Equal(0, youngInventory.Count("sap"));
-        Assert.DoesNotContain(young.TreesForMap(ForagingTestData.MapId), tree => tree.EntityId == "wild.test.young");
-        Assert.False(young.BlocksCell(ForagingTestData.MapId, youngTile.X, youngTile.Y));
+        Assert.DoesNotContain(young.TreesForMap(nursery), tree => tree.EntityId == "wild.test.young");
+        Assert.False(young.BlocksCell(nursery, youngTile.X, youngTile.Y));
     }
 
     [Fact]
@@ -402,12 +407,12 @@ public sealed class ForagingTreeTests
             ]);
             ForagingSession probe = ForagingTestData.Restore(save);
             Inventory probeInventory = ForagingTestData.NewInventory();
-            ForageActionOutcome outcome = probe.CollectAt(ForagingTestData.MapId, tile.X, tile.Y, day,
+            ForageActionOutcome outcome = probe.CollectAt(ForagingTestData.NurseryMapId, tile.X, tile.Y, day,
                 probeInventory, ForagingTestData.Items);
             if (outcome.Result == ForageActionResult.ShakeEmpty)
             {
                 Assert.Equal(0, probeInventory.Count("sunwillowSeed"));
-                Assert.Equal(ForageActionResult.Unavailable, probe.CollectAt(ForagingTestData.MapId, tile.X,
+                Assert.Equal(ForageActionResult.Unavailable, probe.CollectAt(ForagingTestData.NurseryMapId, tile.X,
                     tile.Y, day, probeInventory, ForagingTestData.Items).Result);
                 sawShakeEmpty = true;
             }
@@ -415,7 +420,7 @@ public sealed class ForagingTreeTests
             {
                 Assert.Equal("sunwillowSeed", outcome.ItemId);
                 Assert.Equal(1, probeInventory.Count("sunwillowSeed"));
-                Assert.Equal(ForageActionResult.Unavailable, probe.CollectAt(ForagingTestData.MapId, tile.X,
+                Assert.Equal(ForageActionResult.Unavailable, probe.CollectAt(ForagingTestData.NurseryMapId, tile.X,
                     tile.Y, day, probeInventory, ForagingTestData.Items).Result);
                 sawShaken = true;
                 shakenDay = day;
@@ -431,21 +436,21 @@ public sealed class ForagingTreeTests
         ForagingSession fullSession = ForagingTestData.Restore(shakenSave!);
         Inventory full = ForagingTestData.NewInventory();
         ForagingTestData.FillInventory(full);
-        ForageActionOutcome blocked = fullSession.CollectAt(ForagingTestData.MapId, tile.X, tile.Y, shakenDay,
+        ForageActionOutcome blocked = fullSession.CollectAt(ForagingTestData.NurseryMapId, tile.X, tile.Y, shakenDay,
             full, ForagingTestData.Items);
         Assert.Equal(ForageActionResult.InventoryFull, blocked.Result);
         Assert.Equal(0, full.Count("sunwillowSeed"));
         // A tentativa falha não marca "já sacudida hoje": repetir no mesmo dia volta a falhar por inventário cheio.
-        Assert.Equal(ForageActionResult.InventoryFull, fullSession.CollectAt(ForagingTestData.MapId, tile.X,
+        Assert.Equal(ForageActionResult.InventoryFull, fullSession.CollectAt(ForagingTestData.NurseryMapId, tile.X,
             tile.Y, shakenDay, full, ForagingTestData.Items).Result);
 
         ForagingSession cloneA = ForagingTestData.Restore(shakenSave!);
         ForagingSession cloneB = ForagingTestData.Restore(shakenSave!);
         Inventory inventoryA = ForagingTestData.NewInventory();
         Inventory inventoryB = ForagingTestData.NewInventory();
-        ForageActionOutcome outcomeA = cloneA.CollectAt(ForagingTestData.MapId, tile.X, tile.Y, shakenDay,
+        ForageActionOutcome outcomeA = cloneA.CollectAt(ForagingTestData.NurseryMapId, tile.X, tile.Y, shakenDay,
             inventoryA, ForagingTestData.Items);
-        ForageActionOutcome outcomeB = cloneB.CollectAt(ForagingTestData.MapId, tile.X, tile.Y, shakenDay,
+        ForageActionOutcome outcomeB = cloneB.CollectAt(ForagingTestData.NurseryMapId, tile.X, tile.Y, shakenDay,
             inventoryB, ForagingTestData.Items);
         Assert.Equal(ForageActionResult.Shaken, outcomeA.Result);
         Assert.Equal(outcomeA.Result, outcomeB.Result);
@@ -463,52 +468,53 @@ public sealed class ForagingTreeTests
                 remainingHits: 4, planted: true),
         ]));
         Inventory growingInventory = ForagingTestData.NewInventory();
-        ForageActionOutcome growingOutcome = growing.CollectAt(ForagingTestData.MapId, youngTile.X, youngTile.Y,
+        ForageActionOutcome growingOutcome = growing.CollectAt(ForagingTestData.NurseryMapId, youngTile.X, youngTile.Y,
             0, growingInventory, ForagingTestData.Items);
         Assert.Equal(ForageActionResult.Unavailable, growingOutcome.Result);
         Assert.Contains("crescendo", growingOutcome.Message, StringComparison.Ordinal);
         Assert.Equal(0, growingInventory.Count("sunwillowSeed"));
     }
 
-    private static WildTreeView Find(ForagingSession session, string entityId) =>
-        session.TreesForMap(ForagingTestData.MapId).Single(tree => tree.EntityId == entityId);
+    private static WildTreeView Find(ForagingSession session, string entityId,
+        string mapId = ForagingTestData.NurseryMapId) =>
+        session.TreesForMap(mapId).Single(tree => tree.EntityId == entityId);
 
-    private static Point FirstCoastCell(MapAssets.Definition map, bool solid)
+    private static Point FirstCellWithTerrain(MapAssets.Definition map, string terrain, bool solid)
     {
-        MapAssets.ForageZoneDefinition zone = ForagingTestData.Zone("coast");
-        for (int y = zone.TileBounds.Top; y < zone.TileBounds.Bottom; y++)
-        for (int x = zone.TileBounds.Left; x < zone.TileBounds.Right; x++)
+        for (int y = 0; y < map.Map.Height; y++)
+        for (int x = 0; x < map.Map.Width; x++)
         {
             if (map.Map.IsSolid(x, y) != solid) continue;
-            if (!solid && TerrainSemantics.GetCell(map.Map, x, y).Id != "sand") continue;
-            return new Point(x, y);
+            if (TerrainSemantics.GetCell(map.Map, x, y).Id == terrain) return new Point(x, y);
         }
-        throw new InvalidOperationException("Célula de costa não encontrada.");
+        throw new InvalidOperationException($"Célula '{terrain}' (solid={solid}) não encontrada.");
     }
 
-    private static Point FindZoneTile(MapAssets.ForageZoneDefinition zone, string terrain,
-        Func<int, int, bool> predicate)
+    private static Point FindZoneTile(MapAssets.Definition map, MapAssets.ForageZoneDefinition zone,
+        string terrain, Func<int, int, bool> predicate)
     {
         for (int y = zone.TileBounds.Top; y < zone.TileBounds.Bottom; y++)
         for (int x = zone.TileBounds.Left; x < zone.TileBounds.Right; x++)
-            if (TerrainSemantics.GetCell(ForagingTestData.EcologyMap.Map, x, y).Id == terrain && predicate(x, y))
+            if (TerrainSemantics.GetCell(map.Map, x, y).Id == terrain && predicate(x, y))
                 return new Point(x, y);
         throw new InvalidOperationException($"Tile '{terrain}' não encontrado na zona '{zone.Id}'.");
     }
 
     private static Point AdjacentFreePlantingTile(ForagingSession session, Point origin, ISet<Point> used)
     {
+        const string mapId = ForagingTestData.NurseryMapId;
+        MapAssets.Definition map = ForagingTestData.Map(mapId);
         Point[] directions = [new(1, 0), new(-1, 0), new(0, 1), new(0, -1)];
         foreach (Point direction in directions)
         {
             Point candidate = new(origin.X + direction.X, origin.Y + direction.Y);
             if (used.Contains(candidate)) continue;
-            if (TerrainSemantics.GetCell(ForagingTestData.EcologyMap.Map, candidate.X, candidate.Y).Id != "soil") continue;
-            if (session.IsTileReserved(ForagingTestData.MapId, candidate.X, candidate.Y)
-                || session.BlocksCell(ForagingTestData.MapId, candidate.X, candidate.Y)) continue;
-            if (session.TreesForMap(ForagingTestData.MapId).Any(tree =>
+            if (TerrainSemantics.GetCell(map.Map, candidate.X, candidate.Y).Id != "soil") continue;
+            if (session.IsTileReserved(mapId, candidate.X, candidate.Y)
+                || session.BlocksCell(mapId, candidate.X, candidate.Y)) continue;
+            if (session.TreesForMap(mapId).Any(tree =>
                 Math.Abs(tree.TileX - candidate.X) <= 1 && Math.Abs(tree.TileY - candidate.Y) <= 1)) continue;
-            if (session.ActiveForMap(ForagingTestData.MapId).Any(active =>
+            if (session.ActiveForMap(mapId).Any(active =>
                 active.TileX == candidate.X && active.TileY == candidate.Y)) continue;
             return candidate;
         }

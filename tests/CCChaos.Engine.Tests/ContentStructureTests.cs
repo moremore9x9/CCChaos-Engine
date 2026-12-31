@@ -361,8 +361,19 @@ public sealed class ContentStructureTests
         DemoConfiguration configuration = ReadSettings(CurrentSettings());
 
         Assert.Equal(16, configuration.TileSize);
-        Assert.Equal(["Maps/Farm.tmj", "Maps/Farmhouse.tmj", "Maps/Greenhouse.tmj", "Maps/EcologyGrove.tmj"], configuration.MapFiles);
-        Assert.Equal(["Fazenda", "Casa da fazenda", "Estufa", "Bosque Ecológico"], configuration.Text.SceneNames);
+        Assert.Equal(
+        [
+            "Maps/Farm.tmj", "Maps/Farmhouse.tmj", "Maps/Greenhouse.tmj",
+            "Maps/EcologyMeadow.tmj", "Maps/EcologyGrove.tmj", "Maps/EcologyNursery.tmj",
+            "Maps/EcologyShaded.tmj", "Maps/EcologyBramble.tmj", "Maps/EcologyBeach.tmj",
+            "Maps/EcologyAmberGlade.tmj",
+        ], configuration.MapFiles);
+        Assert.Equal(
+        [
+            "Fazenda", "Casa da fazenda", "Estufa", "Prado Sazonal", "Bosque das Árvores",
+            "Viveiro Silvestre", "Bosque Sombrio", "Sebe dos Arbustos", "Praia das Marés",
+            "Clareira Âmbar",
+        ], configuration.Text.SceneNames);
         Assert.True(configuration.DiagnosticsVisible);
         Assert.True(configuration.LogDiagnostics);
     }
@@ -442,13 +453,13 @@ public sealed class ContentStructureTests
         Assert.Equal(3, farm.Transitions.Count);
         MapAssets.Transition toHouse = Assert.Single(farm.Transitions, transition => transition.TargetMap == "farmhouse");
         MapAssets.Transition toEcology = Assert.Single(farm.Transitions,
-            transition => transition.TargetMap == "ecologyGrove");
-        Assert.Equal("toEcologyGrove", toEcology.Region.Name);
+            transition => transition.TargetMap == "ecologyMeadow");
+        Assert.Equal("toEcologyMeadow", toEcology.Region.Name);
         Assert.Equal("fromFarm", toEcology.TargetSpawn);
         Assert.False(toEcology.RequiresInteraction);
         Assert.Equal(new Vector2(60 * 16, 74 * 16), toEcology.Region.Position);
         Assert.Equal(new Vector2(32, 16), toEcology.Region.Size);
-        Assert.Equal(new Vector2(60 * 16, 72 * 16), farm.GetSpawn("fromEcologyGrove"));
+        Assert.Equal(new Vector2(60 * 16, 72 * 16), farm.GetSpawn("fromEcologyMeadow"));
         Assert.Contains(farm.Transitions, transition => transition.TargetMap == "greenhouse");
         Assert.Equal("toFarmhouse", toHouse.Region.Name);
         Assert.Equal("farmhouse", toHouse.TargetMap);
@@ -607,20 +618,32 @@ public sealed class ContentStructureTests
         Assert.False(greenhouseMap.IsSolid(10, 13));
         Assert.False(greenhouseMap.IsSolid(9, 14));
         Assert.False(greenhouseMap.IsSolid(10, 14));
-        TileMap ecologyMap = TiledMapReader.Load(Path.Combine(root, "Content", "Maps", "EcologyGrove.tmj"));
-        MapAssets.Definition ecology = MapAssets.Definition.Read(ecologyMap, "Content/Maps/EcologyGrove.tmj",
-            16, new Vector2(16, 16), id => props[id]);
-        Assert.Equal("ecologyGrove", ecology.Id);
-        Assert.Equal("Outdoor", ecology.Climate.ToString());
-        Assert.Empty(MapAssets.Definition.FindLinkErrors([farm, house, greenhouse, ecology], "start",
-            requireSleepPoint: true));
+        string[] ecologyFiles =
+        [
+            "EcologyMeadow.tmj", "EcologyGrove.tmj", "EcologyNursery.tmj",
+            "EcologyShaded.tmj", "EcologyBramble.tmj", "EcologyBeach.tmj",
+            "EcologyAmberGlade.tmj",
+        ];
+        MapAssets.Definition[] ecologyMaps = ecologyFiles.Select(name =>
+        {
+            TileMap ecologyMap = TiledMapReader.Load(Path.Combine(root, "Content", "Maps", name));
+            return MapAssets.Definition.Read(ecologyMap, $"Content/Maps/{name}",
+                16, new Vector2(16, 16), id => props[id]);
+        }).ToArray();
+        Assert.Equal(
+        [
+            "ecologyMeadow", "ecologyGrove", "ecologyNursery", "ecologyShaded",
+            "ecologyBramble", "ecologyBeach", "ecologyAmberGlade",
+        ], ecologyMaps.Select(map => map.Id));
+        Assert.All(ecologyMaps, map => Assert.Equal("Outdoor", map.Climate.ToString()));
+
+        // Cada link é recíproco e o spawn de chegada nunca cai no portal de retorno.
+        MapAssets.Definition[] maps = [farm, house, greenhouse, .. ecologyMaps];
+        Assert.Empty(MapAssets.Definition.FindLinkErrors(maps, "start", requireSleepPoint: true));
         MapAssets.LinkError missingSleep = Assert.Single(
             MapAssets.Definition.FindLinkErrors([farm], "start", requireSleepPoint: true),
             error => error.Name == "sleep");
         Assert.Contains("ponto de sono", missingSleep.Message, StringComparison.Ordinal);
-
-        // Cada link é recíproco e o spawn de chegada nunca cai no portal de retorno.
-        MapAssets.Definition[] maps = [farm, house, greenhouse, ecology];
         foreach (MapAssets.Definition source in maps)
             foreach (MapAssets.Transition link in source.Transitions)
             {

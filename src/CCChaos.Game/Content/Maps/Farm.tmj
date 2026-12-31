@@ -9,7 +9,7 @@
  "tilewidth": 16,
  "tileheight": 16,
  "nextlayerid": 88,
- "nextobjectid": 24,
+ "nextobjectid": 26,
  "properties": [
   {
    "name": "mapId",
@@ -649140,49 +649140,6 @@
      ]
     },
     {
-     "id": 21,
-     "name": "fromEcologyGrove",
-     "type": "spawn",
-     "x": 960,
-     "y": 1152,
-     "width": 0,
-     "height": 0,
-     "visible": true,
-     "rotation": 0,
-     "opacity": 1,
-     "point": true
-    },
-    {
-     "id": 22,
-     "name": "toEcologyGrove",
-     "type": "transition",
-     "x": 960,
-     "y": 1184,
-     "width": 32,
-     "height": 16,
-     "visible": true,
-     "rotation": 0,
-     "opacity": 1,
-     "properties": [
-      {
-       "name": "targetMap",
-       "type": "string",
-       "value": "ecologyGrove"
-      },
-      {
-       "name": "targetSpawn",
-       "type": "string",
-       "value": "fromFarm"
-      },
-      {
-       "name": "requiresInteraction",
-       "type": "bool",
-       "value": false
-      }
-     ]
-    },
-    {
-     "id": 23,
      "name": "ecologyTrailSign",
      "type": "prop",
      "x": 944,
@@ -649202,8 +649159,56 @@
        "name": "propId",
        "type": "string",
        "value": "sign"
+      },
+      {
+       "name": "checkDialogueId",
+       "type": "string",
+       "value": "sign.ecologyTrail"
       }
-     ]
+     ],
+     "id": 23
+    },
+    {
+     "name": "fromEcologyMeadow",
+     "type": "spawn",
+     "x": 960,
+     "y": 1152,
+     "width": 0,
+     "height": 0,
+     "visible": true,
+     "rotation": 0,
+     "opacity": 1,
+     "point": true,
+     "id": 24
+    },
+    {
+     "name": "toEcologyMeadow",
+     "type": "transition",
+     "x": 960,
+     "y": 1184,
+     "width": 32,
+     "height": 16,
+     "visible": true,
+     "rotation": 0,
+     "opacity": 1,
+     "properties": [
+      {
+       "name": "targetMap",
+       "type": "string",
+       "value": "ecologyMeadow"
+      },
+      {
+       "name": "targetSpawn",
+       "type": "string",
+       "value": "fromFarm"
+      },
+      {
+       "name": "requiresInteraction",
+       "type": "bool",
+       "value": false
+      }
+     ],
+     "id": 25
     }
    ]
   }

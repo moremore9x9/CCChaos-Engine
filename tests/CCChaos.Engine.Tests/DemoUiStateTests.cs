@@ -3,6 +3,8 @@ using System.Globalization;
 using CCChaos.Engine.Rendering;
 using CCChaos.Game;
 using CCChaos.Game.Farming;
+using CCChaos.Game.Fishing;
+using CCChaos.Game.Foraging;
 using Microsoft.Xna.Framework;
 using Xunit;
 
@@ -37,6 +39,38 @@ public sealed class DemoUiStateTests
             Assert.True(int.TryParse(entry.Quantity, NumberStyles.None, CultureInfo.InvariantCulture, out int quantity));
             Assert.InRange(quantity, 1, 999);
             Assert.NotNull(entry.AtlasFrame);
+        }
+    }
+
+    [Fact]
+    public void HotbarSelectsIconAtlasAndCellFromEachItemTextureAsset()
+    {
+        ItemCatalog items = FarmingTestData.Items();
+        (string ItemId, HotbarIconAtlasKind AtlasKind, string? TextureAsset)[] cases =
+        [
+            ("fertilizerQualityBasic", HotbarIconAtlasKind.Farming, "Sprites/Farming/Phase28Icons"),
+            ("bambooRod", HotbarIconAtlasKind.Fishing, FishingIconAtlas.TextureAsset),
+            ("dawnClover", HotbarIconAtlasKind.Foraging, ForagingIconAtlas.TextureAsset),
+            ("backpackLarge", HotbarIconAtlasKind.Backpack, BackpackIconAtlas.TextureAsset),
+        ];
+
+        foreach ((string itemId, HotbarIconAtlasKind expectedAtlas, string? expectedAsset) in cases)
+        {
+            ItemDefinition item = items.Get(itemId);
+            DemoHotbarEntry entry = DemoHotbarContent.Create(
+                new InventorySlot(itemId, 1, CropQuality.Normal), items);
+            Assert.Equal(expectedAsset, entry.IconTextureAsset);
+            Assert.Equal(item.IconFrame, entry.IconFrame);
+            HotbarIconAtlasKind atlas = DemoHotbarView.ResolveIconAtlas(entry.IconTextureAsset);
+            Assert.Equal(expectedAtlas, atlas);
+            Rectangle expectedCell = expectedAtlas switch
+            {
+                HotbarIconAtlasKind.Fishing => FishingIconAtlas.GetCell(item.IconFrame!.Value),
+                HotbarIconAtlasKind.Foraging => ForagingIconAtlas.GetCell(item.IconFrame!.Value),
+                HotbarIconAtlasKind.Backpack => BackpackIconAtlas.GetCell(item.IconFrame!.Value),
+                _ => FarmingIconAtlas.GetCell(item.IconFrame!.Value),
+            };
+            Assert.Equal(expectedCell, DemoHotbarView.GetIconCell(atlas, entry.IconFrame!.Value));
         }
     }
 

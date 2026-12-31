@@ -31,7 +31,13 @@
    "Fazenda",
    "Casa da fazenda",
    "Estufa",
-   "Bosque Ecológico"
+   "Prado Sazonal",
+   "Bosque das Árvores",
+   "Viveiro Silvestre",
+   "Bosque Sombrio",
+   "Sebe dos Arbustos",
+   "Praia das Marés",
+   "Clareira Âmbar"
   ],
   "seasonNames": [
    "Primavera",
@@ -210,7 +216,13 @@
   "Maps/Farm.tmj",
   "Maps/Farmhouse.tmj",
   "Maps/Greenhouse.tmj",
-  "Maps/EcologyGrove.tmj"
+  "Maps/EcologyMeadow.tmj",
+  "Maps/EcologyGrove.tmj",
+  "Maps/EcologyNursery.tmj",
+  "Maps/EcologyShaded.tmj",
+  "Maps/EcologyBramble.tmj",
+  "Maps/EcologyBeach.tmj",
+  "Maps/EcologyAmberGlade.tmj"
  ],
  "initialSpawn": "start",
  "interactionRange": 24,

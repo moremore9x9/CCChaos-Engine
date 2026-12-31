@@ -2,14 +2,23 @@ using CCChaos.Engine.Rendering;
 using CCChaos.Engine.UI;
 using CCChaos.Game.Farming;
 using CCChaos.Game.Fishing;
+using CCChaos.Game.Foraging;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 
 namespace CCChaos.Game;
 
+internal enum HotbarIconAtlasKind
+{
+    Farming,
+    Fishing,
+    Foraging,
+    Backpack,
+}
+
 /// <summary>
 /// Desenho coeso da hotbar no passe de UI. Usa somente o pixel branco do renderer, a fonte
-/// emprestada, o atlas de farming emprestado e o mesmo SlotGridLayout da hit testing; não cria
+/// emprestada, os atlas emprestados e o mesmo SlotGridLayout da hit testing; não cria
 /// texturas, fontes ou render targets.
 /// </summary>
 internal static class DemoHotbarView
@@ -24,7 +33,8 @@ internal static class DemoHotbarView
     private static readonly Color QuantityBackdropColor = new(0, 0, 0, 170);
 
     public static void Draw(SpriteRenderer renderer, SpriteFont font, DemoUiState state,
-        Texture2D atlas, Texture2D iconAtlas, Texture2D fishingIconAtlas)
+        Texture2D atlas, Texture2D iconAtlas, Texture2D fishingIconAtlas,
+        Texture2D foragingIconAtlas, Texture2D backpackIconAtlas)
     {
         ArgumentNullException.ThrowIfNull(renderer);
         ArgumentNullException.ThrowIfNull(font);
@@ -32,6 +42,8 @@ internal static class DemoHotbarView
         ArgumentNullException.ThrowIfNull(atlas);
         ArgumentNullException.ThrowIfNull(iconAtlas);
         ArgumentNullException.ThrowIfNull(fishingIconAtlas);
+        ArgumentNullException.ThrowIfNull(foragingIconAtlas);
+        ArgumentNullException.ThrowIfNull(backpackIconAtlas);
 
         float opacity = Math.Clamp(state.HotbarOpacity, 0f, 1f);
         Color barColor = Fade(BarColor, opacity);
@@ -56,12 +68,17 @@ internal static class DemoHotbarView
             DemoHotbarEntry entry = state.HotbarEntries[index];
             if (!entry.IsEmpty && entry.IconFrame is int iconFrame)
             {
-                bool fishing = entry.IconTextureAsset == FishingIconAtlas.TextureAsset;
-                Rectangle source = fishing
-                    ? FishingIconAtlas.GetCell(iconFrame)
-                    : FarmingIconAtlas.GetCell(iconFrame);
-                renderer.DrawSprite(fishing ? fishingIconAtlas : iconAtlas,
-                    new Vector2(bounds.X + 3, bounds.Y + 3), iconColor, source);
+                HotbarIconAtlasKind iconAtlasKind = ResolveIconAtlas(entry.IconTextureAsset);
+                Texture2D iconTexture = iconAtlasKind switch
+                {
+                    HotbarIconAtlasKind.Fishing => fishingIconAtlas,
+                    HotbarIconAtlasKind.Foraging => foragingIconAtlas,
+                    HotbarIconAtlasKind.Backpack => backpackIconAtlas,
+                    _ => iconAtlas,
+                };
+                renderer.DrawSprite(iconTexture,
+                    new Vector2(bounds.X + 3, bounds.Y + 3), iconColor,
+                    GetIconCell(iconAtlasKind, iconFrame));
             }
             else if (!entry.IsEmpty && entry.AtlasFrame is int frame)
             {
@@ -84,6 +101,22 @@ internal static class DemoHotbarView
             renderer.DrawText(font, entry.Quantity, new Vector2(quantityBounds.X + 1, quantityBounds.Y), quantityColor);
         }
     }
+
+    internal static HotbarIconAtlasKind ResolveIconAtlas(string? textureAsset)
+    {
+        if (textureAsset == FishingIconAtlas.TextureAsset) return HotbarIconAtlasKind.Fishing;
+        if (textureAsset == ForagingIconAtlas.TextureAsset) return HotbarIconAtlasKind.Foraging;
+        if (textureAsset == BackpackIconAtlas.TextureAsset) return HotbarIconAtlasKind.Backpack;
+        return HotbarIconAtlasKind.Farming;
+    }
+
+    internal static Rectangle GetIconCell(HotbarIconAtlasKind atlasKind, int iconFrame) => atlasKind switch
+    {
+        HotbarIconAtlasKind.Fishing => FishingIconAtlas.GetCell(iconFrame),
+        HotbarIconAtlasKind.Foraging => ForagingIconAtlas.GetCell(iconFrame),
+        HotbarIconAtlasKind.Backpack => BackpackIconAtlas.GetCell(iconFrame),
+        _ => FarmingIconAtlas.GetCell(iconFrame),
+    };
 
     private static Color Fade(Color color, float opacity) => opacity >= 1f
         ? color

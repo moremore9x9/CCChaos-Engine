@@ -25,6 +25,7 @@ internal sealed class FarmingAssets : IDisposable
     public Texture2D ForagingIconTexture { get; }
     public Texture2D BackpackIconTexture { get; }
     public Texture2D ForagingSpriteTexture { get; }
+    public Texture2D FarmPropsTexture { get; }
     public Texture2D FruitTreeTexture { get; }
 
     /// <summary>Atlas derivado com os frames de cultivo sem o fundo de solo seco.</summary>
@@ -33,7 +34,7 @@ internal sealed class FarmingAssets : IDisposable
     private FarmingAssets(ItemCatalog items, CropCatalog crops, FarmlandCatalog farmland,
         FarmingMessages messages, Texture2D texture, Texture2D iconTexture, Texture2D fishingIconTexture,
         Texture2D foragingIconTexture, Texture2D backpackIconTexture, Texture2D foragingSpriteTexture,
-        Texture2D fruitTreeTexture, Texture2D plantTexture)
+        Texture2D farmPropsTexture, Texture2D fruitTreeTexture, Texture2D plantTexture)
     {
         Items = items;
         Crops = crops;
@@ -45,6 +46,7 @@ internal sealed class FarmingAssets : IDisposable
         ForagingIconTexture = foragingIconTexture;
         BackpackIconTexture = backpackIconTexture;
         ForagingSpriteTexture = foragingSpriteTexture;
+        FarmPropsTexture = farmPropsTexture;
         FruitTreeTexture = fruitTreeTexture;
         PlantTexture = plantTexture;
     }
@@ -126,6 +128,12 @@ internal sealed class FarmingAssets : IDisposable
                 throw new InvalidDataException(
                     $"O atlas de sprites '{ForagingSpriteAtlas.TextureAsset}' mede {foragingSpriteTexture.Width}x{foragingSpriteTexture.Height}; esperado {ForagingSpriteAtlas.TextureWidth}x{ForagingSpriteAtlas.TextureHeight}.");
 
+            Texture2D farmPropsTexture = content.Load<Texture2D>(WildTreeAtlas.TextureAsset);
+            if (farmPropsTexture.Width != WildTreeAtlas.TextureWidth
+                || farmPropsTexture.Height != WildTreeAtlas.TextureHeight)
+                throw new InvalidDataException(
+                    $"O atlas de árvores silvestres '{WildTreeAtlas.TextureAsset}' mede {farmPropsTexture.Width}x{farmPropsTexture.Height}; esperado {WildTreeAtlas.TextureWidth}x{WildTreeAtlas.TextureHeight}.");
+
             const string fruitTreeTextureAsset = "Sprites/Farming/FruitTrees";
             Texture2D fruitTreeTexture = content.Load<Texture2D>(fruitTreeTextureAsset);
             if (fruitTreeTexture.Width != FruitTreeAtlas.TextureWidth
@@ -136,7 +144,7 @@ internal sealed class FarmingAssets : IDisposable
             Texture2D plantTexture = CreatePlantTexture(texture);
             return new FarmingAssets(items, crops, farmland, messages, texture, iconTexture,
                 fishingIconTexture, foragingIconTexture, backpackIconTexture, foragingSpriteTexture,
-                fruitTreeTexture, plantTexture);
+                farmPropsTexture, fruitTreeTexture, plantTexture);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException
             or JsonException or ArgumentException or ContentLoadException or InvalidDataException)

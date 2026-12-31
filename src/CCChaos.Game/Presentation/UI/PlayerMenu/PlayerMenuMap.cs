@@ -7,10 +7,16 @@ internal static class PlayerMenuMap
     internal readonly record struct Place(string Id, TitleKey Label, Point Position, int Icon);
     private static readonly Place[] Places =
     [
-        new("farm", TitleKey.MenuFarm, new(38, 61), 0),
-        new("farmhouse", TitleKey.MenuRoom, new(124, 38), 9),
-        new("greenhouse", TitleKey.MenuGreenhouse, new(150, 70), 0),
-        new("ecologyGrove", TitleKey.MenuEcologyGrove, new(98, 88), 0),
+        new("farm", TitleKey.MenuFarm, new(74, 62), 0),
+        new("farmhouse", TitleKey.MenuRoom, new(120, 26), 9),
+        new("greenhouse", TitleKey.MenuGreenhouse, new(166, 62), 0),
+        new("ecologyMeadow", TitleKey.MenuEcologyMeadow, new(74, 98), 0),
+        new("ecologyGrove", TitleKey.MenuEcologyGrove, new(28, 62), 0),
+        new("ecologyNursery", TitleKey.MenuEcologyNursery, new(120, 98), 0),
+        new("ecologyShaded", TitleKey.MenuEcologyShaded, new(28, 98), 0),
+        new("ecologyBramble", TitleKey.MenuEcologyBramble, new(166, 98), 0),
+        new("ecologyBeach", TitleKey.MenuEcologyBeach, new(166, 26), 0),
+        new("ecologyAmberGlade", TitleKey.MenuEcologyAmberGlade, new(28, 26), 0),
     ];
 
     public static ReadOnlySpan<Place> Landmarks => Places;

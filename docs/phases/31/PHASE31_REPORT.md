@@ -523,3 +523,45 @@ final. A Fase 32 não foi iniciada.
 - **Arte final:** exclusiva do proprietário; a arte entregue é provisória original
   (`provisional`, não final) e foi preservada no aceite formal da Fase 31 declarado pelo
   proprietário em 27/12/2026 (commit local e tag `phase-31`, sem push).
+
+## 16. Adenda pós-aceite — divisão em sete mapas e árvores via `FarmProps.png` (31/12/2026)
+
+Por solicitação do proprietário, a validação da Fase 31 foi reorganizada sem alterar o
+aceite histórico de 27/12/2026 (tag `phase-31` preservada): o antigo mapa único
+`EcologyGrove` (60×42, sete zonas) foi substituído por **sete mapas ecológicos focados**
+ligados por um hub, e as árvores silvestres passaram a reutilizar o sprite de árvore já
+existente em `Sprites/Objects/FarmProps.png`, aposentando em runtime os frames 0–11 de
+`ForagingSprites.png` (PNG e manifesto provisório intactos).
+
+- **Mapas (todos `phase31-2`, outdoor):** `ecologyMeadow` ("Prado Sazonal", 48×34, hub
+  com trilha sul para a `Farm` via `toEcologyMeadow`/`fromEcologyMeadow` e seis saídas
+  interativas), `ecologyGrove` ("Bosque das Árvores", 44×32, 12 árvores autoradas),
+  `ecologyNursery` ("Viveiro Silvestre", 40×30, plantio + 4 árvores),
+  `ecologyShaded` ("Bosque Sombrio", 42×32, 6 mistpines + água),
+  `ecologyBramble` ("Sebe dos Arbustos", 44×30, 6 arbustos),
+  `ecologyBeach` ("Praia das Marés", 48×34, areia/água/ilha) e `ecologyAmberGlade`
+  ("Clareira Âmbar", 40×30, evento `amberBloom`). Gerador determinístico:
+  `docs/phases/31/build_ecology_map.py`; documento: `docs/phases/31/ECOLOGY_GROVE_MAP.md`.
+- **Configuração:** `foraging.json` passou a ter sete mapas com budgets, salts, pools
+  (11 pools) e fontes próprios; `settings.json`, `title-text.json`, `TitleKey`,
+  `PlayerMenuMap` e o manifesto registram os dez mapas do mundo (Fazenda, Casa, Estufa
+  + sete ecológicos).
+- **Engine/Game:** `CCChaos.Engine` **não foi alterada** (`ForagingCatalog`/`ForagingSession`
+  já suportavam múltiplos mapas; `MapAssets`, calendário, clima, save e transições foram
+  reutilizados). No Game: novo `WildTreeAtlas` (variantes `sunwillow`=0, `ironoak`=1,
+  `mistpine`=2; frame 48×64; estágios 0–4 com escalas 0.375–1.0 e âncora inferior-central),
+  `FarmingAssets` carrega/valida `FarmPropsTexture`, `DemoGame`/`DemoScene` desenham as
+  árvores por esse atlas e mantêm musgo/arbusto/evento pelos frames 12–23.
+- **Testes:** 2.032/2.032 em Debug e 2.032/2.032 em Release; `--validate-content` 0 erros
+  e 0 avisos. Suítes de forragem migradas (Tree 8, Spawn 9, Cycle 4, Event 4, Inventory 4,
+  Balance 2, Persistence 4, Map 6, Content com novo teste de `WildTreeAtlas`); testes de
+  estrutura, mapa da fazenda, transições, transição diária e integração sazonal ajustados
+  ao contrato multi-mapa.
+- **Capturas:** modo `--phase31-capture` reescrito para 15 quadros nos sete mapas
+  (Debug 451 updates/15 frames; Release 448 updates/15 frames; PNGs byte-idênticos entre
+  configurações), pacote em `docs/phases/31/captures/` substituído e documentado no
+  `README.md` local.
+- **Limitações:** a revisão estética/manual continua exclusiva do proprietário
+  (`OWNER_VISUAL_REVIEW = NOT VERIFIED`); capturas são fixtures estáticos e não provam
+  input físico, áudio, transições contínuas nem Windows/Android. Nenhum commit, tag ou
+  push foi criado nesta revisão.

@@ -1733,3 +1733,30 @@ legada/round-trip, fórmula nas quatro combinações com energia e traduções p
 builds 0 warnings/0 erros, `--validate-content` 0/0 e smoke Release isolado 180 frames
 exit 0. A Fase 32 permanece contínua e aberta; sem alteração de arte, sem tocar saves
 pessoais e sem commit, tag ou push.
+
+## D108 — Fase 31: sete mapas ecológicos focados e árvores silvestres via FarmProps (31/12/2026)
+
+- **Contexto:** o mapa único `EcologyGrove` (60×42, sete zonas) concentrava todos os
+  casos da Fase 31 e dificultava demonstrar cada família isoladamente; o sprite de
+  árvore gerado para a fase era inferior ao já existente em `FarmProps.png`.
+- **Decisão:** substituir o mapa único por sete mapas `phase31-2` — hub `ecologyMeadow`
+  (48×34, `clearing`, liga a `Farm` e aos satélites) e satélites `ecologyGrove` (44×32,
+  12 árvores), `ecologyNursery` (40×30, plantio + 4 árvores), `ecologyShaded` (42×32,
+  6 mistpines/água), `ecologyBramble` (44×30, 6 arbustos), `ecologyBeach` (48×34,
+  água/ilha) e `ecologyAmberGlade` (40×30, evento), todos com `start`, `fromMeadow` e
+  `toMeadow` interativo. `foraging.json` passa a 7 mapas/11 pools com budgets próprios
+  (6/24/24; 4/16/16; 2/8/8; 4/16/16; 3/12/12; 5/20/20; 3/12/8), spacing 2, expiração 3,
+  distância mínima 3. Em `Farm.tmj`, o acesso sul passa a `toEcologyMeadow`/`fromEcologyMeadow`.
+  Árvores silvestres são desenhadas por `WildTreeAtlas` sobre `Sprites/Objects/FarmProps`
+  (256×128, quadro 48×64, variantes sunwillow/ironoak/mistpine = 0/1/2, estágios 0–4 com
+  âncora inferior-central); os frames 0–11 de `ForagingSprites.png` ficam aposentados em
+  runtime, sem alterar PNG/manifesto.
+- **Ownership:** Game **EXTEND** (mapas, `foraging.json`, `WildTreeAtlas`, `DemoScene`,
+  `FarmingAssets`, `DemoGame.Phase31Capture`, UI de mapa); Engine **KEEP** — nenhum
+  arquivo em `src/CCChaos.Engine` foi alterado (`ForagingSession`/`ForagingCatalog`,
+  `TileGridQuery`, `ScreenFade`, `ContainerTransaction` e persistência já atendiam).
+- **Consequências:** preserva save, itens, economia, evento e regras; testes de forragem
+  passaram a ser multi-mapa (2.032/2.032 em Debug e Release) e as capturas passaram de
+  12 para 15. O aceite original de 27/12/2026 (D106, tag `phase-31`) permanece
+  histórico; esta revisão não altera a política de arte final nem o escopo das fases
+  seguintes, e foi entregue sem commit, tag ou push.

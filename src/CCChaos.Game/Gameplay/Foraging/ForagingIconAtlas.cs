@@ -22,7 +22,7 @@ internal static class ForagingIconAtlas
     }
 }
 
-/// <summary>Layout dos sprites de mundo da ecologia (arbustos, árvores silvestres, musgo e floração).</summary>
+/// <summary>Layout dos sprites de mundo da ecologia (arbustos, musgo e floração).</summary>
 internal static class ForagingSpriteAtlas
 {
     public const string TextureAsset = "Sprites/Foraging/ForagingSprites";
@@ -32,9 +32,10 @@ internal static class ForagingSpriteAtlas
     public const int TextureWidth = Columns * CellSize;
     public const int TextureHeight = Rows * CellSize;
 
-    // Linha 0: árvores por espécie (3 estágios + madura com musgo leve/pesado).
-    // Linha 1: arbustos (vazio, carregado) e sobreposições de evento.
-    // Linha 2: floração de âmbar e marcadores de coleta.
+    // Frames 0..11 (linhas 0 e início da 1) eram as árvores provisórias da Fase 31; o
+    // runtime usa WildTreeAtlas sobre FarmProps.png e não consome mais esses frames.
+    // Linha 1: arbustos (12..15) e sobreposições de evento.
+    // Linha 2: floração de âmbar e marcadores de musgo (17/19).
     public static bool IsValidFrame(int frame) => frame >= 0 && frame < Columns * Rows;
 
     public static Rectangle GetCell(int frame)

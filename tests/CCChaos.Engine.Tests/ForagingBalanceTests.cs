@@ -3,6 +3,7 @@ using CCChaos.Game.Calendar;
 using CCChaos.Game.Economy;
 using CCChaos.Game.Farming;
 using CCChaos.Game.Foraging;
+using System.Text.Json.Nodes;
 using Xunit;
 
 namespace CCChaos.Engine.Tests;
@@ -41,24 +42,29 @@ public sealed class ForagingBalanceTests(ITestOutputHelper output)
                 if (advance.Spawned > 0) spawnedDays++;
                 if (session.IsEventActive(day)) { eventDays++; seasonEventDays++; }
 
-                foreach (ActiveForageView active in session.ActiveForMap(ForagingTestData.MapId).ToArray())
+                foreach (string mapId in ForagingTestData.EcologyMapIds)
                 {
-                    MapAssets.ForageZoneDefinition? zone = ForagingTestData.EcologyMap.ForageZones
-                        .FirstOrDefault(candidate => candidate.TileBounds.Contains(new Microsoft.Xna.Framework.Point(active.TileX, active.TileY)));
-                    ForageActionOutcome outcome = session.CollectAt(active.MapId, active.TileX, active.TileY,
-                        day, ForagingTestData.NewInventory(), Items);
-                    if (outcome.Result != ForageActionResult.Collected) continue;
-                    Assert.Equal(active.ItemId, outcome.ItemId);
-                    Assert.Equal(active.Quantity, outcome.Quantity);
-                    groundItems += outcome.Quantity;
-                    groundValue += (int)SellValue(outcome.ItemId!, outcome.Quantity);
-                    speciesCounts[outcome.ItemId!] = speciesCounts.GetValueOrDefault(outcome.ItemId!) + outcome.Quantity;
-                    string zoneKind = zone?.ZoneKind ?? "unknown";
-                    zoneCounts[zoneKind] = zoneCounts.GetValueOrDefault(zoneKind) + outcome.Quantity;
-                    yearlySpecies.Add(outcome.ItemId!);
+                    MapAssets.Definition mapDefinition = ForagingTestData.Map(mapId);
+                    foreach (ActiveForageView active in session.ActiveForMap(mapId).ToArray())
+                    {
+                        MapAssets.ForageZoneDefinition? zone = mapDefinition.ForageZones
+                            .FirstOrDefault(candidate =>
+                                candidate.TileBounds.Contains(new Microsoft.Xna.Framework.Point(active.TileX, active.TileY)));
+                        ForageActionOutcome outcome = session.CollectAt(active.MapId, active.TileX, active.TileY,
+                            day, ForagingTestData.NewInventory(), Items);
+                        if (outcome.Result != ForageActionResult.Collected) continue;
+                        Assert.Equal(active.ItemId, outcome.ItemId);
+                        Assert.Equal(active.Quantity, outcome.Quantity);
+                        groundItems += outcome.Quantity;
+                        groundValue += (int)SellValue(outcome.ItemId!, outcome.Quantity);
+                        speciesCounts[outcome.ItemId!] = speciesCounts.GetValueOrDefault(outcome.ItemId!) + outcome.Quantity;
+                        string zoneKind = zone?.ZoneKind ?? "unknown";
+                        zoneCounts[zoneKind] = zoneCounts.GetValueOrDefault(zoneKind) + outcome.Quantity;
+                        yearlySpecies.Add(outcome.ItemId!);
+                    }
                 }
 
-                foreach (ForageBushView bush in session.BushesForMap(ForagingTestData.MapId, day))
+                foreach (ForageBushView bush in session.BushesForMap(ForagingTestData.BrambleMapId, day))
                 {
                     ForageActionOutcome outcome = session.CollectAt(bush.MapId, bush.TileX, bush.TileY, day,
                         ForagingTestData.NewInventory(), Items);
@@ -68,14 +74,17 @@ public sealed class ForagingBalanceTests(ITestOutputHelper output)
                     speciesCounts[outcome.ItemId!] = speciesCounts.GetValueOrDefault(outcome.ItemId!) + outcome.Quantity;
                 }
 
-                foreach (WildTreeView tree in session.TreesForMap(ForagingTestData.MapId).Where(tree => tree.MossLevel > 0))
+                foreach (string mapId in ForagingTestData.EcologyMapIds)
                 {
-                    ForageActionOutcome outcome = session.CollectAt(tree.MapId, tree.TileX, tree.TileY, day,
-                        ForagingTestData.NewInventory(), Items);
-                    if (outcome.Result != ForageActionResult.Collected) continue;
-                    seasonMoss += outcome.Quantity;
-                    groundValue += (int)SellValue(outcome.ItemId!, outcome.Quantity);
-                    speciesCounts[outcome.ItemId!] = speciesCounts.GetValueOrDefault(outcome.ItemId!) + outcome.Quantity;
+                    foreach (WildTreeView tree in session.TreesForMap(mapId).Where(tree => tree.MossLevel > 0))
+                    {
+                        ForageActionOutcome outcome = session.CollectAt(tree.MapId, tree.TileX, tree.TileY, day,
+                            ForagingTestData.NewInventory(), Items);
+                        if (outcome.Result != ForageActionResult.Collected) continue;
+                        seasonMoss += outcome.Quantity;
+                        groundValue += (int)SellValue(outcome.ItemId!, outcome.Quantity);
+                        speciesCounts[outcome.ItemId!] = speciesCounts.GetValueOrDefault(outcome.ItemId!) + outcome.Quantity;
+                    }
                 }
             }
             string top = speciesCounts.Count == 0 ? "-" :
@@ -97,10 +106,10 @@ public sealed class ForagingBalanceTests(ITestOutputHelper output)
             Assert.True(speciesCounts.Count >= 3, $"estação {season} com variedade baixa: {speciesCounts.Count}");
             Assert.True(topShare <= 70, $"estação {season} concentrada em {top}: {topShare}%");
             // A janela de outono começa no índice 56 (dia 1), capturado no fim da estação 1 e no início da 2.
-            if (season == 0) Assert.Equal(28, seasonBushes);
-            if (season == 1) Assert.Equal(2, seasonBushes);
-            if (season == 2) Assert.Equal(26, seasonBushes);
-            if (season == 3) Assert.Equal(11, seasonBushes);
+            if (season == 0) Assert.Equal(56, seasonBushes);
+            if (season == 1) Assert.Equal(4, seasonBushes);
+            if (season == 2) Assert.Equal(52, seasonBushes);
+            if (season == 3) Assert.Equal(22, seasonBushes);
             totalValue += groundValue;
             yearlyGround += groundItems;
             bushTotal += seasonBushes;
@@ -110,7 +119,7 @@ public sealed class ForagingBalanceTests(ITestOutputHelper output)
             $"espécies_anuais={yearlySpecies.Count} arbustos={bushTotal} musgo={mossTotal} evento_dias={eventDays} " +
             $"ref_agricultura_dia={referenceCropValue} ref_pesca_dia={referenceFishValue}");
         output.WriteLine("espécies anuais: " + string.Join(", ", yearlySpecies.OrderBy(id => id, StringComparer.Ordinal)));
-        Assert.Equal(67, bushTotal); // 28 + 28 + 11 arbustos carregados nas janelas
+        Assert.Equal(134, bushTotal); // 56 + 4 + 52 + 22 arbustos carregados nas janelas
         Assert.True(yearlySpecies.Count >= 10, $"variedade anual baixa: {yearlySpecies.Count}");
         Assert.True(yearlySpecies.Count(id => id is "tideGlass" or "sunPeach" or "snowTrumpet" or "amberMorel") >= 2);
         Assert.True(totalValue / 112.0 < referenceFishValue * 2 + referenceCropValue * 2);
@@ -121,9 +130,10 @@ public sealed class ForagingBalanceTests(ITestOutputHelper output)
         {
             ForagingAdvanceResult result = regen.AdvanceDay(day, WeatherKind.Sunny);
             if (result.Spawned > 0) spawnDays++;
-            foreach (ActiveForageView active in regen.ActiveForMap(ForagingTestData.MapId).ToArray())
-                Assert.Equal(ForageActionResult.Collected, regen.CollectAt(active.MapId, active.TileX,
-                    active.TileY, day, ForagingTestData.NewInventory(), Items).Result);
+            foreach (string mapId in ForagingTestData.EcologyMapIds)
+                foreach (ActiveForageView active in regen.ActiveForMap(mapId).ToArray())
+                    Assert.Equal(ForageActionResult.Collected, regen.CollectAt(active.MapId, active.TileX,
+                        active.TileY, day, ForagingTestData.NewInventory(), Items).Result);
         }
         Assert.True(spawnDays >= 8);
         output.WriteLine($"regeneração: dias_com_spawn={spawnDays}/28");
@@ -134,17 +144,20 @@ public sealed class ForagingBalanceTests(ITestOutputHelper output)
     {
         ForagingCatalog small = ForagingTestData.MutateCatalog(root =>
         {
-            var map = root["maps"]![0]!;
-            map["dailyBudget"] = 2;
-            map["weeklyBudget"] = 6;
-            map["maxActive"] = 6;
+            foreach (JsonNode? map in root["maps"]!.AsArray())
+            {
+                if (map is null) continue;
+                map["dailyBudget"] = 2;
+                map["weeklyBudget"] = 6;
+                map["maxActive"] = 6;
+            }
         });
         int largeTotal = SimulateCollection(ForagingTestData.Catalog, 28, collect: true);
         int smallTotal = SimulateCollection(small, 28, collect: true);
         output.WriteLine($"perfis de mapa (28 dias): grande={largeTotal} pequeno={smallTotal}");
         Assert.True(largeTotal > smallTotal);
-        Assert.InRange(smallTotal, 1, 40);
-        Assert.InRange(largeTotal, 1, 150);
+        Assert.InRange(smallTotal, 1, 168);
+        Assert.InRange(largeTotal, 1, 500);
         Assert.True(largeTotal >= smallTotal * 2);
 
         // Ignorar a região: acúmulo limitado por maxActive e expiração, sem crescimento ilimitado.
@@ -154,12 +167,13 @@ public sealed class ForagingBalanceTests(ITestOutputHelper output)
         {
             ForagingAdvanceResult result = ignored.AdvanceDay(day, WeatherKind.Sunny);
             expired += result.Expired;
-            maxActive = Math.Max(maxActive, ignored.ActiveForMap(ForagingTestData.MapId).Count);
-            Assert.True(ignored.ActiveForMap(ForagingTestData.MapId).Count <= 24);
+            int activeNow = ForagingTestData.EcologyMapIds.Sum(mapId => ignored.ActiveForMap(mapId).Count);
+            maxActive = Math.Max(maxActive, activeNow);
+            Assert.True(activeNow <= 104);
         }
         output.WriteLine($"ignorando região (28 dias): max_active={maxActive} expirados={expired} " +
-            $"ativos_finais={ignored.ActiveForMap(ForagingTestData.MapId).Count}");
-        Assert.InRange(maxActive, 1, 24);
+            $"ativos_finais={ForagingTestData.EcologyMapIds.Sum(mapId => ignored.ActiveForMap(mapId).Count)}");
+        Assert.InRange(maxActive, 1, 104);
         Assert.True(expired > 0);
     }
 
@@ -171,12 +185,13 @@ public sealed class ForagingBalanceTests(ITestOutputHelper output)
         {
             ForagingAdvanceResult result = session.AdvanceDay(day, WeatherKind.Sunny);
             if (!collect) { total += result.Spawned; continue; }
-            foreach (ActiveForageView item in session.ActiveForMap(ForagingTestData.MapId).ToArray())
-            {
-                ForageActionOutcome outcome = session.CollectAt(item.MapId, item.TileX, item.TileY,
-                    day, ForagingTestData.NewInventory(), Items);
-                if (outcome.Result == ForageActionResult.Collected) total += outcome.Quantity;
-            }
+            foreach (string mapId in ForagingTestData.EcologyMapIds)
+                foreach (ActiveForageView item in session.ActiveForMap(mapId).ToArray())
+                {
+                    ForageActionOutcome outcome = session.CollectAt(item.MapId, item.TileX, item.TileY,
+                        day, ForagingTestData.NewInventory(), Items);
+                    if (outcome.Result == ForageActionResult.Collected) total += outcome.Quantity;
+                }
         }
         return total;
     }

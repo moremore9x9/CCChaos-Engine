@@ -289,8 +289,8 @@
   ],
   "maps": [
     {
-      "mapId": "ecologyGrove",
-      "seedSalt": "ecology-grove-v1",
+      "mapId": "ecologyMeadow",
+      "seedSalt": "ecology-meadow-v1",
       "dailyBudget": 6,
       "weeklyBudget": 24,
       "maxActive": 24,
@@ -494,7 +494,20 @@
               "eventOnly": false
             }
           ]
-        },
+        }
+      ]
+    },
+    {
+      "mapId": "ecologyGrove",
+      "seedSalt": "ecology-grove-v1",
+      "dailyBudget": 4,
+      "weeklyBudget": 16,
+      "maxActive": 16,
+      "minimumSpacing": 2,
+      "expiresAfterDays": 3,
+      "spawnMinimumDistanceFromPlayer": 3,
+      "unlockFlag": null,
+      "pools": [
         {
           "id": "grove_floor",
           "zoneKind": "grove",
@@ -570,7 +583,109 @@
               "eventOnly": false
             }
           ]
-        },
+        }
+      ]
+    },
+    {
+      "mapId": "ecologyNursery",
+      "seedSalt": "ecology-nursery-v1",
+      "dailyBudget": 2,
+      "weeklyBudget": 8,
+      "maxActive": 8,
+      "minimumSpacing": 2,
+      "expiresAfterDays": 3,
+      "spawnMinimumDistanceFromPlayer": 3,
+      "unlockFlag": null,
+      "pools": [
+        {
+          "id": "grove_floor",
+          "zoneKind": "grove",
+          "sourceKind": "ground",
+          "terrainTags": [
+            "forestFloor",
+            "grass"
+          ],
+          "seasons": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "weight": 10,
+          "budgetCost": 1,
+          "entries": [
+            {
+              "itemId": "sunPeach",
+              "weight": 14,
+              "minQuantity": 1,
+              "maxQuantity": 1,
+              "seasons": [
+                1,
+                2
+              ],
+              "weathers": null,
+              "eventOnly": false
+            },
+            {
+              "itemId": "russetPear",
+              "weight": 26,
+              "minQuantity": 1,
+              "maxQuantity": 1,
+              "seasons": [
+                2
+              ],
+              "weathers": null,
+              "eventOnly": false
+            },
+            {
+              "itemId": "goldenFern",
+              "weight": 18,
+              "minQuantity": 1,
+              "maxQuantity": 1,
+              "seasons": [
+                2,
+                3
+              ],
+              "weathers": null,
+              "eventOnly": false
+            },
+            {
+              "itemId": "dawnClover",
+              "weight": 12,
+              "minQuantity": 1,
+              "maxQuantity": 1,
+              "seasons": [
+                0
+              ],
+              "weathers": null,
+              "eventOnly": false
+            },
+            {
+              "itemId": "winterRoot",
+              "weight": 12,
+              "minQuantity": 1,
+              "maxQuantity": 1,
+              "seasons": [
+                3
+              ],
+              "weathers": null,
+              "eventOnly": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "mapId": "ecologyShaded",
+      "seedSalt": "ecology-shaded-v1",
+      "dailyBudget": 4,
+      "weeklyBudget": 16,
+      "maxActive": 16,
+      "minimumSpacing": 2,
+      "expiresAfterDays": 3,
+      "spawnMinimumDistanceFromPlayer": 3,
+      "unlockFlag": null,
+      "pools": [
         {
           "id": "shaded_damp",
           "zoneKind": "shaded",
@@ -636,7 +751,129 @@
               "eventOnly": false
             }
           ]
-        },
+        }
+      ]
+    },
+    {
+      "mapId": "ecologyBramble",
+      "seedSalt": "ecology-bramble-v1",
+      "dailyBudget": 3,
+      "weeklyBudget": 12,
+      "maxActive": 12,
+      "minimumSpacing": 2,
+      "expiresAfterDays": 3,
+      "spawnMinimumDistanceFromPlayer": 3,
+      "unlockFlag": null,
+      "pools": [
+        {
+          "id": "bramble_floor",
+          "zoneKind": "bushes",
+          "sourceKind": "ground",
+          "terrainTags": [
+            "grass",
+            "forestFloor"
+          ],
+          "seasons": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "weight": 10,
+          "budgetCost": 1,
+          "entries": [
+            {
+              "itemId": "dawnClover",
+              "weight": 20,
+              "minQuantity": 1,
+              "maxQuantity": 2,
+              "seasons": [
+                0
+              ],
+              "weathers": null,
+              "eventOnly": false
+            },
+            {
+              "itemId": "meadowViolet",
+              "weight": 12,
+              "minQuantity": 1,
+              "maxQuantity": 1,
+              "seasons": [
+                0
+              ],
+              "weathers": null,
+              "eventOnly": false
+            },
+            {
+              "itemId": "sunPeach",
+              "weight": 18,
+              "minQuantity": 1,
+              "maxQuantity": 1,
+              "seasons": [
+                1
+              ],
+              "weathers": null,
+              "eventOnly": false
+            },
+            {
+              "itemId": "goldenFern",
+              "weight": 22,
+              "minQuantity": 1,
+              "maxQuantity": 1,
+              "seasons": [
+                2
+              ],
+              "weathers": null,
+              "eventOnly": false
+            },
+            {
+              "itemId": "russetPear",
+              "weight": 14,
+              "minQuantity": 1,
+              "maxQuantity": 1,
+              "seasons": [
+                2
+              ],
+              "weathers": null,
+              "eventOnly": false
+            },
+            {
+              "itemId": "winterRoot",
+              "weight": 28,
+              "minQuantity": 1,
+              "maxQuantity": 1,
+              "seasons": [
+                3
+              ],
+              "weathers": null,
+              "eventOnly": false
+            },
+            {
+              "itemId": "snowTrumpet",
+              "weight": 6,
+              "minQuantity": 1,
+              "maxQuantity": 1,
+              "seasons": [
+                3
+              ],
+              "weathers": null,
+              "eventOnly": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "mapId": "ecologyBeach",
+      "seedSalt": "ecology-beach-v1",
+      "dailyBudget": 5,
+      "weeklyBudget": 20,
+      "maxActive": 20,
+      "minimumSpacing": 2,
+      "expiresAfterDays": 3,
+      "spawnMinimumDistanceFromPlayer": 3,
+      "unlockFlag": null,
+      "pools": [
         {
           "id": "coast_dry",
           "zoneKind": "coast",
@@ -726,7 +963,20 @@
               "eventOnly": false
             }
           ]
-        },
+        }
+      ]
+    },
+    {
+      "mapId": "ecologyAmberGlade",
+      "seedSalt": "ecology-amberglade-v1",
+      "dailyBudget": 3,
+      "weeklyBudget": 12,
+      "maxActive": 8,
+      "minimumSpacing": 2,
+      "expiresAfterDays": 3,
+      "spawnMinimumDistanceFromPlayer": 3,
+      "unlockFlag": null,
+      "pools": [
         {
           "id": "event_bloom",
           "zoneKind": "event",

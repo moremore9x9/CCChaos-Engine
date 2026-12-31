@@ -329,13 +329,13 @@ public sealed class FarmMapTests
         Assert.Equal(new Vector2(16, 16), greenhousePortal.Region.Size);
         Assert.True(greenhousePortal.RequiresInteraction);
         MapAssets.Transition ecologyPortal = Assert.Single(definition.Transitions,
-            transition => transition.TargetMap == "ecologyGrove");
-        Assert.Equal("toEcologyGrove", ecologyPortal.Region.Name);
+            transition => transition.TargetMap == "ecologyMeadow");
+        Assert.Equal("toEcologyMeadow", ecologyPortal.Region.Name);
         Assert.Equal("fromFarm", ecologyPortal.TargetSpawn);
         Assert.False(ecologyPortal.RequiresInteraction);
         Assert.Equal(new Vector2(60 * 16, 74 * 16), ecologyPortal.Region.Position);
         Assert.Equal(new Vector2(32, 16), ecologyPortal.Region.Size);
-        Assert.Equal(new Vector2(60 * 16, 72 * 16), definition.GetSpawn("fromEcologyGrove"));
+        Assert.Equal(new Vector2(60 * 16, 72 * 16), definition.GetSpawn("fromEcologyMeadow"));
 
         Assert.Equal(3, definition.Npcs.Count);
         MapAssets.NpcDefinition npc = Assert.Single(definition.Npcs, candidate => candidate.Id == "farm.neighbor");
@@ -391,6 +391,7 @@ public sealed class FarmMapTests
         Assert.Equal("farm.sign", sign.DialogueId);
         MapAssets.PropPlacement ecologySign = Assert.Single(definition.Props,
             prop => prop.Id == "sign.ecologyTrail");
+        Assert.Equal("sign.ecologyTrail", ecologySign.DialogueId);
         Assert.Equal(new Vector2(59 * 16, 73 * 16), ecologySign.Position);
         Assert.Equal(ecologySign, definition.FindPropAt(new Point(59, 73)));
         Assert.True(map.IsSolid(59, 73));

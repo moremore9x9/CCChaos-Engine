@@ -90,10 +90,19 @@ executados (`CCCHAOS_OWNER_ART_GENERATION` não foi usado).
   tilesets sazonais; `Content/Content.mgcb` e `Content/Manifests/assets.json`
   registram os seis assets como `provisional`; `ContentValidator` valida dimensões,
   referências e manifesto.
-- **Evidência runtime:** 12 capturas reais da Fase 31 em
+- **Revisão pós-aceite (31/12/2026):** a pedido do proprietário, as árvores
+  silvestres passaram a reutilizar o sprite já existente em `Sprites/Objects/FarmProps`
+  (256×128, três variantes de 48×64) por `WildTreeAtlas`; os frames 0–11 de árvores de
+  `ForagingSprites.png` foram aposentados em runtime, sem alterar o PNG, o manifesto
+  `provisional` nem a arte autoral. Os frames 12–23 seguem em uso para arbustos, musgo e
+  overlay de evento. O pacote `docs/phases/31/captures/` foi substituído por 15 capturas
+  dos sete mapas (`01-prado-primavera-hub` … `15-visao-nativa-480x270`); o pacote
+  anterior de 12 capturas do mapa único permanece apenas como histórico. Fases 32+
+  seguem com seu próprio manifesto; nenhum gerador bloqueado foi executado.
+- **Evidência runtime:** 15 capturas reais da Fase 31 em
   `docs/phases/31/captures/` (PNGs + README), geradas por `--phase31-capture` em
-  Release isolado, cobrindo as quatro estações, musgo, costa chuvosa, evento,
-  plantio, inventário cheio, fonte indisponível, menu e 480×270. Em 27/12/2026 o
+  Debug e Release isolados, cobrindo os sete mapas nas quatro estações, musgo, costa
+  seca/chuva, evento, plantio, inventário cheio, fonte indisponível, menu e 480×270. Em 27/12/2026 o
   proprietário declarou a **Fase 31 aceita** (commit local e tag `phase-31`, sem push)
   com a arte provisória original (`provisional`, não final) preservada; a aprovação
   estética final e a arte final continuam exclusivas do proprietário

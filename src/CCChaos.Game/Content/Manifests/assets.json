@@ -312,8 +312,50 @@
       "consumer": "runtime"
     },
     {
+      "id": "map.ecologymeadow",
+      "path": "Maps/EcologyMeadow.tmj",
+      "category": "map",
+      "state": "provisional",
+      "consumer": "runtime"
+    },
+    {
       "id": "map.ecologygrove",
       "path": "Maps/EcologyGrove.tmj",
+      "category": "map",
+      "state": "provisional",
+      "consumer": "runtime"
+    },
+    {
+      "id": "map.ecologynursery",
+      "path": "Maps/EcologyNursery.tmj",
+      "category": "map",
+      "state": "provisional",
+      "consumer": "runtime"
+    },
+    {
+      "id": "map.ecologyshaded",
+      "path": "Maps/EcologyShaded.tmj",
+      "category": "map",
+      "state": "provisional",
+      "consumer": "runtime"
+    },
+    {
+      "id": "map.ecologybramble",
+      "path": "Maps/EcologyBramble.tmj",
+      "category": "map",
+      "state": "provisional",
+      "consumer": "runtime"
+    },
+    {
+      "id": "map.ecologybeach",
+      "path": "Maps/EcologyBeach.tmj",
+      "category": "map",
+      "state": "provisional",
+      "consumer": "runtime"
+    },
+    {
+      "id": "map.ecologyamberglade",
+      "path": "Maps/EcologyAmberGlade.tmj",
       "category": "map",
       "state": "provisional",
       "consumer": "runtime"
