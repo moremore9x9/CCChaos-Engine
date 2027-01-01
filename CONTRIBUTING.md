@@ -5,6 +5,7 @@ Obrigado pelo interesse em CCChaos. Este é um projeto em desenvolvimento ativo;
 ## Antes de começar
 
 - Leia [`README.md`](README.md), [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) e [`docs/DECISIONS.md`](docs/DECISIONS.md).
+- Consulte o [`docs/GAME_DEVELOPMENT_GUIDE.md`](docs/GAME_DEVELOPMENT_GUIDE.md) para fundamentos, APIs, padrões, conteúdo, testes e fluxo prático de desenvolvimento.
 - Verifique o estado atual em [`docs/PROGRESS.md`](docs/PROGRESS.md). Uma fase concluída não autoriza automaticamente a fase seguinte.
 - Abra uma issue para discutir uma mudança grande, uma mudança de contrato, save ou conteúdo antes de implementá-la.
 - **A licença principal do projeto ainda não foi definida.** Até essa decisão, não há termos aprovados para contribuições externas de código ou assets. Discuta o escopo com o proprietário antes de investir em uma contribuição extensa.
@@ -25,7 +26,7 @@ No Windows, use os mesmos comandos em PowerShell. `./play` requer Bash. Não ins
 Use sempre dados sintéticos e isolados:
 
 ```bash
-./play -- --save-directory "$(mktemp -d /tmp/ccchaos-dev.XXXXXX)"
+./play -- --save-directory "$(mktemp -d)"
 ```
 
 Nunca use, anexe ou versione saves pessoais, perfis, capturas privadas, credenciais ou logs com dados sensíveis.
@@ -66,9 +67,9 @@ Assets novos devem ser originais ou ter licença compatível e documentada. Não
 
 ## Pull request
 
-Quando o repositório remoto estiver configurado:
+No repositório remoto atual (`origin`, branch padrão `main`):
 
-1. Crie um branch curto a partir do branch padrão do remoto.
+1. Crie um branch curto a partir do branch padrão do remoto (`main`).
 2. Mantenha um objetivo coeso por PR; não misture refatorações sem relação.
 3. Descreva o problema, a solução, a propriedade Engine/Game, os testes executados e os limites.
 4. Informe impacto em persistência, compatibilidade, conteúdo e documentação.

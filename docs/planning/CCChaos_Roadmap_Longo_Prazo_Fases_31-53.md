@@ -1,12 +1,14 @@
-# CCChaos — Roadmap de longo prazo (Fases 27–51)
+# CCChaos — Roadmap de longo prazo (Fases 31–53)
 
 **Objetivo:** evoluir o CCChaos de uma demonstração rural já jogável para uma simulação de vida rural completa, com profundidade e integração inspiradas principalmente em *Stardew Valley* e na tradição clássica de *Harvest Moon / Story of Seasons*.
 
-**Estado inicial (histórico do roadmap):** Fase 27 — Painel de Desenvolvimento. A Fase 27 deve ser concluída e aceita antes da abertura da Fase 28. Este roadmap é uma proposta de sequência; não autoriza iniciar fases futuras automaticamente.
+**Ponto de partida (histórico do documento):** este roadmap foi escrito a partir da Fase 31; na redação original, a Fase 31 ainda não havia sido iniciada e os sistemas então implementados constituíam a base existente. A sequência é uma proposta de planejamento e não autoriza iniciar fases futuras automaticamente; o estado real está na nota de status abaixo.
 
 **Referência de design:** Stardew Valley 1.6 como baseline funcional verificável. A atualização 1.7 está em desenvolvimento e não deve ser tratada como especificação até que seus recursos sejam oficialmente confirmados. Para a tradição Harvest Moon, considerar principalmente a série *Bokujō Monogatari*, que passou a ser publicada no Ocidente como *Story of Seasons*, e selecionar mecânicas relevantes dos jogos publicados pela Natsume sob a marca *Harvest Moon*.
 
-> **Nota de status atualizada em 31/12/2026:** a Fase 27 foi consolidada em `7136316` e a Fase 28 foi aceita pelo proprietário em 18/12/2026 (`phase-28`, HEAD `4581f34`). A Fase 29 (economia, lojas, comprador, comerciante itinerante, remessa, HUD de dinheiro, ciclos de 28/112 dias e extração Engine pós-revisão) foi **aceita formalmente pelo proprietário em 22/12/2026** e marcada com a tag anotada `phase-29` no commit local de consolidação, sem push ou release (`docs/phases/29/PHASE29_REPORT.md`). Em 25/12/2026 a **Fase 30 — Pesca** foi autorizada e implementada/verificada tecnicamente (1.796/1.796 testes em Debug e Release, validação de conteúdo 0/0, smoke Release isolado e captura Release isolada com 8 PNGs; corte final com **1.825/1.825** testes), recebeu arte provisória original autorizada (`FishingIcons.png`, D104/D105) e capturas runtime em `docs/phases/30/captures/`, e foi **aceita formalmente pelo proprietário em 26/12/2026** (commit local e tag anotada `phase-30`, sem push), preservando a arte provisória e os registros técnicos do agente (aprovação estética/manual `NOT VERIFIED`; arte final `BLOCKED_OWNER_ASSET`; gate E `PARTIAL`). Em 27/12/2026 a **Fase 31 — Coleta Silvestre e Ecologia Sazonal** foi autorizada, implementada/verificada tecnicamente sobre `33dcbb5` (`phase-30`) e declarada **aceita formalmente pelo proprietário** (commit local e tag `phase-31`, sem push): 19 itens `Forage` + `sap`, `foraging.json` (7 mapas e 11 pools após a revisão pós-aceite), arbustos sazonais, árvores silvestres via `FarmProps.png`/`WildTreeAtlas`, musgo e evento original `amberBloom`, spawn determinístico na transição diária, sete mapas ecológicos focados (`EcologyMeadow` e satélites `EcologyGrove`, `EcologyNursery`, `EcologyShaded`, `EcologyBramble`, `EcologyBeach`, `EcologyAmberGlade`) acessados pela trilha sul da Fazenda com fade out/fade in via `ScreenFade`, arte provisória original com manifesto `provisional`, 15 capturas runtime, **2.032/2.032** testes em Debug e Release (1.895 no aceite original), `--validate-content` 0/0, smoke e captura Release isolados rc=0; **revisão pós-aceite de 31/12/2026** consolidada nos commits `1aba714`/`9cbd1d9` sem nova tag (D108; Engine **KEEP**). O corte preserva a arte provisória não final e os registros técnicos do agente (revisão estética/manual, percurso físico e observação manual do fade `NOT VERIFIED`, gate O `PARTIAL`; relatório em `docs/phases/31/PHASE31_REPORT.md`). Em 28/12/2026 a **Fase 32 — Revisão estrutural e técnica abrangente** foi iniciada pelo proprietário como revisão contínua, com linha de base e auditoria inicial em `docs/phases/32/`; na mesma data, dentro da fase e a pedido do proprietário, o menu Opções recebeu a opção **Corrida automática** (`Auto Run`, padrão ligado; `Shift` caminha), registrada em D107 e em `docs/phases/32/`; na sequência, também em 28/12/2026, o HUD de estamina/vida passou a barras verticais desenhadas em código, o hover mostra `atual/máximo` e o colapso obrigatório (energia ≤ -15 ou 26:00) sob `--dev-tools` deixou de ser bloqueado por snapshot opcional, conclui o dia às 06:00 e exibe o resumo noturno, segurar `UseTool` (clique esquerdo ou `C`) passou a repetir golpes de ferramenta enquanto o impacto anterior foi repetível e o alvo continua danificável, a janela preta de dicas do topo só é desenhada quando **Dicas e diagnósticos** está ativa e sem modal/painel aberto, e a hotbar sobe automaticamente ao topo da tela quando o personagem se aproxima da base do mapa — com a opção **Travar barra de ferramentas** no menu Opções mantendo-a fixa na base e esmaecida atrás do personagem, e o relógio/calendário e o ouro do HUD superior descendo quando a barra ocupa o topo (Game **EXTEND**, Engine **KEEP**; **1.930/1.930** testes em Debug e Release). Em 31/12/2026 a **Fase 32 — Revisão estrutural e técnica abrangente** foi encerrada por solicitação explícita do proprietário, consolidada no commit `9cbd1d9`, marcada com a tag anotada `phase-32` e enviada ao remoto (`main` e tag), com suíte final **2.036/2.036** testes em Debug e Release, builds 0/0, `--validate-content` 0/0 e captura Release isolada rc=0 (15 PNGs); a identidade de versão foi atualizada para **0.3.2** e a build local foi gerada em `artifacts/release/0.3.2/` (Linux x64/Windows x64, `SHA256SUMS`, `release_package.py verify` rc=0) com alterações locais de versão/README ainda sem commit. Revisão manual/interativa e aprovação estética permanecem `NOT VERIFIED`; o bloco planejado originalmente como Fase 32 (Minas) permanece não executado e aguarda decisão do proprietário sobre numeração/escopo; Fases 33+ não estão autorizadas. Este roadmap é planejamento, não autorização automática.
+> **Nota de organização (26/12/2026):** as fases anteriores à 31 e seus detalhamentos foram removidos deste documento. A Fase 32 e a Fase 33 foram convertidas em duas revisões extensas e corretivas do trabalho acumulado até a conclusão da Fase 31. Os temas que originalmente ocupavam as Fases 32 e 33 foram preservados e deslocados para as Fases 34 e 35; os temas seguintes também avançam duas posições. O documento original não continha uma Fase 42, portanto a renumeração deixa a Fase 44 reservada, sem atribuir a ela um tema novo.
+
+> **Nota de status (01/01/2027):** este roadmap é referência de planejamento e não autoriza iniciar fases. Estado real: a **Fase 31** foi aceita em 27/12/2026 (tag anotada `phase-31`, commit `bf0871b`, com a revisão pós-aceite de 31/12/2026 consolidada em `9cbd1d9`); a **Fase 32** foi aceita e encerrada em 31/12/2026 (tag anotada `phase-32`, commit `9cbd1d9`, versão 0.3.2; consolidação de versão/README em `8aecbef`); a **Fase 33 executada** em 31/12/2026 foi **Auditoria técnica, evolução da Engine e prova de reuso**, no commit local `1ac1b66`, aguardando revisão/aceite do proprietário, sem tag/push e com evidências em `docs/phases/33/` (builds Debug/Release 0/0; **2.083/2.083** testes em Debug e Release; `--validate-content` 0/0; smoke/`--profile 1800`/`--scene-cycles 2` rc=0; amostra independente Lumen Drift 1.0.0 isolada com save/load e PNG 768×448; dois `EXTEND` compatíveis na Engine, remediações `F32-002` e `F33-004`). O bloco de **revisão de gameplay, integração, balanceamento e experiência** descrito abaixo para a Fase 33 **não foi executado** e permanece como planejamento original, aguardando decisão do proprietário sobre numeração/escopo; as **Fases 34+ não estão autorizadas**. Revisão manual/interativa, aprovação estética e itens sem prova permanecem `NOT VERIFIED`.
 
 ---
 
@@ -27,84 +29,23 @@
 
 | Marco | Fases | Resultado esperado |
 |---|---:|---|
-| Ferramentas e agricultura avançada | 27–28 | Painel de desenvolvimento confiável e ciclo agrícola mais profundo. |
-| Economia e atividades centrais | 29–35 | Fazenda economicamente funcional, pesca, coleta, minas, progressão, culinária e produção artesanal. |
-| Vida comunitária e família | 36–38 | Missões, amizade, eventos pessoais, romance, casamento e família. |
-| Fazenda e criação animal | 39–41 | Construção, personalização, pecuária, reprodução, qualidade e competições. |
-| Cidade, coleções e mundo | 42–46 | Restauração da comunidade, museu, festivais, exploração, transporte e conteúdo avançado. |
-| Endgame e identidade do jogador | 47–50 | Maestria, perfeição, minijogos, equipamentos, personalização, pets e sistemas de informação. |
-| Integração global | 51 | Uma experiência coerente em vários anos, estações e ciclos de progressão. |
+| Coleta e estabilização ampla | 31–33 | Coleta silvestre e ecologia sazonal; revisão estrutural/técnica (Fase 32) e auditoria técnica/evolução da Engine com prova de reuso (Fase 33 executada, aguardando aceite). A revisão de gameplay/experiência originalmente planejada para a Fase 33 permanece não executada (ver nota de status). |
+| Atividades centrais e produção | 34–37 | Mineração, progressão por habilidades, culinária e fabricação artesanal integradas à base já estabilizada. |
+| Vida comunitária e família | 38–40 | Missões, amizade, diálogos dinâmicos, romance, casamento e família. |
+| Fazenda e criação animal | 41–43 | Construção e personalização, pecuária, reprodução, melhoramento e competições. |
+| Coleções, calendário e expansão do mundo | 45–48 | Museu, festivais, exploração, transporte e região especial de endgame. |
+| Endgame e identidade do jogador | 49–52 | Maestria, perfeição, minijogos, equipamentos, personalização, pets e sistemas de informação. |
+| Integração global | 53 | Uma experiência coerente em vários anos, estações e ciclos de progressão. |
+
+**Observação de numeração:** a Fase 44 permanece sem tema definido porque não havia uma Fase 42 descrita no roadmap de origem. Não criar conteúdo para preencher essa lacuna sem uma decisão explícita do proprietário.
 
 ---
 
 # 3. Fases propostas
 
-## Fase 27 — Painel de Desenvolvimento (concluída; commit `7136316`)
-
-**Objetivo:** oferecer ferramentas internas para testar o mundo e acelerar validação sem transformar o painel em mecânica normal de progressão.
-
-**Escopo principal:**
-- Ativação por `I`, mantendo `E`/`Esc` para o menu normal.
-- Controle de clima, horário, estação e avanço de dias usando as autoridades reais da simulação.
-- Pré-visualização de clima separada da alteração efetiva do estado do mundo.
-- Avanço de dia pelo fluxo canônico de transição, sem simplesmente incrementar o número do dia.
-- Recuo temporal somente com snapshots completos, imutáveis e restaurados transacionalmente; limitar histórico e descartar corretamente ramos futuros após nova simulação.
-- Pausar a simulação normal enquanto o painel estiver aberto.
-- Perfil de teste isolado; bloquear gravações involuntárias em saves pessoais.
-- Desativado por padrão em builds de distribuição, com habilitação explícita de desenvolvimento.
-
-**Critério de aceite:** provar que avançar/recuar tempo não deixa mundo, cultivos, recursos, NPCs, inventário ou persistência em estados inconsistentes. Se o snapshot completo não for possível, não aceitar um recuo parcial como se fosse funcional.
-
-## Fase 28 — Fidelidade agrícola avançada
-
-**Objetivo:** aprofundar o sistema de cultivo existente sem reescrever o que já funciona.
-
-**Escopo principal:**
-- Qualidade de colheitas e fatores que a influenciam.
-- Fertilizantes e condicionadores de solo, com duração e regras sazonais claras.
-- Cultivos de múltiplas colheitas, treliças, culturas de várias estações e culturas especiais.
-- Árvores frutíferas, pomar, estufa e outras formas de cultivo protegido.
-- Espantalhos, aspersores e automação agrícola progressiva.
-- Cultivos gigantes ou variantes raras, se fizerem sentido para a identidade do CCChaos.
-- Calendário de plantio, estimativa de colheita e avisos de mudança de estação.
-- Avaliar práticas de cuidado do solo vistas em diferentes jogos Harvest Moon/Story of Seasons. Não introduzir desgaste punitivo ou rotação obrigatória sem demonstrar que acrescenta decisões interessantes, e não apenas tarefas repetitivas.
-
-**Critério de aceite:** culturas e fertilizantes funcionam em diferentes estações, saves e transições de dia; qualidade e preço têm fórmulas testadas; a interface explica regras importantes sem exigir consulta externa.
-
-## Fase 29 — Economia, remessas e comércio
-
-**Objetivo:** criar uma economia consistente para todas as atividades do jogo.
-
-**Escopo principal:**
-- Moeda, saldo, transações, histórico e validação contra valores negativos ou duplicação de itens/dinheiro.
-- Caixa de remessas, cálculo de pagamento e resumo de vendas no dia seguinte.
-- Preços por item, qualidade, categoria e modificadores de progressão.
-- Lojas com horários, dias de funcionamento, estoque, limites e disponibilidade sazonal.
-- Compra, venda direta, lojas especializadas, comerciantes itinerantes e desbloqueios comerciais.
-- Economia inicial equilibrada para que agricultura, pesca, coleta, mineração e produção artesanal sejam alternativas viáveis.
-- Melhorias de ferramentas e serviços pagos podem ser conectados aqui, mas seus requisitos de materiais devem respeitar a progressão de mineração.
-
-**Critério de aceite:** transações atômicas, sem duplicação ou perda de itens; regras de horário e estoque reproduzíveis; teste econômico de um ciclo de estação e de um ano.
-
-## Fase 30 — Pesca
-
-**Objetivo:** implementar pesca como atividade completa, com habilidade prática e variação ambiental.
-
-**Escopo principal:**
-- Minijogo de pesca com dificuldade e comportamento distintos por espécie.
-- Catálogo de peixes, lixo, algas, tesouros e espécies especiais.
-- Regras de estação, horário, clima, região, profundidade e condições da água.
-- Varas, iscas, boias, acessórios e progressão de equipamento.
-- Armadilhas/covos de caranguejo e coleta passiva.
-- Qualidade, tamanho, raridade, registro de captura e coleção.
-- Peixes lendários e desafios especiais, reservados para progressão adequada.
-- Integração futura com tanques de peixes e culinária.
-
-**Critério de aceite:** nenhuma captura depende de aleatoriedade impossível de reproduzir nos testes; dados de pesca são validados; cada região/estação oferece oportunidades próprias.
-
-**Status (25/12/2026):** o lote autorizado implementou o restante do escopo (catálogo, ambiente, minijogo determinístico, varas/iscas/acessórios, covos, qualidade/tamanho/coleção, economia/save/UI) e excluiu peixes lendários/desafios de endgame, tanques, culinária e progressão de XP/profissões. A fase está verificada tecnicamente (1.796/1.796 testes, validate-content 0/0, captura Release com 8 PNGs) e recebeu o atlas provisório original `FishingIcons.png` (30 ícones, fonte/preview, manifesto `provisional`) e 8 capturas runtime em `docs/phases/30/captures/`, e, em 26/12/2026, foi **aceita formalmente pelo proprietário** (commit local e tag anotada `phase-30`, sem push), preservando o atlas provisório e os registros do agente de aprovação estética/manual `NOT VERIFIED`, arte final `BLOCKED_OWNER_ASSET` e gate E `PARTIAL`; a Fase 31 foi iniciada depois, em 27/12/2026, e sucedida conforme as notas acima.
-
 ## Fase 31 — Coleta silvestre e ecologia sazonal
+
+> **Situação real (01/01/2027):** fase executada e aceita em 27/12/2026 (tag anotada `phase-31`, commit `bf0871b`), com a revisão pós-aceite de 31/12/2026 consolidada em `9cbd1d9` (sete mapas ecológicos e árvores silvestres via `FarmProps`, D108). A arte provisória original autorizada e os demais registros estão em `docs/phases/31/` e `docs/ART_PRODUCTION.md`; aprovação estética final e revisão manual permanecem `NOT VERIFIED`.
 
 **Objetivo:** fazer a exploração cotidiana do mundo produzir recursos úteis e variar com o calendário.
 
@@ -118,15 +59,66 @@
 
 **Critério de aceite:** surgimento e reaparecimento consistentes após salvar/carregar; o jogador consegue entender onde e quando procurar itens sem depender de spoilers.
 
-**Status (27/12/2026 — aceito; commit local e tag `phase-31`, sem push):** o lote entregou `foraging.json` v1 (19 itens `Forage` + `sap`, 9 pools por mapa/zona/terreno/estação/clima/evento), `ForagingSession`/`ForagingTransaction`/`ForagingPersistence`, spawn noturno determinístico no `DayTransitionRunner` (orçamento 6/dia e 24/semana, máximo ativo 24, espaçamento 2, expiração 3 dias, distância mínima 3 do jogador, alcançabilidade e ocupação), arbustos sazonais persistentes, costa por areia/água e chuva, árvores silvestres originais (plantio, estágios, inverno bloqueando, competição 3×3, madeira/seiva/sementes, `futureTapperProducts` apenas metadados, sem tocar nas frutíferas da Fase 28), musgo e evento original `amberBloom`. Inclui integração com inventário/`ContainerTransaction`, economia/remessa (90 itens, `farm.store`/`farm.buyer`, categoria **Coleta**), save aditivo compatível com 28–30, mapa `EcologyGrove.tmj` (60×42, 7 zonas) com acesso sul por contato na Fazenda (`toEcologyGrove` em (60,74), `requiresInteraction: false`, trilha `x=60..61`, `y=59..74`, placa em (59,73), retorno `fromEcologyGrove` em (60,72)) e fade out/fade in de área reutilizando `ScreenFade`, extensão genérica `TileGridQuery.Reachable`/`SelectCandidates` com testes Engine-only, arte provisória original (manifesto `provisional`) e 12 capturas reais. Verificação: builds 0/0, **1.895/1.895** testes em Debug e Release, `--validate-content` 0/0, smoke e captura Release isolados rc=0. O proprietário declarou a fase **aceita formalmente em 27/12/2026** (commit local e tag `phase-31`, sem push); os registros técnicos do agente (revisão estética/manual, percurso físico e observação manual do fade `NOT VERIFIED`) permanecem históricos e a arte provisória não é final. As integrações de culinária/fabricação/missões/museu/habilidade de coleta permanecem metadados (`usageTags`/`futureTags`/`futureTapperProducts`) para as fases futuras. Relatório em `docs/phases/31/PHASE31_REPORT.md`. **Revisão pós-aceite (31/12/2026):** o mapa único `EcologyGrove` foi substituído por sete mapas ecológicos focados (`phase31-2`; hub `EcologyMeadow` + `EcologyGrove`, `EcologyNursery`, `EcologyShaded`, `EcologyBramble`, `EcologyBeach`, `EcologyAmberGlade`), `foraging.json` passou a 7 mapas/11 pools/budgets por mapa, árvores silvestres reutilizam `Sprites/Objects/FarmProps` via `WildTreeAtlas`, suíte **2.032/2.032** Debug/Release, 15 capturas; Engine **KEEP**; consolidada nos commits `1aba714`/`9cbd1d9` sem nova tag (a Fase 31 mantém `phase-31`; D108).
+## Fase 32 — Revisão estrutural e técnica abrangente
 
-## Fase 32 — Minas, geologia e aventura subterrânea
+> **Situação real (01/01/2027):** fase executada e aceita/encerrada em 31/12/2026 (tag anotada `phase-32`, commit `9cbd1d9`, versão 0.3.2; consolidação de versão/README em `8aecbef`), com 2.036/2.036 testes em Debug e Release no corte. O escopo entregue e as evidências estão em `docs/phases/32/PHASE32_REPORT.md`; revisão manual/interativa e aprovação estética permanecem `NOT VERIFIED`. O texto abaixo é o planejamento original da fase.
 
-> **Nota de status (28/12/2026):** o número 32 foi usado pelo proprietário para a
-> **Fase 32 — Revisão estrutural e técnica abrangente** (revisão contínua encerrada em 31/12/2026 com a tag `phase-32`, versão 0.3.2; ver
-> `docs/phases/32/`). Este bloco de Minas permanece como planejamento original não
-> executado e aguarda decisão do proprietário sobre renumeração/escopo; não é
-> autorização automática.
+**Objetivo:** realizar uma revisão longa, sistemática e corretiva da fundação técnica construída até a conclusão da Fase 31. Esta fase deve corrigir defeitos acumulados, inconsistências arquiteturais e fragilidades transversais antes da expansão para mineração, habilidades e novos sistemas de produção. Não é uma simples auditoria documental: os problemas confirmados devem ser corrigidos, testados e documentados.
+
+**Escopo principal:**
+- Auditar o estado real do repositório, relatórios de fases, decisões arquiteturais, testes, dados e conteúdo; comparar o que foi planejado, implementado e efetivamente validado.
+- Revisar a separação `CCChaos.Engine` / `CCChaos.Game`: dependências indevidas, regras de Game dentro da Engine, infraestrutura genérica duplicada no Game, APIs redundantes, acoplamento excessivo e abstrações sem reutilização demonstrável.
+- Revisar os sistemas centrais de tempo e simulação: relógio, ticks, transições de dia/estação/ano, clima, atualização do mundo, ordem dos sistemas e comportamento determinístico.
+- Revisar mundo e mapas: tiles, metadados espaciais, colisões estáticas e dinâmicas, navegação, validação de posições, transições e consistência entre estado lógico e representação visual.
+- Revisar inventário, containers, transferências, transações e recursos compartilhados, procurando perda/duplicação de itens, estados parciais, falhas de atomicidade e inconsistências entre interfaces e domínio.
+- Revisar persistência de ponta a ponta: versões de save, migrações, compatibilidade, gravação atômica, recuperação de falhas, serialização, restauração determinística e isolamento de perfis de teste.
+- Revisar o ciclo de execução e a gestão de recursos: inicialização/encerramento, ownership e descarte de recursos gráficos, eventos, inscrições, estados pausados, erros não tratados, vazamentos e operações desnecessárias por frame.
+- Revisar renderização e infraestrutura visual: câmera, zoom, escala de UI, integridade dos pixels, ordenação, atlas, metadados, carregamento de conteúdo, transparência e consistência entre resolução lógica e apresentação.
+- Verificar efeitos ambientais e sistemas visuais persistentes, incluindo se partículas de clima e efeitos de mundo representam o ambiente e não acompanham incorretamente o jogador.
+- Consolidar testes Engine-only, contratos, integração, determinismo, persistência e regressão. Corrigir testes frágeis, falsos positivos, cobertura enganosa e cenários que não exercitam os caminhos reais de produção.
+- Revisar desempenho com evidências: alocações, consultas repetidas, atualizações redundantes, crescimento de coleções, gargalos de renderização e comportamento em sessões prolongadas. Otimizar apenas problemas demonstrados.
+- Atualizar documentação técnica, diagramas e relatórios para refletir as APIs e os fluxos realmente existentes; remover instruções obsoletas e registrar decisões relevantes.
+
+**Limites e método:**
+- Priorizar correções por severidade: corrupção/perda de dados e bloqueios; erros de simulação e determinismo; falhas arquiteturais que impedem evolução; desempenho e manutenção.
+- Toda mudança deve partir de evidência reproduzível e incluir teste de regressão. Refatorações amplas só são aceitáveis quando justificadas por defeitos concretos e acompanhadas de migração/compatibilidade.
+- Não reimplementar sistemas existentes, não introduzir novas mecânicas de gameplay e não antecipar o escopo das Fases 34–53.
+- Não alterar saves pessoais, referências visuais do proprietário ou ativos manuais. Usar perfis, diretórios e fixtures isolados.
+- Não fazer operações Git sem autorização explícita.
+
+**Critério de aceite:** os defeitos técnicos confirmados dentro do escopo foram corrigidos ou registrados com bloqueio verificável; Debug e Release passam; testes Engine-only e de integração demonstram a fronteira correta; persistência, determinismo, renderização e ciclo de vida possuem regressões cobertas; não há regressões críticas introduzidas pela revisão. Itens não verificáveis devem permanecer `NOT VERIFIED`, sem serem declarados como aceitos.
+
+## Fase 33 — Revisão de gameplay, integração, balanceamento e experiência
+
+> **Nota de numeração e status (01/01/2027):** o número 33 foi usado pelo proprietário para a **Fase 33 — Auditoria técnica, evolução da Engine e prova de reuso**, executada em 31/12/2026 sobre `8aecbef`, no commit local `1ac1b66`, aguardando revisão/aceite do proprietário (sem tag/push e sem autorizar a Fase 34; ver `docs/phases/33/`). Ela entregou dois `EXTEND` compatíveis na Engine (`AreaWorldState.Enumerate()` e escrita limitada em `JsonSaveStore<T>`), as remediações `F32-002`/`F33-004` e a amostra independente **Lumen Drift Portability Sample 1.0.0**. O bloco de revisão de gameplay descrito nesta seção **não foi executado** e permanece como planejamento original, aguardando decisão do proprietário sobre numeração/escopo; não é autorização automática.
+
+**Objetivo:** realizar uma segunda revisão longa, agora centrada no comportamento do jogo e na experiência real do jogador. Corrigir problemas funcionais, inconsistências entre sistemas, falhas de UX, lacunas de conteúdo já prometido e desequilíbrios acumulados nas fases implementadas até a conclusão da Fase 31. Esta fase complementa a revisão técnica da Fase 32; não deve repetir refatorações estruturais sem necessidade demonstrada.
+
+**Escopo principal:**
+- Revalidar os critérios de aceite e o comportamento real de todos os sistemas já implementados até a Fase 31, distinguindo funcionalidades completas, parciais, provisórias e não verificadas.
+- Revisar o fluxo diário completo: entrada no dia, movimentação, interação, consumo de energia, passagem do tempo, rotinas de NPCs, clima, encerramento do dia, pagamento de remessas e transição para o dia seguinte.
+- Revisar agricultura e ecologia: plantio, crescimento, estações, qualidade, fertilizantes, aspersores, árvores frutíferas, estufa, recursos naturais, surgimento e regeneração da coleta silvestre.
+- Revisar economia e comércio: preços, fontes e sumidouros de dinheiro, compra/venda, estoque, horários, comerciantes, transações, caixa de remessas e resumo de vendas; procurar estratégias dominantes, exploits e atividades economicamente inviáveis.
+- Revisar pesca: disponibilidade por região/estação/horário/clima, probabilidades, dificuldade do minijogo, equipamentos, covos, tamanho, qualidade, coleção, recompensas e integração econômica.
+- Revisar coleta e ecologia sazonal: pools de surgimento, limites por área, regeneração, condições de tiles, variações ambientais, distribuição espacial, raridade e legibilidade das regras para o jogador.
+- Revisar consistência das regras entre agricultura, pesca, coleta, economia, inventário, containers, ferramentas, energia, calendário e clima; corrigir regras contraditórias ou exceções não intencionais.
+- Revisar UI e UX dos sistemas existentes: hierarquia visual, legibilidade, feedback de ações, estados inválidos, mensagens, navegação por teclado/controle, escala, responsividade e acessibilidade básica.
+- Revisar o painel de desenvolvimento como ferramenta de validação, mantendo-o separado da progressão normal e garantindo que seus comandos não escondam defeitos nem contaminem saves pessoais.
+- Realizar avaliação visual dos estados importantes em execução real: mundo, HUD, menus, inventários, interfaces de pesca, resumo de remessas, elementos agrícolas e de coleta, efeitos climáticos e transições sazonais.
+- Revisar conteúdo, dados e apresentação para encontrar itens sem fonte, recursos sem uso, descrições incorretas, tabelas incompletas, sprites ausentes, referências quebradas e diferenças entre os dados e a interface.
+- Conduzir cenários integrados e prolongados em perfis isolados: dias consecutivos, mudanças de estação, ciclo anual, uso combinado das atividades e save/load em pontos críticos.
+- Corrigir os problemas confirmados, atualizar os relatórios de fase afetados e registrar explicitamente limitações que dependam de arte final, decisão de design ou validação manual do proprietário.
+
+**Limites e método:**
+- A revisão deve cobrir a experiência acumulada até a Fase 31, inclusive; não se limita a testar apenas a funcionalidade adicionada mais recentemente.
+- Corrigir bugs e inconsistências existentes, mas não transformar esta fase em uma oportunidade para adicionar minas, XP/profissões, culinária, máquinas, missões, romance, pecuária ou outros temas deslocados para fases posteriores.
+- Não rebalancear por preferência subjetiva: registrar hipóteses, métricas, cenários de teste e efeitos esperados; preservar decisões já aprovadas salvo quando houver evidência clara de defeito.
+- Não substituir arte manual do proprietário nem criar arte nova sem autorização específica para a tarefa correspondente. Arte provisória existente deve continuar identificada como provisória.
+- A aprovação visual e de jogabilidade final continua sendo responsabilidade do proprietário; capturas e testes automatizados são evidências, não substitutos dessa aprovação.
+
+**Critério de aceite:** os sistemas existentes até a Fase 31 funcionam em conjunto em cenários representativos e prolongados; bugs críticos, exploits e inconsistências confirmadas foram corrigidos; economia e progressão inicial/intermediária possuem justificativa verificável; interfaces comunicam corretamente estados e consequências; Debug/Release, validação de conteúdo, smoke tests e regressões passam. A aprovação estética/manual deve ser registrada separadamente, sem transformar `NOT VERIFIED` em `PASS`.
+
+## Fase 34 — Minas, geologia e aventura subterrânea
 
 **Objetivo:** transformar mineração em uma atividade de exploração com risco, recompensa e progressão.
 
@@ -141,7 +133,7 @@
 
 **Critério de aceite:** a geração é determinística a partir da seed/estado definido; morte, saída, retorno e transição de andar preservam corretamente os estados previstos; não há duplicação de recompensas.
 
-## Fase 33 — Habilidades, experiência e profissões
+## Fase 35 — Habilidades, experiência e profissões
 
 **Objetivo:** unificar a progressão das atividades em disciplinas legíveis e significativas.
 
@@ -156,7 +148,7 @@
 
 **Critério de aceite:** XP consistente em ações, salvamento e carregamento; bônus não são aplicados retroativamente de forma indevida; cada profissão altera uma estratégia real sem tornar as demais inúteis.
 
-## Fase 34 — Culinária, energia e efeitos de alimentos
+## Fase 36 — Culinária, energia e efeitos de alimentos
 
 **Objetivo:** transformar ingredientes em uma camada importante de planejamento diário.
 
@@ -170,7 +162,7 @@
 
 **Critério de aceite:** efeitos são aplicados e removidos no momento correto; receitas não aceitam ingredientes inválidos; alimentos não criam ciclos econômicos ou de energia infinitos.
 
-## Fase 35 — Fabricação, máquinas e produtos artesanais
+## Fase 37 — Fabricação, máquinas e produtos artesanais
 
 **Objetivo:** construir cadeias produtivas que transformem matérias-primas em produtos de maior valor.
 
@@ -184,7 +176,7 @@
 
 **Critério de aceite:** processamento continua corretamente entre sessões; máquinas não duplicam entradas/saídas; cadeias de produção têm valor e custo de oportunidade equilibrados.
 
-## Fase 36 — Missões, pedidos e ordens especiais
+## Fase 38 — Missões, pedidos e ordens especiais
 
 **Objetivo:** conectar atividades independentes em objetivos curtos, sazonais e de longo prazo.
 
@@ -199,7 +191,7 @@
 
 **Critério de aceite:** missões persistem sem duplicar entregas; prazos respeitam o relógio canônico; objetivos falhos e concluídos têm estados explícitos e testados.
 
-## Fase 37 — Amizade, vida social e diálogos dinâmicos
+## Fase 39 — Amizade, vida social e diálogos dinâmicos
 
 **Objetivo:** aprofundar o sistema social existente, sem presumir que a interface atual represente toda a simulação necessária.
 
@@ -214,7 +206,7 @@
 
 **Critério de aceite:** NPCs não ficam presos em estados impossíveis; eventos não se repetem indevidamente; amizade muda com ações verificáveis e aparece corretamente na interface.
 
-## Fase 38 — Romance, casamento e família
+## Fase 40 — Romance, casamento e família
 
 **Objetivo:** oferecer uma progressão afetiva de longo prazo, integrada à vida na fazenda e na cidade.
 
@@ -228,7 +220,7 @@
 
 **Critério de aceite:** casamento e família persistem entre dias, estações e anos; NPCs mantêm rotinas válidas; eventos são únicos por perfil e não quebram saves antigos.
 
-## Fase 39 — Construções, expansão e personalização da fazenda
+## Fase 41 — Construções, expansão e personalização da fazenda
 
 **Objetivo:** transformar o terreno e a casa em espaços de planejamento e expressão do jogador.
 
@@ -243,7 +235,7 @@
 
 **Critério de aceite:** não é possível sobrepor estruturas inválidas ou bloquear acessos essenciais; construções e interiores persistem; mover/remover estruturas trata conteúdo armazenado com segurança.
 
-## Fase 40 — Pecuária e criação de animais
+## Fase 42 — Pecuária e criação de animais
 
 **Objetivo:** implementar cuidado cotidiano com animais como atividade equivalente em importância à agricultura.
 
@@ -253,12 +245,12 @@
 - Amizade, humor, cuidados diários e qualidade dos produtos.
 - Ovos, leite, lã, trufas e outros produtos por espécie.
 - Coleta manual e interação com ferramentas/instalações.
-- Produtos processados conectados à Fase 35.
+- Produtos processados conectados à Fase 37.
 - Aba de animais e indicadores de cuidado.
 
 **Critério de aceite:** a simulação diária considera alimentação, humor, amizade, maturidade e condições ambientais; nenhum animal perde estado ou produz repetidamente por falha de salvamento.
 
-## Fase 41 — Reprodução, melhoramento e competições rurais
+## Fase 43 — Reprodução, melhoramento e competições rurais
 
 **Objetivo:** acrescentar objetivos de longo prazo à pecuária, aproveitando elementos clássicos de Harvest Moon/Story of Seasons.
 
@@ -272,7 +264,14 @@
 
 **Critério de aceite:** reprodução respeita capacidade e instalações; automação não anula toda a relação com os animais; competições usam atributos reais e resultados reproduzíveis.
 
-## Fase 43 — Museu, arqueologia, coleções e segredos
+## Fase 44 — Reservada (tema ainda não definido)
+
+**Status:** sem escopo atribuído neste roadmap.
+
+O documento de origem não continha uma Fase 42 entre os temas de Construções e Museu. Como a renumeração desloca os temas posteriores em duas posições, esta posição permanece reservada. Não iniciar implementação nem inferir um tema para ela; qualquer preenchimento exige decisão explícita do proprietário e atualização do roadmap.
+
+
+## Fase 45 — Museu, arqueologia, coleções e segredos
 
 **Objetivo:** dar valor à descoberta de itens raros e à exploração cuidadosa.
 
@@ -286,7 +285,7 @@
 
 **Critério de aceite:** cada descoberta possui fonte, estado de coleta/doação e recompensa rastreáveis; pistas são solucionáveis no próprio jogo; coleções não contam duplicatas como novos itens.
 
-## Fase 44 — Festivais, feiras e calendário comunitário
+## Fase 46 — Festivais, feiras e calendário comunitário
 
 **Objetivo:** transformar as estações em acontecimentos sociais, não apenas mudanças de clima e cultivo.
 
@@ -300,7 +299,7 @@
 
 **Critério de aceite:** eventos não conflitam com transições de dia, salvamento ou agenda de NPCs; cada festival pode ser repetido em anos seguintes sem duplicar recompensas únicas.
 
-## Fase 45 — Exploração, regiões desbloqueáveis e transporte
+## Fase 47 — Exploração, regiões desbloqueáveis e transporte
 
 **Objetivo:** expandir o mundo para além da fazenda e tornar os desbloqueios uma parte da progressão.
 
@@ -314,7 +313,7 @@
 
 **Critério de aceite:** toda região tem entrada/saída válida e retorno seguro; transporte respeita bloqueios e horários; saves antigos recebem migrações explícitas.
 
-## Fase 46 — Expansão de endgame e região especial
+## Fase 48 — Expansão de endgame e região especial
 
 **Objetivo:** criar um destino de longo prazo comparável, em função, à Ilha Gengibre de Stardew Valley.
 
@@ -328,7 +327,7 @@
 
 **Critério de aceite:** conteúdo avançado não invalida as atividades anteriores; recompensas são desejáveis sem quebrar a economia; região e desafios persistem corretamente.
 
-## Fase 47 — Maestria e Perfeição
+## Fase 49 — Maestria e Perfeição
 
 **Objetivo:** oferecer progressão após o jogador dominar as cinco habilidades e um objetivo de conclusão de longo prazo.
 
@@ -342,7 +341,7 @@
 
 **Critério de aceite:** o rastreador deriva dos estados reais dos sistemas; não permite conclusão falsa; metas são alcançáveis em um save normal e não exigem ações impossíveis de recuperar.
 
-## Fase 48 — Minijogos, arcades e atividades recreativas
+## Fase 50 — Minijogos, arcades e atividades recreativas
 
 **Objetivo:** adicionar atividades curtas que diversifiquem os dias e festivais.
 
@@ -355,7 +354,7 @@
 
 **Critério de aceite:** minijogos são opcionais, não dominam a economia e funcionam com controles e estados de pausa do jogo.
 
-## Fase 49 — Equipamentos, alfaiataria e personalização do jogador
+## Fase 51 — Equipamentos, alfaiataria e personalização do jogador
 
 **Objetivo:** permitir escolhas funcionais e visuais para o personagem.
 
@@ -369,7 +368,7 @@
 
 **Critério de aceite:** bônus de equipamento são combinados sem duplicação; trocar aparência não altera atributos indevidamente; itens equipados persistem e migram.
 
-## Fase 50 — Pets, correspondência e informações do mundo
+## Fase 52 — Pets, correspondência e informações do mundo
 
 **Objetivo:** dar vida à casa e fornecer informações diegéticas sobre o mundo e a rotina.
 
@@ -383,7 +382,7 @@
 
 **Critério de aceite:** informações correspondem ao estado real do mundo; cartas e recompensas não se repetem; pets não são apenas objetos decorativos e têm cuidados simples e compreensíveis.
 
-## Fase 51 — Integração global, balanceamento e aceitação de ciclo completo
+## Fase 53 — Integração global, balanceamento e aceitação de ciclo completo
 
 **Objetivo:** verificar que todos os sistemas formam um jogo coerente, e não uma coleção de recursos isolados.
 
@@ -399,23 +398,25 @@
 
 **Critério de aceite:** o jogo suporta um ciclo longo e coerente sem corrupção, softlocks ou exploits econômicos dominantes; os relatórios distinguem testes automatizados de validação manual; a Engine permanece utilizável sem depender do Game.
 
----
-
 # 4. Dependências críticas
 
-- A Fase 28 deve aprofundar o cultivo atual antes de a economia depender de preços e qualidade avançados.
-- A Fase 29 estabelece transações e lojas para pesca, coleta, mineração e construção.
-- As Fases 30–32 criam atividades e fontes de recursos; a Fase 33 consolida XP e profissões depois que essas atividades existem.
-- As Fases 34–35 dependem de ingredientes, recursos e economia já disponíveis.
-- A Fase 36 conecta todos os sistemas de itens e atividades por missões.
-- As Fases 37–38 dependem de agenda, diálogo, amizade e persistência social confiáveis.
-- A Fase 39 precede a pecuária porque celeiros, galinheiros e instalações precisam existir antes dos animais.
-- A Fase 40 precede reprodução, competições e automação avançada da Fase 41.
-- A Fase 43 precisa de itens vindos de pesca, coleta, mineração e exploração.
-- A Fase 44 depende do calendário, NPCs, amizade, animais e minijogos/eventos.
-- A Fase 45 desbloqueia a base geográfica e o transporte necessários ao endgame da Fase 46.
-- A Fase 47 só deve ser implementada depois das habilidades e de boa parte do conteúdo avançado.
-- A Fase 51 integra tudo; não deve ser usada para esconder problemas que deveriam ter sido corrigidos nas fases anteriores.
+- A Fase 31 (concluída e aceita em 27/12/2026) estabeleceu a coleta silvestre e a ecologia sazonal sobre os sistemas agrícolas, econômicos e de mundo já existentes, evitando reimplementar funcionalidades anteriores.
+- A Fase 32 (concluída e aceita em 31/12/2026) revisou a fundação técnica acumulada até a Fase 31, pré-requisito para a revisão de experiência descrita no bloco planejado da Fase 33.
+- O bloco planejado como Fase 33 revisa e corrige o comportamento integrado dos sistemas existentes; a Fase 33 executada em 31/12/2026 foi a auditoria técnica/Engine/amostra (ver nota na seção da Fase 33). As Fases 34 em diante não estão autorizadas e devem partir dos defeitos críticos resolvidos ou formalmente registrados como bloqueios.
+- A Fase 34 (minas) acrescenta uma nova fonte de recursos e deve respeitar inventário, economia, persistência, determinismo e ferramentas já estabilizados.
+- A Fase 35 consolida XP e profissões depois que agricultura, pesca, coleta e mineração existirem; não antecipar progressão de habilidades para as fases anteriores.
+- A Fase 36 depende de ingredientes e recursos das atividades já existentes; a Fase 37 depende das matérias-primas, economia e infraestrutura de containers/tempo.
+- A Fase 38 conecta sistemas de itens e atividades por missões e pedidos; requer estados confiáveis de inventário, NPCs, relógio e persistência.
+- As Fases 39–40 dependem de agenda, diálogo, amizade e persistência social confiáveis; romance e família devem estender o sistema social sem duplicá-lo.
+- A Fase 41 precede a pecuária porque celeiros, galinheiros e instalações precisam existir antes dos animais.
+- A Fase 42 precede reprodução, competições e automação avançada da Fase 43.
+- A Fase 44 está reservada e não possui dependências ou entregáveis até que seu tema seja definido.
+- A Fase 45 precisa de itens vindos de pesca, coleta, mineração e exploração.
+- A Fase 46 depende do calendário, NPCs, amizade, animais e sistemas de eventos; minijogos específicos de festivais podem ser próprios dessa fase, sem antecipar o pacote geral de arcades da Fase 50.
+- A Fase 47 desbloqueia a base geográfica e o transporte necessários ao endgame da Fase 48.
+- A Fase 49 só deve ser implementada depois das habilidades da Fase 35 e de boa parte do conteúdo avançado.
+- A Fase 51 deve respeitar mineração, combate e endgame já existentes; novos sprites e retratos continuam sujeitos à responsabilidade e autorização de arte definidas pelo proprietário.
+- A Fase 53 integra tudo; não deve ser usada para esconder problemas que deveriam ter sido corrigidos nas revisões ou fases anteriores.
 
 # 5. Modelo de execução recomendado por fase
 

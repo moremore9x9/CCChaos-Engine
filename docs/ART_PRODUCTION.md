@@ -98,8 +98,9 @@ executados (`CCCHAOS_OWNER_ART_GENERATION` não foi usado).
   overlay de evento. O pacote `docs/phases/31/captures/` foi substituído por 15 capturas
   dos sete mapas (`01-prado-primavera-hub` … `15-visao-nativa-480x270`); o pacote
   anterior de 12 capturas do mapa único permanece apenas como histórico. A Fase 32
-  registra suas exceções pontuais nas seções deste documento; Fases 33+ seguem com seu
-  próprio manifesto; nenhum gerador bloqueado foi executado.
+  registra suas exceções pontuais nas seções deste documento; a Fase 33 não produziu
+  nem alterou arte (ver seção própria); fases futuras que autorizarem arte terão seu
+  próprio registro/manifesto. Nenhum gerador bloqueado foi executado.
 - **Evidência runtime:** 15 capturas reais da Fase 31 em
   `docs/phases/31/captures/` (PNGs + README), geradas por `--phase31-capture` em
   Debug e Release isolados, cobrindo os sete mapas nas quatro estações, musgo, costa
@@ -122,6 +123,19 @@ As peças criadas ou editadas na fase — props da casa compacta em `Props.png`,
 abaixo. Nenhuma substitui a arte final do proprietário
 (`BLOCKED_OWNER_ASSET`; revisão visual/estética `NOT VERIFIED`), e nenhum gerador
 bloqueado foi executado.
+
+### Situação da Fase 33 — sem produção de arte (31/12/2026)
+
+A **Fase 33 — Auditoria técnica, evolução da Engine e prova de reuso** (commit local
+`1ac1b66`, aguardando revisão/aceite) foi exclusivamente técnica: **não produziu,
+editou nem substituiu arte, PNGs, mapas Tiled/TMJ, dados ou manifestos de assets**. A
+amostra independente `CCChaos.Engine.PortabilitySample` (“Lumen Drift”) usa texturas
+procedurais geradas em código e mapas Tiled próprios (`courtyard.json`/`terrace.json`)
+em `Content/Maps/`, sem assets do Game e sem entradas no manifesto de arte do jogo.
+Nenhum gerador bloqueado de `scripts/art/` foi executado e
+`CCCHAOS_OWNER_ART_GENERATION` não foi usado. Permanecem válidos os assets provisórios
+autorizados das fases anteriores; arte final e aprovação estética seguem exclusivas
+do proprietário (`BLOCKED_OWNER_ASSET`; revisão `NOT VERIFIED`).
 
 ## Auditoria dos scripts que produzem imagens
 
@@ -175,9 +189,18 @@ Ao reportar uma arte faltante, informar:
 O runtime foi restaurado aos atlas da Fase 25 por decisão do proprietário. A
 reforma visual da Fase 26 foi removida do jogo; seus artefatos não são fonte de
 arte. O proprietário adicionará as novas artes pessoalmente e solicitará a
-integração de cada arquivo explicitamente. A exceção provisória autorizada da
-Fase 30 (`Sprites/Fishing/FishingIcons.png`, `state: "provisional"`) está registrada
-na seção própria abaixo e não altera a autoria final.
+integração de cada arquivo explicitamente. Sobre esses atlas, permanecem exceções
+**provisórias originais** autorizadas e registradas com `state: "provisional"` em
+`Content/Manifests/assets.json`: os assets da Fase 28 (`FruitTrees.png`,
+`Phase28Icons.png`, `FarmGreenhouse.png` e o mapa da estufa), `ShippingSummary.png`
+(29-B), `FishingIcons.png` (30), `ForagingIcons.png`, `ForagingSprites.png`,
+`EcologyTerrain*.png`, `FarmProps.png`/`WildTreeAtlas` (árvores silvestres) e os sete
+mapas ecológicos (31), e as peças de `Props.png`, `HudCard.png` e `BackpackIcons.png`
+(32), além de `foraging.json` como dado provisório. A **Fase 33 não adicionou nem
+alterou nenhum asset de arte**. Cada exceção está detalhada nas seções próprias
+deste documento; nenhuma substitui a arte final do proprietário
+(`BLOCKED_OWNER_ASSET`) e a revisão visual/estética permanece
+`OWNER_VISUAL_REVIEW = NOT VERIFIED`.
 
 ### Exceção pontual autorizada — refinamento de `Props.png` (18/12/2026)
 

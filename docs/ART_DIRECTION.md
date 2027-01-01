@@ -102,6 +102,9 @@ composições.
 | `FishingIcons.png` | 128×64 | 8×4 células 16×16 (32 frames): itens de pesca em 0–29 (varas, iscas, acessórios, covo, peixes, lixo, algas, tesouros); frames 30–31 reservados/transparentes; alfa binário; `provisional` (D104/D105) |
 | `HudCard.png` | 128×32 | 8×2 células 16×16 (16 frames, 10 usados): clima 0–4, estações 5–8, moeda 9; alfa binário; `provisional` (28/12/2026) |
 | `BackpackIcons.png` | 32×16 | 2×1 células 16×16 (2 frames): 0 Mochila Grande vermelha, 1 Mochila de Luxo azul; alfa binário; `provisional` (29/12/2026) |
+| `ForagingIcons.png` | 128×64 | 8×4 células 16×16 (32 frames, 20 usados: itens de coleta + `sap`); alfa binário; `provisional` (27/12/2026) |
+| `ForagingSprites.png` | 256×128 | 8×4 células 32×32 (32 frames; 12–23 em uso para arbustos, musgo e overlay de evento; 0–11 aposentados em runtime); alfa binário; `provisional` (27/12/2026) |
+| `EcologyTerrain*.png` | 128×128 | 8×8 tiles 16×16; quatro tilesets sazonais (`EcologyTerrain.png` + `Season1`–`Season3`); alfa binário; `provisional` (27/12/2026) |
 
 Quadros de `Combat`, `ToolPoses`, `Farming` e `props.json` são contratos de
 gameplay: mudanças de recorte exigem migração de metadados, Tiled, MGCB,
@@ -137,6 +140,16 @@ ampliações de mochila no Armazém; o atlas próprio evita reutilizar os frames
 `docs/ART_PRODUCTION.md` e `docs/phases/32/art/`; o asset permanece `provisional` no
 manifesto e a revisão visual/manual é exclusiva do proprietário
 (`OWNER_VISUAL_REVIEW = NOT VERIFIED`).
+
+`ForagingIcons.png` (128×64, 8×4 células 16×16, 20 frames usados), `ForagingSprites.png`
+(256×128, 8×4 células 32×32, 32 frames; 12–23 em uso para arbustos, musgo e overlay de
+evento, 0–11 aposentados em runtime) e `EcologyTerrain*.png` (128×128, quatro tilesets
+sazonais) são a arte provisória original autorizada da Fase 31 (D106). As árvores
+silvestres reutilizam `FarmProps.png` via `WildTreeAtlas`; a fonte e os previews estão
+em `docs/phases/31/art/` e os assets permanecem `provisional` no manifesto. A arte
+final e a aprovação estética são exclusivas do proprietário
+(`OWNER_VISUAL_REVIEW = NOT VERIFIED`); detalhes em `docs/ART_PRODUCTION.md` e
+`docs/phases/31/PHASE31_REPORT.md`.
 
 ## Procedimento para pixel provisório original (revisão de 25/12/2026)
 

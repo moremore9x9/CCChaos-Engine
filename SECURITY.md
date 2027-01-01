@@ -1,6 +1,6 @@
 # Segurança
 
-CCChaos é um projeto local em preparação para publicação. Não trate este repositório como um serviço em produção nem como promessa de suporte contínuo.
+CCChaos é um projeto em desenvolvimento, ainda sem licença pública definida e em preparação para publicação. Não trate este repositório como um serviço em produção nem como promessa de suporte contínuo.
 
 ## Relatar uma vulnerabilidade
 

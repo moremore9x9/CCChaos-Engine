@@ -1,5 +1,7 @@
 # Guia prático — criar um novo jogo sobre a CCChaos.Engine
 
+> **Nota posterior (01/01/2027):** este é o registro histórico da Fase 33. O guia oficial vigente de desenvolvimento é [`docs/GAME_DEVELOPMENT_GUIDE.md`](../../GAME_DEVELOPMENT_GUIDE.md), em especial os capítulos 5 (primeiro jogo) e 20 (fluxo prático); o conteúdo abaixo permanece como evidência datada da fase.
+
 Data: 31/12/2026. Este guia registra o caminho real usado pela amostra
 `CCChaos.Engine.PortabilitySample` (“Lumen Drift”) para um executável/jogo
 independente consumir a Engine sem referenciar `CCChaos.Game`. Ele descreve o que

@@ -17,15 +17,15 @@ O código e os assets originais de CCChaos ainda **não têm uma licença princi
 | NVorbis | 0.10.4 | suporte a áudio Ogg/Vorbis | MIT; texto completo em `DEPENDENCY-NOTICES.txt` |
 | xunit.v3 | 4.0.2 | testes | Apache-2.0; metadados e licença disponíveis no pacote NuGet |
 | Microsoft.Testing.Platform | fornecido pelo SDK | execução de testes | licença do .NET; não é redistribuído pelo jogo |
-| runtime .NET | 10.0.14 nos pacotes da Fase 23 | runtime autocontido | `DOTNET-LICENSE.txt` e `DOTNET-NOTICES.txt` são copiados para cada pacote |
+| runtime .NET | 10.0.14 nos pacotes 0.3.2 | runtime autocontido | `DOTNET-LICENSE.txt` e `DOTNET-NOTICES.txt` são copiados para cada pacote |
 
 Os componentes são obtidos dos pacotes NuGet oficiais referenciados pelos projetos. Este documento não afirma que a lista de pacotes esgote todas as obrigações de redistribuição; os textos originais devem acompanhar qualquer distribuição.
 
 ## Assets originais
 
-Os mapas, texturas, atlas de título e menu, ícones, efeitos sonoros e músicas de CCChaos foram produzidos para o projeto ou gerados por scripts em [`scripts/art`](scripts/art/). Os manifestos e comentários dos geradores registram a origem local. Não há sprites, tilesets, músicas, diálogos ou outros assets copiados de Stardew Valley.
+Os mapas, texturas, atlas de título e menu, ícones, efeitos sonoros e músicas de CCChaos foram produzidos para o projeto ou gerados por scripts locais, incluindo os scripts de fase usados para arte provisória original sob autorização explícita (por exemplo, [`docs/phases/30/art/generate_fishing_icons.py`](docs/phases/30/art/generate_fishing_icons.py) e [`docs/phases/31/art/generate_foraging_art.py`](docs/phases/31/art/generate_foraging_art.py); ver [`docs/ART_PRODUCTION.md`](docs/ART_PRODUCTION.md)). Os manifestos e comentários dos geradores registram a origem local. Não há sprites, tilesets, músicas, diálogos ou outros assets copiados de Stardew Valley.
 
-Os SHAs e as descrições dos assets originais estão preservados no histórico de [`docs/PROGRESS.md`](docs/PROGRESS.md) e nos manifestos de [`docs/art`](docs/art/). A revisão estética e a aprovação final de licença dos assets continuam sob responsabilidade do proprietário.
+Os SHAs e as descrições dos assets originais estão preservados no histórico de [`docs/PROGRESS.md`](docs/PROGRESS.md), nos manifestos de [`docs/art`](docs/art/), em [`docs/ART_PRODUCTION.md`](docs/ART_PRODUCTION.md) e em [`src/CCChaos.Game/Content/Manifests/assets.json`](src/CCChaos.Game/Content/Manifests/assets.json) (com estado `provisional` onde aplicável). A revisão estética e a aprovação final de licença dos assets continuam sob responsabilidade do proprietário.
 
 ## DejaVu Sans
 
