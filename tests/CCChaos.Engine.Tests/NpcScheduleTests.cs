@@ -5,9 +5,11 @@ using CCChaos.Engine.Collision;
 using CCChaos.Engine.Entities;
 using CCChaos.Engine.Maps;
 using CCChaos.Engine.Rendering;
+using CCChaos.Engine.Simulation;
 using CCChaos.Game;
 using CCChaos.Game.Calendar;
 using CCChaos.Game.Farming;
+using CCChaos.Game.Resources;
 using Microsoft.Xna.Framework;
 using Xunit;
 
@@ -151,6 +153,101 @@ public sealed class NpcScheduleTests
         Assert.Equal(farmhouse.GetSpawn("start"), new Vector2(3 * 16, 8 * 16));
         Assert.Contains(toFarm.PortalTile, new[] { new Point(3, 9), new Point(3, 10), new Point(4, 9), new Point(4, 10) });
         Assert.Equal(farm.GetSpawn("houseDoor"), toFarm.SpawnPosition);
+    }
+
+    [Fact]
+    public void AuthoredFarmNeighborSelectsWinterFirstVariantAndDefaultOtherwise()
+    {
+        NpcScheduleDefinition definition = LoadCatalog().Get("farm.neighbor");
+
+        NpcScheduleSelection winterFirst = definition.Select(GameDate.FromDayIndex(84));
+        Assert.False(winterFirst.UsedDefaultFallback);
+        Assert.True(winterFirst.Day.IsVariant);
+        Assert.Equal("winter:1", winterFirst.Day.Key);
+        Assert.Equal(9, winterFirst.Day.Entries.Count);
+
+        NpcScheduleSelection springFirst = definition.Select(GameDate.FromDayIndex(0));
+        Assert.True(springFirst.UsedDefaultFallback);
+        Assert.Equal("default", springFirst.Day.Key);
+        Assert.Equal(9, springFirst.Day.Entries.Count);
+
+        NpcScheduleSelection winterSecond = definition.Select(GameDate.FromDayIndex(85));
+        Assert.True(winterSecond.UsedDefaultFallback);
+        Assert.Equal("default", winterSecond.Day.Key);
+    }
+
+    [Theory]
+    [InlineData(0, "default")]
+    [InlineData(84, "winter:1")]
+    public void AuthoredFarmNeighborRoutineCompletesEveryCommitmentBeforeTheNextDeparture(
+        long dayIndex, string expectedKey)
+    {
+        MapAssets.Definition[] maps = LoadMaps();
+        var areas = maps.ToDictionary(map => map.Id, StringComparer.Ordinal);
+        ResourceCatalog resources = LoadResources();
+        var farmGrid = new DynamicObstacleGrid(areas["farm"].Map);
+        new ResourceCollisionHydrator(farmGrid).Apply(ResourceSession.CreateStarting(resources), "farm");
+        var farmhouseGrid = new DynamicObstacleGrid(areas["farmhouse"].Map);
+        var grids = new Dictionary<string, DynamicObstacleGrid>(StringComparer.Ordinal)
+        {
+            ["farm"] = farmGrid,
+            ["farmhouse"] = farmhouseGrid,
+        };
+        NpcScheduleCatalog catalog = LoadCatalog();
+        NpcScheduleSelection selection = catalog.Get("farm.neighbor").Select(GameDate.FromDayIndex(dayIndex));
+        Assert.Equal(expectedKey, selection.Day.Key);
+        IReadOnlyList<NpcScheduleEntry> entries = selection.Day.Entries;
+
+        PlayerAssets assets = CreateHeadlessPlayerAssets();
+        var roster = new NpcRoster(maps, catalog, assets, interactionRange: 8,
+            responseDuration: TimeSpan.FromSeconds(1));
+        DemoNpc actor = roster.Actors.Single(npc => npc.Id == "farm.neighbor");
+        var player = new DemoCharacter("player", new Vector2(0, 0), assets, Color.White);
+        var entities = new EntityCollection();
+        string activeArea = "farm";
+        long dayStart = dayIndex * GameCalendar.DayLengthTicks;
+        var clock = new SimulationClock(DemoSaveData.SimulationRateNumerator, DemoSaveData.SimulationRateDenominator);
+        clock.RestoreState(new SimulationClockState(dayStart, 0,
+            DemoSaveData.SimulationRateNumerator, DemoSaveData.SimulationRateDenominator));
+
+        roster.Advance(clock.WorldTicks, activeArea);
+        SyncNpcProjection(actor, ref activeArea, grids, entities);
+        Assert.Equal(1, actor.Schedule!.FiredCount);
+
+        int nextEntry = 1;
+        TimeSpan frame = TimeSpan.FromSeconds(1.0 / 30.0);
+        long endTicks = dayStart + entries[^1].DepartureTicks + TimeSpan.TicksPerHour;
+        while (clock.WorldTicks < endTicks)
+        {
+            clock.Advance(frame);
+            actor.Update(frame, player);
+            SyncNpcProjection(actor, ref activeArea, grids, entities);
+
+            while (nextEntry < entries.Count
+                && clock.WorldTicks >= dayStart + entries[nextEntry].DepartureTicks)
+            {
+                NpcScheduleEntry previous = entries[nextEntry - 1];
+                string context = $"{expectedKey} até {entries[nextEntry].TimeLabel}: ";
+                Assert.True(string.Equals(actor.CurrentAreaId, previous.AreaId, StringComparison.Ordinal),
+                    $"{context}NPC em '{actor.CurrentAreaId}', esperado '{previous.AreaId}'.");
+                Assert.True(actor.CurrentTile == previous.Tile,
+                    $"{context}NPC no tile {actor.CurrentTile}, esperado {previous.Tile}.");
+                Assert.True(actor.Character.FacingDirection == previous.Facing,
+                    $"{context}facing {actor.Character.FacingDirection}, esperado {previous.Facing}.");
+                nextEntry++;
+            }
+            roster.Advance(clock.WorldTicks, activeArea);
+        }
+
+        NpcScheduleEntry last = entries[^1];
+        Assert.Equal(entries.Count, nextEntry);
+        Assert.Equal(entries.Count, actor.Schedule.FiredCount);
+        Assert.Equal(last.AreaId, actor.CurrentAreaId);
+        Assert.Equal(last.Tile, actor.CurrentTile);
+        Assert.Equal(last.Facing, actor.Character.FacingDirection);
+        Assert.True(actor.Character.Entity.IsActive);
+        Assert.Equal(last.AreaId, activeArea);
+        Assert.Equal(1, entities.Count);
     }
 
     [Fact]
@@ -303,6 +400,33 @@ public sealed class NpcScheduleTests
         Assert.Equal(1, entities.Count);
     }
 
+    private static void SyncNpcProjection(DemoNpc actor, ref string activeArea,
+        IReadOnlyDictionary<string, DynamicObstacleGrid> grids, EntityCollection entities)
+    {
+        if (!string.Equals(activeArea, actor.CurrentAreaId, StringComparison.Ordinal))
+        {
+            if (actor.Character.Entity.IsActive)
+            {
+                actor.Deactivate();
+                entities.Remove(actor.Character.Entity.Id);
+            }
+            activeArea = actor.CurrentAreaId;
+        }
+
+        bool inArea = string.Equals(actor.CurrentAreaId, activeArea, StringComparison.Ordinal);
+        bool active = actor.Character.Entity.IsActive;
+        if (inArea && !active)
+        {
+            actor.Activate(grids[activeArea]);
+            entities.Add(actor.Character.Entity);
+        }
+        else if (!inArea && active)
+        {
+            actor.Deactivate();
+            entities.Remove(actor.Character.Entity.Id);
+        }
+    }
+
     private static void WalkUntil(DemoNpc actor, DemoCharacter player, Func<bool> condition)
     {
         for (int frame = 0; frame < 5000 && !condition(); frame++)
@@ -339,6 +463,13 @@ public sealed class NpcScheduleTests
             MapAssets.Definition.Read(TiledMapReader.Load(Path.Combine(root, "Content", "Maps", "Farmhouse.tmj")),
                 "Content/Maps/Farmhouse.tmj", 16, PlayerSize, id => props[id]),
         ];
+    }
+
+    private static ResourceCatalog LoadResources()
+    {
+        string path = Path.Combine(FarmingTestData.ProductionContentRoot(), "Content", "Data", "resources.json");
+        using FileStream stream = File.OpenRead(path);
+        return ResourceCatalog.ReadDocument(stream);
     }
 
     private static FarmlandCatalog LoadFarmland()

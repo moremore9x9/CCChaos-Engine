@@ -3,8 +3,8 @@
 Data: 31/12/2026. Esta matriz confronta cada categoria funcional do demo
 `CCChaos.Game` com a camada que a implementa, o que um novo jogo configura, o que
 permanece política específica, o uso real feito pela amostra independente
-`Lumen Drift` (`CCChaos.Engine.PortabilitySample`) e a evidência de teste. A Fase 33
-aguarda revisão/aceite do proprietário (commit local criado em 31/12/2026, sem tag/push).
+`Lumen Drift` (`CCChaos.Engine.PortabilitySample`) e a evidência de teste. A Fase 33 foi
+aceita e encerrada em 01/01/2027 com a tag `phase-33` (`main` e tag no `origin`).
 
 ## Como ler
 

@@ -3,11 +3,12 @@
 Data: 31/12/2026. Escopo: auditoria técnica da fronteira `CCChaos.Engine` ×
 `CCChaos.Game`, evolução da Engine somente onde houvesse lacuna genérica comprovada,
 prova por um segundo consumidor independente (`CCChaos.Engine.PortabilitySample`),
-testes de fronteira e documentação. A Fase 33 foi **executada e aguarda revisão/aceite
-do proprietário**; não foi declarada aceita e nenhuma Fase 34 foi iniciada. Durante a
-execução, o Git permaneceu somente leitura (sem stage, commit, tag, push, reset, clean,
+testes de fronteira e documentação. A Fase 33 foi **executada em 31/12/2026 e aceita e
+encerrada formalmente pelo proprietário em 01/01/2027, com a tag anotada `phase-33`**
+(`main` e tag enviados ao `origin`); nenhuma Fase 34 foi iniciada. Durante a execução, o
+Git permaneceu somente leitura (sem stage, commit, tag, push, reset, clean,
 checkout/switch, rebase, merge, stash ou restore); após a revisão documental, um commit
-local foi criado em 31/12/2026, sem tag ou push.
+local foi criado em 31/12/2026 e o encerramento foi consolidado em 01/01/2027.
 
 ## 1. Escopo e limites verificados
 
@@ -268,7 +269,7 @@ consumidor.
 | F32-002 (alocações LINQ por frame na forragem) | Aberto/parcial antes da remediação | **Fechado**: `ForagingSession` ganhou caches por revisão (`ActiveForMap`, `TreesForMap`, `BushesForMap`), invalidados em `AdvanceDay`/`CollectAt`/`PlantWildSeed`/`ChopWildTree`; medição 2.752 B/frame (100 frames, 6 views no Meadow) → 0 B/1000 chamadas | `ForagingViewCacheTests` (1 caso), `ForagingTransactionTests` (3), 70 testes de forragem Release |
 | F32-003 (`GetAll` boxando) | Aberto | **Fechado**: `AreaWorldState.Enumerate()` sem boxing; 40 B/chamada → 0 B/chamada; 4 call sites no Game adotaram | `AreaWorldStateEnumerationContractTests`; `DemoScene` (3), `SprinklerIrrigation` (1) |
 | F32-004 (`JsonSaveStore` sem limite durante serialização) | Aberto | **Fechado**: `BoundedWriteStream` privado limita durante a escrita; payload ~2 MB rejeitado sem temporário residual, sem flush/publicação e preservando slot anterior; fronteira exata salva/carrega | `JsonSaveStoreBoundContractTests` (2), `SamplePersistenceTests` |
-| F32-005 (Minas/roadmap) | Registrado | **Documentado**: nota de status no roadmap; Minas não implementadas; decisão do proprietário para escopo futuro permanece `OWNER_DECISION_REQUIRED`, sem bloquear a Fase 33 | `docs/planning/CCChaos_Roadmap_Longo_Prazo_Fases_27-51.md`; nenhuma Fase 34 iniciada |
+| F32-005 (Minas/roadmap) | Registrado | **Documentado**: nota de status no roadmap; Minas não implementadas; decisão do proprietário para escopo futuro permanece `OWNER_DECISION_REQUIRED`, sem bloquear a Fase 33 | `docs/planning/CCChaos_Roadmap_Longo_Prazo_Fases_31-53.md`; nenhuma Fase 34 iniciada |
 | F32-006 (throttling/primeiro intervalo) | Observação de perfil | **Não reproduzido como defeito da Engine**: 3 execuções Release isoladas controladas (`--frames 180`) rc=0; primeiro intervalo FPS 39,7/33,5/36,4 e UPS 60,5/60,1/60,1 (25,19/29,87/27,44 ms), depois estável 59,5–59,8 FPS (~16,7 ms); ambiente `DISPLAY=:0`, Wayland (`WAYLAND_DISPLAY=wayland-0`) | `throttle-run1..3.log`; conclusão: variância de aquecimento/início de janela/compositor, `NOT VERIFIED` como defeito da Engine |
 | F32-007 (auditoria de cobertura) | Pendente | **Fechado por auditoria + testes não redundantes**: classificação dos testes, contratos de fronteira/partículas/rendering, testes arquiteturais e de forragem; tipos de render dependentes de GPU documentados como cobertura de runtime | §10 abaixo; suítes 2.083/2.083 |
 
@@ -417,6 +418,6 @@ recriação após eventos reais de dispositivo permanecem `NOT VERIFIED`.
   de “zero alocação” para todo caminho.
 - F32-005 (Minas) permanece fora do escopo e sob decisão do proprietário; nenhuma
   Fase 34 foi iniciada.
-- Próximo passo permitido: revisão e eventual aceite da Fase 33 pelo proprietário.
-  Commit local criado em 31/12/2026 após revisão documental; nenhuma tag, push ou
-  release foi criado.
+- A Fase 33 foi aceita e encerrada formalmente pelo proprietário em 01/01/2027, com tag
+  anotada `phase-33` e envio de `main`/tag ao `origin`. Nenhum release ou pacote novo foi
+  criado; a Fase 34 não está autorizada.

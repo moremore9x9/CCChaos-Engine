@@ -8,7 +8,7 @@ Obrigado pelo interesse em CCChaos. Este é um projeto em desenvolvimento ativo;
 - Consulte o [`docs/GAME_DEVELOPMENT_GUIDE.md`](docs/GAME_DEVELOPMENT_GUIDE.md) para fundamentos, APIs, padrões, conteúdo, testes e fluxo prático de desenvolvimento.
 - Verifique o estado atual em [`docs/PROGRESS.md`](docs/PROGRESS.md). Uma fase concluída não autoriza automaticamente a fase seguinte.
 - Abra uma issue para discutir uma mudança grande, uma mudança de contrato, save ou conteúdo antes de implementá-la.
-- **A licença principal do projeto ainda não foi definida.** Até essa decisão, não há termos aprovados para contribuições externas de código ou assets. Discuta o escopo com o proprietário antes de investir em uma contribuição extensa.
+- **Licença:** o material original do projeto está sob **The Unlicense** ([`LICENSE`](LICENSE)); componentes de terceiros mantêm suas próprias licenças ([`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)). Ainda não há CLA, DCO ou política formal para contribuições externas; discuta o escopo com o proprietário antes de investir em uma contribuição extensa e não envie assets de terceiros sem licença documentada.
 
 ## Ambiente
 
@@ -76,4 +76,4 @@ No repositório remoto atual (`origin`, branch padrão `main`):
 5. Confirme que o diff não contém segredos, saves, dados pessoais, binários gerados ou caches.
 6. Responda à revisão; não faça force-push em um PR aberto sem combinar.
 
-O modelo em [`.github/pull_request_template.md`](.github/pull_request_template.md) contém a checklist usada na revisão. Não há CLA, DCO ou política de contribuição legal aprovada neste momento; não presuma que um PR será aceito antes da definição da licença.
+O modelo em [`.github/pull_request_template.md`](.github/pull_request_template.md) contém a checklist usada na revisão. Não há CLA, DCO ou política de contribuição legal aprovada neste momento; a existência da The Unlicense não altera essa ausência nem garante aceite de um PR ou de assets de terceiros.

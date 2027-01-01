@@ -12,28 +12,60 @@
           "facing": "down"
         },
         {
+          "time": "08:00",
+          "commitment": "visit",
+          "areaId": "farm",
+          "tileX": 38,
+          "tileY": 14,
+          "facing": "right"
+        },
+        {
           "time": "10:00",
           "commitment": "visit",
           "areaId": "farm",
-          "tileX": 20,
+          "tileX": 46,
           "tileY": 18,
-          "facing": "right"
+          "facing": "down"
+        },
+        {
+          "time": "12:00",
+          "commitment": "travel",
+          "areaId": "farmhouse",
+          "tileX": 6,
+          "tileY": 5,
+          "facing": "down"
         },
         {
           "time": "14:00",
           "commitment": "visit",
+          "areaId": "farmhouse",
+          "tileX": 4,
+          "tileY": 5,
+          "facing": "left"
+        },
+        {
+          "time": "15:00",
+          "commitment": "travel",
           "areaId": "farm",
-          "tileX": 26,
-          "tileY": 18,
+          "tileX": 79,
+          "tileY": 16,
           "facing": "left"
         },
         {
           "time": "16:00",
+          "commitment": "visit",
+          "areaId": "farm",
+          "tileX": 74,
+          "tileY": 18,
+          "facing": "up"
+        },
+        {
+          "time": "17:00",
           "commitment": "stay",
           "areaId": "farm",
-          "tileX": 14,
+          "tileX": 12,
           "tileY": 18,
-          "facing": "left"
+          "facing": "down"
         },
         {
           "time": "20:00",
@@ -42,6 +74,86 @@
           "tileX": 12,
           "tileY": 18,
           "facing": "down"
+        }
+      ],
+      "variants": [
+        {
+          "season": "winter",
+          "day": 1,
+          "entries": [
+            {
+              "time": "06:00",
+              "commitment": "stay",
+              "areaId": "farm",
+              "tileX": 12,
+              "tileY": 18,
+              "facing": "down"
+            },
+            {
+              "time": "07:00",
+              "commitment": "visit",
+              "areaId": "farm",
+              "tileX": 20,
+              "tileY": 18,
+              "facing": "right"
+            },
+            {
+              "time": "08:00",
+              "commitment": "travel",
+              "areaId": "farmhouse",
+              "tileX": 6,
+              "tileY": 5,
+              "facing": "down"
+            },
+            {
+              "time": "11:00",
+              "commitment": "visit",
+              "areaId": "farmhouse",
+              "tileX": 4,
+              "tileY": 5,
+              "facing": "left"
+            },
+            {
+              "time": "12:30",
+              "commitment": "visit",
+              "areaId": "farmhouse",
+              "tileX": 5,
+              "tileY": 5,
+              "facing": "right"
+            },
+            {
+              "time": "14:00",
+              "commitment": "travel",
+              "areaId": "farm",
+              "tileX": 62,
+              "tileY": 32,
+              "facing": "right"
+            },
+            {
+              "time": "16:00",
+              "commitment": "visit",
+              "areaId": "farm",
+              "tileX": 38,
+              "tileY": 14,
+              "facing": "right"
+            },
+            {
+              "time": "18:30",
+              "commitment": "stay",
+              "areaId": "farm",
+              "tileX": 12,
+              "tileY": 18,
+              "facing": "down"
+            },
+            {
+              "time": "20:00",
+              "commitment": "stay",
+              "areaId": "farm",
+              "tileX": 12,
+              "tileY": 18,
+              "facing": "down"
+            }
+          ]
         }
       ]
     },

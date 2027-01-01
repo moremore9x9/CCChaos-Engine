@@ -1,8 +1,8 @@
 # Fase 33 — Relatório técnico
 
-Data: 31/12/2026 · base `8aecbef` (branch `main`) · estado: **executada, aguardando
-revisão/aceite do proprietário**; commit local criado em 31/12/2026, sem tag/push; não
-declarada aceite; nenhuma Fase 34 iniciada.
+Data: 31/12/2026 · base `8aecbef` (branch `main`) · estado: **executada em
+31/12/2026 e aceita/encerrada formalmente pelo proprietário em 01/01/2027, com tag
+anotada `phase-33`** (`main` e tag enviados ao `origin`); nenhuma Fase 34 iniciada.
 
 Este relatório registra o que foi encontrado, alterado, verificado e permanece
 pendente. A auditoria detalhada, o grafo, a matriz de ownership, o mapa de APIs, as
@@ -21,7 +21,9 @@ vida estão em `ENGINE_REUSE_AUDIT.md`; a paridade funcional por categoria está
   manifestos do proprietário; **sem** acesso a saves pessoais.
 - **Sem** mutação Git durante a execução: sem stage/commit/tag/push/reset/clean/
   checkout/switch/rebase/merge/stash/restore. Após a revisão documental, foi criado um
-  commit local em 31/12/2026; não há tag `phase-33` e não houve push.
+  commit local em 31/12/2026; naquele momento não havia tag `phase-33` nem push. O
+  encerramento formal ocorreu depois, em 01/01/2027, com o aceite do proprietário, o
+  commit de encerramento, a tag anotada `phase-33` e o push de `main`/tag (§12).
 - `CCChaos.Engine` continua sem referência ao `CCChaos.Game`; a amostra não referencia
   o Game direta ou transitivamente.
 
@@ -202,8 +204,9 @@ riscos; decisões pendentes; próximo passo dentro da Fase 33.
   limpo.
 - **Riscos/limitações:** ver §7; aprovação visual/manual e Windows/HiDPI continuam
   `NOT VERIFIED`.
-- **Decisões pendentes:** revisão/aceite do proprietário.
-- **Próximo passo:** permitido apenas revisar/aceitar a Fase 33; nenhuma Fase 34
+- **Decisões pendentes à época:** revisão/aceite do proprietário; a Fase 33 foi aceita
+  e encerrada formalmente em 01/01/2027 (§12).
+- **Próximo passo à época:** permitido apenas revisar/aceitar a Fase 33; nenhuma Fase 34
   autorizada.
 
 ## 5. Verificação final realmente executada
@@ -290,10 +293,116 @@ Legenda: `PASS`, `PARTIAL`, `NOT VERIFIED`, `FAIL`, `BLOCKED_OWNER_DECISION`,
 
 ## 9. Git e próximo passo
 
-- Estado durante a verificação final: 15 arquivos rastreados modificados
+- Estado à época da execução: 15 arquivos rastreados modificados
   (código/documentação) + arquivos/diretórios não rastreados da Fase 33 (prompt, docs
   da fase, amostra, testes novos). Após a revisão documental, todo o escopo entregue foi
   consolidado em um commit local em 31/12/2026 (o prompt do proprietário permaneceu
-  fora do commit); sem tag ou push.
-- Próximo passo permitido: **revisão e eventual aceite da Fase 33 pelo proprietário**.
-  Não iniciar Fase 34 nem qualquer backlog de fidelidade/mineração sem autorização.
+  fora do commit); naquele momento não havia tag nem push. O encerramento formal ocorreu
+  depois, em 01/01/2027, com o aceite do proprietário, o commit de encerramento, a tag
+  anotada `phase-33` e o push de `main`/tag (§12).
+- Próximo passo permitido à época: **revisão e eventual aceite da Fase 33 pelo
+  proprietário**. Não iniciar Fase 34 nem qualquer backlog de fidelidade/mineração sem
+  autorização; a Fase 33 foi aceita e encerrada em 01/01/2027 (§12) e a Fase 34 continua
+  não autorizada.
+
+## 10. Adendo — Rotina autorada do Vizinho na Fazenda (01/01/2027)
+
+Ainda dentro do escopo da Fase 33 e antes do aceite, foi autorada uma rotina de produção
+para `farm.neighbor` usando os sistemas de agenda, roster, navegação BFS, portais e
+colisão já implementados, sem alterar código de runtime, API da Engine, mapas ou posições
+autoradas dos NPCs (`Engine KEEP`; `Game EXTEND` em `Content/Data/schedules.json` e
+testes).
+
+- **Agenda:** `default` com 9 entradas (06:00–20:00), incluindo visitas na Fazenda,
+  viagem de ida a `farmhouse` pelo portal `toFarmhouse` e retorno a `farm` pelo portal
+  `toFarm`; variante exata `winter:1` com rotina própria de 9 entradas. `farm.traveler`
+  e `farm.itinerant` permanecem intactos.
+- **Verificação:** 3 casos novos em `tests/CCChaos.Engine.Tests/NpcScheduleTests.cs`
+  (seleção da variante no catálogo de produção e simulação headless de `default` e
+  `winter:1` com relógio 600/7 e colisão dinâmica de `resources.json`) →
+  `NpcScheduleTests` 15/15, builds Debug/Release 0 warnings/0 erros,
+  **2.086/2.086** testes em Debug e Release, `--validate-content` 0/0 em Debug e
+  Release e `git diff --check` limpo. Sem smoke gráfico nesta rodada; caminhada/travessia
+  visual e aprovação estética permanecem `NOT VERIFIED`.
+- **Estado Git à época:** alteração local uncommitted sobre a HEAD `23fdb26`
+  (documentação da Fase 33; código em `1ac1b66`), sem commit, tag ou push; a Fase 33
+  aguardava revisão/aceite do proprietário e a Fase 34 não estava autorizada. Esse
+  escopo foi posteriormente consolidado no encerramento formal de 01/01/2027 (§12).
+
+## 11. Adendo — Licenciamento livre sob The Unlicense (01/01/2027)
+
+Atividade adicional documental da Fase 33, sem alteração de código, gameplay, assets,
+saves, scripts ou pacotes e sem executar build ou testes completos: [`LICENSE`](../../../LICENSE)
+foi criado com o texto oficial integral de **The Unlicense**
+(`SPDX-License-Identifier: Unlicense`) obtido de https://unlicense.org/ (24 linhas,
+1.212 bytes, sem copyright/ano inventado); `README.md`, `THIRD_PARTY_NOTICES.md`,
+`CONTRIBUTING.md`, `SECURITY.md`, `docs/README.md`, `docs/ARCHITECTURE.md`,
+`docs/GAME_DEVELOPMENT_GUIDE.md`, `docs/PROGRESS.md` e
+`docs/operations/GITHUB_READINESS.md` foram reconciliados. O inventário, a auditoria de
+autoria/IA, as exceções de terceiros, as verificações e as limitações estão em
+[`PHASE33_LICENSE_REPORT.md`](PHASE33_LICENSE_REPORT.md).
+
+- **Escopo e terceiros:** a Unlicense cobre somente o material original que o proprietário
+  tem direito de licenciar (código, testes, docs, mapas, dados, scripts, textos, arte e
+  áudio originais, incluindo arte provisória original `provisional`); MonoGame, SDL,
+  OpenAL Soft, NVorbis, runtime .NET, xUnit/Microsoft.Testing.Platform e DejaVu Sans
+  mantêm suas próprias licenças e avisos, assim como marcas, patentes e direitos de
+  terceiros. Nenhum texto de terceiro, asset, manifesto ou pacote foi alterado.
+- **Status da atividade:** **PARTIAL** — texto oficial e documentação `PASS`; confirmação
+  formal de titularidade de conteúdo assistido por IA/agentes (arte provisória e dois
+  commits de 10/11/2026 com coautoria Copilot) `BLOCKED_OWNER_CONFIRMATION`;
+  proveniências históricas não localizadas e revisão jurídica independente `NOT VERIFIED`;
+  `LICENSE` ainda não é incluído nos pacotes locais/pipeline 0.3.2 existentes, que não
+  foram modificados nem regenerados nesta atividade.
+- **Estado Git à época:** as alterações de licenciamento permaneceram locais e não
+  commitadas sobre a HEAD `23fdb26`, sem commit, tag ou push; a Fase 33 aguardava
+  revisão/aceite do proprietário e a Fase 34 não estava autorizada. Elas foram
+  consolidadas no encerramento formal de 01/01/2027 (§12).
+
+## 12. Encerramento formal — aceite do proprietário (01/01/2027)
+
+Por solicitação explícita do proprietário (“feche a fase 33, adicione a tag correspondente
+à fase, faça commit e push por último”), a **Fase 33 — Auditoria técnica, evolução da
+Engine e prova de reuso** foi **aceita e encerrada formalmente em 01/01/2027**. A versão
+permanece **0.3.2** (Fase 32 aceita) e nenhum pacote local ou release novo foi gerado;
+os pacotes existentes em `artifacts/release/0.3.2/` não incluem `LICENSE` e não foram
+regenerados nesta tarefa.
+
+- **Escopo consolidado:** auditoria de reuso e evidências em `docs/phases/33/`, dois
+  `EXTEND` compatíveis na Engine (`AreaWorldState.Enumerate()` sem boxing e escrita
+  limitada em `JsonSaveStore<T>` via `BoundedWriteStream` privado), remediações
+  `F32-002`/`F33-004`, amostra independente **Lumen Drift Portability Sample 1.0.0**,
+  rotina autorada do Vizinho na Fazenda (`farm.neighbor`, viagem de ida e volta à casa e
+  variante `winter:1`, com 3 testes novos) e adoção da **The Unlicense** (`LICENSE` e
+  [`PHASE33_LICENSE_REPORT.md`](PHASE33_LICENSE_REPORT.md)), com os avisos de terceiros
+  preservados.
+- **Ownership:** Engine **KEEP** + 2 `EXTEND` compatíveis; Game **EXTEND** em
+  remediações/consumo dos `EXTEND` e em dados/testes da rotina do Vizinho, sem código de
+  runtime novo para a rotina; amostra independente referencia somente `CCChaos.Engine` +
+  MonoGame; nenhum módulo de gameplay compartilhado foi criado.
+- **Verificação real do corte (01/01/2027):** builds Debug e Release `0 warnings/0 erros`;
+  testes **2.086/2.086** em Debug e Release (0 falhas/0 skips; 2.083 da auditoria + 3 da
+  rotina do Vizinho sobre 2.036); `--validate-content src/CCChaos.Game` **0 erros/0
+  avisos** em Debug e Release; `LICENSE` comparado ao texto oficial de
+  https://unlicense.org/ (24 linhas, 1.212 bytes, SHA-256
+  `b5065838cbac452dfc855ba6e6e031481ad2c68406f70d21ead9321374653e6c`) e normalizado
+  contra SPDX/OSI; links relativos/âncoras verificados; `git diff --check` limpo; diff
+  integral revisado. Evidência real da execução:
+  `/tmp/opencode/phase33-closure-20270101-082008.log` (rc=0). Não houve novo smoke
+  gráfico nesta rodada; revisão manual/visual/estética, áudio, input físico, HiDPI e
+  Windows permanecem `NOT VERIFIED`.
+- **Limitações preservadas:** o status da auditoria de licenciamento continua
+  **PARTIAL**; a confirmação formal de titularidade de conteúdo assistido por
+  IA/agentes/Copilot e arte provisória permanece `BLOCKED_OWNER_CONFIRMATION`, e as
+  proveniências históricas não localizadas e a revisão jurídica independente permanecem
+  `NOT VERIFIED`. O aceite da fase não substitui essas confirmações específicas.
+- **Git e encerramento:** o commit de encerramento consolidou o escopo da Fase 33
+  (código/testes da rotina do Vizinho, documentação, `LICENSE` e este relatório de
+  licença), preservando fora do commit o prompt não rastreado
+  `CCChaosEngine - Fase 33.md` e a alteração apenas de modo em
+  `src/CCChaos.Engine.PortabilitySample/Program.cs`. Em seguida foram criados a tag
+  anotada **`phase-33`** e enviados `main` e a tag ao `origin` em 01/01/2027. O hash do
+  commit de encerramento e a confirmação do push estão registrados no Git e no relatório
+  final da sessão.
+- **Próximo passo permitido:** nenhuma Fase 34 está autorizada; qualquer fase ou
+  backlog de fidelidade/mineração exige nova solicitação explícita do proprietário.

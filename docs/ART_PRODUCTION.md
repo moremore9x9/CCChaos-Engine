@@ -126,8 +126,8 @@ bloqueado foi executado.
 
 ### Situação da Fase 33 — sem produção de arte (31/12/2026)
 
-A **Fase 33 — Auditoria técnica, evolução da Engine e prova de reuso** (commit local
-`1ac1b66`, aguardando revisão/aceite) foi exclusivamente técnica: **não produziu,
+A **Fase 33 — Auditoria técnica, evolução da Engine e prova de reuso** (commit
+`1ac1b66`; aceita e encerrada em 01/01/2027 com a tag `phase-33`) foi exclusivamente técnica: **não produziu,
 editou nem substituiu arte, PNGs, mapas Tiled/TMJ, dados ou manifestos de assets**. A
 amostra independente `CCChaos.Engine.PortabilitySample` (“Lumen Drift”) usa texturas
 procedurais geradas em código e mapas Tiled próprios (`courtyard.json`/`terrace.json`)

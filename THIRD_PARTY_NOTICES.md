@@ -4,7 +4,7 @@ Este documento resume dependências e assets de terceiros. Ele **não substitui*
 
 ## Licença do projeto
 
-O código e os assets originais de CCChaos ainda **não têm uma licença principal aprovada**. Não há `LICENSE` na raiz. A ausência desse arquivo não concede permissão de uso, modificação ou redistribuição além do que a lei aplicável permite. Essa decisão pertence ao proprietário do projeto e deve preceder qualquer anúncio de open source.
+O material original de CCChaos que o proprietário tem direito de licenciar — código, testes, documentação, mapas, dados, scripts, textos, arte e áudio originais, incluindo arte provisória original registrada como `provisional` — é disponibilizado sob **The Unlicense** (`SPDX-License-Identifier: Unlicense`); o texto integral está em [`LICENSE`](LICENSE). A Unlicense dispensa atribuição e não impõe copyleft, mas **não relicencia** componentes de terceiros nem concede direitos sobre marcas, patentes ou material de terceiros. As dependências, o runtime .NET, a fonte DejaVu Sans e seus textos legais mantêm suas próprias licenças e devem ser preservados em redistribuições. A auditoria de autoria, conteúdo assistido por IA/agentes, proveniência e verificação está em [`docs/phases/33/PHASE33_LICENSE_REPORT.md`](docs/phases/33/PHASE33_LICENSE_REPORT.md).
 
 ## Dependências
 
@@ -25,7 +25,7 @@ Os componentes são obtidos dos pacotes NuGet oficiais referenciados pelos proje
 
 Os mapas, texturas, atlas de título e menu, ícones, efeitos sonoros e músicas de CCChaos foram produzidos para o projeto ou gerados por scripts locais, incluindo os scripts de fase usados para arte provisória original sob autorização explícita (por exemplo, [`docs/phases/30/art/generate_fishing_icons.py`](docs/phases/30/art/generate_fishing_icons.py) e [`docs/phases/31/art/generate_foraging_art.py`](docs/phases/31/art/generate_foraging_art.py); ver [`docs/ART_PRODUCTION.md`](docs/ART_PRODUCTION.md)). Os manifestos e comentários dos geradores registram a origem local. Não há sprites, tilesets, músicas, diálogos ou outros assets copiados de Stardew Valley.
 
-Os SHAs e as descrições dos assets originais estão preservados no histórico de [`docs/PROGRESS.md`](docs/PROGRESS.md), nos manifestos de [`docs/art`](docs/art/), em [`docs/ART_PRODUCTION.md`](docs/ART_PRODUCTION.md) e em [`src/CCChaos.Game/Content/Manifests/assets.json`](src/CCChaos.Game/Content/Manifests/assets.json) (com estado `provisional` onde aplicável). A revisão estética e a aprovação final de licença dos assets continuam sob responsabilidade do proprietário.
+Os SHAs e as descrições dos assets originais estão preservados no histórico de [`docs/PROGRESS.md`](docs/PROGRESS.md), nos manifestos de [`docs/art`](docs/art/), em [`docs/ART_PRODUCTION.md`](docs/ART_PRODUCTION.md) e em [`src/CCChaos.Game/Content/Manifests/assets.json`](src/CCChaos.Game/Content/Manifests/assets.json) (com estado `provisional` onde aplicável). A revisão estética continua sob responsabilidade do proprietário (`OWNER_VISUAL_REVIEW = NOT VERIFIED`); a confirmação formal de titularidade de conteúdo assistido por IA/agentes e as lacunas de proveniência estão registradas como `BLOCKED_OWNER_CONFIRMATION`/`NOT VERIFIED` no relatório de licença da Fase 33, sem alterar estes assets.
 
 ## DejaVu Sans
 

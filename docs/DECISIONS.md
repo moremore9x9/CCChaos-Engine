@@ -2,7 +2,7 @@
 
 O plano e as dependências abaixo foram **aprovados pelo proprietário em 01/11/2026**, incluindo explicitamente a referência de compilação MonoGame na engine (D002) e o uso do VS Code Microsoft nativo ao lado do Flatpak (D006). Após a liberação de acesso, SDK, templates e ferramentas foram instalados e o pipeline clássico foi validado em um experimento descartável `net10.0`.
 
-> **Nota de leitura.** Este é um registro cronológico de decisões e exceções datadas, não um retrato do estado atual. Frases como “aguardando aceite”, “não aceita”, “sem commit/tag/push” e “Fase X não iniciada” descrevem o momento da decisão; aceites e revisões posteriores aparecem nas decisões seguintes e em notas de estado posterior (por exemplo, D107/D108). O estado vigente está no topo de [`PROGRESS.md`](PROGRESS.md), no código/testes e no Git: na data desta leitura, Fase 32 aceita em `9cbd1d9` (tag `phase-32`, versão 0.3.2), Fase 33 executada em 31/12/2026 no commit local `1ac1b66` aguardando revisão/aceite do proprietário (sem tag/push) e Fase 34 não autorizada. A Fase 33 não criou nova decisão `Dnnn`; o registro permanece em D001–D108.
+> **Nota de leitura.** Este é um registro cronológico de decisões e exceções datadas, não um retrato do estado atual. Frases como “aguardando aceite”, “não aceita”, “sem commit/tag/push” e “Fase X não iniciada” descrevem o momento da decisão; aceites e revisões posteriores aparecem nas decisões seguintes e em notas de estado posterior (por exemplo, D107/D108). O estado vigente está no topo de [`PROGRESS.md`](PROGRESS.md), no código/testes e no Git: na data desta leitura, Fase 32 aceita em `9cbd1d9` (tag `phase-32`, versão 0.3.2), Fase 33 executada em 31/12/2026 e aceita/encerrada em 01/01/2027 com a tag anotada `phase-33` (`main` e tag no `origin`), com a Fase 34 não autorizada. A Fase 33 não criou nova decisão `Dnnn`; o registro permanece em D001–D108.
 
 ## D001 — Toolchain e dependências
 
@@ -1637,9 +1637,9 @@ commit/tag/push, e a Fase 31 não foi iniciada.
 > proprietário em 26/12/2026 (tag anotada `phase-30`, commit `33dcbb5`), preservando
 > o atlas provisório. A Fase 31 foi aceita em 27/12/2026 (tag `phase-31`) e revisada
 > em 31/12/2026 (`1aba714`/`9cbd1d9`, D108); a Fase 32 foi encerrada e aceita em
-> 31/12/2026 (`9cbd1d9`, tag `phase-32`, versão 0.3.2). A Fase 33 está no commit
-> local `1ac1b66`, aguardando revisão/aceite, sem tag/push e sem autorizar a Fase 34.
-> Estado vigente: topo de `PROGRESS.md` e Git.
+> 31/12/2026 (`9cbd1d9`, tag `phase-32`, versão 0.3.2). A Fase 33 foi executada em
+> 31/12/2026 e aceita/encerrada em 01/01/2027 com a tag `phase-33` (`main` e tag no
+> `origin`), sem autorizar a Fase 34. Estado vigente: topo de `PROGRESS.md` e Git.
 
 ## D106 — Fase 31: consulta genérica de alcançabilidade/candidatos na Engine, ecologia no Game e arte provisória autorizada (27/12/2026)
 
